@@ -1,0 +1,163 @@
+---
+import { getCollection } from 'astro:content';
+
+export interface Props {
+  tactic?: string;
+}
+
+const { tactic } = Astro.props;
+
+// Get all events
+const allEvents = await getCollection('events');
+
+// Filter events by tactic if provided
+const events = tactic
+  ? allEvents.filter(event => event.data.tactics.includes(tactic))
+  : allEvents;
+
+// Sort by date (newest first)
+const sortedEvents = events.sort((a, b) =>
+  new Date(b.data.date).getTime() - new Date(a.data.date).getTime()
+);
+---
+
+<div class="events-container">
+  {sortedEvents.length === 0 ? (
+    <p>No events found for this tactic.</p>
+  ) : (
+    <div class="events-grid">
+      {sortedEvents.map(async (event) => {
+        const { Content } = await event.render();
+        return (
+          <article class="event-card">
+            <header class="event-header">
+              <h3 class="event-title">
+                <a href={`/events/${event.slug}`}>{event.data.title}</a>
+              </h3>
+              <div class="event-meta">
+                <time datetime={event.data.date.toISOString()}>
+                  {event.data.date.toLocaleDateString()}
+                </time>
+                {event.data.severity && (
+                  <span class={`severity severity-${event.data.severity}`}>
+                    {event.data.severity.toUpperCase()}
+                  </span>
+                )}
+              </div>
+            </header>
+
+            <p class="event-description">{event.data.description}</p>
+
+            <div class="event-tactics">
+              <strong>Tactics:</strong>
+              {event.data.tactics.map((tacticName) => (
+                <a href={`/tactics/${tacticName}`} class="tactic-tag">
+                  {tacticName.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                </a>
+              ))}
+            </div>
+
+            {event.data.tags && (
+              <div class="event-tags">
+                <strong>Tags:</strong>
+                {event.data.tags.map((tag) => (
+                  <span class="tag">{tag}</span>
+                ))}
+              </div>
+            )}
+          </article>
+        );
+      })}
+    </div>
+  )}
+</div>
+
+<style>
+  .events-container {
+    margin-top: 2rem;
+  }
+
+  .events-grid {
+    display: grid;
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+  }
+
+  .event-card {
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.5rem;
+    padding: 1.5rem;
+    background: var(--sl-color-bg-nav);
+  }
+
+  .event-header {
+    margin-bottom: 1rem;
+  }
+
+  .event-title {
+    margin: 0 0 0.5rem 0;
+    font-size: 1.25rem;
+  }
+
+  .event-title a {
+    color: var(--sl-color-white);
+    text-decoration: none;
+  }
+
+  .event-title a:hover {
+    text-decoration: underline;
+  }
+
+  .event-meta {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    font-size: 0.875rem;
+    color: var(--sl-color-gray-2);
+  }
+
+  .severity {
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    font-weight: bold;
+    font-size: 0.75rem;
+  }
+
+  .severity-low { background-color: #10b981; color: white; }
+  .severity-medium { background-color: #f59e0b; color: white; }
+  .severity-high { background-color: #ef4444; color: white; }
+  .severity-critical { background-color: #7c2d12; color: white; }
+
+  .event-description {
+    margin-bottom: 1rem;
+    color: var(--sl-color-gray-1);
+  }
+
+  .event-tactics, .event-tags {
+    margin-bottom: 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  .tactic-tag, .tag {
+    display: inline-block;
+    margin-left: 0.5rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    font-size: 0.75rem;
+    text-decoration: none;
+  }
+
+  .tactic-tag {
+    background-color: var(--sl-color-accent);
+    color: white;
+  }
+
+  .tactic-tag:hover {
+    opacity: 0.8;
+  }
+
+  .tag {
+    background-color: var(--sl-color-gray-5);
+    color: var(--sl-color-gray-1);
+  }
+</style>

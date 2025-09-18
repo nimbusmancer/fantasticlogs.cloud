@@ -1,0 +1,135 @@
+---
+import { getCollection } from 'astro:content';
+import { getEntry } from 'astro:content';
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+
+export async function getStaticPaths() {
+  const events = await getCollection('events');
+  return events.map((event) => ({
+    params: { slug: event.slug },
+    props: { event },
+  }));
+}
+
+const { event } = Astro.props;
+const { Content } = await event.render();
+---
+
+<StarlightPage
+  frontmatter={{
+    title: event.data.title,
+    description: event.data.description,
+  }}
+>
+  <div class="event-meta">
+    <div class="meta-item">
+      <strong>Date:</strong>
+      <time datetime={event.data.date.toISOString()}>
+        {event.data.date.toLocaleDateString()}
+      </time>
+    </div>
+
+    {event.data.severity && (
+      <div class="meta-item">
+        <strong>Severity:</strong>
+        <span class={`severity severity-${event.data.severity}`}>
+          {event.data.severity.toUpperCase()}
+        </span>
+      </div>
+    )}
+
+    <div class="meta-item">
+      <strong>Tactics:</strong>
+      <div class="tactics-list">
+        {event.data.tactics.map((tactic) => (
+          <a href={`/tactics/${tactic}`} class="tactic-link">
+            {tactic.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+          </a>
+        ))}
+      </div>
+    </div>
+
+    {event.data.tags && (
+      <div class="meta-item">
+        <strong>Tags:</strong>
+        <div class="tags-list">
+          {event.data.tags.map((tag) => (
+            <span class="tag">{tag}</span>
+          ))}
+        </div>
+      </div>
+    )}
+  </div>
+
+  <div class="event-content">
+    <Content />
+  </div>
+</StarlightPage>
+
+<style>
+  .event-meta {
+    background: var(--sl-color-bg-nav);
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.5rem;
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+  }
+
+  .meta-item {
+    margin-bottom: 1rem;
+  }
+
+  .meta-item:last-child {
+    margin-bottom: 0;
+  }
+
+  .meta-item strong {
+    display: inline-block;
+    min-width: 80px;
+    color: var(--sl-color-white);
+  }
+
+  .severity {
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    font-weight: bold;
+    font-size: 0.875rem;
+  }
+
+  .severity-low { background-color: #10b981; color: white; }
+  .severity-medium { background-color: #f59e0b; color: white; }
+  .severity-high { background-color: #ef4444; color: white; }
+  .severity-critical { background-color: #7c2d12; color: white; }
+
+  .tactics-list, .tags-list {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+  }
+
+  .tactic-link {
+    padding: 0.25rem 0.5rem;
+    background-color: var(--sl-color-accent);
+    color: white;
+    border-radius: 0.25rem;
+    text-decoration: none;
+    font-size: 0.875rem;
+  }
+
+  .tactic-link:hover {
+    opacity: 0.8;
+  }
+
+  .tag {
+    padding: 0.25rem 0.5rem;
+    background-color: var(--sl-color-gray-5);
+    color: var(--sl-color-gray-1);
+    border-radius: 0.25rem;
+    font-size: 0.875rem;
+  }
+
+  .event-content {
+    color: var(--sl-color-text);
+  }
+</style>

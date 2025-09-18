@@ -1,0 +1,24 @@
+---
+title: All Events
+description: Browse all security events and incidents
+---
+
+import EventsList from '../../components/EventsList.astro';
+
+## All Events
+
+This page contains all security events and incidents in the database. Events are categorized by the MITRE ATT&CK tactics they relate to, allowing you to understand the techniques used by adversaries across different stages of an attack.
+
+### Browse Events by Tactic
+
+- [Initial Access](/tactics/initial-access) - Entry point techniques
+- [Persistence](/tactics/persistence) - Maintaining access techniques
+- [Credential Access](/tactics/credential-access) - Credential theft techniques
+- [Lateral Movement](/tactics/lateral-movement) - Network movement techniques
+- [Collection](/tactics/collection) - Data gathering techniques
+- [Defense Evasion](/tactics/defense-evasion) - Detection avoidance techniques
+- [Impact](/tactics/impact) - Disruption and damage techniques
+
+### All Events
+
+<EventsList />

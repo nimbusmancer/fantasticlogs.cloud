@@ -1,0 +1,50 @@
+---
+title: Security Framework
+description: A MITRE ATT&CK-inspired security event tracking system
+template: splash
+hero:
+  tagline: Track and analyze security events using tactical frameworks
+  image:
+    file: ../../assets/houston.webp
+  actions:
+    - text: Browse All Events
+      link: /events/
+      icon: right-arrow
+      variant: primary
+    - text: View Tactics
+      link: /tactics/initial-access/
+      icon: external
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+## Tactics Framework
+
+This framework organizes security events based on adversary tactics, techniques, and procedures (TTPs). Each tactic represents a specific goal that adversaries try to achieve during an attack.
+
+<CardGrid stagger>
+	<Card title="Initial Access" icon="rocket">
+		[Techniques used to gain initial foothold](/tactics/initial-access/)
+	</Card>
+	<Card title="Persistence" icon="setting">
+		[Methods to maintain access across restarts](/tactics/persistence/)
+	</Card>
+	<Card title="Credential Access" icon="approve-check">
+		[Techniques for stealing account credentials](/tactics/credential-access/)
+	</Card>
+	<Card title="Lateral Movement" icon="right-arrow">
+		[Methods to move through networks](/tactics/lateral-movement/)
+	</Card>
+	<Card title="Collection" icon="document">
+		[Techniques for gathering information](/tactics/collection/)
+	</Card>
+	<Card title="Defense Evasion" icon="warning">
+		[Methods to avoid detection](/tactics/defense-evasion/)
+	</Card>
+	<Card title="Impact" icon="error">
+		[Techniques causing disruption or damage](/tactics/impact/)
+	</Card>
+	<Card title="All Events" icon="open-book">
+		[Browse all security events and incidents](/events/)
+	</Card>
+</CardGrid>
