@@ -16,35 +16,71 @@ hero:
       icon: external
 ---
 
-import { Card, CardGrid } from '@astrojs/starlight/components';
+import { LinkCard, CardGrid } from '@astrojs/starlight/components';
 
 ## Tactics Framework
 
 This framework organizes security events based on adversary tactics, techniques, and procedures (TTPs). Each tactic represents a specific goal that adversaries try to achieve during an attack.
 
 <CardGrid stagger>
-	<Card title="Initial Access" icon="rocket">
-		[Techniques used to gain initial foothold](/tactics/initial-access/)
-	</Card>
-	<Card title="Persistence" icon="setting">
-		[Methods to maintain access across restarts](/tactics/persistence/)
-	</Card>
-	<Card title="Credential Access" icon="approve-check">
-		[Techniques for stealing account credentials](/tactics/credential-access/)
-	</Card>
-	<Card title="Lateral Movement" icon="right-arrow">
-		[Methods to move through networks](/tactics/lateral-movement/)
-	</Card>
-	<Card title="Collection" icon="document">
-		[Techniques for gathering information](/tactics/collection/)
-	</Card>
-	<Card title="Defense Evasion" icon="warning">
-		[Methods to avoid detection](/tactics/defense-evasion/)
-	</Card>
-	<Card title="Impact" icon="error">
-		[Techniques causing disruption or damage](/tactics/impact/)
-	</Card>
-	<Card title="All Events" icon="open-book">
-		[Browse all security events and incidents](/events/)
-	</Card>
+	<LinkCard
+		title="Initial Access"
+		description="Techniques used to gain initial foothold"
+		href="/tactics/initial-access/"
+	/>
+	<LinkCard
+		title="Execution"
+		description="Techniques used to run malicious code"
+		href="/tactics/execution/"
+	/>
+	<LinkCard
+		title="Persistence"
+		description="Methods to maintain access across restarts"
+		href="/tactics/persistence/"
+	/>
+	<LinkCard
+		title="Privilege Escalation"
+		description="Techniques to gain higher-level permissions"
+		href="/tactics/privilege-escalation/"
+	/>
+	<LinkCard
+		title="Defense Evasion"
+		description="Techniques to avoid being detected"
+		href="/tactics/defense-evasion/"
+	/>
+	<LinkCard
+		title="Credential Access"
+		description="Techniques for stealing account credentials"
+		href="/tactics/credential-access/"
+	/>
+	<LinkCard
+		title="Discovery"
+		description="Techniques to gain knowledge about the system"
+		href="/tactics/discovery/"
+	/>
+	<LinkCard
+		title="Lateral Movement"
+		description="Methods to move through networks"
+		href="/tactics/lateral-movement/"
+	/>
+	<LinkCard
+		title="Collection"
+		description="Techniques for gathering information"
+		href="/tactics/collection/"
+	/>
+	<LinkCard
+		title="Exfiltration"
+		description="Techniques to steal data from the network"
+		href="/tactics/exfiltration/"
+	/>
+	<LinkCard
+		title="Impact"
+		description="Techniques causing disruption or damage"
+		href="/tactics/impact/"
+	/>
+	<LinkCard
+		title="All Events"
+		description="Browse all security events and incidents"
+		href="/events/"
+	/>
 </CardGrid>

@@ -1,0 +1,22 @@
+---
+title: Exfiltration
+description: Techniques used by adversaries to steal data from the network
+---
+
+import EventsList from '../../../components/EventsList.astro';
+
+## Exfiltration
+
+The Exfiltration tactic represents the techniques that adversaries use to steal data from your network. Once they've gathered data, adversaries often package it to avoid detection while removing it. This can include compression and encryption.
+
+### Common Techniques
+
+- **Data Compressed**: Compressing data before exfiltration to reduce size and avoid detection
+- **Data Encrypted for Impact**: Encrypting data to make it unusable and demand ransom
+- **Exfiltration Over Web Service**: Using legitimate web services to exfiltrate data
+- **Exfiltration Over C2 Channel**: Using the same channel as command and control for data exfiltration
+- **Data Transfer Size Limits**: Breaking up large files into smaller chunks for exfiltration
+
+### Events Related to Exfiltration
+
+<EventsList tactic="exfiltration" />
