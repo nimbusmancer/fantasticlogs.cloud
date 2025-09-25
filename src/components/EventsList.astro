@@ -3,17 +3,24 @@ import { getCollection } from 'astro:content';
 
 export interface Props {
   tactic?: string;
+  csp?: string;
 }
 
-const { tactic } = Astro.props;
+const { tactic, csp } = Astro.props;
 
 // Get all events
 const allEvents = await getCollection('events');
 
-// Filter events by tactic if provided
-const events = tactic
-  ? allEvents.filter(event => event.data.tactics.includes(tactic))
-  : allEvents;
+// Filter events by tactic or csp if provided
+let events = allEvents;
+
+if (tactic) {
+  events = events.filter(event => event.data.tactics.includes(tactic));
+}
+
+if (csp) {
+  events = events.filter(event => event.data.csp === csp);
+}
 
 // Sort by title alphabetically
 const sortedEvents = events.sort((a, b) =>
@@ -23,7 +30,7 @@ const sortedEvents = events.sort((a, b) =>
 
 <div class="events-container">
   {sortedEvents.length === 0 ? (
-    <p>No events found for this tactic.</p>
+    <p>No events found{tactic ? ` for this tactic` : ''}{csp ? ` for this cloud provider` : ''}.</p>
   ) : (
     <div class="events-grid">
       {sortedEvents.map(async (event) => {

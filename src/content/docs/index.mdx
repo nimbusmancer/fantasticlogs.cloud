@@ -1,11 +1,12 @@
 ---
 title: FantasticLogs.Cloud
-description: A MITRE ATT&CK inspired cloud security event tracking system
+description: A MITRE ATT&CK inspired cloud security event catalog
 template: splash
+pagination: false
 hero:
-  tagline: Track and analyze cloud security events using tactical frameworks
+  tagline: Track and analyze cloud security events using the MITRE ATT&CK framework. Coming soon...
   image:
-    file: ../../assets/houston.webp
+    file: ../../assets/logo_2.svg
   actions:
     - text: Browse All Events
       link: /events/
@@ -18,9 +19,7 @@ hero:
 
 import { LinkCard, CardGrid } from '@astrojs/starlight/components';
 
-## Tactics Framework
-
-This framework organizes security events based on adversary tactics, techniques, and procedures (TTPs). Each tactic represents a specific goal that adversaries try to achieve during an attack.
+### Tactics
 
 <CardGrid stagger>
 	<LinkCard

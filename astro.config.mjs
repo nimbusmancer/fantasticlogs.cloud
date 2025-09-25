@@ -7,12 +7,12 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'FantasticLogs.Cloud',
-			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/withastro/starlight' }],
 			sidebar: [
 				{
 					label: 'Overview',
 					items: [
 						{ label: 'Home', slug: 'index' },
+						{ label: 'What\'s New', slug: 'whats-new' },
 					],
 				},
 				{
@@ -32,7 +32,15 @@ export default defineConfig({
 					],
 				},
 				{
-					label: 'All Events',
+					label: 'Cloud Providers',
+					items: [
+						{ label: 'AWS', slug: 'csp/aws' },
+						{ label: 'Azure', slug: 'csp/azure' },
+						{ label: 'GCP', slug: 'csp/gcp' },
+					],
+				},
+				{
+					label: 'Events',
 					slug: 'events',
 				},
 			],
