@@ -3,27 +3,34 @@ import { getCollection } from 'astro:content';
 
 export interface Props {
   tactic?: string;
+  csp?: string;
 }
 
-const { tactic } = Astro.props;
+const { tactic, csp } = Astro.props;
 
 // Get all events
 const allEvents = await getCollection('events');
 
-// Filter events by tactic if provided
-const events = tactic
-  ? allEvents.filter(event => event.data.tactics.includes(tactic))
-  : allEvents;
+// Filter events by tactic or csp if provided
+let events = allEvents;
 
-// Sort by date (newest first)
+if (tactic) {
+  events = events.filter(event => event.data.tactics.includes(tactic));
+}
+
+if (csp) {
+  events = events.filter(event => event.data.csp === csp);
+}
+
+// Sort by title alphabetically
 const sortedEvents = events.sort((a, b) =>
-  new Date(b.data.date).getTime() - new Date(a.data.date).getTime()
+  a.data.title.localeCompare(b.data.title)
 );
 ---
 
 <div class="events-container">
   {sortedEvents.length === 0 ? (
-    <p>No events found for this tactic.</p>
+    <p>No events found{tactic ? ` for this tactic` : ''}{csp ? ` for this cloud provider` : ''}.</p>
   ) : (
     <div class="events-grid">
       {sortedEvents.map(async (event) => {
@@ -35,12 +42,9 @@ const sortedEvents = events.sort((a, b) =>
                 <a href={`/events/${event.slug}`}>{event.data.title}</a>
               </h3>
               <div class="event-meta">
-                <time datetime={event.data.date.toISOString()}>
-                  {event.data.date.toLocaleDateString()}
-                </time>
-                {event.data.severity && (
-                  <span class={`severity severity-${event.data.severity}`}>
-                    {event.data.severity.toUpperCase()}
+                {event.data.csp && (
+                  <span class={`csp-tag csp-${event.data.csp.toLowerCase()}`}>
+                    {event.data.csp}
                   </span>
                 )}
               </div>
@@ -116,17 +120,32 @@ const sortedEvents = events.sort((a, b) =>
     color: var(--sl-color-gray-2);
   }
 
-  .severity {
+  .csp-tag {
     padding: 0.25rem 0.5rem;
     border-radius: 0.25rem;
     font-weight: bold;
     font-size: 0.75rem;
   }
 
-  .severity-low { background-color: #10b981; color: white; }
-  .severity-medium { background-color: #f59e0b; color: white; }
-  .severity-high { background-color: #ef4444; color: white; }
-  .severity-critical { background-color: #7c2d12; color: white; }
+  .csp-aws {
+    background-color: #fbbf24;
+    color: black;
+  }
+
+  .csp-azure {
+    background-color: #0078d4;
+    color: white;
+  }
+
+  .csp-gcp {
+    background-color: #34a853;
+    color: white;
+  }
+
+  .csp-generic {
+    background-color: #6b7280;
+    color: white;
+  }
 
   .event-description {
     margin-bottom: 1rem;

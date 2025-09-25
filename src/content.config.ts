@@ -7,9 +7,8 @@ const eventsCollection = defineCollection({
 	schema: z.object({
 		title: z.string(),
 		description: z.string(),
-		date: z.date(),
 		tactics: z.array(z.string()),
-		severity: z.enum(['low', 'medium', 'high', 'critical']).optional(),
+		csp: z.enum(['AWS', 'Azure', 'GCP', 'Other']).optional(),
 		tags: z.array(z.string()).optional(),
 	}),
 });

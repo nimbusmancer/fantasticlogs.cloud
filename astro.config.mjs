@@ -6,29 +6,41 @@ import starlight from '@astrojs/starlight';
 export default defineConfig({
 	integrations: [
 		starlight({
-			title: 'Security Framework',
-			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/withastro/starlight' }],
+			title: 'FantasticLogs.Cloud',
 			sidebar: [
 				{
 					label: 'Overview',
 					items: [
 						{ label: 'Home', slug: 'index' },
+						{ label: 'What\'s New', slug: 'whats-new' },
 					],
 				},
 				{
 					label: 'Tactics',
 					items: [
 						{ label: 'Initial Access', slug: 'tactics/initial-access' },
+						{ label: 'Execution', slug: 'tactics/execution' },
 						{ label: 'Persistence', slug: 'tactics/persistence' },
+						{ label: 'Privilege Escalation', slug: 'tactics/privilege-escalation' },
+						{ label: 'Defense Evasion', slug: 'tactics/defense-evasion' },
 						{ label: 'Credential Access', slug: 'tactics/credential-access' },
+						{ label: 'Discovery', slug: 'tactics/discovery' },
 						{ label: 'Lateral Movement', slug: 'tactics/lateral-movement' },
 						{ label: 'Collection', slug: 'tactics/collection' },
-						{ label: 'Defense Evasion', slug: 'tactics/defense-evasion' },
+						{ label: 'Exfiltration', slug: 'tactics/exfiltration' },
 						{ label: 'Impact', slug: 'tactics/impact' },
 					],
 				},
 				{
-					label: 'All Events',
+					label: 'Cloud Providers',
+					items: [
+						{ label: 'AWS', slug: 'csp/aws' },
+						{ label: 'Azure', slug: 'csp/azure' },
+						{ label: 'GCP', slug: 'csp/gcp' },
+					],
+				},
+				{
+					label: 'Events',
 					slug: 'events',
 				},
 			],

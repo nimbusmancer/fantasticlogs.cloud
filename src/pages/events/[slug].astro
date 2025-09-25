@@ -22,18 +22,11 @@ const { Content } = await event.render();
   }}
 >
   <div class="event-meta">
-    <div class="meta-item">
-      <strong>Date:</strong>
-      <time datetime={event.data.date.toISOString()}>
-        {event.data.date.toLocaleDateString()}
-      </time>
-    </div>
-
-    {event.data.severity && (
+    {event.data.csp && (
       <div class="meta-item">
-        <strong>Severity:</strong>
-        <span class={`severity severity-${event.data.severity}`}>
-          {event.data.severity.toUpperCase()}
+        <strong>Cloud Provider:</strong>
+        <span class={`csp-tag csp-${event.data.csp.toLowerCase()}`}>
+          {event.data.csp}
         </span>
       </div>
     )}
@@ -89,17 +82,32 @@ const { Content } = await event.render();
     color: var(--sl-color-white);
   }
 
-  .severity {
+  .csp-tag {
     padding: 0.25rem 0.5rem;
     border-radius: 0.25rem;
     font-weight: bold;
     font-size: 0.875rem;
   }
 
-  .severity-low { background-color: #10b981; color: white; }
-  .severity-medium { background-color: #f59e0b; color: white; }
-  .severity-high { background-color: #ef4444; color: white; }
-  .severity-critical { background-color: #7c2d12; color: white; }
+  .csp-aws {
+    background-color: #fbbf24;
+    color: black;
+  }
+
+  .csp-azure {
+    background-color: #0078d4;
+    color: white;
+  }
+
+  .csp-gcp {
+    background-color: #34a853;
+    color: white;
+  }
+
+  .csp-generic {
+    background-color: #6b7280;
+    color: white;
+  }
 
   .tactics-list, .tags-list {
     display: inline-flex;
