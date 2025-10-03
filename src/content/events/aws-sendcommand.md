@@ -20,4 +20,4 @@ AWS CloudTrail
 - SendCommand events on multiple EC2 instances.
 
 #### Reference
-- [AWS SendCommand](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html)
+- [AWS SendCommand](https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_SendCommand.html)
