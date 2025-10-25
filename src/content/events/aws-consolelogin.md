@@ -7,15 +7,12 @@ tags: ["AWS", "IAM", "Console"]
 ---
 
 ## Overview
-
 ConsoleLogin
 
 ## Log Source
-
 AWS CloudTrail
 
 ## Detection
-
 - Suspicious Logins
 
 ## Reference
