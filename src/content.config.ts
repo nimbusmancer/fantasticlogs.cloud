@@ -8,6 +8,7 @@ const eventsCollection = defineCollection({
 		title: z.string(),
 		description: z.string(),
 		tactics: z.array(z.string()),
+		techniques: z.array(z.string()).optional(),
 		csp: z.enum(['AWS', 'Azure', 'GCP', 'Other']).optional(),
 		tags: z.array(z.string()).optional(),
 	}),

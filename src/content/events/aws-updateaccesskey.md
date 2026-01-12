@@ -6,16 +6,16 @@ csp: "AWS"
 tags: ["AWS", "IAM"]
 ---
 
-#### Overview
+## Overview
 Updates the status of an IAM user's access key, switching it between Active and Inactive states. This allows enabling or disabling programmatic access without deleting the key.
 
-#### Cloud Service
+## Cloud Service
 AWS - IAM
 
-#### Log Source
+## Log Source
 AWS CloudTrail
 
-#### Detection
+## Detection
 - Access key reactivated after long dormancy
 - Rapid status changes (Active/Inactive toggling)
 - Key status change for privileged users

@@ -4,14 +4,15 @@ import { getCollection } from 'astro:content';
 export interface Props {
   tactic?: string;
   csp?: string;
+  tag?: string;
 }
 
-const { tactic, csp } = Astro.props;
+const { tactic, csp, tag } = Astro.props;
 
 // Get all events
 const allEvents = await getCollection('events');
 
-// Filter events by tactic or csp if provided
+// Filter events by tactic, csp, or tag if provided
 let events = allEvents;
 
 if (tactic) {
@@ -22,6 +23,10 @@ if (csp) {
   events = events.filter(event => event.data.csp === csp);
 }
 
+if (tag) {
+  events = events.filter(event => event.data.tags && event.data.tags.includes(tag));
+}
+
 // Sort by title alphabetically
 const sortedEvents = events.sort((a, b) =>
   a.data.title.localeCompare(b.data.title)
@@ -30,7 +35,7 @@ const sortedEvents = events.sort((a, b) =>
 
 <div class="events-container">
   {sortedEvents.length === 0 ? (
-    <p>No events found{tactic ? ` for this tactic` : ''}{csp ? ` for this cloud provider` : ''}.</p>
+    <p>No events found{tactic ? ` for this tactic` : ''}{csp ? ` for this cloud provider` : ''}{tag ? ` for this tag` : ''}.</p>
   ) : (
     <div class="events-grid">
       {sortedEvents.map(async (event) => {
@@ -39,15 +44,13 @@ const sortedEvents = events.sort((a, b) =>
           <article class="event-card">
             <header class="event-header">
               <h3 class="event-title">
-                <a href={`/events/${event.slug}`}>{event.data.title}</a>
-              </h3>
-              <div class="event-meta">
                 {event.data.csp && (
                   <span class={`csp-tag csp-${event.data.csp.toLowerCase()}`}>
                     {event.data.csp}
                   </span>
                 )}
-              </div>
+                <a href={`/events/${event.slug}`}>{event.data.title}</a>
+              </h3>
             </header>
 
             <p class="event-description">{event.data.description}</p>
@@ -61,11 +64,22 @@ const sortedEvents = events.sort((a, b) =>
               ))}
             </div>
 
+            {event.data.techniques && (
+              <div class="event-techniques">
+                <strong>Techniques:</strong>
+                {event.data.techniques.map((technique) => (
+                  <span class="technique-tag">{technique}</span>
+                ))}
+              </div>
+            )}
+
             {event.data.tags && (
               <div class="event-tags">
                 <strong>Tags:</strong>
                 {event.data.tags.map((tag) => (
-                  <span class="tag">{tag}</span>
+                  <a href={`/tags/${tag.toLowerCase().replace(/\s+/g, '-')}`} class="tag">
+                    {tag}
+                  </a>
                 ))}
               </div>
             )}
@@ -101,6 +115,9 @@ const sortedEvents = events.sort((a, b) =>
   .event-title {
     margin: 0 0 0.5rem 0;
     font-size: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
   }
 
   .event-title a {
@@ -112,19 +129,12 @@ const sortedEvents = events.sort((a, b) =>
     text-decoration: underline;
   }
 
-  .event-meta {
-    display: flex;
-    gap: 1rem;
-    align-items: center;
-    font-size: 0.875rem;
-    color: var(--sl-color-gray-2);
-  }
-
   .csp-tag {
     padding: 0.25rem 0.5rem;
     border-radius: 0.25rem;
     font-weight: bold;
     font-size: 0.75rem;
+    flex-shrink: 0;
   }
 
   .csp-aws {
@@ -152,12 +162,12 @@ const sortedEvents = events.sort((a, b) =>
     color: var(--sl-color-gray-1);
   }
 
-  .event-tactics, .event-tags {
+  .event-tactics, .event-techniques, .event-tags {
     margin-bottom: 0.75rem;
     font-size: 0.875rem;
   }
 
-  .tactic-tag, .tag {
+  .tactic-tag, .technique-tag, .tag {
     display: inline-block;
     margin-left: 0.5rem;
     padding: 0.25rem 0.5rem;
@@ -175,8 +185,18 @@ const sortedEvents = events.sort((a, b) =>
     opacity: 0.8;
   }
 
+  .technique-tag {
+    background-color: #8b5cf6;
+    color: white;
+  }
+
   .tag {
     background-color: var(--sl-color-gray-5);
     color: var(--sl-color-gray-1);
+    text-decoration: none;
+  }
+
+  .tag:hover {
+    opacity: 0.8;
   }
 </style>

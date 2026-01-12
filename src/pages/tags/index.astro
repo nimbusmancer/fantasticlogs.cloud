@@ -1,0 +1,75 @@
+---
+import { getCollection } from 'astro:content';
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+
+// Get all events
+const allEvents = await getCollection('events');
+
+// Extract all unique tags
+const tagsSet = new Set<string>();
+allEvents.forEach(event => {
+  if (event.data.tags) {
+    event.data.tags.forEach(tag => tagsSet.add(tag));
+  }
+});
+
+// Convert to array and sort alphabetically
+const tags = Array.from(tagsSet).sort();
+---
+
+<StarlightPage
+  frontmatter={{
+    title: 'Tags',
+    description: 'Browse all tags',
+  }}
+>
+  <div class="tags-intro">
+    <p>Browse events by tag. Click on any tag to see all related events.</p>
+  </div>
+
+  <div class="tags-grid">
+    {tags.map(tag => (
+      <a href={`/tags/${tag.toLowerCase().replace(/\s+/g, '-')}`} class="tag-card">
+        <h3>{tag}</h3>
+      </a>
+    ))}
+  </div>
+</StarlightPage>
+
+<style>
+  .tags-intro {
+    margin-bottom: 2rem;
+    color: var(--sl-color-gray-1);
+  }
+
+  .tags-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-top: 2rem;
+  }
+
+  .tag-card {
+    background: var(--sl-color-bg-nav);
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.5rem;
+    padding: 1.5rem;
+    text-decoration: none;
+    transition: transform 0.2s, border-color 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .tag-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--sl-color-accent);
+  }
+
+  .tag-card h3 {
+    margin: 0;
+    font-size: 1rem;
+    color: var(--sl-color-white);
+    text-align: center;
+  }
+</style>

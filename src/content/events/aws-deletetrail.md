@@ -5,16 +5,16 @@ tactics: ["defense-evasion"]
 csp: "AWS"
 tags: ["AWS", "CloudTrail"]
 ---
-#### Overview
+## Overview
 Permanently removes a CloudTrail trail, deleting its configuration and stopping all logging for that trail.
 
-#### Cloud Service
+## Cloud Service
 AWS - CloudTrail
 
-#### Log Source
+## Log Source
 AWS CloudTrail
 
-#### Detection
+## Detection
 - DeleteTrail event on production/security trails
 - Trail deletion by unusual principal
 - DeleteTrail followed by suspicious activity

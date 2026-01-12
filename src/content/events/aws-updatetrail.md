@@ -5,16 +5,16 @@ tactics: ["defense-evasion"]
 csp: "AWS"
 tags: ["AWS", "CloudTrail"]
 ---
-#### Overview
+## Overview
 Updates the configuration of a CloudTrail trail, including S3 bucket destination, SNS topic, log file validation, and other settings. Attackers may modify trails to redirect logs, disable validation, or reduce logging scope.
 
-#### Cloud Service
+## Cloud Service
 AWS - CloudTrail
 
-#### Log Source
+## Log Source
 AWS CloudTrail
 
-#### Detection
+## Detection
 - Trail S3 bucket changed to external/untrusted location
 - Trail updated by unusual principal
 - Multi-region logging disabled

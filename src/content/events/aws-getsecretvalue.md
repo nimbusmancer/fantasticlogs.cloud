@@ -6,16 +6,16 @@ csp: "AWS"
 tags: ["AWS", "Secrets Manager"]
 ---
 
-#### Overview
+## Overview
 Retrieves the contents of an encrypted secret stored in AWS Secrets Manager. Returns sensitive data such as database credentials, API keys, or other secrets that applications need to access AWS resources.
 
-#### Cloud Service
+## Cloud Service
 AWS - Secrets Manager
 
-#### Log Source
+## Log Source
 AWS CloudTrail
 
-#### Detection
+## Detection
 - Unusual principal accessing secrets
 - Multiple secrets accessed in short timeframe
 - Secret access outside normal application patterns

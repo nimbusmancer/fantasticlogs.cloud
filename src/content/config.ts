@@ -6,6 +6,7 @@ const events = defineCollection({
     title: z.string(),
     description: z.string(),
     tactics: z.array(z.string()),
+    techniques: z.array(z.string()).optional(),
     csp: z.string(),
     tags: z.array(z.string()),
   }),

@@ -6,16 +6,16 @@ csp: "AWS"
 tags: ["AWS", "CloudTrail"]
 ---
 
-#### Overview
+## Overview
 Stops CloudTrail from logging API activity for a specified trail. This prevents the recording of AWS account activity and can be used by attackers to evade detection and hide malicious actions.
 
-#### Cloud Service
+## Cloud Service
 AWS - CloudTrail
 
-#### Log Source
+## Log Source
 AWS CloudTrail
 
-#### Detection
+## Detection
 - StopLogging event on production/security trails
 - Logging stopped by unusual principal
 - Multiple trails disabled in short timeframe

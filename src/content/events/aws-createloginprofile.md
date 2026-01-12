@@ -5,16 +5,16 @@ tactics: ["persistence", "privilege-escalation"]
 csp: "AWS"
 tags: ["AWS", "IAM"]
 ---
-#### Overview
+## Overview
 Creates a password for an IAM user, enabling them to sign in to the AWS Management Console. Attackers may use this to establish console access for programmatic-only users or to gain persistence through password-based authentication.
 
-#### Cloud Service
+## Cloud Service
 AWS - IAM
 
-#### Log Source
+## Log Source
 AWS CloudTrail
 
-#### Detection
+## Detection
 - Login profile created for service/application accounts
 - Login profile created for previously programmatic-only users
 - Profile created by unusual principal

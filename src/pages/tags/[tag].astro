@@ -1,0 +1,53 @@
+---
+import { getCollection } from 'astro:content';
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import EventsList from '../../components/EventsList.astro';
+
+export async function getStaticPaths() {
+  const allEvents = await getCollection('events');
+
+  // Extract all unique tags
+  const tagsSet = new Set<string>();
+  allEvents.forEach(event => {
+    if (event.data.tags) {
+      event.data.tags.forEach(tag => tagsSet.add(tag));
+    }
+  });
+
+  // Create a path for each tag
+  return Array.from(tagsSet).map(tag => ({
+    params: { tag: tag.toLowerCase().replace(/\s+/g, '-') },
+    props: { tagName: tag },
+  }));
+}
+
+const { tagName } = Astro.props;
+---
+
+<StarlightPage
+  frontmatter={{
+    title: `Tag: ${tagName}`,
+    description: `Events tagged with ${tagName}`,
+  }}
+>
+  <div class="tag-header">
+    <h1>{tagName}</h1>
+    <p>All events tagged with <strong>{tagName}</strong>.</p>
+  </div>
+
+  <EventsList tag={tagName} />
+</StarlightPage>
+
+<style>
+  .tag-header {
+    margin-bottom: 2rem;
+  }
+
+  .tag-header h1 {
+    margin-bottom: 0.5rem;
+  }
+
+  .tag-header p {
+    color: var(--sl-color-gray-1);
+  }
+</style>

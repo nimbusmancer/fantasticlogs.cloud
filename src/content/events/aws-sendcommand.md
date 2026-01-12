@@ -6,18 +6,18 @@ csp: "AWS"
 tags: ["AWS", "SSM", "EC2"]
 ---
 
-#### Overview
+## Overview
 The SendCommand call instructs the SSM Agent on the target instance(s) to execute a specified command or SSM Document.
 
-#### Cloud Service
+## Cloud Service
 AWS - SSM
 
-#### Log Source
+## Log Source
 AWS CloudTrail
 
-#### Detection
+## Detection
 - Anomalous SSM SendCommand events.
 - SendCommand events on multiple EC2 instances.
 
-#### Reference
+## Reference
 - [AWS SendCommand](https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_SendCommand.html)

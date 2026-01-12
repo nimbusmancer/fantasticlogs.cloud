@@ -6,16 +6,16 @@ csp: "AWS"
 tags: ["AWS", "EC2"]
 ---
 
-#### Overview
+## Overview
 Creates a new SSH key pair for authenticating to EC2 instances. Returns the private key material which can be used to establish SSH connections. Attackers may create key pairs to maintain persistence or enable lateral movement to instances.
 
-#### Cloud Service
+## Cloud Service
 AWS - EC2
 
-#### Log Source
+## Log Source
 AWS CloudTrail
 
-#### Detection
+## Detection
 - Key pair created by unusual principal
 - Multiple key pairs created in short timeframe
 - Key pair creation outside maintenance windows
