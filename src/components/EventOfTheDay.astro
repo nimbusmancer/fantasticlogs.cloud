@@ -1,0 +1,107 @@
+---
+import { getCollection } from 'astro:content';
+
+// Get all events at build time
+const allEvents = await getCollection('events');
+
+// Filter out template/example events (those starting with _)
+const validEvents = allEvents.filter(event => !event.slug.startsWith('_'));
+
+// Sort events alphabetically by slug for consistency
+const sortedEvents = validEvents.sort((a, b) => a.slug.localeCompare(b.slug));
+
+// Serialize event data for client-side selection
+const eventsData = sortedEvents.map(event => ({
+  slug: event.slug,
+  title: event.data.title,
+  description: event.data.description,
+  csp: event.data.csp,
+}));
+---
+
+<div class="event-of-day-container">
+  <a href="#" id="event-of-day-link" class="event-of-day-button">
+    <div class="button-header">
+      <span class="label">Cloud Event of the Day</span>
+    </div>
+    <div id="event-title" class="event-title">Loading...</div>
+    <div id="event-description" class="event-description">Loading...</div>
+  </a>
+</div>
+
+<script define:vars={{ eventsData }}>
+  // Deterministic event selection based on UTC date
+  function getEventOfTheDay() {
+    const now = new Date();
+    // Use UTC to ensure everyone worldwide sees the same event
+    const year = now.getUTCFullYear();
+    const month = now.getUTCMonth();
+    const day = now.getUTCDate();
+
+    // Calculate days since epoch (Jan 1, 1970)
+    const daysSinceEpoch = Math.floor(Date.UTC(year, month, day) / 86400000);
+
+    // Use modulo to pick an event (ensures same event for same day globally)
+    const eventIndex = daysSinceEpoch % eventsData.length;
+
+    return eventsData[eventIndex];
+  }
+
+  // Set the event of the day
+  const todayEvent = getEventOfTheDay();
+  document.getElementById('event-of-day-link').href = `/events/${todayEvent.slug}`;
+  document.getElementById('event-title').textContent = todayEvent.title;
+  document.getElementById('event-description').textContent = todayEvent.description;
+</script>
+
+<style>
+  .event-of-day-container {
+    margin: 2rem 0;
+  }
+
+  .event-of-day-button {
+    display: block;
+    background: var(--sl-color-bg-nav);
+    border: 2px solid var(--sl-color-accent-high);
+    border-radius: 0.75rem;
+    padding: 1.5rem;
+    text-decoration: none;
+    transition: all 0.2s ease;
+    cursor: pointer;
+  }
+
+  .event-of-day-button:hover {
+    border-color: var(--sl-color-accent);
+    background: var(--sl-color-gray-6);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  }
+
+  .button-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--sl-color-accent-high);
+  }
+
+  .event-title {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--sl-color-white);
+    margin-bottom: 0.5rem;
+  }
+
+  .event-description {
+    font-size: 0.875rem;
+    color: var(--sl-color-gray-2);
+    line-height: 1.5;
+  }
+</style>

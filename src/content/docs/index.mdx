@@ -4,7 +4,7 @@ description: A MITRE ATT&CK inspired cloud security event catalog
 template: splash
 pagination: false
 hero:
-  tagline: Track and analyze cloud security events using the MITRE ATT&CK framework. Coming soon...
+  tagline: Cloud security events mapped to MITRE ATT&CK tactics and techniques
   image:
     file: ../../assets/flc.svg
   actions:
@@ -15,6 +15,9 @@ hero:
 ---
 
 import { LinkCard, CardGrid } from '@astrojs/starlight/components';
+import EventOfTheDay from '../../components/EventOfTheDay.astro';
+
+<EventOfTheDay />
 
 ### Tactics
 
