@@ -6,33 +6,40 @@ import EventsList from '../../components/EventsList.astro';
 export async function getStaticPaths() {
   const allEvents = await getCollection('events');
 
-  // Extract all unique tags
+  // Extract all unique tags and techniques
   const tagsSet = new Set<string>();
   allEvents.forEach(event => {
     if (event.data.tags) {
       event.data.tags.forEach(tag => tagsSet.add(tag));
     }
+    if (event.data.techniques) {
+      event.data.techniques.forEach(technique => tagsSet.add(technique));
+    }
   });
 
-  // Create a path for each tag
+  // Create a path for each tag/technique
   return Array.from(tagsSet).map(tag => ({
-    params: { tag: tag.toLowerCase().replace(/\s+/g, '-') },
+    params: { tag: tag.toLowerCase().replace(/\s+/g, '-').replace(/\./g, '-') },
     props: { tagName: tag },
   }));
 }
 
 const { tagName } = Astro.props;
+
+// Check if this is a technique ID (starts with T followed by digits)
+const isTechnique = /^T\d+/.test(tagName);
+const label = isTechnique ? 'Technique' : 'Tag';
 ---
 
 <StarlightPage
   frontmatter={{
-    title: `Tag: ${tagName}`,
-    description: `Events tagged with ${tagName}`,
+    title: `${label}: ${tagName}`,
+    description: `Events with ${label.toLowerCase()} ${tagName}`,
   }}
 >
   <div class="tag-header">
     <h1>{tagName}</h1>
-    <p>All events tagged with <strong>{tagName}</strong>.</p>
+    <p>All events with {label.toLowerCase()} <strong>{tagName}</strong>.</p>
   </div>
 
   <EventsList tag={tagName} />

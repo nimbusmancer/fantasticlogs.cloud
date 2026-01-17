@@ -24,7 +24,10 @@ if (csp) {
 }
 
 if (tag) {
-  events = events.filter(event => event.data.tags && event.data.tags.includes(tag));
+  events = events.filter(event =>
+    (event.data.tags && event.data.tags.includes(tag)) ||
+    (event.data.techniques && event.data.techniques.includes(tag))
+  );
 }
 
 // Sort by title alphabetically
@@ -72,7 +75,7 @@ const sortedEvents = events.sort((a, b) =>
               <div class="event-techniques">
                 <strong>Techniques:</strong>
                 {event.data.techniques.map((technique) => (
-                  <span class="technique-tag">{technique}</span>
+                  <a href={`/tags/${technique.toLowerCase().replace(/\./g, '-')}`} class="technique-tag">{technique}</a>
                 ))}
               </div>
             )}
@@ -203,6 +206,10 @@ const sortedEvents = events.sort((a, b) =>
   .technique-tag {
     background-color: #8b5cf6;
     color: white;
+  }
+
+  .technique-tag:hover {
+    opacity: 0.8;
   }
 
   .tag {
