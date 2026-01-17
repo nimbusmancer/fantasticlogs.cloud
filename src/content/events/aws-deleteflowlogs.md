@@ -3,6 +3,7 @@ title: "DeleteFlowLogs"
 description: "Deletes VPC Flow Logs to stop network traffic logging"
 tactics: ["defense-evasion"]
 csp: "AWS"
+service: "AWS - VPC"
 tags: ["AWS", "VPC"]
 ---
 ## Overview

@@ -3,6 +3,7 @@ title: "DeleteTrail"
 description: "Permanently deletes a CloudTrail configuration"
 tactics: ["defense-evasion"]
 csp: "AWS"
+service: "AWS - CloudTrail"
 tags: ["AWS", "CloudTrail"]
 ---
 ## Overview

@@ -1,0 +1,5 @@
+/* Custom color overrides */
+:root {
+	--sl-color-accent-high: hsl(188, 14%, 68%);
+	--sl-color-text-accent: var(--sl-color-accent-high);
+}

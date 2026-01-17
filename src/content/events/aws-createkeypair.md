@@ -3,6 +3,7 @@ title: "CreateKeyPair"
 description: "Creates a new SSH key pair for EC2 instance access"
 tactics: ["persistence", "lateral-movement"]
 csp: "AWS"
+service: "AWS - EC2"
 tags: ["AWS", "EC2"]
 ---
 

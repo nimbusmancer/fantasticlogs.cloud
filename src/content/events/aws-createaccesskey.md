@@ -3,6 +3,7 @@ title: "CreateAccessKey"
 description: "Generates new programmatic access credentials for an IAM user"
 tactics: ["persistence", "privilege-escalation", "lateral-movement"]
 csp: "AWS"
+service: "AWS - IAM"
 tags: ["AWS", "IAM"]
 ---
 

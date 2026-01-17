@@ -3,6 +3,7 @@ title: "GetSessionToken"
 description: "Obtains temporary security credentials for an IAM user or root account"
 tactics: ["credential-access", "defense-evasion"]
 csp: "AWS"
+service: "AWS - STS"
 tags: ["AWS", "STS"]
 ---
 

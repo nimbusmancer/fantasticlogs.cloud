@@ -3,6 +3,7 @@ title: "CreateRole"
 description: "Creates a new IAM role with specified trust and permissions policies"
 tactics: ["privilege-escalation", "persistence"]
 csp: "AWS"
+service: "AWS - IAM"
 tags: ["AWS", "IAM"]
 ---
 

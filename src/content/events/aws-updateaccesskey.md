@@ -3,6 +3,7 @@ title: "UpdateAccessKey"
 description: "Changes the status of an IAM access key between Active/Inactive"
 tactics: ["persistence", "defense-evasion"]
 csp: "AWS"
+service: "AWS - IAM"
 tags: ["AWS", "IAM"]
 ---
 

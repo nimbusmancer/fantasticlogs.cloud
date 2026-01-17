@@ -4,6 +4,7 @@ description: "Returns a set of temporary security credentials"
 tactics: ["initial-access", "privilege-escalation", "lateral-movement"]
 techniques: ["T1", "T2"]
 csp: "AWS"
+service: "AWS - STS"
 tags: ["AWS", "STS", "IAM"]
 ---
 

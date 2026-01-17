@@ -3,6 +3,7 @@ title: "PutUserPolicy"
 description: "Creates or updates an inline policy attached to an IAM user"
 tactics: ["privilege-escalation", "persistence"]
 csp: "AWS"
+service: "AWS - IAM"
 tags: ["AWS", "IAM"]
 ---
 

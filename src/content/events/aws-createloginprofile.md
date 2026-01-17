@@ -3,6 +3,7 @@ title: "CreateLoginProfile"
 description: "Creates a password for an IAM user to enable console access"
 tactics: ["persistence", "privilege-escalation"]
 csp: "AWS"
+service: "AWS - IAM"
 tags: ["AWS", "IAM"]
 ---
 ## Overview

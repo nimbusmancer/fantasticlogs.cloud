@@ -3,6 +3,7 @@ title: "SendCommand"
 description: "Executes commands on managed EC2 instances"
 tactics: ["execution", "lateral-movement"]
 csp: "AWS"
+service: "AWS - SSM"
 tags: ["AWS", "SSM", "EC2"]
 ---
 

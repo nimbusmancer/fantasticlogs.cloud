@@ -3,6 +3,7 @@ title: "GetSecretValue"
 description: "Retrieves the encrypted secret value from AWS Secrets Manager"
 tactics: ["credential-access", "privilege-escalation"]
 csp: "AWS"
+service: "AWS - Secrets Manager"
 tags: ["AWS", "Secrets Manager"]
 ---
 

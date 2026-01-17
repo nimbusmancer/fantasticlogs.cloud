@@ -3,6 +3,7 @@ title: "StopLogging"
 description: "Disables CloudTrail logging for a specified trail"
 tactics: ["defense-evasion"]
 csp: "AWS"
+service: "AWS - CloudTrail"
 tags: ["AWS", "CloudTrail"]
 ---
 

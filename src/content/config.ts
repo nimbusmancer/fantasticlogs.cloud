@@ -8,6 +8,7 @@ const events = defineCollection({
     tactics: z.array(z.string()),
     techniques: z.array(z.string()).optional(),
     csp: z.string(),
+    service: z.string(),
     tags: z.array(z.string()),
   }),
 });

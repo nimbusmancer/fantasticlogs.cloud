@@ -3,6 +3,7 @@ title: "ConsoleLogin"
 description: "An IAM user logged in to the AWS console"
 tactics: ["initial-access", "lateral-movement"]
 csp: "AWS"
+service: "AWS - IAM"
 tags: ["AWS", "IAM", "Console"]
 ---
 

@@ -3,6 +3,7 @@ title: "PasswordRecoveryRequested"
 description: "An IAM user has initiated a password reset a password"
 tactics: ["initial-access"]
 csp: "AWS"
+service: "AWS - STS"
 tags: ["AWS", "STS", "IAM"]
 ---
 

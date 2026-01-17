@@ -3,6 +3,7 @@ title: "UpdateTrail"
 description: "Modifies the configuration of an existing CloudTrail trail"
 tactics: ["defense-evasion"]
 csp: "AWS"
+service: "AWS - CloudTrail"
 tags: ["AWS", "CloudTrail"]
 ---
 ## Overview

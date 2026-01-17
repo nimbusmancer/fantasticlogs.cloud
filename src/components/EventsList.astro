@@ -55,6 +55,10 @@ const sortedEvents = events.sort((a, b) =>
 
             <p class="event-description">{event.data.description}</p>
 
+            <div class="event-service">
+              <strong>Cloud Service:</strong> {event.data.service}
+            </div>
+
             <div class="event-tactics">
               <strong>Tactics:</strong>
               {event.data.tactics.map((tacticName) => (
@@ -160,6 +164,12 @@ const sortedEvents = events.sort((a, b) =>
   .event-description {
     margin-bottom: 1rem;
     color: var(--sl-color-gray-1);
+  }
+
+  .event-service {
+    margin-bottom: 0.75rem;
+    font-size: 0.875rem;
+    color: var(--sl-color-gray-2);
   }
 
   .event-tactics, .event-techniques, .event-tags {
