@@ -3,22 +3,10 @@ title: All Events
 description: Browse all security events
 ---
 
-import EventsList from '../../components/EventsList.astro';
+import FilteredEventsList from '../../components/FilteredEventsList.astro';
 
 ## All Events
 
-...
+Browse and filter cloud security events by cloud provider and MITRE ATT&CK tactics.
 
-### Browse Events by Tactic
-
-- [Initial Access](/tactics/initial-access) - Entry point techniques
-- [Persistence](/tactics/persistence) - Maintaining access techniques
-- [Credential Access](/tactics/credential-access) - Credential theft techniques
-- [Lateral Movement](/tactics/lateral-movement) - Network movement techniques
-- [Collection](/tactics/collection) - Data gathering techniques
-- [Defense Evasion](/tactics/defense-evasion) - Detection avoidance techniques
-- [Impact](/tactics/impact) - Disruption and damage techniques
-
-### All Events
-
-<EventsList />
+<FilteredEventsList />

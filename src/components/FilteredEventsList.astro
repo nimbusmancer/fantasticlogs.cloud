@@ -1,0 +1,419 @@
+---
+import { getCollection } from 'astro:content';
+
+// Get all events at build time
+const allEvents = await getCollection('events');
+
+// Sort by title alphabetically
+const sortedEvents = allEvents.sort((a, b) =>
+  a.data.title.localeCompare(b.data.title)
+);
+
+// Extract unique CSPs and tactics for filters
+const uniqueCSPs = [...new Set(allEvents.map(e => e.data.csp))].sort();
+const uniqueTactics = [...new Set(allEvents.flatMap(e => e.data.tactics))].sort();
+
+// Helper function to format tactic names
+function formatTactic(tacticSlug: string): string {
+  return tacticSlug
+    .split('-')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+// Serialize events data for client-side filtering
+const eventsData = sortedEvents.map(event => ({
+  slug: event.slug,
+  title: event.data.title,
+  description: event.data.description,
+  csp: event.data.csp,
+  service: event.data.service,
+  tactics: event.data.tactics,
+  techniques: event.data.techniques || [],
+  tags: event.data.tags || [],
+}));
+---
+
+<div class="filtered-events-container">
+  <div class="filters-section">
+    <h3>Filters</h3>
+
+    <div class="filters-groups">
+      <div class="filter-group">
+        <h4>Cloud Provider</h4>
+        <div class="filter-options">
+          {uniqueCSPs.map((csp) => (
+            <label class="filter-checkbox">
+              <input
+                type="checkbox"
+                name="csp"
+                value={csp}
+                checked
+                data-filter="csp"
+              />
+              <span>{csp}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+
+      <div class="filter-group">
+        <h4>Tactic</h4>
+        <div class="filter-options">
+          {uniqueTactics.map((tactic) => (
+            <label class="filter-checkbox">
+              <input
+                type="checkbox"
+                name="tactic"
+                value={tactic}
+                checked
+                data-filter="tactic"
+              />
+              <span>{formatTactic(tactic)}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+    </div>
+
+    <button id="reset-filters" class="reset-button">Reset Filters</button>
+  </div>
+
+  <div class="events-results">
+    <div id="events-count" class="events-count">
+      Showing {sortedEvents.length} events
+    </div>
+
+    <div id="events-grid" class="events-grid">
+      {sortedEvents.map((event) => (
+        <article class="event-card" data-event-csp={event.data.csp} data-event-tactics={event.data.tactics.join(',')}>
+          <header class="event-header">
+            <h3 class="event-title">
+              {event.data.csp && (
+                <span class={`csp-tag csp-${event.data.csp.toLowerCase()}`}>
+                  {event.data.csp}
+                </span>
+              )}
+              <a href={`/events/${event.slug}`}>{event.data.title}</a>
+            </h3>
+          </header>
+
+          <p class="event-description">{event.data.description}</p>
+
+          <div class="event-service">
+            <strong>Cloud Service:</strong> {event.data.service}
+          </div>
+
+          <div class="event-tactics">
+            <strong>Tactics:</strong>
+            {event.data.tactics.map((tacticName) => (
+              <a href={`/tactics/${tacticName}`} class="tactic-tag">
+                {formatTactic(tacticName)}
+              </a>
+            ))}
+          </div>
+
+          {event.data.techniques && event.data.techniques.length > 0 && (
+            <div class="event-techniques">
+              <strong>Techniques:</strong>
+              {event.data.techniques.map((technique) => (
+                <span class="technique-tag">{technique}</span>
+              ))}
+            </div>
+          )}
+
+          {event.data.tags && event.data.tags.length > 0 && (
+            <div class="event-tags">
+              <strong>Tags:</strong>
+              {event.data.tags.map((tag) => (
+                <a href={`/tags/${tag.toLowerCase().replace(/\s+/g, '-')}`} class="tag">
+                  {tag}
+                </a>
+              ))}
+            </div>
+          )}
+        </article>
+      ))}
+    </div>
+  </div>
+</div>
+
+<script define:vars={{ eventsData }}>
+  // Client-side filtering logic
+  function filterEvents() {
+    // Get selected CSPs
+    const selectedCSPs = Array.from(
+      document.querySelectorAll('input[data-filter="csp"]:checked')
+    ).map(input => input.value);
+
+    // Get selected Tactics
+    const selectedTactics = Array.from(
+      document.querySelectorAll('input[data-filter="tactic"]:checked')
+    ).map(input => input.value);
+
+    // Get all event cards
+    const eventCards = document.querySelectorAll('.event-card');
+    let visibleCount = 0;
+
+    eventCards.forEach(card => {
+      const eventCSP = card.getAttribute('data-event-csp');
+      const eventTactics = card.getAttribute('data-event-tactics').split(',');
+
+      // If nothing is selected at all, hide everything
+      if (selectedCSPs.length === 0 && selectedTactics.length === 0) {
+        card.style.display = 'none';
+        return;
+      }
+
+      // Check if event matches selected filters
+      const cspMatch = selectedCSPs.length === 0 || selectedCSPs.includes(eventCSP);
+      const tacticMatch = selectedTactics.length === 0 || eventTactics.some(t => selectedTactics.includes(t));
+
+      if (cspMatch && tacticMatch) {
+        card.style.display = 'block';
+        visibleCount++;
+      } else {
+        card.style.display = 'none';
+      }
+    });
+
+    // Update count
+    document.getElementById('events-count').textContent =
+      `Showing ${visibleCount} event${visibleCount !== 1 ? 's' : ''}`;
+  }
+
+  // Add event listeners to all checkboxes
+  document.querySelectorAll('input[type="checkbox"][data-filter]').forEach(checkbox => {
+    checkbox.addEventListener('change', filterEvents);
+  });
+
+  // Reset filters button
+  document.getElementById('reset-filters').addEventListener('click', () => {
+    document.querySelectorAll('input[type="checkbox"][data-filter]').forEach(checkbox => {
+      checkbox.checked = true;
+    });
+    filterEvents();
+  });
+
+  // Initial filter (should show all since all are checked by default)
+  filterEvents();
+</script>
+
+<style>
+  .filtered-events-container {
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+    margin-top: 2rem;
+  }
+
+  .filters-section {
+    background: var(--sl-color-bg-nav);
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.5rem;
+    padding: 1rem;
+  }
+
+  .filters-section h3 {
+    margin-top: 0;
+    margin-bottom: 0.75rem;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+
+  .filters-groups {
+    display: flex;
+    gap: 2rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.75rem;
+  }
+
+  .filter-group {
+    flex: 1 1 auto;
+    min-width: 200px;
+    max-width: 100%;
+  }
+
+  .filter-group h4 {
+    margin: 0 0 0.5rem 0;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--sl-color-gray-2);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  .filter-options {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .filter-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    cursor: pointer;
+    color: var(--sl-color-gray-1);
+    font-size: 0.875rem;
+  }
+
+  .filter-checkbox input[type="checkbox"] {
+    cursor: pointer;
+  }
+
+  .filter-checkbox:hover {
+    color: var(--sl-color-white);
+  }
+
+  .reset-button {
+    display: inline-block;
+    padding: 0.375rem 0.75rem;
+    background: var(--sl-color-gray-5);
+    border: 1px solid var(--sl-color-gray-4);
+    border-radius: 0.25rem;
+    color: var(--sl-color-white);
+    font-size: 0.8125rem;
+    cursor: pointer;
+    transition: background 0.2s;
+    margin-top: 0.25rem;
+  }
+
+  .reset-button:hover {
+    background: var(--sl-color-gray-4);
+  }
+
+  .events-results {
+    width: 100%;
+  }
+
+  .events-count {
+    margin-bottom: 1rem;
+    font-size: 0.875rem;
+    color: var(--sl-color-gray-2);
+    font-weight: 600;
+  }
+
+  .events-grid {
+    display: grid;
+    gap: 1.5rem;
+  }
+
+  .event-card {
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.5rem;
+    padding: 1.5rem;
+    background: var(--sl-color-bg-nav);
+  }
+
+  .event-header {
+    margin-bottom: 1rem;
+  }
+
+  .event-title {
+    margin: 0 0 0.5rem 0;
+    font-size: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .event-title a {
+    color: var(--sl-color-white);
+    text-decoration: none;
+  }
+
+  .event-title a:hover {
+    text-decoration: underline;
+  }
+
+  .csp-tag {
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    font-weight: bold;
+    font-size: 0.75rem;
+    flex-shrink: 0;
+  }
+
+  .csp-aws {
+    background-color: #fbbf24;
+    color: black;
+  }
+
+  .csp-azure {
+    background-color: #0078d4;
+    color: white;
+  }
+
+  .csp-gcp {
+    background-color: #34a853;
+    color: white;
+  }
+
+  .csp-generic {
+    background-color: #6b7280;
+    color: white;
+  }
+
+  .event-description {
+    margin-bottom: 1rem;
+    color: var(--sl-color-gray-1);
+  }
+
+  .event-service {
+    margin-bottom: 0.75rem;
+    font-size: 0.875rem;
+    color: var(--sl-color-gray-2);
+  }
+
+  .event-tactics, .event-techniques, .event-tags {
+    margin-bottom: 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  .tactic-tag, .technique-tag, .tag {
+    display: inline-block;
+    margin-left: 0.5rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.25rem;
+    font-size: 0.75rem;
+    text-decoration: none;
+  }
+
+  .tactic-tag {
+    background-color: var(--sl-color-accent);
+    color: white;
+  }
+
+  .tactic-tag:hover {
+    opacity: 0.8;
+  }
+
+  .technique-tag {
+    background-color: #8b5cf6;
+    color: white;
+  }
+
+  .tag {
+    background-color: var(--sl-color-gray-5);
+    color: var(--sl-color-gray-1);
+    text-decoration: none;
+  }
+
+  .tag:hover {
+    opacity: 0.8;
+  }
+
+  @media (max-width: 50rem) {
+    .filters-groups {
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .filter-options {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+</style>
