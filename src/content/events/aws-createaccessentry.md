@@ -1,0 +1,25 @@
+---
+title: CreateAccessEntry
+description: Creates an access entry for an EKS cluster, granting an IAM principal Kubernetes API
+  access via EKS access management.
+tactics: []
+csp: AWS
+service: AWS - EKS
+tags: ["AWS", "EKS"]
+---
+
+### Event
+
+Creates an access entry for an EKS cluster, granting an IAM principal Kubernetes API access via EKS access management.
+
+### Security Context
+
+### Log Source
+
+
+
+### Sample Event
+
+### References
+
+### MITRE ATT&CK Mapping

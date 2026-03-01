@@ -1,22 +1,25 @@
 ---
-title: "GetSessionToken"
-description: "Obtains temporary security credentials for an IAM user or root account"
-tactics: ["credential-access", "defense-evasion"]
-csp: "AWS"
-service: "AWS - STS"
-tags: ["AWS", "STS"]
+title: GetSigninToken
+description: Generates a sign-in token used to construct a federation URL for single sign-on to
+  the AWS Management Console.
+tactics: []
+csp: AWS
+service: AWS - SignIn
+tags: ["AWS", "SignIn"]
 ---
 
-## Overview
-Returns temporary security credentials (access key ID, secret access key, session token) for an existing IAM user or root account. Unlike AssumeRole, this doesn't switch roles but creates temporary credentials with the same permissions as the calling identity.
+### Event
 
-## Cloud Service
-AWS - STS
+Generates a sign-in token used to construct a federation URL for single sign-on to the AWS Management Console.
 
-## Log Source
-AWS CloudTrail
+### Security Context
 
-## Detection
-- Session tokens requested from unusual IP/region
-- High volume of GetSessionToken calls
-- Session token requests outside normal patterns
+### Log Source
+
+
+
+### Sample Event
+
+### References
+
+### MITRE ATT&CK Mapping

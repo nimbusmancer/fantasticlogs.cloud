@@ -1,26 +1,25 @@
 ---
-title: "CreateRole"
-description: "Creates a new IAM role with specified trust and permissions policies"
-tactics: ["privilege-escalation", "persistence"]
-csp: "AWS"
-service: "AWS - IAM"
+title: CreateRole
+description: Creates a new IAM role with a trust policy that defines which principals are permitted
+  to assume it.
+tactics: []
+csp: AWS
+service: AWS - IAM
 tags: ["AWS", "IAM"]
 ---
 
-## Overview
-Creates a new IAM role with a trust policy that defines which principals can assume it. Roles are commonly used for delegation, cross-account access, and service permissions. Attackers may create roles to escalate privileges or establish backdoor access.
+### Event
 
-## Cloud Service
-AWS - IAM
+Creates a new IAM role with a trust policy that defines which principals are permitted to assume it.
 
-## Log Source
-AWS CloudTrail
+### Security Context
 
-## Detection
-- Role created with overly permissive trust policy (wildcards in Principal)
-- Role with cross-account trust to unknown/external accounts
-- Role allowing public AssumeRole access
-- Role creation by unusual/compromised principal
-- Role created outside change management windows
-- Multiple roles created in short timeframe
-- Role with administrative permissions attached
+### Log Source
+
+
+
+### Sample Event
+
+### References
+
+### MITRE ATT&CK Mapping

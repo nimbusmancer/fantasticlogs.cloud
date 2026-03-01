@@ -1,24 +1,25 @@
 ---
-title: "DeleteTrail"
-description: "Permanently deletes a CloudTrail configuration"
-tactics: ["defense-evasion"]
-csp: "AWS"
-service: "AWS - CloudTrail"
+title: DeleteTrail
+description: Permanently deletes a CloudTrail trail, stopping API activity logging for that trail
+  configuration.
+tactics: []
+csp: AWS
+service: AWS - CloudTrail
 tags: ["AWS", "CloudTrail"]
 ---
-## Overview
-Permanently removes a CloudTrail trail, deleting its configuration and stopping all logging for that trail.
 
-## Cloud Service
-AWS - CloudTrail
+### Event
 
-## Log Source
-AWS CloudTrail
+Permanently deletes a CloudTrail trail, stopping API activity logging for that trail configuration.
 
-## Detection
-- DeleteTrail event on production/security trails
-- Trail deletion by unusual principal
-- DeleteTrail followed by suspicious activity
-- Multiple trails deleted in short timeframe
-- Trail deletion outside maintenance windows
-- Organization-level trail deletion
+### Security Context
+
+### Log Source
+
+
+
+### Sample Event
+
+### References
+
+### MITRE ATT&CK Mapping

@@ -1,0 +1,24 @@
+---
+title: DeleteRuleGroup
+description: Permanently deletes a WAF rule group containing a set of web traffic filtering rules.
+tactics: []
+csp: AWS
+service: AWS - WAFV2
+tags: ["AWS", "WAFV2"]
+---
+
+### Event
+
+Permanently deletes a WAF rule group containing a set of web traffic filtering rules.
+
+### Security Context
+
+### Log Source
+
+
+
+### Sample Event
+
+### References
+
+### MITRE ATT&CK Mapping

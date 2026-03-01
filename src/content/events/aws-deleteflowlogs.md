@@ -1,23 +1,25 @@
 ---
-title: "DeleteFlowLogs"
-description: "Deletes VPC Flow Logs to stop network traffic logging"
-tactics: ["defense-evasion"]
-csp: "AWS"
-service: "AWS - VPC"
-tags: ["AWS", "VPC"]
+title: DeleteFlowLogs
+description: Deletes VPC Flow Log configurations, stopping the capture of network traffic metadata
+  for the specified resources.
+tactics: []
+csp: AWS
+service: AWS - EC2
+tags: ["AWS", "EC2"]
 ---
-## Overview
-Deletes VPC Flow Logs that capture information about IP traffic going to and from network interfaces in a VPC. Attackers may delete flow logs to hide network-based attacks, data exfiltration, or lateral movement activities.
 
-## Cloud Service
-AWS - VPC
+### Event
 
-## Log Source
-AWS CloudTrail
+Deletes VPC Flow Log configurations, stopping the capture of network traffic metadata for the specified resources.
 
-## Detection
-- Flow logs deleted for production/sensitive VPCs
-- Flow logs deletion by unusual principal
-- Multiple flow logs deleted in short timeframe
-- Flow logs deleted outside maintenance windows
-- Deletion immediately after suspicious network events
+### Security Context
+
+### Log Source
+
+
+
+### Sample Event
+
+### References
+
+### MITRE ATT&CK Mapping

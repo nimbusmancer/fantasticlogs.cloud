@@ -1,0 +1,25 @@
+---
+title: CreateImage
+description: Creates an Amazon Machine Image (AMI) from a running or stopped EC2 instance, capturing
+  its disk state for reuse.
+tactics: []
+csp: AWS
+service: AWS - EC2
+tags: ["AWS", "EC2"]
+---
+
+### Event
+
+Creates an Amazon Machine Image (AMI) from a running or stopped EC2 instance, capturing its disk state for reuse.
+
+### Security Context
+
+### Log Source
+
+
+
+### Sample Event
+
+### References
+
+### MITRE ATT&CK Mapping

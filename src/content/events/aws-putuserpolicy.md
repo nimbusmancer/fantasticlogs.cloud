@@ -1,28 +1,24 @@
 ---
-title: "PutUserPolicy"
-description: "Creates or updates an inline policy attached to an IAM user"
-tactics: ["privilege-escalation", "persistence"]
-csp: "AWS"
-service: "AWS - IAM"
+title: PutUserPolicy
+description: Creates or updates an inline policy embedded directly in an IAM user.
+tactics: []
+csp: AWS
+service: AWS - IAM
 tags: ["AWS", "IAM"]
 ---
 
-## Overview
-Adds or updates an inline policy document directly attached to an IAM user. This grants permissions to the user and can be used to escalate privileges or establish persistence by modifying access controls.
+### Event
 
-## Cloud Service
-AWS - IAM
+Creates or updates an inline policy embedded directly in an IAM user.
 
-## Log Source
-AWS CloudTrail
+### Security Context
 
-## Detection
-- Inline policy granting administrative permissions (e.g., ":")
-- Policy added to privileged/service accounts
-- Policy modifications outside change windows
-- Unusual principal creating/updating policies
-- Policies with suspicious permissions (iam:, secretsmanager:, sts:AssumeRole)
-- Multiple policy updates in short timeframe
+### Log Source
 
-## Reference
-- [AWS API Reference](https://docs.aws.amazon.com/IAM/latest/APIReference/API_PutUserPolicy.html)
+
+
+### Sample Event
+
+### References
+
+### MITRE ATT&CK Mapping

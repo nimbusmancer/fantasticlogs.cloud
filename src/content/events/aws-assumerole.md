@@ -1,24 +1,25 @@
 ---
-title: "AssumeRole"
-description: "Returns a set of temporary security credentials"
-tactics: ["initial-access", "privilege-escalation", "lateral-movement"]
-techniques: ["T1", "T2"]
-csp: "AWS"
-service: "AWS - STS"
-tags: ["AWS", "STS", "IAM"]
+title: AssumeRole
+description: Returns temporary security credentials for assuming an IAM role. Allows an entity
+  (user, service, or account) to act with the role's permissions.
+tactics: []
+csp: AWS
+service: AWS - STS
+tags: ["AWS", "STS"]
 ---
 
-## Overview
-Returns a set of temporary security credentials that you can use to access AWS resources. These temporary credentials consist of an access key ID, a secret access key, and a security token. Typically, you use AssumeRole within your account or for cross-account access.
+### Event
 
-## Cloud Service
-AWS - STS
+Returns temporary security credentials for assuming an IAM role. Allows an entity (user, service, or account) to act with the role's permissions.
 
-## Log Source
-AWS CloudTrail
+### Security Context
 
-## Detection
-- AssumeRole brute force, several failed AssumeRole events to different roles from the same principal
+### Log Source
 
-## Reference
-- [AWS AssumeRole](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html)
+CloudTrail
+
+### Sample Event
+
+### References
+
+### MITRE ATT&CK Mapping

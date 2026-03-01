@@ -1,25 +1,25 @@
 ---
-title: "PasswordRecoveryRequested"
-description: "An IAM user has initiated a password reset a password"
-tactics: ["initial-access"]
-csp: "AWS"
-service: "AWS - STS"
-tags: ["AWS", "STS", "IAM"]
+title: PasswordRecoveryRequested
+description: Records a request to recover or reset the AWS account root user password via the password
+  reset process.
+tactics: []
+csp: AWS
+service: AWS - SignIn
+tags: ["AWS", "SignIn"]
 ---
 
-## Overview
-This CloudTrail event indicates that a user, or potentially a malicious actor, has initiated the process to reset a password for an AWS root user or an IAM user
+### Event
 
-## Cloud Service
-AWS - STS
+Records a request to recover or reset the AWS account root user password via the password reset process.
 
-## Log Source
-AWS CloudTrail
+### Security Context
 
-## Detection
-- Suspicious and unexpected password recovery requests
-- Multiple password receovery requests originating from the same IP address
-- Password recovery request initiated for the root user
+### Log Source
 
-## Reference
-- [Reset a lost or forgotten root user password](https://docs.aws.amazon.com/IAM/latest/UserGuide/reset-root-password.html)
+
+
+### Sample Event
+
+### References
+
+### MITRE ATT&CK Mapping

@@ -8,11 +8,11 @@ service: "CSP Service"
 tags: ["CSP", "CSP Service", "Sample"]
 ---
 
-## Overview
+### Event
 
 CloudEvent is triggered when a user or service principal performs a critical action within the cloud environment that modifies infrastructure or security configurations. This event provides visibility into changes that could impact the security posture of your cloud deployment.
 
-## Security Context
+### Security Context
 
 Threat actors frequently abuse cloud service APIs to:
 - Establish persistence by creating backdoor accounts or access mechanisms
@@ -20,15 +20,11 @@ Threat actors frequently abuse cloud service APIs to:
 - Modify security configurations to evade detection
 - Exfiltrate data or disrupt operations
 
-## Log Source
+### Log Source
 
 Cloud Service Audit Logs
 
-## Detection
-
-Detection ideas go here
-
-## Sample Event
+### Sample Event
 
 ```json
 {
@@ -70,7 +66,7 @@ Detection ideas go here
 }
 ```
 
-## References
+### References
 
 - [Cloud Service API Documentation](https://docs.example.cloud/api/reference)
 - [MITRE ATT&CK T1078.004 - Valid Accounts: Cloud Accounts](https://attack.mitre.org/techniques/T1078/004/)
@@ -78,7 +74,7 @@ Detection ideas go here
 - [Cloud Security Best Practices](https://docs.example.cloud/security/best-practices)
 - [Audit Logging Reference](https://docs.example.cloud/logging/audit-reference)
 
-## MITRE ATT&CK Mapping
+### MITRE ATT&CK Mapping
 
 **Tactics:** Persistence, Lateral Movement
 **Techniques:**

@@ -1,0 +1,24 @@
+---
+title: PutEventSelectors
+description: Configures which API events (management or data, read/write) a CloudTrail trail records.
+tactics: []
+csp: AWS
+service: AWS - CloudTrail
+tags: ["AWS", "CloudTrail"]
+---
+
+### Event
+
+Configures which API events (management or data, read/write) a CloudTrail trail records.
+
+### Security Context
+
+### Log Source
+
+
+
+### Sample Event
+
+### References
+
+### MITRE ATT&CK Mapping

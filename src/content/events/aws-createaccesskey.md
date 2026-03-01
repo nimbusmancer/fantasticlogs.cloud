@@ -1,25 +1,25 @@
 ---
-title: "CreateAccessKey"
-description: "Generates new programmatic access credentials for an IAM user"
-tactics: ["persistence", "privilege-escalation", "lateral-movement"]
-csp: "AWS"
-service: "AWS - IAM"
+title: CreateAccessKey
+description: Creates a new long-term access key for an IAM user, enabling programmatic access to
+  AWS services.
+tactics: []
+csp: AWS
+service: AWS - IAM
 tags: ["AWS", "IAM"]
 ---
 
-## Overview
-Creates a new access key (access key ID and secret access key) for an IAM user. These are long-term credentials used for programmatic access to AWS resources via APIs, CLI, or SDKs.
+### Event
 
-## Cloud Service
-AWS - IAM
+Creates a new long-term access key for an IAM user, enabling programmatic access to AWS services.
 
-## Log Source
-AWS CloudTrail
+### Security Context
 
-## Detection
-- Multiple access keys created in short timeframe
-- Access key created for highly privileged user
-- Access key creation outside normal business hours
-- Access key created by unusual principal
+### Log Source
 
-## Reference
+
+
+### Sample Event
+
+### References
+
+### MITRE ATT&CK Mapping

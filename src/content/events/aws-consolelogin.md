@@ -1,20 +1,25 @@
 ---
-title: "ConsoleLogin"
-description: "An IAM user logged in to the AWS console"
-tactics: ["initial-access", "lateral-movement"]
-csp: "AWS"
-service: "AWS - IAM"
-tags: ["AWS", "IAM", "Console"]
+title: ConsoleLogin
+description: Records a sign-in attempt to the AWS Management Console, capturing success or failure
+  status and whether MFA was used.
+tactics: []
+csp: AWS
+service: AWS - SignIn
+tags: ["AWS", "SignIn"]
 ---
 
-## Overview
-ConsoleLogin
+### Event
 
-## Log Source
-AWS CloudTrail
+Records a sign-in attempt to the AWS Management Console, capturing success or failure status and whether MFA was used.
 
-## Detection
-- Suspicious Logins
+### Security Context
 
-## Reference
-- [AWS CloudTrail Reference - ConsoleLogin](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-aws-console-sign-in-events.html)
+### Log Source
+
+CloudTrail
+
+### Sample Event
+
+### References
+
+### MITRE ATT&CK Mapping

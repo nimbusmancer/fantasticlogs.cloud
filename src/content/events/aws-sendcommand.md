@@ -1,24 +1,25 @@
 ---
-title: "SendCommand"
-description: "Executes commands on managed EC2 instances"
-tactics: ["execution", "lateral-movement"]
-csp: "AWS"
-service: "AWS - SSM"
-tags: ["AWS", "SSM", "EC2"]
+title: SendCommand
+description: Remotely executes a command or script on one or more managed instances via AWS Systems
+  Manager Run Command.
+tactics: []
+csp: AWS
+service: AWS - SSM
+tags: ["AWS", "SSM"]
 ---
 
-## Overview
-The SendCommand call instructs the SSM Agent on the target instance(s) to execute a specified command or SSM Document.
+### Event
 
-## Cloud Service
-AWS - SSM
+Remotely executes a command or script on one or more managed instances via AWS Systems Manager Run Command.
 
-## Log Source
-AWS CloudTrail
+### Security Context
 
-## Detection
-- Anomalous SSM SendCommand events.
-- SendCommand events on multiple EC2 instances.
+### Log Source
 
-## Reference
-- [AWS SendCommand](https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_SendCommand.html)
+
+
+### Sample Event
+
+### References
+
+### MITRE ATT&CK Mapping

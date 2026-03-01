@@ -1,24 +1,25 @@
 ---
-title: "CreateKeyPair"
-description: "Creates a new SSH key pair for EC2 instance access"
-tactics: ["persistence", "lateral-movement"]
-csp: "AWS"
-service: "AWS - EC2"
+title: CreateKeyPair
+description: Creates an EC2 key pair and returns the private key material, used for SSH authentication
+  to EC2 instances.
+tactics: []
+csp: AWS
+service: AWS - EC2
 tags: ["AWS", "EC2"]
 ---
 
-## Overview
-Creates a new SSH key pair for authenticating to EC2 instances. Returns the private key material which can be used to establish SSH connections. Attackers may create key pairs to maintain persistence or enable lateral movement to instances.
+### Event
 
-## Cloud Service
-AWS - EC2
+Creates an EC2 key pair and returns the private key material, used for SSH authentication to EC2 instances.
 
-## Log Source
-AWS CloudTrail
+### Security Context
 
-## Detection
-- Key pair created by unusual principal
-- Multiple key pairs created in short timeframe
-- Key pair creation outside maintenance windows
-- Key pair created from unexpected IP/region
-- Key pair created after potential compromise indicators
+### Log Source
+
+
+
+### Sample Event
+
+### References
+
+### MITRE ATT&CK Mapping

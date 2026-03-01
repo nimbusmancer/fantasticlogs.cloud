@@ -1,23 +1,25 @@
 ---
-title: "StopLogging"
-description: "Disables CloudTrail logging for a specified trail"
-tactics: ["defense-evasion"]
-csp: "AWS"
-service: "AWS - CloudTrail"
+title: StopLogging
+description: Stops logging API activity for a CloudTrail trail, disabling audit log collection
+  for that trail.
+tactics: []
+csp: AWS
+service: AWS - CloudTrail
 tags: ["AWS", "CloudTrail"]
 ---
 
-## Overview
-Stops CloudTrail from logging API activity for a specified trail. This prevents the recording of AWS account activity and can be used by attackers to evade detection and hide malicious actions.
+### Event
 
-## Cloud Service
-AWS - CloudTrail
+Stops logging API activity for a CloudTrail trail, disabling audit log collection for that trail.
 
-## Log Source
-AWS CloudTrail
+### Security Context
 
-## Detection
-- StopLogging event on production/security trails
-- Logging stopped by unusual principal
-- Multiple trails disabled in short timeframe
-- Logging stopped outside maintenance windows
+### Log Source
+
+
+
+### Sample Event
+
+### References
+
+### MITRE ATT&CK Mapping
