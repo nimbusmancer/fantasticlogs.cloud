@@ -2,7 +2,12 @@
 title: CreateInstanceExportTask
 description: Exports an EC2 instance as a virtual machine image to an S3 bucket in a format such
   as OVF or VMDK.
-tactics: []
+tactics:
+  - exfiltration
+  - collection
+techniques:
+  - T1537
+  - T1530
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]

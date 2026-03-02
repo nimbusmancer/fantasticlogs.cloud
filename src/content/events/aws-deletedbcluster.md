@@ -1,7 +1,10 @@
 ---
 title: DeleteDBCluster
 description: Permanently deletes an Aurora DB cluster and optionally its automated backups.
-tactics: []
+tactics:
+  - impact
+techniques:
+  - T1485
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]

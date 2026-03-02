@@ -1,7 +1,10 @@
 ---
 title: StopMonitoringMembers
 description: Stops GuardDuty from monitoring specified member accounts under an administrator account.
-tactics: []
+tactics:
+  - defense-evasion
+techniques:
+  - T1562
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]

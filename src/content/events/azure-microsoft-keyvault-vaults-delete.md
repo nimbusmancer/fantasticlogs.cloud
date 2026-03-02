@@ -2,7 +2,12 @@
 title: Microsoft.Keyvault/Vaults/Delete
 description: Permanently deletes an Azure Key Vault; without soft-delete, all secrets, keys, and
   certificates are unrecoverable.
-tactics: []
+tactics:
+  - impact
+  - defense-evasion
+techniques:
+  - T1485
+  - T1562
 csp: Azure
 service: Azure - Key Vault
 tags: ["Azure", "Key Vault"]

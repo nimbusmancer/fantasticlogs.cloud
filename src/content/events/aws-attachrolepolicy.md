@@ -2,7 +2,11 @@
 title: AttachRolePolicy
 description: Attaches a managed IAM policy to an IAM role, granting the role the permissions defined
   in that policy.
-tactics: []
+tactics:
+  - persistence
+  - privilege-escalation
+techniques:
+  - T1098
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]

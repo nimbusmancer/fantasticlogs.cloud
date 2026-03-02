@@ -1,7 +1,11 @@
 ---
 title: Add User
 description: Creates a new user account in Microsoft Entra ID.
-tactics: []
+tactics:
+  - persistence
+techniques:
+  - T1136.003
+  - T1098
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]

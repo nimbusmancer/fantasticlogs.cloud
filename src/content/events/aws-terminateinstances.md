@@ -2,7 +2,12 @@
 title: TerminateInstances
 description: Permanently terminates one or more EC2 instances, releasing instance store data and
   associated resources.
-tactics: []
+tactics:
+  - impact
+  - defense-evasion
+techniques:
+  - T1485
+  - T1562
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]

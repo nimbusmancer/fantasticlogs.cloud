@@ -2,7 +2,10 @@
 title: UpdateAccountSendingEnabled
 description: Enables or disables email sending via Amazon SES for the entire account in the current
   region.
-tactics: []
+tactics:
+  - initial-access
+techniques:
+  - T1566
 csp: AWS
 service: AWS - SES
 tags: ["AWS", "SES"]

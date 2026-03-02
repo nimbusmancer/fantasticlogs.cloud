@@ -2,7 +2,12 @@
 title: GetParameters
 description: Retrieves one or more parameters from AWS Systems Manager Parameter Store, optionally
   decrypting SecureString values.
-tactics: []
+tactics:
+  - credential-access
+  - discovery
+techniques:
+  - T1552
+  - T1526
 csp: AWS
 service: AWS - SSM
 tags: ["AWS", "SSM"]

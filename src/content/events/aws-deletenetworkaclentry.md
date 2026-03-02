@@ -2,7 +2,10 @@
 title: DeleteNetworkAclEntry
 description: Removes a rule from a Network ACL, modifying traffic filtering for the associated
   VPC subnet.
-tactics: []
+tactics:
+  - defense-evasion
+techniques:
+  - T1562.007
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]

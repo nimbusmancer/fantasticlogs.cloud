@@ -15,6 +15,7 @@ export default defineConfig({
 					label: 'Overview',
 					items: [
 						{ label: 'Home', slug: 'index' },
+						{ label: 'Bestiary', slug: 'bestiary' },
 						{ label: 'What\'s New', slug: 'whats-new' },
 					],
 				},

@@ -2,7 +2,10 @@
 title: UpdateDetector
 description: Updates the configuration of a GuardDuty detector, such as enabling or disabling specific
   threat detection data sources.
-tactics: []
+tactics:
+  - defense-evasion
+techniques:
+  - T1562
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]

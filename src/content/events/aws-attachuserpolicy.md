@@ -2,7 +2,11 @@
 title: AttachUserPolicy
 description: Attaches a managed IAM policy directly to an IAM user, granting them the permissions
   defined in that policy.
-tactics: []
+tactics:
+  - persistence
+  - privilege-escalation
+techniques:
+  - T1098
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]

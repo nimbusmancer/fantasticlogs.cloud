@@ -2,7 +2,10 @@
 title: SendRawEmail
 description: Sends a raw MIME-formatted email message via Amazon SES, allowing full control over
   headers and attachments.
-tactics: []
+tactics:
+  - initial-access
+techniques:
+  - T1566
 csp: AWS
 service: AWS
 tags: ["AWS"]

@@ -1,7 +1,11 @@
 ---
 title: iam.roles.update
 description: Updates an existing custom IAM role, modifying its set of permitted permissions.
-tactics: []
+tactics:
+  - privilege-escalation
+  - persistence
+techniques:
+  - T1098
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]

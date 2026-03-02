@@ -2,7 +2,10 @@
 title: SendEmail
 description: Sends a formatted email message via Amazon SES using structured fields for recipients,
   subject, and body.
-tactics: []
+tactics:
+  - initial-access
+techniques:
+  - T1566
 csp: AWS
 service: AWS
 tags: ["AWS"]

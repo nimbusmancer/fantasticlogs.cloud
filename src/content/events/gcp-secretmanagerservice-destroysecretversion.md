@@ -2,7 +2,12 @@
 title: SecretManagerService.DestroySecretVersion
 description: Permanently destroys a specific version of a secret in GCP Secret Manager, making
   its data irrecoverable.
-tactics: []
+tactics:
+  - impact
+  - defense-evasion
+techniques:
+  - T1485
+  - T1562
 csp: GCP
 service: GCP - Secret Manager
 tags: ["GCP", "Secret Manager"]

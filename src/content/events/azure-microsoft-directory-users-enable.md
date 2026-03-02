@@ -1,7 +1,11 @@
 ---
 title: Microsoft.Directory/Users/Enable
 description: Re-enables a previously blocked or disabled user account in Entra ID.
-tactics: []
+tactics:
+  - persistence
+  - privilege-escalation
+techniques:
+  - T1098
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]

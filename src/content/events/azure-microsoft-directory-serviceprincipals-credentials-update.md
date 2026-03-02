@@ -2,7 +2,12 @@
 title: Microsoft.Directory/Serviceprincipals/Credentials/Update
 description: Adds or updates credentials (client secrets or certificates) for an Entra ID service
   principal.
-tactics: []
+tactics:
+  - credential-access
+  - persistence
+  - privilege-escalation
+techniques:
+  - T1098.001
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]

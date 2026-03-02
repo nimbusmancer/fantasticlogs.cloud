@@ -2,7 +2,10 @@
 title: StartFileTransfer
 description: Initiates a file upload or download operation via AWS Transfer Family (SFTP, FTPS,
   or FTP).
-tactics: []
+tactics:
+  - exfiltration
+techniques:
+  - T1537
 csp: AWS
 service: AWS
 tags: ["AWS"]

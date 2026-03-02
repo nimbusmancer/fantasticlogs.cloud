@@ -1,7 +1,10 @@
 ---
 title: Microsoft.Sql/Servers/Databases/Delete
 description: Permanently deletes an Azure SQL Database.
-tactics: []
+tactics:
+  - impact
+techniques:
+  - T1485
 csp: Azure
 service: Azure - Azure SQL
 tags: ["Azure", "Azure SQL"]

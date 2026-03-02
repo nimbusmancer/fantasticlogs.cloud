@@ -1,7 +1,11 @@
 ---
 title: PutUserPolicy
 description: Creates or updates an inline policy embedded directly in an IAM user.
-tactics: []
+tactics:
+  - persistence
+  - privilege-escalation
+techniques:
+  - T1098
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]

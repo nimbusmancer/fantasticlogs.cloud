@@ -2,7 +2,12 @@
 title: DeleteLoginProfile
 description: Removes an IAM user's console password, preventing them from signing in to the AWS
   Management Console.
-tactics: []
+tactics:
+  - impact
+  - defense-evasion
+techniques:
+  - T1531
+  - T1562
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]

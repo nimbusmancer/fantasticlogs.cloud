@@ -1,7 +1,10 @@
 ---
 title: DeleteConfigRule
 description: Deletes an AWS Config rule that was evaluating the compliance of AWS resource configurations.
-tactics: []
+tactics:
+  - defense-evasion
+techniques:
+  - T1562
 csp: AWS
 service: AWS - Config
 tags: ["AWS", "Config"]

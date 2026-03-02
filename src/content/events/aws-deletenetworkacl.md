@@ -1,7 +1,10 @@
 ---
 title: DeleteNetworkAcl
 description: Deletes a Network ACL from a VPC; the default NACL cannot be deleted.
-tactics: []
+tactics:
+  - defense-evasion
+techniques:
+  - T1562.007
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]

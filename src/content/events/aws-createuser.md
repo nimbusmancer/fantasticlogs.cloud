@@ -1,7 +1,11 @@
 ---
 title: CreateUser
 description: Creates a new IAM user in the AWS account for programmatic or console-based access.
-tactics: []
+tactics:
+  - persistence
+techniques:
+  - T1136.003
+  - T1098
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]

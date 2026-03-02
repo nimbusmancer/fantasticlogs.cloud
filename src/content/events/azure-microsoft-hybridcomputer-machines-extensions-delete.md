@@ -1,7 +1,10 @@
 ---
 title: Microsoft.Hybridcomputer/Machines/Extensions/Delete
 description: Removes an extension from an Azure Arc-enabled server.
-tactics: []
+tactics:
+  - defense-evasion
+techniques:
+  - T1562.001
 csp: Azure
 service: Azure - Azure Arc
 tags: ["Azure", "Azure Arc"]

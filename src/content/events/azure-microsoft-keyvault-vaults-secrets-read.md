@@ -1,7 +1,13 @@
 ---
 title: Microsoft.Keyvault/Vaults/Secrets/Read
 description: Reads a secret value from an Azure Key Vault.
-tactics: []
+tactics:
+  - credential-access
+  - discovery
+techniques:
+  - T1552
+  - T1526
+  - T1555
 csp: Azure
 service: Azure - Key Vault
 tags: ["Azure", "Key Vault"]

@@ -2,7 +2,10 @@
 title: Add Verified Domain
 description: Adds a custom domain to a Microsoft Entra ID tenant and initiates the domain verification
   process.
-tactics: []
+tactics:
+  - persistence
+techniques:
+  - T1036
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]

@@ -2,7 +2,11 @@
 title: CreateSecret
 description: Creates a new secret resource in GCP Secret Manager; the secret value (version) is
   added in a separate step.
-tactics: []
+tactics:
+  - collection
+  - persistence
+techniques:
+  - T1074
 csp: GCP
 service: GCP - Secret Manager
 tags: ["GCP", "Secret Manager"]

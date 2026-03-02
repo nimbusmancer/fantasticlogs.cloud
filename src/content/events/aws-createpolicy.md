@@ -2,7 +2,11 @@
 title: CreatePolicy
 description: Creates a new managed IAM policy that can be attached to users, groups, or roles to
   define permissions.
-tactics: []
+tactics:
+  - persistence
+  - privilege-escalation
+techniques:
+  - T1098
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]

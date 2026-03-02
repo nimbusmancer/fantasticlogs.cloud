@@ -2,7 +2,10 @@
 title: DeleteDBInstance
 description: Permanently deletes an RDS database instance, with an option to take a final snapshot
   before deletion.
-tactics: []
+tactics:
+  - impact
+techniques:
+  - T1485
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]

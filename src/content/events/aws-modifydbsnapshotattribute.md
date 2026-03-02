@@ -1,7 +1,12 @@
 ---
 title: ModifyDBSnapshotAttribute
 description: Modifies the attributes of an RDS DB snapshot, such as sharing it with other AWS accounts.
-tactics: []
+tactics:
+  - exfiltration
+  - collection
+techniques:
+  - T1537
+  - T1530
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]

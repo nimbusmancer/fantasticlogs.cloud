@@ -2,7 +2,10 @@
 title: DeleteConfigurationRecorder
 description: Deletes the AWS Config configuration recorder, stopping resource configuration recording
   in the region.
-tactics: []
+tactics:
+  - defense-evasion
+techniques:
+  - T1562
 csp: AWS
 service: AWS - Config
 tags: ["AWS", "Config"]

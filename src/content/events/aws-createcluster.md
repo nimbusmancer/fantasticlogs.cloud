@@ -2,7 +2,12 @@
 title: CreateCluster
 description: Creates a new ECS cluster, a logical grouping of tasks or services for running containerized
   applications.
-tactics: []
+tactics:
+  - execution
+  - persistence
+techniques:
+  - T1610
+  - T1059
 csp: AWS
 service: AWS - ECS
 tags: ["AWS", "ECS"]

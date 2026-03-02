@@ -1,7 +1,12 @@
 ---
 title: storage.objects.copy
 description: Copies an object within or between GCP Cloud Storage buckets.
-tactics: []
+tactics:
+  - collection
+  - exfiltration
+techniques:
+  - T1530
+  - T1537
 csp: GCP
 service: GCP - Cloud Storage
 tags: ["GCP", "Cloud Storage"]

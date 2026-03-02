@@ -2,7 +2,10 @@
 title: DeleteObjects
 description: Deletes multiple S3 objects in a single batch request, more efficient than individual
   delete operations.
-tactics: []
+tactics:
+  - impact
+techniques:
+  - T1485
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]

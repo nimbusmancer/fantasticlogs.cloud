@@ -1,7 +1,10 @@
 ---
 title: PutEventSelectors
 description: Configures which API events (management or data, read/write) a CloudTrail trail records.
-tactics: []
+tactics:
+  - defense-evasion
+techniques:
+  - T1562.008
 csp: AWS
 service: AWS - CloudTrail
 tags: ["AWS", "CloudTrail"]

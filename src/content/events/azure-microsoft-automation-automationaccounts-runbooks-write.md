@@ -1,7 +1,12 @@
 ---
 title: Microsoft.Automation/Automationaccounts/Runbooks/Write
 description: Creates or updates a runbook in an Azure Automation account.
-tactics: []
+tactics:
+  - persistence
+  - execution
+techniques:
+  - T1072
+  - T1059
 csp: Azure
 service: Azure - Automation
 tags: ["Azure", "Automation"]

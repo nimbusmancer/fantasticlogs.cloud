@@ -2,7 +2,12 @@
 title: ResumeSession
 description: Resumes a previously disconnected Systems Manager Session Manager session with a managed
   instance.
-tactics: []
+tactics:
+  - lateral-movement
+  - execution
+techniques:
+  - T1021
+  - T1059
 csp: AWS
 service: AWS - SSM
 tags: ["AWS", "SSM"]

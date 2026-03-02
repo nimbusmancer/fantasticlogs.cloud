@@ -2,7 +2,12 @@
 title: AddPermission20150331v2
 description: Adds a permission to a Lambda function's resource-based policy, allowing specified
   principals to invoke the function.
-tactics: []
+tactics:
+  - persistence
+  - execution
+techniques:
+  - T1546
+  - T1098
 csp: AWS
 service: AWS - Lambda
 tags: ["AWS", "Lambda"]

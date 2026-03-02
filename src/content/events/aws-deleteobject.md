@@ -2,7 +2,10 @@
 title: DeleteObject
 description: Deletes a single object from an S3 bucket; with versioning enabled, a delete marker
   is created instead.
-tactics: []
+tactics:
+  - impact
+techniques:
+  - T1485
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]

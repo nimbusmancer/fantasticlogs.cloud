@@ -1,7 +1,12 @@
 ---
 title: DeleteRolePolicy
 description: Deletes an inline policy embedded directly in an IAM role.
-tactics: []
+tactics:
+  - defense-evasion
+  - privilege-escalation
+techniques:
+  - T1562
+  - T1548
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]

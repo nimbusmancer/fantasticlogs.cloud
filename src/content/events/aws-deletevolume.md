@@ -2,7 +2,10 @@
 title: DeleteVolume
 description: Permanently deletes an EBS volume; the volume must be detached from any instance before
   deletion.
-tactics: []
+tactics:
+  - impact
+techniques:
+  - T1485
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]

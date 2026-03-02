@@ -2,7 +2,12 @@
 title: CreateImage
 description: Creates an Amazon Machine Image (AMI) from a running or stopped EC2 instance, capturing
   its disk state for reuse.
-tactics: []
+tactics:
+  - collection
+  - exfiltration
+techniques:
+  - T1530
+  - T1537
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]

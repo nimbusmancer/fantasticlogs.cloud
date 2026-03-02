@@ -2,7 +2,10 @@
 title: DeleteAlarms
 description: Deletes one or more CloudWatch alarms, removing their monitoring configurations and
   associated notifications.
-tactics: []
+tactics:
+  - defense-evasion
+techniques:
+  - T1562
 csp: AWS
 service: AWS - CloudWatch
 tags: ["AWS", "CloudWatch"]

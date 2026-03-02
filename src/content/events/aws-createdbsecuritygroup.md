@@ -2,7 +2,10 @@
 title: CreateDBSecurityGroup
 description: Creates a DB security group that controls network access to RDS instances (EC2-Classic
   platform only).
-tactics: []
+tactics:
+  - defense-evasion
+techniques:
+  - T1562.007
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]

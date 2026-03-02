@@ -2,7 +2,14 @@
 title: RunInstances
 description: Launches one or more EC2 instances with a specified AMI, instance type, network, and
   configuration.
-tactics: []
+tactics:
+  - execution
+  - persistence
+  - impact
+techniques:
+  - T1578.002
+  - T1059
+  - T1496
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]

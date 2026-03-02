@@ -1,7 +1,12 @@
 ---
 title: Microsoft.Eventhub/Namespaces/Eventhubs/Delete
 description: Permanently deletes an Azure Event Hub entity within a namespace.
-tactics: []
+tactics:
+  - impact
+  - defense-evasion
+techniques:
+  - T1485
+  - T1562
 csp: Azure
 service: Azure - Event Hubs
 tags: ["Azure", "Event Hubs"]

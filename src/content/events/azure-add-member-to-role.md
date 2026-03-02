@@ -2,7 +2,11 @@
 title: Add Member To Role
 description: Directly assigns a user or service principal to an Entra ID directory role, granting
   that role's permissions.
-tactics: []
+tactics:
+  - privilege-escalation
+  - persistence
+techniques:
+  - T1098
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]

@@ -26,11 +26,13 @@ src/
 ├── components/
 │   ├── FilteredEventsList.astro   # Main events page: filter pills + card grid
 │   ├── EventsList.astro           # Reusable filtered list (accepts tactic/csp/tag props)
+│   ├── MitreMatrix.astro          # Bestiary page: ATT&CK matrix (11 tactic columns, CSP chips)
 │   └── EventOfTheDay.astro
 ├── content/
 │   ├── config.ts                  # Event schema definition
 │   ├── docs/                      # Starlight pages (.mdx/.md)
 │   │   ├── index.mdx              # Home page
+│   │   ├── bestiary.mdx           # MITRE matrix view (full-width, no TOC)
 │   │   ├── events.mdx             # Events page (imports FilteredEventsList)
 │   │   ├── whats-new.md
 │   │   ├── csp/                   # aws.mdx, azure.mdx, gcp.mdx
@@ -59,7 +61,39 @@ src/
 }
 ```
 
-Event files live in `src/content/events/` named with the pattern `{csp}-{eventname}.md` (e.g., `aws-assumerole.md`). ~278 events total covering AWS, Azure, and GCP.
+Event files live in `src/content/events/` named with the pattern `{csp}-{eventname}.md` (e.g., `aws-assumerole.md`). 278 events total covering AWS, Azure, and GCP.
+
+## MITRE ATT&CK Mapping Policy
+
+**265 of 278 events are mapped.** 13 events intentionally remain as `tactics: []` — their adversarial use case is too indirect or ambiguous to map with confidence.
+
+- Events may map to **multiple tactics** and **multiple techniques** — this is expected and encouraged.
+- Use **high confidence** for mappings where the adversarial use is clear and direct.
+- Use **medium confidence** for mappings where the connection is plausible but depends on context.
+- Do **not** add a mapping just because it is technically possible — there must be a realistic adversarial scenario.
+- When adding techniques, prefer sub-techniques (e.g. `T1562.007`) over parents (`T1562`) where specific enough.
+- Do **not** add both a parent and its sub-technique (e.g. T1562 + T1562.007) — use the most specific one that applies.
+
+**Common mapping patterns:**
+
+| Event type | Tactics | Techniques |
+|---|---|---|
+| Security group / NACL / firewall modify | defense-evasion | T1562.007 |
+| GuardDuty / monitoring disable | defense-evasion | T1562.001 |
+| CloudTrail / log delete/stop | defense-evasion | T1562.008 |
+| IAM policy attach/put/create | persistence, privilege-escalation | T1098 |
+| Cloud account/user creation | persistence | T1136.003 |
+| SSH key inject (metadata/keypair) | persistence, lateral-movement | T1098.004, T1021.004 |
+| Service account key creation | persistence, credential-access | T1098.001 |
+| Permission boundary deletion | privilege-escalation, defense-evasion | T1548, T1562 |
+| Snapshot / disk / image access | collection, exfiltration | T1530, T1537 |
+| Console login / AssumeRole | initial-access, privilege-escalation | T1078.004 |
+| Serial console / SSM session | lateral-movement, execution | T1021, T1059 |
+| Lambda / Cloud Function invocation | execution | T1648, T1059 |
+| Automation / CloudFormation deploy | execution, persistence | T1072, T1059 |
+| Destructive delete (DB, volume, etc.) | impact | T1485 |
+| Instance stop/terminate | impact, defense-evasion | T1489/T1485, T1562 |
+| Key/secret listing | credential-access, discovery | T1552, T1526 |
 
 ## Obsidian Vault — Source of Truth
 
@@ -141,7 +175,19 @@ The Starlight TOC is built from headings in the `.mdx` file only — headings in
 Starlight's `reset.css` sets `font: inherit` on all buttons. Explicitly set `font-size` in your component's scoped styles if you need to control it.
 
 ### CSS layers
-Starlight uses CSS layers (`@layer starlight.content`, etc.). Be aware of layer ordering when writing overrides.
+Starlight uses CSS layers (`@layer starlight.content`, etc.). Be aware of layer ordering when writing overrides. Unlayered CSS (e.g. injected via `head` frontmatter) wins over layered rules without needing `!important`.
+
+### Full-width pages
+To remove the content width cap on a single page only, use `head` frontmatter to inject a style into just that page's `<head>`:
+```yaml
+head:
+  - tag: style
+    content: '.sl-container { max-width: none; padding-inline: 2rem; }'
+```
+`.sl-container` is what holds `max-width: var(--sl-content-width)`. `.content-panel` is just the outer padding wrapper — targeting it alone does nothing for width.
+
+### Disabling the TOC
+Add `tableOfContents: false` to a page's frontmatter to remove the right-side TOC for that page only.
 
 ## Filter Logic (`FilteredEventsList.astro`)
 

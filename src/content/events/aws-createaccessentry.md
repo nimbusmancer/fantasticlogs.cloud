@@ -2,7 +2,12 @@
 title: CreateAccessEntry
 description: Creates an access entry for an EKS cluster, granting an IAM principal Kubernetes API
   access via EKS access management.
-tactics: []
+tactics:
+  - persistence
+  - privilege-escalation
+techniques:
+  - T1136.003
+  - T1098
 csp: AWS
 service: AWS - EKS
 tags: ["AWS", "EKS"]

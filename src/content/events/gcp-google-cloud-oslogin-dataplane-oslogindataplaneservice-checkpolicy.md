@@ -2,7 +2,10 @@
 title: google.cloud.oslogin.dataplane.OsLoginDataPlaneService.CheckPolicy
 description: Checks whether a user is authorized via OS Login to SSH into a specific Compute Engine
   instance.
-tactics: []
+tactics:
+  - lateral-movement
+techniques:
+  - T1021.004
 csp: GCP
 service: GCP - OS Login
 tags: ["GCP", "OS Login"]

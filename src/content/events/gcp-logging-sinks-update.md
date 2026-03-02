@@ -2,7 +2,10 @@
 title: logging.sinks.update
 description: Modifies a Cloud Logging sink's configuration, such as its destination or log filter
   criteria.
-tactics: []
+tactics:
+  - defense-evasion
+techniques:
+  - T1562.008
 csp: GCP
 service: GCP - Cloud Logging
 tags: ["GCP", "Cloud Logging"]

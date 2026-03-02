@@ -2,7 +2,11 @@
 title: Add Role Definition
 description: Creates a new custom Azure RBAC role definition with specified allowed and denied
   actions.
-tactics: []
+tactics:
+  - privilege-escalation
+  - persistence
+techniques:
+  - T1098
 csp: Azure
 service: Azure - Authorization
 tags: ["Azure", "Authorization"]

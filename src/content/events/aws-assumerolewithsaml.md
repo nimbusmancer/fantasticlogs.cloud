@@ -2,7 +2,12 @@
 title: AssumeRoleWithSAML
 description: Returns temporary credentials for a SAML-authenticated user to assume an IAM role,
   used in federated SSO scenarios.
-tactics: []
+tactics:
+  - initial-access
+  - privilege-escalation
+  - lateral-movement
+techniques:
+  - T1078.004
 csp: AWS
 service: AWS - STS
 tags: ["AWS", "STS"]

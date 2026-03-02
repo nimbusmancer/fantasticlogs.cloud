@@ -2,7 +2,11 @@
 title: Microsoft.Authorization/Roleassignments/Write
 description: Creates or updates an Azure RBAC role assignment, granting a principal specific permissions
   on a resource or scope.
-tactics: []
+tactics:
+  - privilege-escalation
+  - persistence
+techniques:
+  - T1098
 csp: Azure
 service: Azure - Authorization
 tags: ["Azure", "Authorization"]

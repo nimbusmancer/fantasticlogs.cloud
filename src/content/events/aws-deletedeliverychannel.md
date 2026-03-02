@@ -2,7 +2,10 @@
 title: DeleteDeliveryChannel
 description: Deletes the AWS Config delivery channel, stopping delivery of configuration snapshots
   and change notifications to S3 or SNS.
-tactics: []
+tactics:
+  - defense-evasion
+techniques:
+  - T1562
 csp: AWS
 service: AWS - Config
 tags: ["AWS", "Config"]

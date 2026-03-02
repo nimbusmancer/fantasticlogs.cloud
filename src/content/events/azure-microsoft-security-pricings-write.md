@@ -2,7 +2,10 @@
 title: Microsoft.Security/Pricings/Write
 description: Changes the pricing tier (plan) for Microsoft Defender for Cloud on a subscription
   or specific resource type.
-tactics: []
+tactics:
+  - defense-evasion
+techniques:
+  - T1562
 csp: Azure
 service: Azure - Microsoft Defender for Cloud
 tags: ["Azure", "Microsoft Defender for Cloud"]

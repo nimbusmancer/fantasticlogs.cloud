@@ -1,7 +1,10 @@
 ---
 title: DeleteGlobalCluster
 description: Deletes an Aurora global database cluster that spans multiple AWS regions.
-tactics: []
+tactics:
+  - impact
+techniques:
+  - T1485
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]

@@ -2,7 +2,12 @@
 title: PasswordRecoveryRequested
 description: Records a request to recover or reset the AWS account root user password via the password
   reset process.
-tactics: []
+tactics:
+  - initial-access
+  - credential-access
+techniques:
+  - T1110
+  - T1078
 csp: AWS
 service: AWS - SignIn
 tags: ["AWS", "SignIn"]

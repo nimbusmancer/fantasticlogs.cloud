@@ -2,7 +2,10 @@
 title: DeleteMountTarget
 description: Deletes an EFS mount target from a VPC subnet, making the file system inaccessible
   from that subnet.
-tactics: []
+tactics:
+  - impact
+techniques:
+  - T1485
 csp: AWS
 service: AWS - elasticfilesystem
 tags: ["AWS", "elasticfilesystem"]

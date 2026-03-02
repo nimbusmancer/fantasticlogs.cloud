@@ -2,7 +2,11 @@
 title: ImportKeyPair
 description: Imports an existing RSA or ED25519 public key into EC2 for use as a key pair when
   launching instances.
-tactics: []
+tactics:
+  - persistence
+  - lateral-movement
+techniques:
+  - T1098.004
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]

@@ -1,7 +1,11 @@
 ---
 title: StartInstances
 description: Starts one or more stopped EC2 instances, restoring them to a running state.
-tactics: []
+tactics:
+  - execution
+  - persistence
+techniques:
+  - T1578.002
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]

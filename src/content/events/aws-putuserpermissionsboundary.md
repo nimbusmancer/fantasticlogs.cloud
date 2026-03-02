@@ -2,7 +2,10 @@
 title: PutUserPermissionsBoundary
 description: Sets a permissions boundary on an IAM user, limiting the maximum permissions they
   can ever be granted.
-tactics: []
+tactics:
+  - defense-evasion
+techniques:
+  - T1562
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]

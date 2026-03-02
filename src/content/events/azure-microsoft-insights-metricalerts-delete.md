@@ -1,7 +1,10 @@
 ---
 title: Microsoft.Insights/Metricalerts/Delete
 description: Deletes an Azure Monitor metric alert rule.
-tactics: []
+tactics:
+  - defense-evasion
+techniques:
+  - T1562
 csp: Azure
 service: Azure - Monitor
 tags: ["Azure", "Monitor"]

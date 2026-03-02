@@ -1,7 +1,10 @@
 ---
 title: Microsoft.Directory/Serviceprincipals/Enable
 description: Re-enables a previously disabled service principal in Entra ID.
-tactics: []
+tactics:
+  - persistence
+techniques:
+  - T1098
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]

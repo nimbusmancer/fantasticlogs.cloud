@@ -1,7 +1,10 @@
 ---
 title: DeleteRuleGroup
 description: Permanently deletes a WAF rule group containing a set of web traffic filtering rules.
-tactics: []
+tactics:
+  - defense-evasion
+techniques:
+  - T1562
 csp: AWS
 service: AWS - WAFV2
 tags: ["AWS", "WAFV2"]

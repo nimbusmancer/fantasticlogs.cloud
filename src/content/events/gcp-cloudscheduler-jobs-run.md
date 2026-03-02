@@ -2,7 +2,12 @@
 title: Cloudscheduler.jobs.run
 description: Triggers a Cloud Scheduler job to execute, invoking its configured target (HTTP endpoint
   or Pub/Sub topic).
-tactics: []
+tactics:
+  - execution
+  - persistence
+techniques:
+  - T1053
+  - T1059
 csp: GCP
 service: GCP - Cloud Scheduler
 tags: ["GCP", "Cloud Scheduler"]

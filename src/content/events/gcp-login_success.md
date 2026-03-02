@@ -2,7 +2,10 @@
 title: login_success
 description: Records a successful interactive login event to a GCP project or the Google Cloud
   Console.
-tactics: []
+tactics:
+  - initial-access
+techniques:
+  - T1078.004
 csp: GCP
 service: GCP - Google Workspace
 tags: ["GCP", "Google Workspace"]

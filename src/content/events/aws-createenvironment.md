@@ -1,7 +1,11 @@
 ---
 title: CreateEnvironment
 description: ''
-tactics: []
+tactics:
+  - execution
+  - persistence
+techniques:
+  - T1059
 csp: AWS
 service: AWS
 tags: ["AWS"]

@@ -2,7 +2,11 @@
 title: Cloudfunctions.functions.call
 description: Directly invokes a Google Cloud Function via the API, triggering its execution with
   an optional request payload.
-tactics: []
+tactics:
+  - execution
+techniques:
+  - T1648
+  - T1059
 csp: GCP
 service: GCP - Cloud Functions
 tags: ["GCP", "Cloud Functions"]

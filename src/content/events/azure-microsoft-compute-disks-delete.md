@@ -1,7 +1,10 @@
 ---
 title: Microsoft.Compute/Disks/Delete
 description: Permanently deletes an Azure managed disk.
-tactics: []
+tactics:
+  - impact
+techniques:
+  - T1485
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]

@@ -1,7 +1,11 @@
 ---
 title: Microsoft.Automation/Automationaccounts/Webhooks/Action
 description: Triggers an Azure Automation runbook via a webhook invocation.
-tactics: []
+tactics:
+  - execution
+techniques:
+  - T1072
+  - T1059
 csp: Azure
 service: Azure - Automation
 tags: ["Azure", "Automation"]

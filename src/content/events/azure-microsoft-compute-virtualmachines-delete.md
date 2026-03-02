@@ -1,7 +1,12 @@
 ---
 title: Microsoft.Compute/Virtualmachines/Delete
 description: Permanently deletes an Azure virtual machine.
-tactics: []
+tactics:
+  - impact
+  - defense-evasion
+techniques:
+  - T1485
+  - T1562
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]

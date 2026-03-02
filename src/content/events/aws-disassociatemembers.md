@@ -1,7 +1,10 @@
 ---
 title: DisassociateMembers
 description: Disassociates specified member accounts from a GuardDuty administrator account.
-tactics: []
+tactics:
+  - defense-evasion
+techniques:
+  - T1562.001
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
