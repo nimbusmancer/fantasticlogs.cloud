@@ -18,12 +18,10 @@ Adds an owner to an Entra ID application registration, granting them management 
 
 ### Security Context
 
+- Account manipulation is a primary persistence technique, allowing adversaries to maintain access through modified permissions or credentials.
+
 ### Log Source
 
-
+Entra ID Audit Logs
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

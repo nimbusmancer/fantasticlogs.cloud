@@ -16,12 +16,10 @@ Deletes a firewall rule from a GCP VPC network.
 
 ### Security Context
 
+- Modifying network security controls can open unauthorized access paths while removing evidence of the original restrictive configuration.
+
 ### Log Source
 
-
+Cloud Audit Logs
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

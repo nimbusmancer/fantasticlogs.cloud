@@ -17,12 +17,10 @@ Records a sign-in attempt to the AWS Management Console, capturing success or fa
 
 ### Security Context
 
+- Compromised credentials or stolen tokens allow adversaries to operate as legitimate users, making detection significantly more difficult.
+
 ### Log Source
 
 CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

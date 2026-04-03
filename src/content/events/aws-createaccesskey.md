@@ -19,12 +19,11 @@ Creates a new long-term access key for an IAM user, enabling programmatic access
 
 ### Security Context
 
+- Creating long-lived access keys or credentials provides persistent access that survives password resets and session revocations.
+- Accessing credential stores is a high-priority adversary objective that can unlock access to additional services, accounts, and environments.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

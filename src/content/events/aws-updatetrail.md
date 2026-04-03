@@ -17,12 +17,10 @@ Modifies the configuration of an existing CloudTrail trail, such as its S3 bucke
 
 ### Security Context
 
+- Deleting or modifying audit logs destroys forensic evidence and prevents security teams from reconstructing the attack timeline.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

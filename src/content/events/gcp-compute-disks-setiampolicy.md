@@ -18,12 +18,10 @@ Sets the IAM policy on a Compute Engine persistent disk, controlling which princ
 
 ### Security Context
 
+- Adversaries attach overly permissive policies to maintain persistent, elevated access even after initial credentials are rotated.
+
 ### Log Source
 
-
+Cloud Audit Logs
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

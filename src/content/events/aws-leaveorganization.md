@@ -17,12 +17,10 @@ Removes the current member account from its AWS Organization; the management acc
 
 ### Security Context
 
+- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

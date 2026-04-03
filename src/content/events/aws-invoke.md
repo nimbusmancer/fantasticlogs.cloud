@@ -18,12 +18,10 @@ Invokes a Lambda function synchronously or asynchronously, triggering its execut
 
 ### Security Context
 
+- Serverless function invocation can be abused to execute arbitrary code within the cloud environment without provisioning persistent infrastructure.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

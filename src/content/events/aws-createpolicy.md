@@ -18,12 +18,10 @@ Creates a new managed IAM policy that can be attached to users, groups, or roles
 
 ### Security Context
 
+- Adversaries attach overly permissive policies to maintain persistent, elevated access even after initial credentials are rotated.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

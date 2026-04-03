@@ -19,12 +19,11 @@ Reads credential assets stored in an Azure Automation account, potentially expos
 
 ### Security Context
 
+- Enumerating cloud resources helps adversaries map the environment to identify high-value targets, security controls, and potential pivot points.
+- Accessing stored credentials or secrets can provide adversaries with keys to additional systems, enabling lateral movement and privilege escalation.
+
 ### Log Source
 
-
+Azure Activity Log
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

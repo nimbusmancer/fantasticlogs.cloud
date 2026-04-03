@@ -19,12 +19,11 @@ Assigns a user-assigned managed identity to an Azure resource, enabling it to au
 
 ### Security Context
 
+- Account manipulation is a primary persistence technique, allowing adversaries to maintain access through modified permissions or credentials.
+- Abusing elevation control mechanisms allows adversaries to bypass intended access restrictions and operate with higher privileges.
+
 ### Log Source
 
-
+Azure Activity Log
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

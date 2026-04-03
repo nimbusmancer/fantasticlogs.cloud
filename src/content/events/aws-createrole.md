@@ -19,12 +19,11 @@ Creates a new IAM role with a trust policy that defines which principals are per
 
 ### Security Context
 
+- Adversaries attach overly permissive policies to maintain persistent, elevated access even after initial credentials are rotated.
+- Creating cloud accounts provides a durable backdoor that persists independently of any compromised user's credentials.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

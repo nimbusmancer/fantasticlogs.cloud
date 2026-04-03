@@ -19,12 +19,11 @@ Adds outbound rules to a VPC security group, permitting traffic from instances t
 
 ### Security Context
 
+- Modifying network security controls can open unauthorized access paths while removing evidence of the original restrictive configuration.
+- Exfiltration through cloud services allows adversaries to extract data using legitimate APIs that may not trigger network-based alerts.
+
 ### Log Source
 
 CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

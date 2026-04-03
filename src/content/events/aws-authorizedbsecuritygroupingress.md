@@ -17,12 +17,10 @@ Adds inbound rules to an RDS DB security group, allowing specified IP ranges or 
 
 ### Security Context
 
+- Modifying network security controls can open unauthorized access paths while removing evidence of the original restrictive configuration.
+
 ### Log Source
 
 CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

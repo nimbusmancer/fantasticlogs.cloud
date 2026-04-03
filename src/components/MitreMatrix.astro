@@ -17,179 +17,187 @@ const TACTICS = [
   { slug: 'impact',               label: 'Impact' },
 ];
 
-const eventsByTactic = TACTICS.map(tactic => ({
-  ...tactic,
-  events: allEvents
-    .filter(e => e.data.tactics.includes(tactic.slug))
-    .sort((a, b) => a.data.title.localeCompare(b.data.title)),
-}));
+const CSPS = ['AWS', 'Azure', 'GCP'] as const;
+
+const eventsByTactic = TACTICS.map(tactic => {
+  const tacticEvents = allEvents.filter(e => e.data.tactics.includes(tactic.slug));
+  const byCsp = Object.fromEntries(
+    CSPS.map(csp => [
+      csp,
+      tacticEvents
+        .filter(e => e.data.csp === csp)
+        .sort((a, b) => a.data.title.localeCompare(b.data.title)),
+    ])
+  );
+  return { ...tactic, total: tacticEvents.length, byCsp };
+});
 ---
 
-<div class="mitre-matrix-wrapper not-content">
-  <div class="matrix-legend">
-    <span class="legend-item"><span class="dot dot-aws"></span>AWS</span>
-    <span class="legend-item"><span class="dot dot-azure"></span>Azure</span>
-    <span class="legend-item"><span class="dot dot-gcp"></span>GCP</span>
-  </div>
-
-  <div class="matrix-scroll">
-  <div class="mitre-matrix">
-    {eventsByTactic.map(({ slug, label, events }) => (
-      <div class="tactic-column">
-        <div class="tactic-header">
-          <a href={`/tactics/${slug}`} class="tactic-name">{label}</a>
-          <span class="tactic-count">{events.length}</span>
+<div class="vertical-matrix not-content">
+  <div class="vm-chain">
+    {eventsByTactic.map(({ slug, label, total, byCsp }, idx) => (
+      <div class="vm-stage">
+        {idx > 0 && <div class="vm-connector" />}
+        <div class="vm-tactic-header">
+          <a href={`/tactics/${slug}`} class="vm-tactic-name">{label}</a>
+          <span class="vm-tactic-count">{total} events</span>
         </div>
-        <div class="tactic-events">
-          {events.length === 0 ? (
-            <span class="no-events">—</span>
-          ) : (
-            events.map(event => (
-              <a
-                href={`/events/${event.slug}`}
-                class={`event-chip chip-${event.data.csp.toLowerCase()}`}
-                title={event.data.description}
-              >
-                {event.data.title}
-              </a>
-            ))
-          )}
+        <div class="vm-csp-rows">
+          {CSPS.map(csp => {
+            const events = byCsp[csp];
+            if (events.length === 0) return null;
+            return (
+              <div class={`vm-csp-row vm-csp-row-${csp.toLowerCase()}`}>
+                <div class="vm-csp-label">
+                  <span class={`vm-csp-badge vm-badge-${csp.toLowerCase()}`}>{csp}</span>
+                  <span class="vm-csp-count">{events.length}</span>
+                </div>
+                <div class="vm-csp-events">
+                  {events.map(event => (
+                    <a
+                      href={`/events/${event.slug}`}
+                      class={`vm-chip vm-chip-${csp.toLowerCase()}`}
+                      title={event.data.description}
+                    >
+                      {event.data.title}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
     ))}
   </div>
-  </div>
 </div>
 
 <style>
-  .mitre-matrix-wrapper {
+  .vertical-matrix {
     margin-top: 1.5rem;
-    /* Pull back Starlight's content padding to gain extra width */
-    margin-inline: calc(-1 * var(--sl-content-pad-x, 1rem));
   }
 
-  /* ── Legend ─────────────────────────────────────────────── */
-  .matrix-legend {
-    display: flex;
-    gap: 1.25rem;
-    margin-bottom: 1rem;
-    font-size: 0.8125rem;
-    color: var(--sl-color-gray-2);
-  }
-
-  .legend-item {
-    display: flex;
-    align-items: center;
-    gap: 0.375rem;
-  }
-
-  .dot {
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    border-radius: 2px;
-    flex-shrink: 0;
-  }
-
-  .dot-aws   { background: #fbbf24; }
-  .dot-azure { background: #0078d4; }
-  .dot-gcp   { background: #34a853; }
-
-  /* ── Matrix ─────────────────────────────────────────────── */
-  .matrix-scroll {
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    border: 1px solid var(--sl-color-gray-5);
-    border-radius: 0.5rem;
-  }
-
-  .mitre-matrix {
-    display: grid;
-    grid-template-columns: repeat(11, minmax(150px, 1fr));
-    gap: 0;
-    min-width: calc(150px * 11);
-  }
-
-  /* ── Tactic column ──────────────────────────────────────── */
-  .tactic-column {
-    border-right: 1px solid var(--sl-color-gray-5);
-  }
-
-  .tactic-column:last-child {
-    border-right: none;
-  }
-
-  .tactic-header {
+  /* ── Kill Chain ───────────────────────────────────────── */
+  .vm-chain {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.625rem 0.5rem;
-    background: var(--sl-color-bg-nav);
-    border-bottom: 1px solid var(--sl-color-gray-5);
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    text-align: center;
   }
 
-  .tactic-name {
-    font-size: 0.75rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--sl-color-white);
-    text-decoration: none;
-    line-height: 1.2;
+  .vm-stage {
+    position: relative;
   }
 
-  .tactic-name:hover {
-    color: var(--sl-color-accent-high);
-  }
-
-  .tactic-count {
-    font-size: 0.7rem;
-    color: var(--sl-color-gray-3);
-    font-weight: 500;
-  }
-
-  /* ── Event chips ────────────────────────────────────────── */
-  .tactic-events {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    padding: 0.5rem;
-  }
-
-  .event-chip {
-    display: block;
-    padding: 0.25rem 0.4rem;
-    border-radius: 3px;
-    font-size: 0.7rem;
-    line-height: 1.3;
-    text-decoration: none;
-    font-weight: 500;
-    border-left: 3px solid transparent;
-    background: var(--sl-color-gray-6);
-    color: var(--sl-color-gray-1);
-    transition: background 0.1s ease, color 0.1s ease;
-    word-break: break-word;
-  }
-
-  .event-chip:hover {
-    color: var(--sl-color-white);
+  .vm-connector {
+    width: 2px;
+    height: 1.5rem;
+    margin: 0 auto;
     background: var(--sl-color-gray-5);
   }
 
-  .chip-aws   { border-left-color: #fbbf24; }
-  .chip-azure { border-left-color: #0078d4; }
-  .chip-gcp   { border-left-color: #34a853; }
-
-  .no-events {
-    font-size: 0.75rem;
-    color: var(--sl-color-gray-4);
-    text-align: center;
-    padding: 0.5rem;
-    display: block;
+  /* ── Tactic Header ────────────────────────────────────── */
+  .vm-tactic-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    background: var(--sl-color-bg-nav);
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.5rem 0.5rem 0 0;
   }
+
+  .vm-tactic-name {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--sl-color-white);
+    text-decoration: none;
+  }
+
+  .vm-tactic-name:hover {
+    color: var(--sl-color-accent-high);
+  }
+
+  .vm-tactic-count {
+    margin-left: auto;
+    font-size: 0.75rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  /* ── CSP Rows ─────────────────────────────────────────── */
+  .vm-csp-rows {
+    border: 1px solid var(--sl-color-gray-5);
+    border-top: none;
+    border-radius: 0 0 0.5rem 0.5rem;
+    overflow: hidden;
+  }
+
+  .vm-csp-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.625rem 0.75rem;
+    border-bottom: 1px solid var(--sl-color-gray-6);
+  }
+
+  .vm-csp-row:last-child {
+    border-bottom: none;
+  }
+
+  .vm-csp-row-aws   { border-left: 3px solid #fbbf24; }
+  .vm-csp-row-azure { border-left: 3px solid #0078d4; }
+  .vm-csp-row-gcp   { border-left: 3px solid #34a853; }
+
+  .vm-csp-label {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.125rem;
+    flex-shrink: 0;
+    width: 3.5rem;
+    padding-top: 0.125rem;
+  }
+
+  .vm-csp-badge {
+    font-size: 0.625rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 0.15rem 0.4rem;
+    border-radius: 3px;
+  }
+
+  .vm-badge-aws   { background: #fbbf24; color: black; }
+  .vm-badge-azure { background: #0078d4; color: white; }
+  .vm-badge-gcp   { background: #34a853; color: white; }
+
+  .vm-csp-count {
+    font-size: 0.625rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .vm-csp-events {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    flex: 1;
+  }
+
+  /* ── Event Chips ──────────────────────────────────────── */
+  .vm-chip {
+    padding: 0.25rem 0.5rem;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: 500;
+    text-decoration: none;
+    background: var(--sl-color-gray-6);
+    color: var(--sl-color-gray-1);
+    transition: background 0.1s ease, color 0.1s ease;
+    white-space: nowrap;
+  }
+
+  .vm-chip:hover {
+    color: var(--sl-color-white);
+  }
+
+  .vm-chip-aws:hover   { background: rgba(251, 191, 36, 0.2); }
+  .vm-chip-azure:hover { background: rgba(0, 120, 212, 0.2); }
+  .vm-chip-gcp:hover   { background: rgba(52, 168, 83, 0.2); }
 </style>

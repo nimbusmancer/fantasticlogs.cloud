@@ -19,12 +19,11 @@ Registers a SAML 2.0 identity provider metadata document with IAM, enabling fede
 
 ### Security Context
 
+- Creating cloud accounts provides a durable backdoor that persists independently of any compromised user's credentials.
+- Escalating privileges enables adversaries to access sensitive resources and perform administrative actions beyond their initial access level.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

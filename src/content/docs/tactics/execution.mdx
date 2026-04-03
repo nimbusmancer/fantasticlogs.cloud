@@ -1,13 +1,20 @@
 ---
 title: Execution
-description: Execution
+description: "The adversary is trying to run malicious code."
+sidebar: {}
 ---
 
 import EventsList from '../../../components/EventsList.astro';
 
 ## Execution
 
-...
+The adversary is trying to run malicious code.
+
+Execution consists of techniques that result in adversary-controlled code running on a local or remote system. Techniques that run malicious code are often paired with techniques from all other tactics to achieve broader goals, like exploring a network or stealing data. For example, an adversary might use a remote access tool to run a PowerShell script that does Remote System Discovery.
+
+In cloud environments, execution commonly involves invoking serverless functions (Lambda, Cloud Functions), running commands through instance metadata services, or leveraging cloud-native automation tools like SSM, CloudFormation, or Azure Automation. Adversaries may also abuse cloud shells and container orchestration platforms.
+
+<a href="https://attack.mitre.org/tactics/TA0002/" target="_blank" rel="noopener">View Execution on MITRE ATT&CK &rarr;</a>
 
 ### Events Related to Execution
 

@@ -21,12 +21,12 @@ Modifies attributes of an AMI, such as making it public or sharing it with speci
 
 ### Security Context
 
+- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
+- Creating or accessing snapshots and images can expose full disk contents, including credentials, application data, and configuration secrets.
+- Transferring data to external cloud accounts or regions can bypass network-based data loss prevention controls and exfiltrate large volumes of data.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

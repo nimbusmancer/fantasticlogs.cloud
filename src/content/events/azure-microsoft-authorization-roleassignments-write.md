@@ -18,12 +18,10 @@ Creates or updates an Azure RBAC role assignment, granting a principal specific 
 
 ### Security Context
 
+- Account manipulation is a primary persistence technique, allowing adversaries to maintain access through modified permissions or credentials.
+
 ### Log Source
 
-
+Azure Activity Log
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

@@ -17,12 +17,10 @@ Modifies a Cloud Logging sink's configuration, such as its destination or log fi
 
 ### Security Context
 
+- Deleting or modifying audit logs destroys forensic evidence and prevents security teams from reconstructing the attack timeline.
+
 ### Log Source
 
-
+Cloud Audit Logs
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

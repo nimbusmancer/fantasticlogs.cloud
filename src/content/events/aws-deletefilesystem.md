@@ -17,12 +17,10 @@ Permanently deletes an EFS file system and all its data; all mount targets must 
 
 ### Security Context
 
+- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

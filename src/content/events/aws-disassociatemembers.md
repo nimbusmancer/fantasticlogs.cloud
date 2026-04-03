@@ -16,12 +16,10 @@ Disassociates specified member accounts from a GuardDuty administrator account.
 
 ### Security Context
 
+- Disabling security monitoring tools eliminates visibility into adversary activity, allowing subsequent attack stages to proceed undetected.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

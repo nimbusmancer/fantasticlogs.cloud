@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import EventsList from '../../components/EventsList.astro';
+import { techniques } from '../../data/mitre';
 
 export async function getStaticPaths() {
   const allEvents = await getCollection('events');
@@ -29,17 +30,37 @@ const { tagName } = Astro.props;
 // Check if this is a technique ID (starts with T followed by digits)
 const isTechnique = /^T\d+/.test(tagName);
 const label = isTechnique ? 'Technique' : 'Tag';
+
+// Look up MITRE technique info
+const techniqueInfo = isTechnique ? techniques[tagName] : null;
+const pageTitle = techniqueInfo
+  ? `${tagName}: ${techniqueInfo.name}`
+  : `${label}: ${tagName}`;
 ---
 
 <StarlightPage
   frontmatter={{
-    title: `${label}: ${tagName}`,
-    description: `Events with ${label.toLowerCase()} ${tagName}`,
+    title: pageTitle,
+    description: techniqueInfo
+      ? `${tagName} — ${techniqueInfo.name}. ${techniqueInfo.description}`
+      : `Events with ${label.toLowerCase()} ${tagName}`,
   }}
 >
   <div class="tag-header">
-    <h1>{tagName}</h1>
-    <p>All events with {label.toLowerCase()} <strong>{tagName}</strong>.</p>
+    {isTechnique && techniqueInfo ? (
+      <>
+        <h1>{tagName}: {techniqueInfo.name}</h1>
+        <p class="technique-description">{techniqueInfo.description}</p>
+        <a href={techniqueInfo.url} target="_blank" rel="noopener" class="mitre-link">
+          View on MITRE ATT&CK &rarr;
+        </a>
+      </>
+    ) : (
+      <>
+        <h1>{tagName}</h1>
+        <p>All events with {label.toLowerCase()} <strong>{tagName}</strong>.</p>
+      </>
+    )}
   </div>
 
   <EventsList tag={tagName} />
@@ -56,5 +77,23 @@ const label = isTechnique ? 'Technique' : 'Tag';
 
   .tag-header p {
     color: var(--sl-color-gray-1);
+  }
+
+  .technique-description {
+    font-size: 1.05rem;
+    line-height: 1.6;
+    margin-bottom: 0.75rem;
+  }
+
+  .mitre-link {
+    display: inline-block;
+    color: #8b5cf6;
+    font-weight: 600;
+    text-decoration: none;
+    margin-bottom: 0.5rem;
+  }
+
+  .mitre-link:hover {
+    text-decoration: underline;
   }
 </style>

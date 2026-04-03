@@ -18,12 +18,10 @@ Creates a password for an IAM user, enabling them to sign into the AWS Managemen
 
 ### Security Context
 
+- Account manipulation is a primary persistence technique, allowing adversaries to maintain access through modified permissions or credentials.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

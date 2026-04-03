@@ -17,12 +17,10 @@ Changes the status of an IAM user's access key between Active and Inactive.
 
 ### Security Context
 
+- Creating long-lived access keys or credentials provides persistent access that survives password resets and session revocations.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

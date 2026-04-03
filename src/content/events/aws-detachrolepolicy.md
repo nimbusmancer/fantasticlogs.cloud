@@ -19,12 +19,11 @@ Detaches a managed IAM policy from a role, removing those permissions from the r
 
 ### Security Context
 
+- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
+- Abusing elevation control mechanisms allows adversaries to bypass intended access restrictions and operate with higher privileges.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

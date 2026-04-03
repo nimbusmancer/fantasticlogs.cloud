@@ -17,12 +17,10 @@ Deletes multiple S3 objects in a single batch request, more efficient than indiv
 
 ### Security Context
 
+- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

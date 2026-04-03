@@ -17,12 +17,10 @@ Deletes the AWS Config delivery channel, stopping delivery of configuration snap
 
 ### Security Context
 
+- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

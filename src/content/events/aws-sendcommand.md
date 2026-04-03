@@ -19,12 +19,11 @@ Remotely executes a command or script on one or more managed instances via AWS S
 
 ### Security Context
 
+- Remote command execution services provide adversaries with direct OS-level access to managed instances, often without requiring SSH or RDP.
+- Lateral movement techniques allow adversaries to expand their foothold by accessing additional systems and services within the environment.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

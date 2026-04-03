@@ -17,12 +17,10 @@ Removes a rule from a Network ACL, modifying traffic filtering for the associate
 
 ### Security Context
 
+- Modifying network security controls can open unauthorized access paths while removing evidence of the original restrictive configuration.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

@@ -20,12 +20,12 @@ Returns temporary security credentials for a federated user, optionally scoped t
 
 ### Security Context
 
+- Using valid cloud accounts allows adversaries to blend in with legitimate activity while accessing sensitive resources.
+- Escalating privileges enables adversaries to access sensitive resources and perform administrative actions beyond their initial access level.
+- Stealing application access tokens allows adversaries to impersonate applications and access resources on behalf of legitimate service principals.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

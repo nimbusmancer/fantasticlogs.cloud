@@ -17,12 +17,10 @@ Permanently deletes an EBS volume; the volume must be detached from any instance
 
 ### Security Context
 
+- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

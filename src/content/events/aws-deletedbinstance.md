@@ -17,12 +17,10 @@ Permanently deletes an RDS database instance, with an option to take a final sna
 
 ### Security Context
 
+- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

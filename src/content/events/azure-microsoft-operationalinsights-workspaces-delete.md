@@ -18,12 +18,11 @@ Permanently deletes a Log Analytics workspace and its stored data.
 
 ### Security Context
 
+- Deleting or modifying audit logs destroys forensic evidence and prevents security teams from reconstructing the attack timeline.
+- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+
 ### Log Source
 
-
+Azure Activity Log
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

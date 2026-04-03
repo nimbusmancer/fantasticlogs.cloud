@@ -16,12 +16,10 @@ Deletes a Network ACL from a VPC; the default NACL cannot be deleted.
 
 ### Security Context
 
+- Modifying network security controls can open unauthorized access paths while removing evidence of the original restrictive configuration.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

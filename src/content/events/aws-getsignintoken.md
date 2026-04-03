@@ -19,12 +19,11 @@ Generates a sign-in token used to construct a federation URL for single sign-on 
 
 ### Security Context
 
+- Stealing application access tokens allows adversaries to impersonate applications and access resources on behalf of legitimate service principals.
+- Lateral movement techniques allow adversaries to expand their foothold by accessing additional systems and services within the environment.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

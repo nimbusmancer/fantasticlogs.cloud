@@ -17,12 +17,10 @@ Creates a new AWS account as a member of an AWS Organization under the managemen
 
 ### Security Context
 
+- Creating cloud accounts provides a durable backdoor that persists independently of any compromised user's credentials.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

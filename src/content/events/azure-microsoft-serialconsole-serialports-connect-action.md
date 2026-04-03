@@ -18,12 +18,11 @@ Connects to the serial console of an Azure VM, providing low-level access withou
 
 ### Security Context
 
+- Execution capabilities in cloud services can be abused to run malicious code, establish C2 channels, or perform reconnaissance.
+- Using remote services for lateral movement allows adversaries to pivot between systems while leveraging legitimate access mechanisms.
+
 ### Log Source
 
-
+Azure Activity Log
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

@@ -18,12 +18,11 @@ Removes the resource-based policy from an S3 bucket, reverting to default access
 
 ### Security Context
 
+- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
+- Accessing cloud storage objects can expose sensitive data including backups, configuration files, application data, and customer information.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

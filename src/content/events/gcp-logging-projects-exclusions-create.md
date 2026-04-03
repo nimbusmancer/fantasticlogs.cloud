@@ -17,12 +17,11 @@ Creates a log exclusion rule in Cloud Logging that prevents matching log entries
 
 ### Security Context
 
+- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
+- Modifications to logging and monitoring infrastructure can create blind spots that allow adversary activity to go undetected.
+
 ### Log Source
 
-
+Cloud Audit Logs
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

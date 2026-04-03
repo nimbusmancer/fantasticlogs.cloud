@@ -18,12 +18,11 @@ Enables the EC2 Serial Console at the account level, allowing direct serial port
 
 ### Security Context
 
+- Execution capabilities in cloud services can be abused to run malicious code, establish C2 channels, or perform reconnaissance.
+- Using remote services for lateral movement allows adversaries to pivot between systems while leveraging legitimate access mechanisms.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

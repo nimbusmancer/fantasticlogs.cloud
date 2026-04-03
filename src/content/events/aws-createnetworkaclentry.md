@@ -17,12 +17,10 @@ Adds an allow or deny rule to a Network ACL, controlling traffic entering or lea
 
 ### Security Context
 
+- Modifying network security controls can open unauthorized access paths while removing evidence of the original restrictive configuration.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

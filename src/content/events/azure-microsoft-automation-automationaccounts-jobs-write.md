@@ -18,12 +18,10 @@ Creates or starts a runbook job in an Azure Automation account.
 
 ### Security Context
 
+- Automation services can be weaponized to execute scripts across multiple resources simultaneously, enabling rapid lateral movement.
+
 ### Log Source
 
-
+Azure Activity Log
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

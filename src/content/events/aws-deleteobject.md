@@ -17,12 +17,10 @@ Deletes a single object from an S3 bucket; with versioning enabled, a delete mar
 
 ### Security Context
 
+- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

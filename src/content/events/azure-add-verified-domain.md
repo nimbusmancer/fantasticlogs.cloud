@@ -4,8 +4,7 @@ description: Adds a custom domain to a Microsoft Entra ID tenant and initiates t
   process.
 tactics:
   - persistence
-techniques:
-  - T1036
+techniques: []
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
@@ -17,12 +16,10 @@ Adds a custom domain to a Microsoft Entra ID tenant and initiates the domain ver
 
 ### Security Context
 
+- This action can establish persistent access mechanisms that survive credential rotation and remain active until explicitly discovered and removed.
+
 ### Log Source
 
-
+Entra ID Audit Logs
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

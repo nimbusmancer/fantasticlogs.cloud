@@ -17,12 +17,10 @@ Permanently deletes a log stream and all its events from within a CloudWatch Log
 
 ### Security Context
 
+- Deleting or modifying audit logs destroys forensic evidence and prevents security teams from reconstructing the attack timeline.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

@@ -19,12 +19,11 @@ Removes an IAM user's console password, preventing them from signing in to the A
 
 ### Security Context
 
+- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
+- Resource destruction eliminates data and services that may be difficult or impossible to recover, especially without adequate backups.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

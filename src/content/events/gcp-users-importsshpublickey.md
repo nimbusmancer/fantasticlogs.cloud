@@ -19,12 +19,11 @@ Imports an SSH public key into a user's GCP OS Login profile, enabling SSH acces
 
 ### Security Context
 
+- Creating long-lived access keys or credentials provides persistent access that survives password resets and session revocations.
+- SSH-based lateral movement provides adversaries with interactive command-line access to other compute instances in the environment.
+
 ### Log Source
 
-
+Cloud Audit Logs
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

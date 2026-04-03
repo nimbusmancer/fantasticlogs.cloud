@@ -19,12 +19,11 @@ Updates the trust policy of an IAM role, changing which principals are permitted
 
 ### Security Context
 
+- Adversaries attach overly permissive policies to maintain persistent, elevated access even after initial credentials are rotated.
+- Abusing elevation control mechanisms allows adversaries to bypass intended access restrictions and operate with higher privileges.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

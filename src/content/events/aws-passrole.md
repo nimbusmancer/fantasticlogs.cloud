@@ -19,12 +19,11 @@ Allows a principal to pass an IAM role to an AWS service, granting the service p
 
 ### Security Context
 
+- Using valid cloud accounts allows adversaries to blend in with legitimate activity while accessing sensitive resources.
+- Abusing elevation control mechanisms allows adversaries to bypass intended access restrictions and operate with higher privileges.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

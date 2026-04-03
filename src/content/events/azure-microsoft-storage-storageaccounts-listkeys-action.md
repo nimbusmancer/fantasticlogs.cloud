@@ -19,12 +19,12 @@ Lists the access keys for an Azure Storage account, exposing credentials that pr
 
 ### Security Context
 
+- Enumerating cloud resources helps adversaries map the environment to identify high-value targets, security controls, and potential pivot points.
+- Accessing stored credentials or secrets can provide adversaries with keys to additional systems, enabling lateral movement and privilege escalation.
+- Cloud storage services are frequent targets for data theft, as they often contain sensitive files, backups, and application data.
+
 ### Log Source
 
-
+Azure Activity Log
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

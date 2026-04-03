@@ -17,12 +17,11 @@ Changes the pricing tier (plan) for Microsoft Defender for Cloud on a subscripti
 
 ### Security Context
 
+- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
+- Tampering with cloud security services blinds defenders to threats and may indicate an adversary is preparing for further malicious activity.
+
 ### Log Source
 
-
+Azure Activity Log
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

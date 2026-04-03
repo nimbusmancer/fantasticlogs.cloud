@@ -17,12 +17,11 @@ Deletes an Azure Monitor diagnostic setting, stopping the forwarding of logs and
 
 ### Security Context
 
+- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
+- Modifications to logging and monitoring infrastructure can create blind spots that allow adversary activity to go undetected.
+
 ### Log Source
 
-
+Azure Activity Log
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

@@ -18,12 +18,11 @@ Establishes a serial console connection to a Compute Engine VM, providing low-le
 
 ### Security Context
 
+- Execution capabilities in cloud services can be abused to run malicious code, establish C2 channels, or perform reconnaissance.
+- SSH-based lateral movement provides adversaries with interactive command-line access to other compute instances in the environment.
+
 ### Log Source
 
-
+Cloud Audit Logs
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

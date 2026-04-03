@@ -18,12 +18,10 @@ Adds inbound rules to a VPC security group, permitting traffic from specified IP
 
 ### Security Context
 
+- Modifying network security controls can open unauthorized access paths while removing evidence of the original restrictive configuration.
+
 ### Log Source
 
 CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

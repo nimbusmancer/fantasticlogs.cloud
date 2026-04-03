@@ -18,12 +18,10 @@ Adds an IAM user to a specified group, granting the user all permissions attache
 
 ### Security Context
 
+- Adding users to privileged groups is a common persistence technique that grants broad permissions while appearing as routine administration.
+
 ### Log Source
 
 CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

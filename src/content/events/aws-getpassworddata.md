@@ -18,12 +18,10 @@ Retrieves the encrypted Windows administrator password for a newly launched EC2 
 
 ### Security Context
 
+- Accessing stored credentials or secrets can provide adversaries with keys to additional systems, enabling lateral movement and privilege escalation.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

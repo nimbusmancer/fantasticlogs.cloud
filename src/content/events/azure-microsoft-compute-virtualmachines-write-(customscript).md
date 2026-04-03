@@ -19,12 +19,10 @@ Creates or updates an Azure VM with a Custom Script Extension, executing a scrip
 
 ### Security Context
 
+- Command execution capabilities can be leveraged by adversaries to run arbitrary scripts and tools within the cloud environment.
+
 ### Log Source
 
-
+Azure Activity Log
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

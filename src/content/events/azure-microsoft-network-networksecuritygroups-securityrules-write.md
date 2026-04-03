@@ -18,12 +18,11 @@ Creates or updates a security rule in an Azure Network Security Group, controlli
 
 ### Security Context
 
+- Modifying network security controls can open unauthorized access paths while removing evidence of the original restrictive configuration.
+- Lateral movement techniques allow adversaries to expand their foothold by accessing additional systems and services within the environment.
+
 ### Log Source
 
-
+Azure Activity Log
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

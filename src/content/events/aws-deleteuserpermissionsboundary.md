@@ -19,12 +19,11 @@ Removes the permissions boundary from an IAM user, potentially expanding their m
 
 ### Security Context
 
+- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
+- Removing permission boundaries eliminates security guardrails, potentially granting an identity unrestricted access to cloud resources.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

@@ -16,12 +16,10 @@ Permanently deletes an EBS snapshot; any AMIs based on it must be deregistered f
 
 ### Security Context
 
+- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

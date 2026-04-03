@@ -19,12 +19,11 @@ Updates the properties of an Azure Key Vault, such as its access policies, netwo
 
 ### Security Context
 
+- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
+- Credential harvesting enables adversaries to expand their access by obtaining authentication material for additional services and accounts.
+
 ### Log Source
 
-
+Azure Activity Log
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

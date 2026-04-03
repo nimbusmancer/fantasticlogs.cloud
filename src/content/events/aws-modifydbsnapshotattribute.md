@@ -18,12 +18,11 @@ Modifies the attributes of an RDS DB snapshot, such as sharing it with other AWS
 
 ### Security Context
 
+- Accessing cloud storage objects can expose sensitive data including backups, configuration files, application data, and customer information.
+- Transferring data to external cloud accounts or regions can bypass network-based data loss prevention controls and exfiltrate large volumes of data.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

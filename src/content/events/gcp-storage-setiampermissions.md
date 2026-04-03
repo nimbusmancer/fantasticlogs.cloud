@@ -20,12 +20,12 @@ Sets the IAM policy on a Cloud Storage bucket or object, controlling which princ
 
 ### Security Context
 
+- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
+- Escalating privileges enables adversaries to access sensitive resources and perform administrative actions beyond their initial access level.
+- Accessing cloud storage objects can expose sensitive data including backups, configuration files, application data, and customer information.
+
 ### Log Source
 
-
+Cloud Audit Logs
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

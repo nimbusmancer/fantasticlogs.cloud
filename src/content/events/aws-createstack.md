@@ -19,12 +19,10 @@ Creates a CloudFormation stack by provisioning AWS resources defined in a specif
 
 ### Security Context
 
+- Infrastructure-as-code deployments can be abused to provision malicious resources or modify existing configurations at scale.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

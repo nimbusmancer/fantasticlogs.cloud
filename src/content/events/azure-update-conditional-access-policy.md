@@ -18,12 +18,10 @@ Modifies an existing Conditional Access policy, changing the conditions or contr
 
 ### Security Context
 
+- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
+
 ### Log Source
 
-
+Entra ID Audit Logs
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

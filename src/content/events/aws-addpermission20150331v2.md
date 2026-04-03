@@ -19,12 +19,11 @@ Adds a permission to a Lambda function's resource-based policy, allowing specifi
 
 ### Security Context
 
+- Adversaries attach overly permissive policies to maintain persistent, elevated access even after initial credentials are rotated.
+- Serverless function invocation can be abused to execute arbitrary code within the cloud environment without provisioning persistent infrastructure.
+
 ### Log Source
 
 CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

@@ -19,12 +19,10 @@ Installs or updates a VM extension on an Azure virtual machine, which can run sc
 
 ### Security Context
 
+- Command execution capabilities can be leveraged by adversaries to run arbitrary scripts and tools within the cloud environment.
+
 ### Log Source
 
-
+Azure Activity Log
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

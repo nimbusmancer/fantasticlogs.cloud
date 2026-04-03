@@ -17,12 +17,10 @@ Sends a B2B guest invitation to an external user, granting them access to the te
 
 ### Security Context
 
+- Creating cloud accounts provides a durable backdoor that persists independently of any compromised user's credentials.
+
 ### Log Source
 
-
+Entra ID Audit Logs
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

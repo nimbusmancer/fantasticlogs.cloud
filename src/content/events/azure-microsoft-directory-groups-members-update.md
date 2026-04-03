@@ -17,12 +17,10 @@ Adds or removes members from an Entra ID security group or Microsoft 365 group.
 
 ### Security Context
 
+- Adding users to privileged groups is a common persistence technique that grants broad permissions while appearing as routine administration.
+
 ### Log Source
 
-
+Entra ID Audit Logs
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

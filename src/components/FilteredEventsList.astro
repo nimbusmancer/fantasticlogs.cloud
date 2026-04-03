@@ -93,36 +93,43 @@ const eventsData = sortedEvents.map(event => ({
 
           <p class="event-description">{event.data.description}</p>
 
-          <div class="event-service">
-            <strong>Cloud Service:</strong> {event.data.service}
+          <div class="meta-item">
+            <strong>Cloud Service:</strong>
+            <span>{event.data.service}</span>
           </div>
 
-          <div class="event-tactics">
+          <div class="meta-item">
             <strong>Tactics:</strong>
-            {event.data.tactics.map((tacticName) => (
-              <a href={`/tactics/${tacticName}`} class="tactic-tag">
-                {formatTactic(tacticName)}
-              </a>
-            ))}
+            <div class="pill-list">
+              {event.data.tactics.map((tacticName) => (
+                <a href={`/tactics/${tacticName}`} class="tactic-tag">
+                  {formatTactic(tacticName)}
+                </a>
+              ))}
+            </div>
           </div>
 
           {event.data.techniques && event.data.techniques.length > 0 && (
-            <div class="event-techniques">
+            <div class="meta-item">
               <strong>Techniques:</strong>
-              {event.data.techniques.map((technique) => (
-                <a href={`/tags/${technique.toLowerCase().replace(/\./g, '-')}`} class="technique-tag">{technique}</a>
-              ))}
+              <div class="pill-list">
+                {event.data.techniques.map((technique) => (
+                  <a href={`/tags/${technique.toLowerCase().replace(/\./g, '-')}`} class="technique-tag">{technique}</a>
+                ))}
+              </div>
             </div>
           )}
 
           {event.data.tags && event.data.tags.length > 0 && (
-            <div class="event-tags">
+            <div class="meta-item">
               <strong>Tags:</strong>
-              {event.data.tags.map((tag) => (
-                <a href={`/tags/${tag.toLowerCase().replace(/\s+/g, '-')}`} class="tag">
-                  {tag}
-                </a>
-              ))}
+              <div class="pill-list">
+                {event.data.tags.map((tag) => (
+                  <a href={`/tags/${tag.toLowerCase().replace(/\s+/g, '-')}`} class="tag">
+                    {tag}
+                  </a>
+                ))}
+              </div>
             </div>
           )}
         </article>
@@ -374,20 +381,32 @@ const eventsData = sortedEvents.map(event => ({
     color: var(--sl-color-gray-1);
   }
 
-  .event-service {
+  .meta-item {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
     margin-bottom: 0.75rem;
     font-size: 0.875rem;
-    color: var(--sl-color-gray-2);
   }
 
-  .event-tactics, .event-techniques, .event-tags {
-    margin-bottom: 0.75rem;
-    font-size: 0.875rem;
+  .meta-item:last-child {
+    margin-bottom: 0;
+  }
+
+  .meta-item strong {
+    flex-shrink: 0;
+    width: 120px;
+    color: var(--sl-color-white);
+  }
+
+  .pill-list {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
   }
 
   .tactic-tag, .technique-tag, .tag {
     display: inline-block;
-    margin-left: 0.5rem;
     padding: 0.25rem 0.5rem;
     border-radius: 0.25rem;
     font-size: 0.75rem;

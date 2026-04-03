@@ -9,8 +9,8 @@ techniques:
   - T1535
   - T1578
 csp: AWS
-service: AWS
-tags: ["AWS"]
+service: AWS - Account Management
+tags: ["AWS", "Account Management"]
 ---
 
 ### Event
@@ -19,12 +19,10 @@ Enables a previously disabled AWS region for the account, making its services av
 
 ### Security Context
 
+- This action can establish persistent access mechanisms that survive credential rotation and remain active until explicitly discovered and removed.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

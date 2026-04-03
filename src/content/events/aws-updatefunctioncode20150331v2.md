@@ -19,12 +19,10 @@ Updates the code of an existing Lambda function with a new deployment package or
 
 ### Security Context
 
+- Serverless function invocation can be abused to execute arbitrary code within the cloud environment without provisioning persistent infrastructure.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

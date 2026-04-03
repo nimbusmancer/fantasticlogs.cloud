@@ -17,12 +17,11 @@ Creates a new IAM user in the AWS account for programmatic or console-based acce
 
 ### Security Context
 
+- Account manipulation is a primary persistence technique, allowing adversaries to maintain access through modified permissions or credentials.
+- Creating cloud accounts provides a durable backdoor that persists independently of any compromised user's credentials.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import { getEntry } from 'astro:content';
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { techniques } from '../../data/mitre';
 
 export async function getStaticPaths() {
   const events = await getCollection('events');
@@ -13,6 +14,15 @@ export async function getStaticPaths() {
 
 const { event } = Astro.props;
 const { Content, headings } = await event.render();
+
+const hasTactics = event.data.tactics.length > 0;
+const hasTechniques = event.data.techniques && event.data.techniques.length > 0;
+const hasMapping = hasTactics || hasTechniques;
+
+// Build enriched headings list — add MITRE ATT&CK Mapping heading for TOC
+const allHeadings = hasMapping
+  ? [...headings, { depth: 3, slug: 'mitre-attck-mapping', text: 'MITRE ATT&CK Mapping' }]
+  : headings;
 ---
 
 <StarlightPage
@@ -20,12 +30,12 @@ const { Content, headings } = await event.render();
     title: event.data.title,
     description: event.data.description,
   }}
-  headings={headings}
+  headings={allHeadings}
 >
   <div class="event-meta">
     {event.data.csp && (
       <div class="meta-item">
-        <strong>Cloud Provider:</strong>
+        <strong>CSP:</strong>
         <span class={`csp-tag csp-${event.data.csp.toLowerCase()}`}>
           {event.data.csp}
         </span>
@@ -37,7 +47,7 @@ const { Content, headings } = await event.render();
       <div class="tactics-list">
         {event.data.tactics.map((tactic) => (
           <a href={`/tactics/${tactic}`} class="tactic-link">
-            {tactic.replace('-', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+            {tactic.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}
           </a>
         ))}
       </div>
@@ -48,7 +58,7 @@ const { Content, headings } = await event.render();
         <strong>Techniques:</strong>
         <div class="techniques-list">
           {event.data.techniques.map((technique) => (
-            <span class="technique-tag">{technique}</span>
+            <a href={`/tags/${technique.toLowerCase().replace(/\s+/g, '-').replace(/\./g, '-')}`} class="technique-tag">{technique}</a>
           ))}
         </div>
       </div>
@@ -71,6 +81,45 @@ const { Content, headings } = await event.render();
   <div class="event-content">
     <Content />
   </div>
+
+  {hasMapping && (
+    <div class="mitre-mapping">
+      <h3 id="mitre-attck-mapping">MITRE ATT&CK Mapping</h3>
+
+      {hasTactics && (
+        <p>
+          <strong>Tactics: </strong>
+          {event.data.tactics.map((tactic: string, i: number) => (
+            <>
+              <a href={`/tactics/${tactic}`} class="tactic-link">
+                {tactic.split('-').map((w: string) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}
+              </a>
+              {i < event.data.tactics.length - 1 && ' '}
+            </>
+          ))}
+        </p>
+      )}
+
+      {hasTechniques && (
+        <div class="technique-details">
+          <strong>Techniques:</strong>
+          <ul>
+            {event.data.techniques!.map((tid: string) => {
+              const info = techniques[tid];
+              const url = info?.url ?? `https://attack.mitre.org/techniques/${tid.replace('.', '/')}/`;
+              const name = info?.name ?? tid;
+              return (
+                <li>
+                  <a href={url} target="_blank" rel="noopener">{tid}</a> — {name}
+                  {info?.description && <span class="technique-desc"> — {info.description}</span>}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </div>
+  )}
 </StarlightPage>
 
 <style>
@@ -83,6 +132,9 @@ const { Content, headings } = await event.render();
   }
 
   .meta-item {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
     margin-bottom: 1rem;
   }
 
@@ -91,8 +143,8 @@ const { Content, headings } = await event.render();
   }
 
   .meta-item strong {
-    display: inline-block;
-    min-width: 80px;
+    flex-shrink: 0;
+    width: 120px;
     color: var(--sl-color-white);
   }
 
@@ -127,7 +179,6 @@ const { Content, headings } = await event.render();
     display: inline-flex;
     flex-wrap: wrap;
     gap: 0.5rem;
-    margin-top: 0.25rem;
   }
 
   .tactic-link {
@@ -149,6 +200,11 @@ const { Content, headings } = await event.render();
     color: white;
     border-radius: 0.25rem;
     font-size: 0.875rem;
+    text-decoration: none;
+  }
+
+  .technique-tag:hover {
+    opacity: 0.8;
   }
 
   .tag {
@@ -166,5 +222,57 @@ const { Content, headings } = await event.render();
 
   .event-content {
     color: var(--sl-color-text);
+  }
+
+  .mitre-mapping {
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--sl-color-gray-5);
+  }
+
+  .mitre-mapping h3 {
+    margin-bottom: 1rem;
+    color: var(--sl-color-white);
+  }
+
+  .mitre-mapping .tactic-link {
+    padding: 0.25rem 0.5rem;
+    background-color: var(--sl-color-accent);
+    color: white;
+    border-radius: 0.25rem;
+    text-decoration: none;
+    font-size: 0.875rem;
+  }
+
+  .mitre-mapping .tactic-link:hover {
+    opacity: 0.8;
+  }
+
+  .technique-details {
+    margin-top: 0.75rem;
+  }
+
+  .technique-details ul {
+    margin-top: 0.5rem;
+    padding-left: 1.5rem;
+  }
+
+  .technique-details li {
+    margin-bottom: 0.5rem;
+  }
+
+  .technique-details a {
+    color: #8b5cf6;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .technique-details a:hover {
+    text-decoration: underline;
+  }
+
+  .technique-desc {
+    color: var(--sl-color-gray-2);
+    font-size: 0.875rem;
   }
 </style>

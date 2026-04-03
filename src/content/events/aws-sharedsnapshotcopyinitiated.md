@@ -19,12 +19,11 @@ Records the start of a copy operation for an EBS snapshot shared from another AW
 
 ### Security Context
 
+- Accessing cloud storage objects can expose sensitive data including backups, configuration files, application data, and customer information.
+- Transferring data to external cloud accounts or regions can bypass network-based data loss prevention controls and exfiltrate large volumes of data.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

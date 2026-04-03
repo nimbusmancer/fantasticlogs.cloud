@@ -4,9 +4,10 @@ import starlight from '@astrojs/starlight';
 
 // https://astro.build/config
 export default defineConfig({
+	site: 'https://thecloud.events',
 	integrations: [
 		starlight({
-			title: 'FantasticLogs.Cloud',
+			title: 'TheCloud.Events',
 			customCss: [
 				'./src/styles/custom.css',
 			],
@@ -15,7 +16,7 @@ export default defineConfig({
 					label: 'Overview',
 					items: [
 						{ label: 'Home', slug: 'index' },
-						{ label: 'Bestiary', slug: 'bestiary' },
+						{ label: 'MITRE Map', slug: 'mitre-map' },
 						{ label: 'What\'s New', slug: 'whats-new' },
 					],
 				},

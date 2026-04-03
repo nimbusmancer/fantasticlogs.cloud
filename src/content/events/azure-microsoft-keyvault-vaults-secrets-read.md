@@ -19,12 +19,11 @@ Reads a secret value from an Azure Key Vault.
 
 ### Security Context
 
+- Enumerating cloud resources helps adversaries map the environment to identify high-value targets, security controls, and potential pivot points.
+- Accessing stored credentials or secrets can provide adversaries with keys to additional systems, enabling lateral movement and privilege escalation.
+
 ### Log Source
 
-
+Key Vault Diagnostic Logs (AuditEvent)
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

@@ -17,12 +17,10 @@ Creates a GuardDuty IP set — a list of trusted or known malicious IP addresses
 
 ### Security Context
 
+- Disabling security monitoring tools eliminates visibility into adversary activity, allowing subsequent attack stages to proceed undetected.
+
 ### Log Source
 
-
+CloudTrail
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

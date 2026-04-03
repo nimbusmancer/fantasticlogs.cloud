@@ -19,12 +19,12 @@ Records use of the actAs permission, where one identity impersonates and acts on
 
 ### Security Context
 
+- Using valid cloud accounts allows adversaries to blend in with legitimate activity while accessing sensitive resources.
+- Abusing elevation control mechanisms allows adversaries to bypass intended access restrictions and operate with higher privileges.
+- Lateral movement techniques allow adversaries to expand their foothold by accessing additional systems and services within the environment.
+
 ### Log Source
 
-
+Cloud Audit Logs
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping

@@ -19,12 +19,11 @@ Creates and registers a new application in Microsoft Entra ID, establishing an i
 
 ### Security Context
 
+- Account manipulation is a primary persistence technique, allowing adversaries to maintain access through modified permissions or credentials.
+- Creating cloud accounts provides a durable backdoor that persists independently of any compromised user's credentials.
+
 ### Log Source
 
-
+Entra ID Audit Logs
 
 ### Sample Event
-
-### References
-
-### MITRE ATT&CK Mapping
