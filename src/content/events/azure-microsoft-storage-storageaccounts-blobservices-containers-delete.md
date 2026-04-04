@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Storage/Storageaccounts/Blobservices/Containers/Delete
+title: Microsoft.Storage/storageAccounts/blobServices/containers/delete
 description: Permanently deletes a blob container from an Azure Storage account.
 tactics:
   - impact

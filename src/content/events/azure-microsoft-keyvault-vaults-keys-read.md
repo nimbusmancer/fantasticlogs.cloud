@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Keyvault/Vaults/Keys/Read
+title: Microsoft.KeyVault/vaults/keys/read
 description: Reads a cryptographic key from an Azure Key Vault.
 tactics:
   - credential-access

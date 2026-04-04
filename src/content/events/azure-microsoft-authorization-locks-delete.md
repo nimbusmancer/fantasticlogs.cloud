@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Authorization-Locks-Delete
+title: Microsoft.Authorization/locks/delete
 description: Deletes a resource lock, removing protection against deletion or modification of critical
   resources.
 tactics:

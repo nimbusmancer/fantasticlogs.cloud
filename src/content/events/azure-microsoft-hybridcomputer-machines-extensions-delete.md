@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Hybridcomputer/Machines/Extensions/Delete
+title: Microsoft.HybridCompute/machines/extensions/delete
 description: Removes an extension from an Azure Arc-enabled server.
 tactics:
   - defense-evasion

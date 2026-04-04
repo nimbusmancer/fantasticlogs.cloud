@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Automation/Automationaccounts/Webhooks/Write
+title: Microsoft.Automation/automationAccounts/webhooks/write
 description: Creates or updates a webhook that can trigger an Azure Automation runbook remotely.
 tactics:
   - persistence

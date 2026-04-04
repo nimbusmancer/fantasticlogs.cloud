@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Containerservice/Managedclusters/Runcommand/Action
+title: Microsoft.ContainerService/managedClusters/runCommand/action
 description: Executes a command against an AKS cluster's Kubernetes API without requiring direct
   network connectivity to the API server.
 tactics:

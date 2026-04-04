@@ -1,5 +1,5 @@
 ---
-title: microsoft.operationalinsights/workspaces/sharedkeys/action
+title: Microsoft.OperationalInsights/workspaces/sharedKeys/action
 description: Retrieves the primary and secondary access keys for a Log Analytics workspace.
 tactics:
   - credential-access

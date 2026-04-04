@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Automation/Automationaccounts/Runbooks/Write
+title: Microsoft.Automation/automationAccounts/runbooks/write
 description: Creates or updates a runbook in an Azure Automation account.
 tactics:
   - persistence

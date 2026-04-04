@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Storage-Storageaccounts-Regeneratekey-Action
+title: Microsoft.Storage/storageAccounts/regenerateKey/action
 description: Regenerates one of the two access keys for an Azure Storage account, invalidating the previous
   key.
 tactics:

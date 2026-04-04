@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Keyvault/Vaults/Secrets/Read
+title: Microsoft.KeyVault/vaults/secrets/read
 description: Reads a secret value from an Azure Key Vault.
 tactics:
   - credential-access

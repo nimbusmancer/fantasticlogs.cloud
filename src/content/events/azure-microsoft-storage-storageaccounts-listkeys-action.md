@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Storage/Storageaccounts/Listkeys/Action
+title: Microsoft.Storage/storageAccounts/listKeys/action
 description: Lists the access keys for an Azure Storage account, exposing credentials that provide
   full data-plane access.
 tactics:

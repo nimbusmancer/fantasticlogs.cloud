@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Security-Autoprovisioningsettings-Write
+title: Microsoft.Security/autoProvisioningSettings/write
 description: Modifies auto-provisioning settings, potentially disabling automatic deployment of security
   monitoring agents.
 tactics:

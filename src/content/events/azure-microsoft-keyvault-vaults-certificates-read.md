@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Keyvault/Vaults/Certificates/Read
+title: Microsoft.KeyVault/vaults/certificates/read
 description: Reads a certificate stored in an Azure Key Vault.
 tactics:
   - credential-access

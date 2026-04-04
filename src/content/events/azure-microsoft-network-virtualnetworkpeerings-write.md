@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Network-Virtualnetworkpeerings-Write
+title: Microsoft.Network/virtualNetworks/virtualNetworkPeerings/write
 description: Creates or modifies a virtual network peering, enabling network connectivity for lateral
   movement across VNets.
 tactics:

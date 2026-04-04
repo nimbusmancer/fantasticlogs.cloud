@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Storage/Storageaccounts/Stoplogging/Action
+title: Microsoft.Storage/storageAccounts/stopLogging/action
 description: Stops logging for an Azure Storage account, disabling the collection of storage analytics logs.
 tactics:
   - defense-evasion

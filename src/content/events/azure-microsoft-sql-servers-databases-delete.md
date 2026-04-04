@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Sql/Servers/Databases/Delete
+title: Microsoft.Sql/servers/databases/delete
 description: Permanently deletes an Azure SQL Database.
 tactics:
   - impact

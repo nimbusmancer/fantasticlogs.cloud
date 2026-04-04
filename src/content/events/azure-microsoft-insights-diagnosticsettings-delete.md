@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Insights/Diagnosticsettings/Delete
+title: Microsoft.Insights/diagnosticSettings/delete
 description: Deletes an Azure Monitor diagnostic setting, stopping the forwarding of logs and metrics
   to a configured destination.
 tactics:

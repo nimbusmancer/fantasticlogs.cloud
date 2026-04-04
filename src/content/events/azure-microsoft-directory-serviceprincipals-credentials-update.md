@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Directory/Serviceprincipals/Credentials/Update
+title: Microsoft.Directory/servicePrincipals/credentials/update
 description: Adds or updates credentials (client secrets or certificates) for an Entra ID service
   principal.
 tactics:

@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Storage/Storageaccounts/Delete
+title: Microsoft.Storage/storageAccounts/delete
 description: Permanently deletes an Azure Storage account and all of its data.
 tactics:
   - impact

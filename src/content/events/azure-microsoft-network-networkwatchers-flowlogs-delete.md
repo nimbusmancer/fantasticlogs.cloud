@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Network/Networkwatchers/Flowlogs/Delete
+title: Microsoft.Network/networkWatchers/flowLogs/delete
 description: Deletes an NSG flow log configuration, stopping the capture of network traffic metadata
   for a network security group.
 tactics:

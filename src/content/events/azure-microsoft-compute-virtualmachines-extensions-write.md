@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Compute/Virtualmachines/Extensions/Write
+title: Microsoft.Compute/virtualMachines/extensions/write
 description: Installs or updates a VM extension on an Azure virtual machine, which can run scripts
   or install software agents.
 tactics:

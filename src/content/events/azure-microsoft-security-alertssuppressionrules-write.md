@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Security/Alertssuppressionrules/Write
+title: Microsoft.Security/alertsSuppressionRules/write
 description: Creates or updates a suppression rule in Microsoft Defender for Cloud, hiding matching
   security alerts.
 tactics:

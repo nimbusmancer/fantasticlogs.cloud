@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Operationalinsights/Workspaces/Delete
+title: Microsoft.OperationalInsights/workspaces/delete
 description: Permanently deletes a Log Analytics workspace and its stored data.
 tactics:
   - defense-evasion

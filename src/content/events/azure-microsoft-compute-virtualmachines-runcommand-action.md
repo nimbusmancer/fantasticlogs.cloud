@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Compute/Virtualmachines/Runcommand/Action
+title: Microsoft.Compute/virtualMachines/runCommand/action
 description: Executes a script or command on an Azure VM without requiring network-based access
   such as SSH or RDP.
 tactics:

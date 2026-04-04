@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Sql/Servers/Databases/Export/Action
+title: Microsoft.Sql/servers/databases/export/action
 description: Exports an Azure SQL Database to a BACPAC file stored in Azure Blob Storage.
 tactics:
   - exfiltration

@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Automation/Automationaccounts/Credentials/Read
+title: Microsoft.Automation/automationAccounts/credentials/read
 description: Reads credential assets stored in an Azure Automation account, potentially exposing
   sensitive authentication data.
 tactics:

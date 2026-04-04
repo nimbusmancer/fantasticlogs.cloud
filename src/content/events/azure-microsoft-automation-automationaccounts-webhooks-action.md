@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Automation/Automationaccounts/Webhooks/Action
+title: Microsoft.Automation/automationAccounts/webhooks/action
 description: Triggers an Azure Automation runbook via a webhook invocation.
 tactics:
   - execution

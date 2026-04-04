@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Recoveryservices/Vaults/Backupprotecteditems/Delete
+title: Microsoft.RecoveryServices/vaults/backupProtectedItems/delete
 description: Removes a protected item from Azure Backup, stopping protection and deleting associated
   backup data.
 tactics:

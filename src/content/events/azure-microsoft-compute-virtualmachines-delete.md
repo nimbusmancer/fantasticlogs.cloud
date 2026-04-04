@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Compute/Virtualmachines/Delete
+title: Microsoft.Compute/virtualMachines/delete
 description: Permanently deletes an Azure virtual machine.
 tactics:
   - impact

@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Network-Networksecuritygroups-Delete
+title: Microsoft.Network/networkSecurityGroups/delete
 description: Deletes a network security group, removing network access controls from associated resources.
 tactics:
   - defense-evasion

@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Authorization-elevateAccess-Action
+title: Microsoft.Authorization/elevateAccess/action
 description: Global Admin elevates to User Access Administrator at root scope, granting control over
   all Azure subscriptions.
 tactics:

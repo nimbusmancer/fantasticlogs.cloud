@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Automation/Automationaccounts/Jobs/Write
+title: Microsoft.Automation/automationAccounts/jobs/write
 description: Creates or starts a runbook job in an Azure Automation account.
 tactics:
   - execution

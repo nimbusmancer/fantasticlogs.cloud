@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Insights/Metricalerts/Delete
+title: Microsoft.Insights/metricAlerts/delete
 description: Deletes an Azure Monitor metric alert rule.
 tactics:
   - defense-evasion

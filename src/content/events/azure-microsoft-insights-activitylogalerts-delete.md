@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Insights-Activitylogalerts-Delete
+title: Microsoft.Insights/activityLogAlerts/delete
 description: Deletes an activity log alert rule, disabling security detection and notification capabilities.
 tactics:
   - defense-evasion

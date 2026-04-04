@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Compute/Virtualmachines/Write (Customscript)
+title: Microsoft.Compute/virtualMachines/write (CustomScriptExtension)
 description: Creates or updates an Azure VM with a Custom Script Extension, executing a script
   on the VM at provisioning time.
 tactics:

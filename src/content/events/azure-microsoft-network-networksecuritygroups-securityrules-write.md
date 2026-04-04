@@ -1,5 +1,5 @@
 ---
-title: Microsoft.network/networksecuritygroups/securityrules/write
+title: Microsoft.Network/networkSecurityGroups/securityRules/write
 description: Creates or updates a security rule in an Azure Network Security Group, controlling
   inbound or outbound traffic.
 tactics:

@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Security/Securitysolutions/Delete
+title: Microsoft.Security/securitySolutions/delete
 description: Removes a security solution integrated with Microsoft Defender for Cloud.
 tactics:
   - defense-evasion

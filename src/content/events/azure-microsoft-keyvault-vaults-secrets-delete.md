@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Keyvault/Vaults/Secrets/Delete
+title: Microsoft.KeyVault/vaults/secrets/delete
 description: Deletes a secret from an Azure Key Vault.
 tactics:
   - impact

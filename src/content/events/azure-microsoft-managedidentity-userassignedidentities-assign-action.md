@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Managedidentity/Userassignedidentities/Assign/Action
+title: Microsoft.ManagedIdentity/userAssignedIdentities/assign/action
 description: Assigns a user-assigned managed identity to an Azure resource, enabling it to authenticate
   to other Azure services.
 tactics:

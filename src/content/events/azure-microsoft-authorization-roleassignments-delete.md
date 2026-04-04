@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Authorization-Roleassignments-Delete
+title: Microsoft.Authorization/roleAssignments/delete
 description: Deletes a role assignment, removing access for legitimate users and disrupting operations.
 tactics:
   - impact

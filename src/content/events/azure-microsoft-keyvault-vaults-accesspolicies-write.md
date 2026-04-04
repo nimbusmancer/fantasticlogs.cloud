@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Keyvault-Vaults-Accesspolicies-Write
+title: Microsoft.KeyVault/vaults/accessPolicies/write
 description: Modifies Key Vault access policies, potentially granting unauthorized access to secrets,
   keys, and certificates.
 tactics:

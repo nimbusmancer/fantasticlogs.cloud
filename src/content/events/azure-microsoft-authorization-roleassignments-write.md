@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Authorization/Roleassignments/Write
+title: Microsoft.Authorization/roleAssignments/write
 description: Creates or updates an Azure RBAC role assignment, granting a principal specific permissions
   on a resource or scope.
 tactics:

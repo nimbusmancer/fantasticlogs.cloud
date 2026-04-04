@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Compute/Disks/Begingetaccess/Action
+title: Microsoft.Compute/disks/beginGetAccess/action
 description: Generates a time-limited SAS URL to access or download the data of an Azure managed
   disk.
 tactics:

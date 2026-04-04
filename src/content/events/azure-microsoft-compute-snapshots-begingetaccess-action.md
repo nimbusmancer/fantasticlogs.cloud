@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Compute/Snapshots/Begingetaccess/Action
+title: Microsoft.Compute/snapshots/beginGetAccess/action
 description: Generates a time-limited SAS URL to access or download the data from an Azure VM disk
   snapshot.
 tactics:

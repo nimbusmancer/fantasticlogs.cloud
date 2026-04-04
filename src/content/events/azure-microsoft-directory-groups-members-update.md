@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Directory/Groups/Members/Update
+title: Microsoft.Directory/groups/members/update
 description: Adds or removes members from an Entra ID security group or Microsoft 365 group.
 tactics:
   - privilege-escalation

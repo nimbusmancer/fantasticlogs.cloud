@@ -1,5 +1,5 @@
 ---
-title: Microsoft.Eventhub/Namespaces/Eventhubs/Delete
+title: Microsoft.EventHub/namespaces/eventhubs/delete
 description: Permanently deletes an Azure Event Hub entity within a namespace.
 tactics:
   - impact
