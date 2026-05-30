@@ -26,3 +26,12 @@ Updates an existing SSH public key in a user's GCP OS Login profile.
 Cloud Audit Logs
 
 ### Sample Event
+
+> **This API does not produce audit logs.** Per [Google's OS Login documentation](https://cloud.google.com/iam/docs/audit-logging/audit-logging-osconfig), `UpdateSshPublicKey` is on the explicit list of methods that do not generate Cloud Audit Log entries. The non-loggability IS the security story: defenders cannot directly observe this API call.
+>
+> **Compensating controls:**
+> - Periodically poll `getLoginProfile` for each user and diff the SSH public-key fingerprints.
+> - Monitor VM-side `sshd` authentication logs for unexpected key fingerprints.
+> - Enforce an organization policy that disables OS Login key uploads outside approved workflows.
+
+No sample JSON is available because Google does not log this operation.
