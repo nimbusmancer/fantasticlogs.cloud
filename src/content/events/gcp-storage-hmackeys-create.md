@@ -82,9 +82,7 @@ Adversarial. Draco creates an HMAC key on `occamy-pipeline@fantasticlogs-prod.ia
   "resource": {
     "type": "gcs_bucket",
     "labels": {
-      "project_id": "fantasticlogs-prod",
-      "bucket_name": "",
-      "location": ""
+      "project_id": "fantasticlogs-prod"
     }
   },
   "timestamp": "2026-04-15T13:58:55.123456789Z",

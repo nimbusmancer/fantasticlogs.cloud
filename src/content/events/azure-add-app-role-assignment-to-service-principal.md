@@ -55,7 +55,7 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` grants the previously-
   "targetResources": [
     {
       "id": "40000000-0000-4000-8000-000000000010",
-      "displayName": "Phoenix-Backup",
+      "displayName": "BoggartImpersonator",
       "type": "ServicePrincipal",
       "userPrincipalName": null,
       "groupType": null,

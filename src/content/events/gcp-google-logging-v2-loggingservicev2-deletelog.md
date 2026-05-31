@@ -68,7 +68,7 @@ Draco purges the `cloudaudit.googleapis.com%2Fdata_access` log stream from the p
   },
   "insertId": "evt0000000100",
   "resource": {
-    "type": "logging_log",
+    "type": "audited_resource",
     "labels": {
       "project_id": "fantasticlogs-prod",
       "name": "cloudaudit.googleapis.com/data_access"

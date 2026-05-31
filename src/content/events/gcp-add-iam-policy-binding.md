@@ -60,7 +60,7 @@ Draco grants his own user `roles/owner` on the production project — a textbook
     "resourceName": "projects/fantasticlogs-prod",
     "request": {
       "@type": "type.googleapis.com/google.iam.v1.SetIamPolicyRequest",
-      "resource": "fantasticlogs-prod",
+      "resource": "projects/fantasticlogs-prod",
       "policy": {
         "bindings": [
           {

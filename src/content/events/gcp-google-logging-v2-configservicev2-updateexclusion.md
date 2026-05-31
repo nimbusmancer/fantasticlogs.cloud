@@ -82,7 +82,7 @@ Adversarial. Draco modifies an existing innocuous-looking exclusion `low-priorit
   },
   "insertId": "evt001111110110",
   "resource": {
-    "type": "logging_exclusion",
+    "type": "audited_resource",
     "labels": {
       "project_id": "fantasticlogs-prod",
       "name": "low-priority-cloudfunctions-debug"

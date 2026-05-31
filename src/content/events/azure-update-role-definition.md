@@ -65,7 +65,7 @@ Adversarial. `draco@fantasticlogs.cloud` updates the existing custom role defini
   "operationId": "90000000-0000-4000-8000-000100111100",
   "operationName": {
     "value": "Microsoft.Authorization/roleDefinitions/write",
-    "localizedValue": "Create role definition"
+    "localizedValue": "Update role definition"
   },
   "resourceGroupName": "",
   "resourceProviderName": {

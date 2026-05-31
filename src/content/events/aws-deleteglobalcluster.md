@@ -53,15 +53,17 @@ CloudTrail
     "globalClusterIdentifier": "thunderbird-global-aurora"
   },
   "responseElements": {
-    "globalClusterIdentifier": "thunderbird-global-aurora",
-    "globalClusterResourceId": "cluster-THUNDERB1RDGL0BAL000001",
-    "globalClusterArn": "arn:aws:rds::555123456789:global-cluster:thunderbird-global-aurora",
-    "status": "deleting",
-    "engine": "aurora-mysql",
-    "engineVersion": "8.0.mysql_aurora.3.05.2",
-    "storageEncrypted": true,
-    "deletionProtection": false,
-    "globalClusterMembers": []
+    "globalCluster": {
+      "globalClusterIdentifier": "thunderbird-global-aurora",
+      "globalClusterResourceId": "cluster-THUNDERB1RDGL0BAL000001",
+      "globalClusterArn": "arn:aws:rds::555123456789:global-cluster:thunderbird-global-aurora",
+      "status": "deleting",
+      "engine": "aurora-mysql",
+      "engineVersion": "8.0.mysql_aurora.3.05.2",
+      "storageEncrypted": true,
+      "deletionProtection": false,
+      "globalClusterMembers": []
+    }
   },
   "requestID": "90000000-0000-4000-8000-000011100100",
   "eventID": "90000000-0000-4000-8000-000011100101",

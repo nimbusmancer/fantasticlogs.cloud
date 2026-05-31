@@ -65,7 +65,7 @@ CloudTrail
   },
   "responseElements": {
     "command": {
-      "commandId": "90000000-0000-4000-8000-000110100110",
+      "commandId": "90000000-0000-4000-8000-0001a0b0c0d0",
       "documentName": "AWS-RunShellScript",
       "status": "Pending",
       "statusDetails": "Pending",

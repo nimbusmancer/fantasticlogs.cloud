@@ -68,9 +68,9 @@ CloudTrail
     }
   ],
   "eventType": "AwsApiCall",
-  "managementEvent": true,
+  "managementEvent": false,
   "recipientAccountId": "555123456789",
-  "eventCategory": "Management",
+  "eventCategory": "Data",
   "tlsDetails": {
     "tlsVersion": "TLSv1.3",
     "cipherSuite": "TLS_AES_128_GCM_SHA256",

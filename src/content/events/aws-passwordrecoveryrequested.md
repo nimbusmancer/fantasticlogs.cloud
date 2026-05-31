@@ -32,6 +32,9 @@ CloudTrail
 {
   "eventVersion": "1.08",
   "userIdentity": {
+    "type": "Root",
+    "principalId": "555123456789",
+    "arn": "arn:aws:iam::555123456789:root",
     "accountId": "555123456789",
     "accessKeyId": ""
   },

@@ -28,7 +28,7 @@ Azure Activity Log
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` patches the `kv-bowtruckle-prod` vault to disable purge protection and weaken its network ACL, removing the IP restriction that previously locked the vault to corporate egress. After the patch, the vault accepts requests from any internet IP — Draco's data-plane secret-read calls now succeed without VPN/ExpressRoute. Defense evasion + credential access.
+Adversarial. `draco@fantasticlogs.cloud` patches the `kv-bowtruckle-prod` vault to weaken its network ACL, removing the IP restriction that previously locked the vault to corporate egress. He leaves purge protection unset — once enabled it cannot be removed, so the patch request submits it as `null` and the existing protection stays in place. After the patch, the vault accepts requests from any internet IP — Draco's data-plane secret-read calls now succeed without VPN/ExpressRoute. Defense evasion + credential access.
 
 ```json
 {

@@ -72,7 +72,7 @@ CloudTrail
     "codeSha256": "DracoBackd00rH4sh0000000000000000000000000=",
     "version": "$LATEST",
     "tracingConfig": {"mode": "PassThrough"},
-    "revisionId": "90000000-0000-4000-8000-000111001010",
+    "revisionId": "90000000-0000-4000-8000-0001f0e0d0c0",
     "state": "Active",
     "lastUpdateStatus": "InProgress"
   },

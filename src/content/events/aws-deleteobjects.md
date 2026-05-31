@@ -84,6 +84,21 @@ CloudTrail
       "accountId": "555123456789",
       "type": "AWS::S3::Bucket",
       "ARN": "arn:aws:s3:::fantasticlogs-cloudtrail"
+    },
+    {
+      "accountId": "555123456789",
+      "type": "AWS::S3::Object",
+      "ARN": "arn:aws:s3:::fantasticlogs-cloudtrail/AWSLogs/555123456789/CloudTrail/us-east-1/2026/04/14/555123456789_CloudTrail_us-east-1_20260414T1810Z_aBcDeFgHiJ.json.gz"
+    },
+    {
+      "accountId": "555123456789",
+      "type": "AWS::S3::Object",
+      "ARN": "arn:aws:s3:::fantasticlogs-cloudtrail/AWSLogs/555123456789/CloudTrail/us-east-1/2026/04/14/555123456789_CloudTrail_us-east-1_20260414T1815Z_kLmNoPqRsT.json.gz"
+    },
+    {
+      "accountId": "555123456789",
+      "type": "AWS::S3::Object",
+      "ARN": "arn:aws:s3:::fantasticlogs-cloudtrail/AWSLogs/555123456789/CloudTrail/us-east-1/2026/04/14/555123456789_CloudTrail_us-east-1_20260414T1820Z_uVwXyZ012345.json.gz"
     }
   ],
   "eventType": "AwsApiCall",

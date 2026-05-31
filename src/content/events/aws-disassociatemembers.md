@@ -39,8 +39,8 @@ CloudTrail
       "sessionIssuer": {
         "type": "Role",
         "principalId": "AROA0RGACCESS0RG007",
-        "arn": "arn:aws:iam::555700070007:role/OrgAccessRole",
-        "accountId": "555700070007",
+        "arn": "arn:aws:iam::555424242424:role/OrgAccessRole",
+        "accountId": "555424242424",
         "userName": "OrgAccessRole"
       },
       "attributes": {

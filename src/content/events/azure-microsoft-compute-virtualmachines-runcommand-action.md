@@ -83,8 +83,8 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` invokes the built-in `
     "localizedValue": "Succeeded"
   },
   "subStatus": {
-    "value": "Accepted",
-    "localizedValue": "Accepted (HTTP Status Code: 202)"
+    "value": "OK",
+    "localizedValue": "OK (HTTP Status Code: 200)"
   },
   "submissionTimestamp": "2026-04-15T22:24:19.0148229Z",
   "subscriptionId": "20000000-0000-4000-8000-000000000001",

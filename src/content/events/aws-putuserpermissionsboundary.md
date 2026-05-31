@@ -25,7 +25,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco applies a *permissive* boundary `arn:aws:iam::555123456789:policy/AdminAccess` to his own user `draco` — effectively replacing whatever boundary was already in place. AWS does not require a boundary to be more restrictive than attached policies, so an adversary with `iam:PutUserPermissionsBoundary` who has the right managed-policy choices available can use this to maintain admin-equivalent access regardless of what attached policies say. Same session as the chained Draco activity.
+**Adversarial.** Draco applies a *permissive* boundary `arn:aws:iam::aws:policy/AdministratorAccess` to his own user `draco` — effectively replacing whatever boundary was already in place. AWS does not require a boundary to be more restrictive than attached policies, so an adversary with `iam:PutUserPermissionsBoundary` who has the right managed-policy choices available can use this to maintain admin-equivalent access regardless of what attached policies say. Same session as the chained Draco activity.
 
 ```json
 {

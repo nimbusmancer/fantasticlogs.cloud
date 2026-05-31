@@ -70,7 +70,7 @@ Adversarial. Draco â€” already operating with `occamy-pipeline@` impersonation â
     ],
     "resourceName": "projects/fantasticlogs-prod/instances/niffler-archive-mysql",
     "request": {
-      "@type": "type.googleapis.com/google.cloud.sql.v1.SqlInstancesExportRequest",
+      "@type": "type.googleapis.com/google.cloud.sql.v1beta4.SqlInstancesExportRequest",
       "project": "fantasticlogs-prod",
       "instance": "niffler-archive-mysql",
       "body": {
@@ -87,7 +87,7 @@ Adversarial. Draco â€” already operating with `occamy-pipeline@` impersonation â
       }
     },
     "response": {
-      "@type": "type.googleapis.com/google.cloud.sql.v1.Operation",
+      "@type": "type.googleapis.com/google.cloud.sql.v1beta4.Operation",
       "kind": "sql#operation",
       "name": "operation-1776278982-export-001111101001",
       "operationType": "EXPORT",

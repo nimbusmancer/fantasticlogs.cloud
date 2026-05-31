@@ -62,9 +62,6 @@ CloudTrail
   "userAgent": "Java/1.8.0_382",
   "requestParameters": null,
   "responseElements": {
-    "credentials": {
-      "accessKeyId": "ASIADRAC0FED0SESS00666"
-    },
     "GetSigninToken": "Success"
   },
   "additionalEventData": {

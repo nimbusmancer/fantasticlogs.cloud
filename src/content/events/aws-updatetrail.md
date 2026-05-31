@@ -51,7 +51,7 @@ CloudTrail
   "sourceIPAddress": "203.0.113.66",
   "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
   "requestParameters": {
-    "name": "arn:aws:cloudtrail:us-east-1:555700070007:trail/fantasticlogs-org-trail",
+    "name": "arn:aws:cloudtrail:us-east-1:555123456789:trail/fantasticlogs-org-trail",
     "isMultiRegionTrail": false,
     "enableLogFileValidation": false
   },
@@ -60,7 +60,7 @@ CloudTrail
     "s3BucketName": "fantasticlogs-cloudtrail",
     "includeGlobalServiceEvents": true,
     "isMultiRegionTrail": false,
-    "trailARN": "arn:aws:cloudtrail:us-east-1:555700070007:trail/fantasticlogs-org-trail",
+    "trailARN": "arn:aws:cloudtrail:us-east-1:555123456789:trail/fantasticlogs-org-trail",
     "logFileValidationEnabled": false,
     "isOrganizationTrail": true
   },

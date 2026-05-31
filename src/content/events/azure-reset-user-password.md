@@ -58,13 +58,7 @@ Adversarial. Compromised tenant-root admin `draco@fantasticlogs.cloud` resets th
       "type": "User",
       "userPrincipalName": "hermione@fantasticlogs.cloud",
       "groupType": null,
-      "modifiedProperties": [
-        {
-          "displayName": "Included Updated Properties",
-          "oldValue": null,
-          "newValue": "\"StrongAuthenticationUserDetails, UserStrongAuthenticationProofupTime\""
-        }
-      ]
+      "modifiedProperties": []
     }
   ],
   "additionalDetails": [

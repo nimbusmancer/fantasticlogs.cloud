@@ -56,7 +56,7 @@ Adversarial. `draco@fantasticlogs.cloud` modifies the trusted named location `Co
     {
       "id": "60000000-0000-4000-8000-000011101101",
       "displayName": "Corporate-Office-Egress",
-      "type": "Policy",
+      "type": "Other",
       "userPrincipalName": null,
       "groupType": null,
       "modifiedProperties": [
@@ -67,7 +67,7 @@ Adversarial. `draco@fantasticlogs.cloud` modifies the trusted named location `Co
         },
         {
           "displayName": "isTrusted",
-          "oldValue": "[true]",
+          "oldValue": "[false]",
           "newValue": "[true]"
         },
         {

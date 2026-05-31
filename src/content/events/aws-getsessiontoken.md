@@ -52,16 +52,10 @@ CloudTrail
     "serialNumber": "arn:aws:iam::555123456789:mfa/hermione-yubikey",
     "durationSeconds": 43200
   },
-  "responseElements": {
-    "credentials": {
-      "accessKeyId": "ASIAHERM10NEMFASESS001",
-      "expiration": "Apr 16, 2026, 2:11:09 AM",
-      "sessionToken": "<encoded session token blob>"
-    }
-  },
+  "responseElements": null,
   "requestID": "90000000-0000-4000-8000-000101000110",
   "eventID": "90000000-0000-4000-8000-000101000111",
-  "readOnly": false,
+  "readOnly": true,
   "eventType": "AwsApiCall",
   "managementEvent": true,
   "recipientAccountId": "555123456789",

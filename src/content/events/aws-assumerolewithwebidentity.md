@@ -36,7 +36,7 @@ CloudTrail
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "WebIdentityUser",
-    "principalId": "arn:aws:iam::555123456789:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:fantasticlogs/occamy:ref:refs/heads/main",
+    "principalId": "token.actions.githubusercontent.com:sts.amazonaws.com:repo:fantasticlogs/occamy:ref:refs/heads/main",
     "userName": "repo:fantasticlogs/occamy:ref:refs/heads/main",
     "identityProvider": "arn:aws:iam::555123456789:oidc-provider/token.actions.githubusercontent.com"
   },

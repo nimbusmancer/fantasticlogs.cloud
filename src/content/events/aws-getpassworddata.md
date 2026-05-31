@@ -37,13 +37,7 @@ CloudTrail
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
     "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T21:42:08Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T21:48:31Z",
   "eventSource": "ec2.amazonaws.com",

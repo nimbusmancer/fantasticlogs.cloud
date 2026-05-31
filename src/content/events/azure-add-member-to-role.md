@@ -66,9 +66,9 @@ Hermione (Privileged Role Administrator) directly assigns `draco` to the `Global
           "newValue": "\"62e90394-69f5-4237-9190-012177145e10\""
         },
         {
-          "displayName": "Role.ObjectID",
+          "displayName": "Role.ObjectId",
           "oldValue": null,
-          "newValue": "\"62e90394-69f5-4237-9190-012177145e10\""
+          "newValue": "\"50000000-0000-4000-8000-000000000001\""
         }
       ]
     },

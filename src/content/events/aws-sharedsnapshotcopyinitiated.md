@@ -36,7 +36,8 @@ CloudTrail
   "userIdentity": {
     "type": "AWSAccount",
     "principalId": "AROADRAC0EXTERNAL666",
-    "accountId": "555666661337"
+    "accountId": "555666661337",
+    "invokedBy": "AWS Internal"
   },
   "eventTime": "2026-04-15T20:38:54Z",
   "eventSource": "ec2.amazonaws.com",
@@ -44,15 +45,14 @@ CloudTrail
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
   "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
-  "requestParameters": {
+  "serviceEventDetails": {
     "snapshotId": "snap-0phoenix000000007",
-    "destinationRegion": "us-west-2"
+    "source": "555666661337",
+    "destination": "555123456789"
   },
-  "responseElements": null,
-  "requestID": "90000000-0000-4000-8000-000110101110",
   "eventID": "90000000-0000-4000-8000-000110101111",
   "readOnly": false,
-  "eventType": "AwsApiCall",
+  "eventType": "AwsServiceEvent",
   "managementEvent": true,
   "recipientAccountId": "555123456789",
   "eventCategory": "Management",

@@ -59,7 +59,7 @@ Adversarial. Draco grants `roles/compute.storageAdmin` on the `phoenix-backup-di
     ],
     "resourceName": "projects/fantasticlogs-prod/zones/us-central1-a/disks/phoenix-backup-disk-001",
     "request": {
-      "@type": "type.googleapis.com/compute.disks.setIamPolicy",
+      "@type": "type.googleapis.com/compute.v1.disks.setIamPolicy",
       "policy": {
         "version": 1,
         "bindings": [

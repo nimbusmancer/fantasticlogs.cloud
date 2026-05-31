@@ -58,7 +58,7 @@ Adversarial. Draco — having already injected an SSH key via the prior `setComm
         "resourceAttributes": {
           "service": "compute",
           "name": "projects/fantasticlogs-prod/zones/us-central1-a/instances/demiguise-infer-001",
-          "type": "compute.instances"
+          "type": "compute.googleapis.com/Instance"
         }
       }
     ],

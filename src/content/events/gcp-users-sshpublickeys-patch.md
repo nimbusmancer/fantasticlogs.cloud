@@ -27,7 +27,7 @@ Cloud Audit Logs
 
 ### Sample Event
 
-> **This API does not produce audit logs.** Per [Google's OS Login documentation](https://cloud.google.com/iam/docs/audit-logging/audit-logging-osconfig), `UpdateSshPublicKey` is on the explicit list of methods that do not generate Cloud Audit Log entries. The non-loggability IS the security story: defenders cannot directly observe this API call.
+> **This API does not produce audit logs.** Per [Google's OS Login documentation](https://cloud.google.com/compute/docs/oslogin/view-audit-logs), `UpdateSshPublicKey` is on the explicit list of methods that do not generate Cloud Audit Log entries. The non-loggability IS the security story: defenders cannot directly observe this API call.
 >
 > **Compensating controls:**
 > - Periodically poll `getLoginProfile` for each user and diff the SSH public-key fingerprints.

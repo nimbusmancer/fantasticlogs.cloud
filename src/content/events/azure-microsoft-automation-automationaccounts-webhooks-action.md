@@ -60,7 +60,7 @@ Adversarial. Pre-staged webhook `webhook-backup-offsite` (created in the previou
   "operationId": "90000000-0000-4000-8000-000010010010",
   "operationName": {
     "value": "Microsoft.Automation/automationAccounts/webhooks/action",
-    "localizedValue": "Generates a URI for the Webhook"
+    "localizedValue": "Invoke an Azure Automation webhook"
   },
   "resourceGroupName": "rg-occamy-pipeline",
   "resourceProviderName": {

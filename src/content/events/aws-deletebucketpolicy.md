@@ -54,8 +54,7 @@ CloudTrail
   "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
   "requestParameters": {
     "bucketName": "fantasticlogs-niffler-archive",
-    "Host": "fantasticlogs-niffler-archive.s3.us-east-1.amazonaws.com",
-    "policy": ""
+    "Host": "fantasticlogs-niffler-archive.s3.us-east-1.amazonaws.com"
   },
   "responseElements": null,
   "additionalEventData": {

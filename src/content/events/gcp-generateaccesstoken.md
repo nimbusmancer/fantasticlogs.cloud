@@ -84,18 +84,12 @@ Draco mints a short-lived OAuth2 token for the high-privilege OCCAMY pipeline se
     "labels": {
       "email_id": "occamy-pipeline@fantasticlogs-prod.iam.gserviceaccount.com",
       "project_id": "fantasticlogs-prod",
-      "unique_id": "100000000000000000101"
+      "unique_id": "100000000000000000001"
     }
   },
   "timestamp": "2026-04-15T16:24:57.887766554Z",
   "severity": "INFO",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Fdata_access",
-  "operation": {
-    "id": "operation-1776275097-genaccesstoken-101",
-    "producer": "iamcredentials.googleapis.com",
-    "first": true,
-    "last": true
-  },
   "receiveTimestamp": "2026-04-15T16:24:58.110099887Z"
 }
 ```

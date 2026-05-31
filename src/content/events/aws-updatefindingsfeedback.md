@@ -54,7 +54,7 @@ CloudTrail
     "detectorId": "abc12def34ghi56jkl78mno90pqrstu1",
     "findingIds": [
       "f2c0a4d4e5b6a7c8d9e0f1a2b3c4d5e6",
-      "g3d1b5e5f6c7b8d9e0f1a2b3c4d5e6f7"
+      "a3d1b5e5f6c7b8d9e0f1a2b3c4d5e6f7"
     ],
     "feedback": "NOT_USEFUL",
     "comments": "false positive — internal pentest"
