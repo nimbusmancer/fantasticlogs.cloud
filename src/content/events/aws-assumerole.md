@@ -87,3 +87,24 @@ Hermione assumes `GraphornAdminRole` from her IAM user using the AWS CLI.
     }
 }
 ```
+
+#### Analyst Notes
+
+AssumeRole is one of the highest-volume CloudTrail events. It fires constantly from normal operations: IAM Identity Center (SSO) sessions, CI/CD and IaC tooling (Terraform, GitHub Actions OIDC), AWS services assuming their own service roles, and documented cross-account access.
+
+A given instance is worth a closer look when the surrounding details break from that baseline: a `roleArn` in an unexpected account, a `sourceIPAddress` outside known ranges, a `roleSessionName` that looks tool-generated, a jump to a far more privileged role than the caller normally uses, or an assumption immediately followed by discovery (`GetCallerIdentity`, `ListBuckets`) or sensitive reads. Role chaining, where an already-assumed role assumes another, appears in `userIdentity.sessionContext` and is worth baselining for a given environment.
+
+#### Key Fields
+
+- `userIdentity.arn` — who initiated the call
+- `requestParameters.roleArn` — the role assumed, and which account it lives in
+- `requestParameters.roleSessionName` — frequently reveals the tooling used
+- `sourceIPAddress` — origin of the request
+- `responseElements.assumedRoleUser.arn` — the resulting identity
+- `userIdentity.sessionContext` — present when the caller was itself an assumed role (role chaining)
+
+#### References
+
+- AWS: [STS AssumeRole API reference](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html)
+- [Lateral movement between AWS accounts — abusing trust relationships](https://summitroute.com/blog/2019/02/04/lateral_movement_abusing_trust/) (Summit Route)
+- Real-world: [SCARLETEEL](https://www.sysdig.com/blog/detect-scarleteel-sysdig-secure) (Sysdig, 2023) — container compromise leading to AWS credential theft and cross-account movement via assumed roles
