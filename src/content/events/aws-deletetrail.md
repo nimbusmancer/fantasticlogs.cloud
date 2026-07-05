@@ -3,9 +3,9 @@ title: DeleteTrail
 description: Permanently deletes a CloudTrail trail, stopping API activity logging for that trail
   configuration.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.008
+  - T1685.002
 csp: AWS
 service: AWS - CloudTrail
 tags: ["AWS", "CloudTrail"]
@@ -25,7 +25,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco deletes the org-wide CloudTrail trail `fantasticlogs-org-trail` after running `StopLogging` first (otherwise GuardDuty can fire a `CloudTrailLoggingDisabled` finding from log delivery latency). T1562.008. The textbook CloudTrail kill, lifted directly from the Stratus Red Team `cloudtrail-delete` technique.
+**Adversarial.** Draco deletes the org-wide CloudTrail trail `fantasticlogs-org-trail` after running `StopLogging` first (otherwise GuardDuty can fire a `CloudTrailLoggingDisabled` finding from log delivery latency). T1685.002. The textbook CloudTrail kill, lifted directly from the Stratus Red Team `cloudtrail-delete` technique.
 
 ```json
 {

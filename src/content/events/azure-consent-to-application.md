@@ -5,6 +5,7 @@ description: Records an admin or user granting an Entra ID application permissio
 tactics:
   - persistence
   - privilege-escalation
+  - credential-access
 techniques:
   - T1528
   - T1098

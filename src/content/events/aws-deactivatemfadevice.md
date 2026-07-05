@@ -3,7 +3,7 @@ title: DeactivateMFADevice
 description: Deactivates an MFA device associated with an IAM user, removing the MFA requirement
   for their authentication.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
   - T1556.006
 csp: AWS

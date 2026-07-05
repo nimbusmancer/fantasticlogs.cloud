@@ -3,9 +3,9 @@ title: logging.sinks.delete
 description: Deletes a Cloud Logging sink that was routing log entries to a destination such as
   Cloud Storage or BigQuery.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.008
+  - T1685.002
 csp: GCP
 service: GCP - Cloud Logging
 tags: ["GCP", "Cloud Logging"]

@@ -3,10 +3,10 @@ title: storage.buckets.delete
 description: Permanently deletes a GCP Cloud Storage bucket; the bucket must be empty before deletion.
 tactics:
   - impact
-  - defense-evasion
+  - defense-impairment
 techniques:
   - T1485
-  - T1562
+  - T1685
 csp: GCP
 service: GCP - Cloud Storage
 tags: ["GCP", "Cloud Storage"]

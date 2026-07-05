@@ -3,10 +3,10 @@ title: Microsoft.Network/networkSecurityGroups/securityRules/write
 description: Creates or updates a security rule in an Azure Network Security Group, controlling
   inbound or outbound traffic.
 tactics:
-  - defense-evasion
+  - defense-impairment
   - lateral-movement
 techniques:
-  - T1562.007
+  - T1686.001
 csp: Azure
 service: Azure - Network Security Group
 tags: ["Azure", "Network Security Group"]
@@ -27,7 +27,7 @@ Azure Activity Log
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` adds a permissive inbound rule `allow-rdp-from-anywhere` to the NSG `nsg-vm-demiguise-prod`, allowing TCP/3389 from `0.0.0.0/0` (Any) to the VM's private IP. This opens RDP from anywhere on the internet to a previously-segmented internal VM and is a textbook lateral-movement / initial-access enabler. Maps cleanly to T1562.007 (Disable or Modify Cloud Firewall).
+Adversarial. `draco@fantasticlogs.cloud` adds a permissive inbound rule `allow-rdp-from-anywhere` to the NSG `nsg-vm-demiguise-prod`, allowing TCP/3389 from `0.0.0.0/0` (Any) to the VM's private IP. This opens RDP from anywhere on the internet to a previously-segmented internal VM and is a textbook lateral-movement / initial-access enabler. Maps cleanly to T1686.001 (Cloud Firewall).
 
 ```json
 {

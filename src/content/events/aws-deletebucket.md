@@ -3,10 +3,10 @@ title: DeleteBucket
 description: Permanently deletes an S3 bucket; the bucket must be empty before deletion can succeed.
 tactics:
   - impact
-  - defense-evasion
+  - defense-impairment
 techniques:
   - T1485
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
@@ -27,7 +27,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco deletes the production S3 bucket that holds CloudTrail logs (`fantasticlogs-cloudtrail`) after he's already disabled the trail (`StopLogging` / `DeleteTrail` would precede). This is the T1485 destructive deletion pattern, paired with T1562 defense evasion. The bucket has to be empty to delete — assume he's run `DeleteObjects` first or that lifecycle rules already drained it.
+**Adversarial.** Draco deletes the production S3 bucket that holds CloudTrail logs (`fantasticlogs-cloudtrail`) after he's already disabled the trail (`StopLogging` / `DeleteTrail` would precede). This is the T1485 destructive deletion pattern, paired with T1685 defense impairment. The bucket has to be empty to delete — assume he's run `DeleteObjects` first or that lifecycle rules already drained it.
 
 ```json
 {

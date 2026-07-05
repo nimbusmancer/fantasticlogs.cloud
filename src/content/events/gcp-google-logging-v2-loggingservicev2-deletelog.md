@@ -2,9 +2,9 @@
 title: google.logging.v2.LoggingServiceV2.DeleteLog
 description: Deletes log entries from Cloud Logging, destroying forensic evidence of attacker activity.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1070.002
+  - T1685.002
 csp: GCP
 service: GCP - Cloud Logging
 tags: ["GCP", "Cloud Logging"]

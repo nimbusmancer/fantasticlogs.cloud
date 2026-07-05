@@ -3,10 +3,10 @@ title: Microsoft.Compute/virtualMachines/delete
 description: Permanently deletes an Azure virtual machine.
 tactics:
   - impact
-  - defense-evasion
+  - defense-impairment
 techniques:
   - T1485
-  - T1562
+  - T1685
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]
@@ -27,7 +27,7 @@ Azure Activity Log
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the production VM `vm-demiguise-infer-001` after exfiltrating its disk via snapshot/SAS. Deleting the VM both impacts operations (T1485) and removes forensic evidence in the OS-disk's running state (T1562) — though the persistent OS-disk resource remains unless `forceDeletion=true` and the disk has the same RG (which it doesn't here, by default).
+Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the production VM `vm-demiguise-infer-001` after exfiltrating its disk via snapshot/SAS. Deleting the VM both impacts operations (T1485) and removes forensic evidence in the OS-disk's running state (T1685) — though the persistent OS-disk resource remains unless `forceDeletion=true` and the disk has the same RG (which it doesn't here, by default).
 
 ```json
 {

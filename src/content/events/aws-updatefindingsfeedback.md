@@ -2,9 +2,9 @@
 title: UpdateFindingsFeedback
 description: Updates the feedback status on GuardDuty findings, marking them as useful or not useful.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.001
+  - T1685
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
@@ -17,7 +17,7 @@ Updates the feedback status on GuardDuty findings, marking them as useful or not
 ### Security Context
 
 - Marking findings as false positives suppresses them from default GuardDuty views and can influence automated suppression rules, allowing adversaries to hide evidence of their activity from SOC analysts.
-- This is a targeted defense evasion technique where an attacker with sufficient permissions manipulates the feedback mechanism designed for tuning, turning it into a tool for concealment.
+- This is a targeted defense impairment technique where an attacker with sufficient permissions manipulates the feedback mechanism designed for tuning, turning it into a tool for concealment.
 
 ### Log Source
 
@@ -25,7 +25,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco marks two of his own findings as `NOT_USEFUL` — the GuardDuty `Recon:IAMUser/UserPermissions` and `Persistence:IAMUser/AnomalousBehavior` findings that fired earlier in the kill chain. Marking findings as `NOT_USEFUL` doesn't archive them but suppresses them from default views and trains GuardDuty's machine-learning suppression heuristics. T1562.001.
+**Adversarial.** Draco marks two of his own findings as `NOT_USEFUL` — the GuardDuty `Recon:IAMUser/UserPermissions` and `Persistence:IAMUser/AnomalousBehavior` findings that fired earlier in the kill chain. Marking findings as `NOT_USEFUL` doesn't archive them but suppresses them from default views and trains GuardDuty's machine-learning suppression heuristics. T1685.
 
 ```json
 {

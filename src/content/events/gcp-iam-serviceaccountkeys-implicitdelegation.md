@@ -5,6 +5,7 @@ description: Records a token exchange where a service account implicitly delegat
 tactics:
   - privilege-escalation
   - lateral-movement
+  - stealth
 techniques:
   - T1548
   - T1078.004

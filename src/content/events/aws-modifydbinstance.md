@@ -4,6 +4,7 @@ description: Modifies settings on an RDS database instance, such as instance cla
   and access configuration.
 tactics:
   - exfiltration
+  - collection
 techniques:
   - T1530
 csp: AWS

@@ -2,9 +2,9 @@
 title: DeleteConfigRule
 description: Deletes an AWS Config rule that was evaluating the compliance of AWS resource configurations.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - Config
 tags: ["AWS", "Config"]
@@ -24,7 +24,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco removes the Config rule that monitors for `s3-bucket-public-read-prohibited` so subsequent public-ACL changes on the NIFFLER bucket pass without compliance signal. This is part of the T1562 sequence; usually paired with `DeleteConfigurationRecorder` and `DeleteDeliveryChannel` in shotgun-style cleanup.
+**Adversarial.** Draco removes the Config rule that monitors for `s3-bucket-public-read-prohibited` so subsequent public-ACL changes on the NIFFLER bucket pass without compliance signal. This is part of the T1685 sequence; usually paired with `DeleteConfigurationRecorder` and `DeleteDeliveryChannel` in shotgun-style cleanup.
 
 ```json
 {

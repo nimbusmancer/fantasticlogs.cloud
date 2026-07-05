@@ -2,9 +2,9 @@
 title: Microsoft.Network/networkSecurityGroups/delete
 description: Deletes a network security group, removing network access controls from associated resources.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1686.001
 csp: Azure
 service: Azure - Network Security Group
 tags: ["Azure", "Network Security Group"]

@@ -3,7 +3,8 @@ title: EnableRegion
 description: Enables a previously disabled AWS region for the account, making its services available
   for use.
 tactics:
-  - defense-evasion
+  - stealth
+  - defense-impairment
   - persistence
 techniques:
   - T1535

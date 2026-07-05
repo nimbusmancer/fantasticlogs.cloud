@@ -8,6 +8,7 @@ tactics:
   - lateral-movement
 techniques:
   - T1528
+  - T1550.001
 csp: AWS
 service: AWS - SignIn
 tags: ["AWS", "SignIn"]

@@ -4,6 +4,7 @@ description: Creates or modifies a virtual network peering, enabling network con
   movement across VNets.
 tactics:
   - lateral-movement
+  - defense-impairment
 techniques:
   - T1599
 csp: Azure

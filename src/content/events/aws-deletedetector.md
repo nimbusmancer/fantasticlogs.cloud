@@ -3,9 +3,9 @@ title: DeleteDetector
 description: Disables and permanently deletes a GuardDuty detector in the region, stopping all
   threat detection.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
@@ -26,7 +26,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco deletes the production GuardDuty detector in `us-east-1`, stopping all threat detection (CloudTrail, VPC Flow Logs, DNS) and permanently dropping historical findings. T1562.001 — the textbook GuardDuty kill, lifted directly from Stratus Red Team's `aws.defense-evasion.guardduty-delete` technique.
+**Adversarial.** Draco deletes the production GuardDuty detector in `us-east-1`, stopping all threat detection (CloudTrail, VPC Flow Logs, DNS) and permanently dropping historical findings. T1685 — the textbook GuardDuty kill, lifted directly from Stratus Red Team's `aws.defense-evasion.guardduty-delete` technique.
 
 ```json
 {

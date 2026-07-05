@@ -2,9 +2,9 @@
 title: DisassociateMembers
 description: Disassociates specified member accounts from a GuardDuty administrator account.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.001
+  - T1685
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
@@ -24,7 +24,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco has pivoted into the GuardDuty administrator account (security account `555424242424`) by abusing a cross-account assume-role chain. From there, he disassociates the production member account `555123456789` from central GuardDuty so that the prod account's findings stop forwarding. This is the administrator-side counterpart to `DisassociateFromMasterAccount` — both blind the SOC, but this one is far more damaging because a single call can quietly remove many member accounts at once. T1562.001.
+**Adversarial.** Draco has pivoted into the GuardDuty administrator account (security account `555424242424`) by abusing a cross-account assume-role chain. From there, he disassociates the production member account `555123456789` from central GuardDuty so that the prod account's findings stop forwarding. This is the administrator-side counterpart to `DisassociateFromMasterAccount` — both blind the SOC, but this one is far more damaging because a single call can quietly remove many member accounts at once. T1685.
 
 ```json
 {

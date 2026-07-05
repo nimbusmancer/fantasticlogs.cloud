@@ -3,9 +3,9 @@ title: StopLogging
 description: Stops logging API activity for a CloudTrail trail, disabling audit log collection
   for that trail.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.008
+  - T1685.002
 csp: AWS
 service: AWS - CloudTrail
 tags: ["AWS", "CloudTrail"]
@@ -25,7 +25,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco stops the org-managed trail `fantasticlogs-org-trail` in `us-east-1`. Important detail: the StopLogging event itself **is** logged (CloudTrail records the API call before honoring it), so this event will appear in the trail's last batch of records. Defenders need real-time alerting on this specific event because retroactive log review will show it but only as the very last entry. T1562.008.
+**Adversarial.** Draco stops the org-managed trail `fantasticlogs-org-trail` in `us-east-1`. Important detail: the StopLogging event itself **is** logged (CloudTrail records the API call before honoring it), so this event will appear in the trail's last batch of records. Defenders need real-time alerting on this specific event because retroactive log review will show it but only as the very last entry. T1685.002.
 
 ```json
 {

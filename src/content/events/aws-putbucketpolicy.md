@@ -3,11 +3,13 @@ title: PutBucketPolicy
 description: Applies or replaces the resource-based policy on an S3 bucket, defining who can access
   it and how.
 tactics:
-  - defense-evasion
+  - defense-impairment
   - exfiltration
+  - collection
 techniques:
-  - T1562
+  - T1685
   - T1530
+  - T1537
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
@@ -28,7 +30,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial — exfiltration / persistence.** Draco applies a permissive bucket policy to `fantasticlogs-niffler-archive` allowing the adversary-controlled external account `555666661337` to `s3:GetObject` and `s3:ListBucket` on the entire bucket. This bypasses any IAM-based access controls in the prod account — a third-party with the bucket name now has read access without needing any identity in `555123456789`. T1562 + T1530.
+**Adversarial — exfiltration / persistence.** Draco applies a permissive bucket policy to `fantasticlogs-niffler-archive` allowing the adversary-controlled external account `555666661337` to `s3:GetObject` and `s3:ListBucket` on the entire bucket. This bypasses any IAM-based access controls in the prod account — a third-party with the bucket name now has read access without needing any identity in `555123456789`. T1685 + T1530.
 
 ```json
 {

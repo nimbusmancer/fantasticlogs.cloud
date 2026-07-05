@@ -2,10 +2,10 @@
 title: DeleteBucketPolicy
 description: Removes the resource-based policy from an S3 bucket, reverting to default access controls.
 tactics:
-  - defense-evasion
+  - defense-impairment
   - collection
 techniques:
-  - T1562
+  - T1685
   - T1530
 csp: AWS
 service: AWS - S3
@@ -27,7 +27,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco removes the bucket policy on `fantasticlogs-niffler-archive` so that a previously-restrictive resource policy (e.g., one that limited access to `OccamyPipelineRole`) is gone. Subsequent cross-account `GetObject` calls from `555666661337` will then succeed. This is the T1562 defense-evasion + T1530 collection setup.
+**Adversarial.** Draco removes the bucket policy on `fantasticlogs-niffler-archive` so that a previously-restrictive resource policy (e.g., one that limited access to `OccamyPipelineRole`) is gone. Subsequent cross-account `GetObject` calls from `555666661337` will then succeed. This is the T1685 defense-impairment + T1530 collection setup.
 
 ```json
 {

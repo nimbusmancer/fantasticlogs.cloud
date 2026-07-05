@@ -4,10 +4,10 @@ description: Permanently terminates one or more EC2 instances, releasing instanc
   associated resources.
 tactics:
   - impact
-  - defense-evasion
+  - defense-impairment
 techniques:
   - T1485
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
@@ -28,7 +28,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco terminates two EC2 instances at once: `i-0phoenix000000010` (PHOENIX backup orchestrator — destroys recovery capability) and `i-0occamy0000000001` (OCCAMY pipeline — disrupts ingest). Targeting both at the same call is a destructive-impact pattern intended to maximize disruption while minimizing event count. T1485 / T1562.
+**Adversarial.** Draco terminates two EC2 instances at once: `i-0phoenix000000010` (PHOENIX backup orchestrator — destroys recovery capability) and `i-0occamy0000000001` (OCCAMY pipeline — disrupts ingest). Targeting both at the same call is a destructive-impact pattern intended to maximize disruption while minimizing event count. T1485 / T1685.
 
 ```json
 {

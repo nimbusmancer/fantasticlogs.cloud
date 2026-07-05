@@ -3,10 +3,10 @@ title: VaultPatch
 description: Updates the properties of an Azure Key Vault, such as its access policies, network
   rules, or soft-delete configuration.
 tactics:
-  - defense-evasion
+  - defense-impairment
   - credential-access
 techniques:
-  - T1562
+  - T1685
   - T1555
 csp: Azure
 service: Azure - Azure Key Vault

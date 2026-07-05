@@ -3,9 +3,9 @@ title: Securitycenter.settings.update
 description: Updates the settings or configuration of Google Security Command Center for the organization
   or project.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685
 csp: GCP
 service: GCP - Security Command Center
 tags: ["GCP", "Security Command Center"]

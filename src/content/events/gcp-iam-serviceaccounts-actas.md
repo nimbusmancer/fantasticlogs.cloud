@@ -5,6 +5,7 @@ description: Records use of the actAs permission, where one identity impersonate
 tactics:
   - privilege-escalation
   - lateral-movement
+  - stealth
 techniques:
   - T1548
   - T1078.004

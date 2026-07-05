@@ -2,10 +2,10 @@
 title: ModifyInstanceAttribute
 description: Modifies a specific attribute of an EC2 instance, such as its instance type, user data, or security groups.
 tactics:
-  - defense-evasion
+  - defense-impairment
   - execution
 techniques:
-  - T1562
+  - T1685
   - T1059
 csp: AWS
 service: AWS - EC2
@@ -27,7 +27,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial — execution.** Draco modifies the user-data of `i-0occamy0000000001` (the OCCAMY pipeline EC2 he previously stole credentials from) to inject a bash payload that adds his SSH key to `authorized_keys` and runs a reverse shell. The instance was already stopped (a prerequisite — `userData` cannot be modified while running); next he'll call `StartInstances` to trigger execution. T1562 + T1059.
+**Adversarial — execution.** Draco modifies the user-data of `i-0occamy0000000001` (the OCCAMY pipeline EC2 he previously stole credentials from) to inject a bash payload that adds his SSH key to `authorized_keys` and runs a reverse shell. The instance was already stopped (a prerequisite — `userData` cannot be modified while running); next he'll call `StartInstances` to trigger execution. T1685 + T1059.
 
 ```json
 {

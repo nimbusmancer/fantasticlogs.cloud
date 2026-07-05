@@ -3,9 +3,9 @@ title: DeleteMembers
 description: Removes member accounts from a GuardDuty administrator account, ending the delegated
   monitoring relationship.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.001
+  - T1685
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
@@ -25,7 +25,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco — operating from a compromised role inside the security/log-archive account `555424242424` (which is the GuardDuty admin account in the persona) — calls `DeleteMembers` to remove the prod and sandbox accounts from the centralized GuardDuty admin's view. Findings stop flowing centrally; defenders lose multi-account visibility. T1562.001.
+**Adversarial.** Draco — operating from a compromised role inside the security/log-archive account `555424242424` (which is the GuardDuty admin account in the persona) — calls `DeleteMembers` to remove the prod and sandbox accounts from the centralized GuardDuty admin's view. Findings stop flowing centrally; defenders lose multi-account visibility. T1685.
 
 ```json
 {

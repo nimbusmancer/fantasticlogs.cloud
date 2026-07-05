@@ -3,10 +3,10 @@ title: Microsoft.EventHub/namespaces/eventhubs/delete
 description: Permanently deletes an Azure Event Hub entity within a namespace.
 tactics:
   - impact
-  - defense-evasion
+  - defense-impairment
 techniques:
   - T1485
-  - T1562
+  - T1685
 csp: Azure
 service: Azure - Event Hubs
 tags: ["Azure", "Event Hubs"]
@@ -27,7 +27,7 @@ Azure Activity Log
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the Event Hub `eh-occamy-activitylog` inside the `evhns-occamy-prod` namespace. This Event Hub was the streaming destination for the production subscription's Activity Log diagnostic settings — once deleted, the SIEM stops receiving Activity Log events in near-real-time. Maps to T1485 + T1562.
+Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the Event Hub `eh-occamy-activitylog` inside the `evhns-occamy-prod` namespace. This Event Hub was the streaming destination for the production subscription's Activity Log diagnostic settings — once deleted, the SIEM stops receiving Activity Log events in near-real-time. Maps to T1485 + T1685.
 
 ```json
 {

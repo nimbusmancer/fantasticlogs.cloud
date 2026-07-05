@@ -3,9 +3,9 @@ title: Update named location
 description: Updates a named location definition (IP ranges or countries) used in Entra ID Conditional
   Access policy conditions.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685
   - T1556
 csp: Azure
 service: Azure - Conditional Access, Named Locations

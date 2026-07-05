@@ -2,9 +2,9 @@
 title: Microsoft.Insights/activityLogAlerts/delete
 description: Deletes an activity log alert rule, disabling security detection and notification capabilities.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.001
+  - T1685
 csp: Azure
 service: Azure - Monitor
 tags: ["Azure", "Monitor"]
@@ -25,7 +25,7 @@ Azure Activity Log
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the `alert-rg-cannotdelete-removed` activity log alert that fires when management locks are deleted on the production resource group. Removing the alert rule kills near-real-time notification of the lock removal Draco performed earlier — buying him more time before security responds. Maps to T1562.001.
+Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the `alert-rg-cannotdelete-removed` activity log alert that fires when management locks are deleted on the production resource group. Removing the alert rule kills near-real-time notification of the lock removal Draco performed earlier — buying him more time before security responds. Maps to T1685.
 
 ```json
 {

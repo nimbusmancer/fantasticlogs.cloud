@@ -2,9 +2,9 @@
 title: Microsoft.Security/securitySolutions/delete
 description: Removes a security solution integrated with Microsoft Defender for Cloud.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685
 csp: Azure
 service: Azure - Microsoft Defender for Cloud
 tags: ["Azure", "Microsoft Defender for Cloud"]

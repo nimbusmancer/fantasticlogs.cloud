@@ -3,11 +3,11 @@ title: DeleteAccessKey
 description: Permanently deletes an IAM user's access key, revoking the associated programmatic
   access credentials.
 tactics:
-  - defense-evasion
+  - defense-impairment
   - impact
 techniques:
   - T1531
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]

@@ -8,6 +8,7 @@ tactics:
 techniques:
   - T1556
   - T1136.003
+  - T1484.002
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]

@@ -4,10 +4,10 @@ description: Removes an IAM user's console password, preventing them from signin
   Management Console.
 tactics:
   - impact
-  - defense-evasion
+  - defense-impairment
 techniques:
   - T1531
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
@@ -28,7 +28,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco deletes Hermione's console login profile (her console password) so she can't log in to lock his session out — a clean account-takeover lockout move. Pairs with T1531 (Account Access Removal) and T1562. The targeted user is Hermione because she's the IAM admin most likely to revoke Draco.
+**Adversarial.** Draco deletes Hermione's console login profile (her console password) so she can't log in to lock his session out — a clean account-takeover lockout move. Pairs with T1531 (Account Access Removal) and T1685. The targeted user is Hermione because she's the IAM admin most likely to revoke Draco.
 
 ```json
 {

@@ -5,6 +5,7 @@ description: Adds an IAM role to an EC2 instance profile, enabling EC2 instances
 tactics:
   - privilege-escalation
   - persistence
+  - stealth
 techniques:
   - T1548
   - T1078.004

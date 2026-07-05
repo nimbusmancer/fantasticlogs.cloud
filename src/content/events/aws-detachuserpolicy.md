@@ -3,10 +3,10 @@ title: DetachUserPolicy
 description: Detaches a managed IAM policy from an IAM user, removing those permissions from the
   user.
 tactics:
-  - defense-evasion
+  - defense-impairment
   - privilege-escalation
 techniques:
-  - T1562
+  - T1685
   - T1548
 csp: AWS
 service: AWS - IAM
@@ -28,7 +28,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco detaches the `DenyDangerousActionsBoundary` permissions-boundary-style policy from his own user (`draco`). The policy was attached as a quarantine measure during incident triage — removing it lets him resume privileged operations. Same-user defense-bypass (`userIdentity.userName == requestParameters.userName`) is a high-fidelity privesc/defense-evasion signal (T1562 + T1548).
+**Adversarial.** Draco detaches the `DenyDangerousActionsBoundary` permissions-boundary-style policy from his own user (`draco`). The policy was attached as a quarantine measure during incident triage — removing it lets him resume privileged operations. Same-user defense-bypass (`userIdentity.userName == requestParameters.userName`) is a high-fidelity privesc/defense-impairment signal (T1685 + T1548).
 
 ```json
 {

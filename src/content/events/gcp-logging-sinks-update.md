@@ -3,9 +3,9 @@ title: logging.sinks.update
 description: Modifies a Cloud Logging sink's configuration, such as its destination or log filter
   criteria.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.008
+  - T1685.002
 csp: GCP
 service: GCP - Cloud Logging
 tags: ["GCP", "Cloud Logging"]
@@ -25,7 +25,7 @@ Cloud Audit Logs
 
 ### Sample Event
 
-Adversarial. Sibling event to `gcp-logging-sinks-delete`. Instead of deleting the `niffler-archive-bigquery-export` sink (which generates an obvious "sink deleted" alert), Draco **updates** its filter to add an exclusion clause that silently drops audit entries from his own user. The sink continues to route logs (so the destination BigQuery dataset still receives data — defenders relying on "data flowing to BQ" as a sink-health check still see green), but the filter quietly excludes Draco's actions. This is a subtler T1562.008 variant.
+Adversarial. Sibling event to `gcp-logging-sinks-delete`. Instead of deleting the `niffler-archive-bigquery-export` sink (which generates an obvious "sink deleted" alert), Draco **updates** its filter to add an exclusion clause that silently drops audit entries from his own user. The sink continues to route logs (so the destination BigQuery dataset still receives data — defenders relying on "data flowing to BQ" as a sink-health check still see green), but the filter quietly excludes Draco's actions. This is a subtler T1685.002 variant.
 
 ```json
 {

@@ -3,9 +3,9 @@ title: DeleteLogGroup
 description: Permanently deletes a CloudWatch Logs log group and all its log streams and stored
   data.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.008
+  - T1685.002
 csp: AWS
 service: AWS - CloudWatchLogs
 tags: ["AWS", "CloudWatchLogs"]
@@ -25,7 +25,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco deletes the CloudTrail → CloudWatch Logs log group (`fantasticlogs-cloudtrail-management`) before deleting the trail itself. With the log group gone, CloudWatch metric-filter alarms and any Logs Insights queries also stop firing. T1562.008.
+**Adversarial.** Draco deletes the CloudTrail → CloudWatch Logs log group (`fantasticlogs-cloudtrail-management`) before deleting the trail itself. With the log group gone, CloudWatch metric-filter alarms and any Logs Insights queries also stop firing. T1685.002.
 
 ```json
 {

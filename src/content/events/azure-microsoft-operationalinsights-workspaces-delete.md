@@ -2,10 +2,10 @@
 title: Microsoft.OperationalInsights/workspaces/delete
 description: Permanently deletes a Log Analytics workspace and its stored data.
 tactics:
-  - defense-evasion
+  - defense-impairment
   - impact
 techniques:
-  - T1562.008
+  - T1685.002
   - T1485
 csp: Azure
 service: Azure - Log Analytics
@@ -27,7 +27,7 @@ Azure Activity Log
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` permanently deletes the security Log Analytics workspace `law-fantasticlogs-security` (which is the destination workspace used by Microsoft Sentinel for the tenant) using `force=true`, bypassing the 14-day soft-delete recovery. This is a maximum-impact defense-evasion + impact event: it destroys ingested logs and makes Sentinel detections inoperative.
+Adversarial. `draco@fantasticlogs.cloud` permanently deletes the security Log Analytics workspace `law-fantasticlogs-security` (which is the destination workspace used by Microsoft Sentinel for the tenant) using `force=true`, bypassing the 14-day soft-delete recovery. This is a maximum-impact defense-impairment + impact event: it destroys ingested logs and makes Sentinel detections inoperative.
 
 ```json
 {

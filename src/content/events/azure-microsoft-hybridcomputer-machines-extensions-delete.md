@@ -2,9 +2,9 @@
 title: Microsoft.HybridCompute/machines/extensions/delete
 description: Removes an extension from an Azure Arc-enabled server.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.001
+  - T1685
 csp: Azure
 service: Azure - Azure Arc
 tags: ["Azure", "Azure Arc"]
@@ -24,7 +24,7 @@ Azure Activity Log
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the `MDE.Linux` (Microsoft Defender for Endpoint Linux agent) extension from the Arc-enabled on-prem server `arc-onprem-pipeline-01`. Removing the extension stops the host's Defender telemetry — Draco can then run further actions on that host without endpoint detection. Maps to T1562.001 (Disable or Modify Tools).
+Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the `MDE.Linux` (Microsoft Defender for Endpoint Linux agent) extension from the Arc-enabled on-prem server `arc-onprem-pipeline-01`. Removing the extension stops the host's Defender telemetry — Draco can then run further actions on that host without endpoint detection. Maps to T1685 (Disable or Modify Tools).
 
 ```json
 {

@@ -5,6 +5,7 @@ description: Returns temporary credentials for an IAM user, typically used to sa
 tactics:
   - credential-access
   - privilege-escalation
+  - stealth
 techniques:
   - T1078.004
   - T1528

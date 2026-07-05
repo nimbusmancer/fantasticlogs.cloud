@@ -2,9 +2,9 @@
 title: ArchiveFindings
 description: Archives GuardDuty findings to suppress active security alerts from SOC visibility.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.001
+  - T1685
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
@@ -17,7 +17,7 @@ Archives GuardDuty findings to suppress active security alerts from SOC visibili
 ### Security Context
 
 - Archiving findings effectively hides active threats from SOC workflows by removing them from the default GuardDuty console view, allowing adversaries to operate undetected.
-- Suppressing security alerts is a common defense evasion technique used after initial compromise to buy time for lateral movement and data exfiltration.
+- Suppressing security alerts is a common defense impairment technique used after initial compromise to buy time for lateral movement and data exfiltration.
 
 ### Log Source
 

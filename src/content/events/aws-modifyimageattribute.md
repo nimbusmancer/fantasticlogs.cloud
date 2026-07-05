@@ -3,11 +3,11 @@ title: ModifyImageAttribute
 description: Modifies attributes of an AMI, such as making it public or sharing it with specific
   AWS accounts.
 tactics:
-  - defense-evasion
+  - defense-impairment
   - exfiltration
   - collection
 techniques:
-  - T1562
+  - T1685
   - T1578
   - T1537
 csp: AWS
@@ -31,7 +31,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial — exfiltration.** Draco identifies a hardened AMI used by the OCCAMY pipeline (`ami-0occamy0base000001`) — it contains baked-in agent code, internal CA certs, and a config file with a service-account API key. He calls `ModifyImageAttribute` to add the adversary-controlled account (`555666661337`) to the AMI's launch-permission list. Once shared, he can launch an instance from it in his own account and read everything inside. T1562 (defense-evasion via low-detection-surface AWS API) + T1578 + T1537.
+**Adversarial — exfiltration.** Draco identifies a hardened AMI used by the OCCAMY pipeline (`ami-0occamy0base000001`) — it contains baked-in agent code, internal CA certs, and a config file with a service-account API key. He calls `ModifyImageAttribute` to add the adversary-controlled account (`555666661337`) to the AMI's launch-permission list. Once shared, he can launch an instance from it in his own account and read everything inside. T1685 (defense-impairment via low-detection-surface AWS API) + T1578 + T1537.
 
 ```json
 {

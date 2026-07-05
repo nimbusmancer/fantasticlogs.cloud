@@ -3,9 +3,9 @@ title: PutRolePermissionsBoundary
 description: Sets a permissions boundary on an IAM role, capping the maximum permissions the role
   can be granted.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]

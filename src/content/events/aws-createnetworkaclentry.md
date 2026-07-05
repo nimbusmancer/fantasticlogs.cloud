@@ -3,9 +3,9 @@ title: CreateNetworkAclEntry
 description: Adds an allow or deny rule to a Network ACL, controlling traffic entering or leaving
   a specific VPC subnet.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.007
+  - T1686.001
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]

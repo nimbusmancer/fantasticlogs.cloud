@@ -3,9 +3,9 @@ title: Microsoft.Insights/diagnosticSettings/delete
 description: Deletes an Azure Monitor diagnostic setting, stopping the forwarding of logs and metrics
   to a configured destination.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685.002
 csp: Azure
 service: Azure - Monitor
 tags: ["Azure", "Monitor"]

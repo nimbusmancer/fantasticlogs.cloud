@@ -2,9 +2,9 @@
 title: DeleteNetworkAcl
 description: Deletes a Network ACL from a VPC; the default NACL cannot be deleted.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.007
+  - T1686.001
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
@@ -24,7 +24,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco deletes a custom NACL `acl-0graph0rnsg0001` that was filtering traffic to the GRAPHORN management subnet, leaving subnets with only their security-group filtering. T1562.007.
+**Adversarial.** Draco deletes a custom NACL `acl-0graph0rnsg0001` that was filtering traffic to the GRAPHORN management subnet, leaving subnets with only their security-group filtering. T1686.001.
 
 ```json
 {

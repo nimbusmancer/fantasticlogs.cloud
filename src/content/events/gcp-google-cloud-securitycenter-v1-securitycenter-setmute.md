@@ -2,9 +2,9 @@
 title: google.cloud.securitycenter.v1.SecurityCenter.SetMute
 description: Mutes Security Command Center findings, suppressing security alerts from visibility.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.001
+  - T1685
 csp: GCP
 service: GCP - Security Command Center
 tags: ["GCP", "Security Command Center"]

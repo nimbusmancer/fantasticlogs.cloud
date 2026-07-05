@@ -3,10 +3,10 @@ title: Microsoft.KeyVault/vaults/secrets/delete
 description: Deletes a secret from an Azure Key Vault.
 tactics:
   - impact
-  - defense-evasion
+  - defense-impairment
 techniques:
   - T1485
-  - T1562
+  - T1685
 csp: Azure
 service: Azure - Key Vault
 tags: ["Azure", "Key Vault"]
@@ -27,7 +27,7 @@ Azure Activity Log
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` deletes the secret `bowtruckle/prod/db-password` in `kv-bowtruckle-prod` — destructive impact on the dependent application that pulls the DB password at startup, and a defense-evasion side-effect (removes evidence of which secret was previously reachable from the modified access policy).
+Adversarial. `draco@fantasticlogs.cloud` deletes the secret `bowtruckle/prod/db-password` in `kv-bowtruckle-prod` — destructive impact on the dependent application that pulls the DB password at startup, and a defense-impairment side-effect (removes evidence of which secret was previously reachable from the modified access policy).
 
 ```json
 {

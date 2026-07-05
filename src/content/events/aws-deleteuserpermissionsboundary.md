@@ -4,10 +4,10 @@ description: Removes the permissions boundary from an IAM user, potentially expa
   effective permissions.
 tactics:
   - privilege-escalation
-  - defense-evasion
+  - defense-impairment
 techniques:
   - T1548
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
@@ -28,7 +28,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco removes the permissions boundary from his own IAM user (`draco`) — his attached policies grant broad write privileges that the boundary had been capping. With the boundary gone, the policy text becomes effective. T1548 + T1562. Same-user operation is a sharp privesc signal.
+**Adversarial.** Draco removes the permissions boundary from his own IAM user (`draco`) — his attached policies grant broad write privileges that the boundary had been capping. With the boundary gone, the policy text becomes effective. T1548 + T1685. Same-user operation is a sharp privesc signal.
 
 ```json
 {

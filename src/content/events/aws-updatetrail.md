@@ -3,9 +3,9 @@ title: UpdateTrail
 description: Modifies the configuration of an existing CloudTrail trail, such as its S3 bucket,
   log validation, or multi-region settings.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.008
+  - T1685.002
 csp: AWS
 service: AWS - CloudTrail
 tags: ["AWS", "CloudTrail"]
@@ -25,7 +25,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Instead of the loud `StopLogging` (covered separately in this shard), Draco *weakens* the trail: turns off log-file validation (`EnableLogFileValidation: false`) so future tampering with delivered S3 log files won't be detectable, and turns off multi-region (`IsMultiRegionTrail: false`) so trails outside `us-east-1` stop being recorded. Plausible-but-quiet — defenders who only alert on `StopLogging` will miss this. T1562.008.
+**Adversarial.** Instead of the loud `StopLogging` (covered separately in this shard), Draco *weakens* the trail: turns off log-file validation (`EnableLogFileValidation: false`) so future tampering with delivered S3 log files won't be detectable, and turns off multi-region (`IsMultiRegionTrail: false`) so trails outside `us-east-1` stop being recorded. Plausible-but-quiet — defenders who only alert on `StopLogging` will miss this. T1685.002.
 
 ```json
 {

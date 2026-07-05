@@ -3,9 +3,9 @@ title: DeleteAlarms
 description: Deletes one or more CloudWatch alarms, removing their monitoring configurations and
   associated notifications.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - CloudWatch
 tags: ["AWS", "CloudWatch"]
@@ -25,7 +25,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco deletes the CloudWatch alarms that monitor PHOENIX (the security/IR account) — specifically the alarms that fire on root login, IAM policy changes, and console-MFA-failure spikes — to silence the alerting fabric before he stages further activity. Targeting these alarm names is the textbook T1562 defense-evasion pattern.
+**Adversarial.** Draco deletes the CloudWatch alarms that monitor PHOENIX (the security/IR account) — specifically the alarms that fire on root login, IAM policy changes, and console-MFA-failure spikes — to silence the alerting fabric before he stages further activity. Targeting these alarm names is the textbook T1685 defense-impairment pattern.
 
 ```json
 {

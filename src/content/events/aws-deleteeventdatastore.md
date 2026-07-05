@@ -3,9 +3,9 @@ title: DeleteEventDataStore
 description: Deletes a CloudTrail Lake event data store, destroying stored forensic evidence and audit
   logs.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.008
+  - T1685.002
 csp: AWS
 service: AWS - CloudTrail
 tags: ["AWS", "CloudTrail"]
@@ -18,7 +18,7 @@ Deletes a CloudTrail Lake event data store, destroying stored forensic evidence 
 ### Security Context
 
 - CloudTrail Lake stores long-term audit data used for forensic investigations; deleting an event data store destroys historical evidence of attacker activity that cannot be recovered.
-- This is a high-severity defense evasion action that indicates an adversary is actively attempting to cover their tracks after completing their objectives.
+- This is a high-severity defense impairment action that indicates an adversary is actively attempting to cover their tracks after completing their objectives.
 
 ### Log Source
 
@@ -26,7 +26,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco deletes the CloudTrail Lake event data store that holds 7-day forensic data for `us-east-1` after his other tracks-covering steps. Because Lake stores are queryable retroactively, this is high-priority cleanup for a serious actor. T1562.008.
+**Adversarial.** Draco deletes the CloudTrail Lake event data store that holds 7-day forensic data for `us-east-1` after his other tracks-covering steps. Because Lake stores are queryable retroactively, this is high-priority cleanup for a serious actor. T1685.002.
 
 ```json
 {

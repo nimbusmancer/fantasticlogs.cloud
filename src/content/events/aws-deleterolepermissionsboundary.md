@@ -4,10 +4,10 @@ description: Removes the permissions boundary from an IAM role, potentially expa
   maximum effective permissions.
 tactics:
   - privilege-escalation
-  - defense-evasion
+  - defense-impairment
 techniques:
   - T1548
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
@@ -28,7 +28,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco — having previously gained `iam:*` on a developer role through a misconfigured policy — removes the permissions boundary from `OccamyPipelineRole`, lifting the cap on the role's effective permissions. The role's policies still grant broad pipeline access, but without the boundary it can now do anything those policies imply (which include `iam:PassRole` to admin roles in some setups). T1548 + T1562.
+**Adversarial.** Draco — having previously gained `iam:*` on a developer role through a misconfigured policy — removes the permissions boundary from `OccamyPipelineRole`, lifting the cap on the role's effective permissions. The role's policies still grant broad pipeline access, but without the boundary it can now do anything those policies imply (which include `iam:PassRole` to admin roles in some setups). T1548 + T1685.
 
 ```json
 {

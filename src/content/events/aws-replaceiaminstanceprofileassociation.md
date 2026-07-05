@@ -5,6 +5,7 @@ description: Replaces the IAM instance profile associated with a running EC2 ins
 tactics:
   - privilege-escalation
   - persistence
+  - stealth
 techniques:
   - T1548
   - T1078.004

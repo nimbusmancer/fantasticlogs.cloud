@@ -5,6 +5,7 @@ description: Allows a principal to pass an IAM role to an AWS service, granting 
 tactics:
   - privilege-escalation
   - persistence
+  - stealth
 techniques:
   - T1548
   - T1078.004

@@ -4,6 +4,7 @@ description: Global Admin elevates to User Access Administrator at root scope, g
   all Azure subscriptions.
 tactics:
   - privilege-escalation
+  - stealth
 techniques:
   - T1078.004
 csp: Azure

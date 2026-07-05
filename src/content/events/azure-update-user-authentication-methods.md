@@ -4,7 +4,7 @@ description: Changes the MFA or passwordless authentication methods registered f
   Entra ID.
 tactics:
   - persistence
-  - defense-evasion
+  - defense-impairment
 techniques:
   - T1556.006
   - T1098

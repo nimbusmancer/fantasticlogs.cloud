@@ -3,10 +3,10 @@ title: secretmanager.secrets.delete
 description: Permanently deletes a secret and all of its versions from GCP Secret Manager.
 tactics:
   - impact
-  - defense-evasion
+  - defense-impairment
 techniques:
   - T1485
-  - T1562
+  - T1685
 csp: GCP
 service: GCP - Secret Manager
 tags: ["GCP", "Secret Manager"]

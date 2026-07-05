@@ -3,9 +3,9 @@ title: DisassociateFromMasterAccount
 description: Disassociates the current account from its GuardDuty administrator account, ending
   the delegated monitoring relationship.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.001
+  - T1685
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
@@ -25,7 +25,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco — having compromised a privileged user in the production member account `555123456789` — calls `DisassociateFromMasterAccount` to break the GuardDuty delegated-administrator relationship with the security/audit account `555424242424`. After this, GuardDuty findings in `555123456789` no longer flow to the central security account, blinding the SOC just before destructive follow-on activity (T1562.001).
+**Adversarial.** Draco — having compromised a privileged user in the production member account `555123456789` — calls `DisassociateFromMasterAccount` to break the GuardDuty delegated-administrator relationship with the security/audit account `555424242424`. After this, GuardDuty findings in `555123456789` no longer flow to the central security account, blinding the SOC just before destructive follow-on activity (T1685).
 
 ```json
 {

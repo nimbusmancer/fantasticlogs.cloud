@@ -3,9 +3,9 @@ title: Microsoft.Security/alertsSuppressionRules/write
 description: Creates or updates a suppression rule in Microsoft Defender for Cloud, hiding matching
   security alerts.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685
 csp: Azure
 service: Azure - Microsoft Defender for Cloud
 tags: ["Azure", "Microsoft Defender for Cloud"]

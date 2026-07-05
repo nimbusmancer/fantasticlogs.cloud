@@ -4,6 +4,7 @@ description: Restores an RDS instance from a snapshot, enabling an attacker to a
   by spinning up a copy.
 tactics:
   - exfiltration
+  - collection
 techniques:
   - T1530
 csp: AWS

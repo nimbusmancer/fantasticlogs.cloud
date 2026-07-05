@@ -4,10 +4,10 @@ description: Sets lifecycle configuration on an S3 bucket to automate object tra
   over time.
 tactics:
   - impact
-  - defense-evasion
+  - defense-impairment
 techniques:
   - T1485
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
@@ -28,7 +28,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial — impact / data destruction.** Ron's old build pipeline tooling (still using the deprecated `PutBucketLifecycle` API) is the cover Draco uses to slip in a destructive lifecycle rule against the **PHOENIX backup snapshots bucket** (`fantasticlogs-phoenix-backups`). The 1-day expiration deletes all backup data, severely impacting recovery options before destructive follow-on actions. T1485 + T1562.
+**Adversarial — impact / data destruction.** Ron's old build pipeline tooling (still using the deprecated `PutBucketLifecycle` API) is the cover Draco uses to slip in a destructive lifecycle rule against the **PHOENIX backup snapshots bucket** (`fantasticlogs-phoenix-backups`). The 1-day expiration deletes all backup data, severely impacting recovery options before destructive follow-on actions. T1485 + T1685.
 
 ```json
 {

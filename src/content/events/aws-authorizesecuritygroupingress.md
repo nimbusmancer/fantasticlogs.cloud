@@ -3,10 +3,10 @@ title: AuthorizeSecurityGroupIngress
 description: Adds inbound rules to a VPC security group, permitting traffic from specified IP ranges
   or security groups to reach instances.
 tactics:
-  - defense-evasion
+  - defense-impairment
   - initial-access
 techniques:
-  - T1562.007
+  - T1686.001
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]

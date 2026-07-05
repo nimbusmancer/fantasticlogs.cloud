@@ -3,10 +3,10 @@ title: DetachRolePolicy
 description: Detaches a managed IAM policy from a role, removing those permissions from the role's
   effective policy.
 tactics:
-  - defense-evasion
+  - defense-impairment
   - privilege-escalation
 techniques:
-  - T1562
+  - T1685
   - T1548
 csp: AWS
 service: AWS - IAM
@@ -28,7 +28,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco — operating with a session he obtained earlier — detaches the `IncidentResponseEnforcementPolicy` (a custom policy attaching CloudWatch alarm + GuardDuty notification permissions) from the `IncidentResponseRole`. By stripping defenses from the IR role, follow-up destructive actions (snapshot deletion, log tampering) escape the role's incident-response automation that would otherwise self-heal them. T1562 + T1548.
+**Adversarial.** Draco — operating with a session he obtained earlier — detaches the `IncidentResponseEnforcementPolicy` (a custom policy attaching CloudWatch alarm + GuardDuty notification permissions) from the `IncidentResponseRole`. By stripping defenses from the IR role, follow-up destructive actions (snapshot deletion, log tampering) escape the role's incident-response automation that would otherwise self-heal them. T1685 + T1548.
 
 ```json
 {

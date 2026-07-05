@@ -3,9 +3,9 @@ title: DeleteDeliveryChannel
 description: Deletes the AWS Config delivery channel, stopping delivery of configuration snapshots
   and change notifications to S3 or SNS.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - Config
 tags: ["AWS", "Config"]
@@ -25,7 +25,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco deletes the Config delivery channel `default`, breaking the pipe that ships configuration snapshots and change notifications to S3 + SNS. Even if the recorder is still running, downstream consumers go silent. T1562.
+**Adversarial.** Draco deletes the Config delivery channel `default`, breaking the pipe that ships configuration snapshots and change notifications to S3 + SNS. Even if the recorder is still running, downstream consumers go silent. T1685.
 
 ```json
 {

@@ -2,9 +2,9 @@
 title: StopMonitoringMembers
 description: Stops GuardDuty from monitoring specified member accounts under an administrator account.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
@@ -26,7 +26,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco — operating in the security/audit account `555424242424` (the GuardDuty admin account from the persona doc) via a chained AssumeRole — calls `StopMonitoringMembers` against the production member account `555123456789`. Production GuardDuty findings will no longer be aggregated to the security account; the production account's local detector still runs (unless he disables it separately) but downstream alerting often watches only the centralized aggregator. T1562.
+**Adversarial.** Draco — operating in the security/audit account `555424242424` (the GuardDuty admin account from the persona doc) via a chained AssumeRole — calls `StopMonitoringMembers` against the production member account `555123456789`. Production GuardDuty findings will no longer be aggregated to the security account; the production account's local detector still runs (unless he disables it separately) but downstream alerting often watches only the centralized aggregator. T1685.
 
 ```json
 {

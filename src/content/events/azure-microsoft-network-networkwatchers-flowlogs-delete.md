@@ -3,9 +3,9 @@ title: Microsoft.Network/networkWatchers/flowLogs/delete
 description: Deletes an NSG flow log configuration, stopping the capture of network traffic metadata
   for a network security group.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685.002
 csp: Azure
 service: Azure - Network Watcher
 tags: ["Azure", "Network Watcher"]

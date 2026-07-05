@@ -3,9 +3,9 @@ title: DeleteWebACL
 description: Permanently deletes a WAF Web ACL used to protect web applications from common web
   threats.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - WAFV2
 tags: ["AWS", "WAFV2"]
@@ -25,7 +25,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco deletes the BILLYWIG public-edge Web ACL `billywig-public-webacl`. Without it associated to the ALB, the ALB falls back to no L7 protection, and his subsequent traffic isn't filtered. T1562. Often the next step is `DisassociateWebACL` first, then `DeleteWebACL` — but the API permits direct delete if no association exists.
+**Adversarial.** Draco deletes the BILLYWIG public-edge Web ACL `billywig-public-webacl`. Without it associated to the ALB, the ALB falls back to no L7 protection, and his subsequent traffic isn't filtered. T1685. Often the next step is `DisassociateWebACL` first, then `DeleteWebACL` — but the API permits direct delete if no association exists.
 
 ```json
 {

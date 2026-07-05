@@ -4,10 +4,10 @@ description: Schedules a KMS customer managed key for deletion after a waiting p
   after which encrypted data is unrecoverable.
 tactics:
   - impact
-  - defense-evasion
+  - defense-impairment
 techniques:
   - T1485
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - KMS
 tags: ["AWS", "KMS"]
@@ -28,7 +28,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco schedules deletion of the prod log-archive KMS key (`60000000-0000-4000-8000-000000000010`) used to encrypt CloudTrail logs in the `fantasticlogs-cloudtrail` S3 bucket. Sets `PendingWindowInDays: 7` (the minimum) to maximize damage. Once the deletion completes, every CloudTrail log file encrypted by that CMK becomes ciphertext-only — destroying forensic evidence of the rest of the intrusion. T1485 (data destruction via key destruction) + T1562 (impair defenses).
+**Adversarial.** Draco schedules deletion of the prod log-archive KMS key (`60000000-0000-4000-8000-000000000010`) used to encrypt CloudTrail logs in the `fantasticlogs-cloudtrail` S3 bucket. Sets `PendingWindowInDays: 7` (the minimum) to maximize damage. Once the deletion completes, every CloudTrail log file encrypted by that CMK becomes ciphertext-only — destroying forensic evidence of the rest of the intrusion. T1485 (data destruction via key destruction) + T1685 (Disable or Modify Tools).
 
 ```json
 {

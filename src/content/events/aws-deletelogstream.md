@@ -3,9 +3,9 @@ title: DeleteLogStream
 description: Permanently deletes a log stream and all its events from within a CloudWatch Logs
   log group.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.008
+  - T1685.002
 csp: AWS
 service: AWS - CloudWatchLogs
 tags: ["AWS", "CloudWatchLogs"]
@@ -25,7 +25,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco deletes a single log stream (`555123456789_CloudTrail_us-east-1_20260415`) inside the CloudTrail Logs group — narrower than `DeleteLogGroup`, so it doesn't trip the broader log-group-deleted alarm if the defenders only watch the parent. T1562.008.
+**Adversarial.** Draco deletes a single log stream (`555123456789_CloudTrail_us-east-1_20260415`) inside the CloudTrail Logs group — narrower than `DeleteLogGroup`, so it doesn't trip the broader log-group-deleted alarm if the defenders only watch the parent. T1685.002.
 
 ```json
 {

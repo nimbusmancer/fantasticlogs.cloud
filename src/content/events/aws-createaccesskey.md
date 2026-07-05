@@ -6,7 +6,6 @@ tactics:
   - persistence
   - credential-access
 techniques:
-  - T1098
   - T1098.001
 csp: AWS
 service: AWS - IAM

@@ -2,9 +2,9 @@
 title: PutEventSelectors
 description: Configures which API events (management or data, read/write) a CloudTrail trail records.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.008
+  - T1685.002
 csp: AWS
 service: AWS - CloudTrail
 tags: ["AWS", "CloudTrail"]
@@ -24,7 +24,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial — defense evasion.** Draco calls `PutEventSelectors` against the central `fantasticlogs-org-trail` to set `IncludeManagementEvents: false` and `IncludeDataResources: []`. After this, the trail records nothing — every subsequent management API call (privesc, data destruction, etc.) is invisible to the SOC. The PutEventSelectors call itself is the **last thing** logged. T1562.008.
+**Adversarial — defense impairment.** Draco calls `PutEventSelectors` against the central `fantasticlogs-org-trail` to set `IncludeManagementEvents: false` and `IncludeDataResources: []`. After this, the trail records nothing — every subsequent management API call (privesc, data destruction, etc.) is invisible to the SOC. The PutEventSelectors call itself is the **last thing** logged. T1685.002.
 
 ```json
 {

@@ -2,9 +2,9 @@
 title: DeleteRuleGroup
 description: Permanently deletes a WAF rule group containing a set of web traffic filtering rules.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - WAFV2
 tags: ["AWS", "WAFV2"]
@@ -24,7 +24,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco deletes the BILLYWIG ingress rule group (`billywig-public-ingress-rg`) used by the public API edge before he attempts a credential-stuffing burst against `/login`. Removing the WAF rule group eliminates the rate-based and bot-control rules that would have throttled him. T1562.
+**Adversarial.** Draco deletes the BILLYWIG ingress rule group (`billywig-public-ingress-rg`) used by the public API edge before he attempts a credential-stuffing burst against `/login`. Removing the WAF rule group eliminates the rate-based and bot-control rules that would have throttled him. T1685.
 
 ```json
 {

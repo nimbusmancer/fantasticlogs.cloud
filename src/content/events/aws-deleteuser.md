@@ -4,10 +4,10 @@ description: Permanently deletes an IAM user; all attached policies, group membe
   must be removed first.
 tactics:
   - impact
-  - defense-evasion
+  - defense-impairment
 techniques:
   - T1531
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
@@ -28,7 +28,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco — having already removed Hermione's login profile (`DeleteLoginProfile`), her access keys (`DeleteAccessKey`), and her MFA — finishes the lockout by deleting her IAM user entirely. T1531 + T1562. The chain (LoginProfile → AccessKey → DeactivateMFA → DeleteVirtualMFADevice → DetachUserPolicy → DeleteUser) is highly characteristic of account-removal activity.
+**Adversarial.** Draco — having already removed Hermione's login profile (`DeleteLoginProfile`), her access keys (`DeleteAccessKey`), and her MFA — finishes the lockout by deleting her IAM user entirely. T1531 + T1685. The chain (LoginProfile → AccessKey → DeactivateMFA → DeleteVirtualMFADevice → DetachUserPolicy → DeleteUser) is highly characteristic of account-removal activity.
 
 ```json
 {

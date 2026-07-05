@@ -5,6 +5,10 @@ import starlight from '@astrojs/starlight';
 // https://astro.build/config
 export default defineConfig({
 	site: 'https://thecloud.events',
+	redirects: {
+		// ATT&CK v19 split Defense Evasion into Stealth + Defense Impairment
+		'/tactics/defense-evasion': '/tactics/defense-impairment',
+	},
 	integrations: [
 		starlight({
 			title: 'TheCloud.Events',
@@ -27,7 +31,8 @@ export default defineConfig({
 						{ label: 'Execution', slug: 'tactics/execution' },
 						{ label: 'Persistence', slug: 'tactics/persistence' },
 						{ label: 'Privilege Escalation', slug: 'tactics/privilege-escalation' },
-						{ label: 'Defense Evasion', slug: 'tactics/defense-evasion' },
+						{ label: 'Stealth', slug: 'tactics/stealth' },
+						{ label: 'Defense Impairment', slug: 'tactics/defense-impairment' },
 						{ label: 'Credential Access', slug: 'tactics/credential-access' },
 						{ label: 'Discovery', slug: 'tactics/discovery' },
 						{ label: 'Lateral Movement', slug: 'tactics/lateral-movement' },

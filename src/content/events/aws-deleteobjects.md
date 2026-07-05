@@ -25,7 +25,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco issues a batch delete against the CloudTrail S3 bucket to drain it before he tries to delete the bucket itself. Three objects targeted (yesterday's three log files for `us-east-1`). T1485 + T1562 (he's clearing logs as a path to deleting the bucket).
+**Adversarial.** Draco issues a batch delete against the CloudTrail S3 bucket to drain it before he tries to delete the bucket itself. Three objects targeted (yesterday's three log files for `us-east-1`). T1485 + T1685.002 (he's clearing logs as a path to deleting the bucket).
 
 ```json
 {

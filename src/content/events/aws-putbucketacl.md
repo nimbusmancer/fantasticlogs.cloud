@@ -3,11 +3,13 @@ title: PutBucketAcl
 description: Sets the Access Control List (ACL) for an S3 bucket, controlling access for specific
   AWS accounts or predefined groups.
 tactics:
-  - defense-evasion
+  - defense-impairment
   - exfiltration
+  - collection
 techniques:
-  - T1562
+  - T1685
   - T1530
+  - T1537
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
@@ -28,7 +30,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial — exfiltration / defense evasion.** Draco applies the `public-read` canned ACL to the NIFFLER archive bucket (`fantasticlogs-niffler-archive`), making every object readable by anonymous principals. Combined with the `PutBucketPublicAccessBlock` he removed earlier (see that draft), this exposes the full PII partition to the public internet. T1562 + T1530.
+**Adversarial — exfiltration / defense impairment.** Draco applies the `public-read` canned ACL to the NIFFLER archive bucket (`fantasticlogs-niffler-archive`), making every object readable by anonymous principals. Combined with the `PutBucketPublicAccessBlock` he removed earlier (see that draft), this exposes the full PII partition to the public internet. T1685 + T1530.
 
 ```json
 {

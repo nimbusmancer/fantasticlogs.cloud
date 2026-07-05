@@ -3,9 +3,9 @@ title: CreateFilter
 description: Creates a GuardDuty finding filter that automatically suppresses or highlights findings
   matching specified criteria.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]

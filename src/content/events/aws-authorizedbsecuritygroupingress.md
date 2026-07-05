@@ -3,9 +3,9 @@ title: AuthorizeDBSecurityGroupIngress
 description: Adds inbound rules to an RDS DB security group, allowing specified IP ranges or EC2
   security groups to access the database.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.007
+  - T1686.001
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]

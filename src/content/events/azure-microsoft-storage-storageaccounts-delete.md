@@ -3,10 +3,10 @@ title: Microsoft.Storage/storageAccounts/delete
 description: Permanently deletes an Azure Storage account and all of its data.
 tactics:
   - impact
-  - defense-evasion
+  - defense-impairment
 techniques:
   - T1485
-  - T1562
+  - T1685
 csp: Azure
 service: Azure - Azure Storage
 tags: ["Azure", "Azure Storage"]

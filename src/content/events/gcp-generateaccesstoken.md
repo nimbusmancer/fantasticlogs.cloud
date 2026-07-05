@@ -6,6 +6,7 @@ description: Generates a short-lived OAuth2 access token for a service account, 
 tactics:
   - credential-access
   - privilege-escalation
+  - stealth
 techniques:
   - T1528
   - T1078.004

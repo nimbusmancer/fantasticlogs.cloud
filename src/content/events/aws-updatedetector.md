@@ -3,9 +3,9 @@ title: UpdateDetector
 description: Updates the configuration of a GuardDuty detector, such as enabling or disabling specific
   threat detection data sources.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
@@ -26,7 +26,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco does not fully disable GuardDuty (which would itself be loud) — he selectively turns off the `S3_DATA_EVENTS` and `RUNTIME_MONITORING` features via UpdateDetector, leaving the detector "enabled" but blind to the exact data-exfil and EC2-runtime threats GuardDuty would otherwise have detected. This is more sophisticated than a flat disable and harder to triage. T1562.
+**Adversarial.** Draco does not fully disable GuardDuty (which would itself be loud) — he selectively turns off the `S3_DATA_EVENTS` and `RUNTIME_MONITORING` features via UpdateDetector, leaving the detector "enabled" but blind to the exact data-exfil and EC2-runtime threats GuardDuty would otherwise have detected. This is more sophisticated than a flat disable and harder to triage. T1685.
 
 ```json
 {

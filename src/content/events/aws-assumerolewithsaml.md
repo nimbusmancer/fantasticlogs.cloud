@@ -6,6 +6,7 @@ tactics:
   - initial-access
   - privilege-escalation
   - lateral-movement
+  - stealth
 techniques:
   - T1078.004
 csp: AWS

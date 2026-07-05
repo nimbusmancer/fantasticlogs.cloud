@@ -2,10 +2,10 @@
 title: DeleteUserPolicy
 description: Deletes an inline policy embedded directly in an IAM user.
 tactics:
-  - defense-evasion
+  - defense-impairment
   - privilege-escalation
 techniques:
-  - T1562
+  - T1685
   - T1548
 csp: AWS
 service: AWS - IAM
@@ -27,7 +27,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco deletes the inline policy `MFARequired` from his own user — that policy was an explicit-deny on actions when `aws:MultiFactorAuthPresent: false`. With the deny gone, his long-term-credential session can perform any action allowed elsewhere. T1562 + T1548.
+**Adversarial.** Draco deletes the inline policy `MFARequired` from his own user — that policy was an explicit-deny on actions when `aws:MultiFactorAuthPresent: false`. With the deny gone, his long-term-credential session can perform any action allowed elsewhere. T1685 + T1548.
 
 ```json
 {

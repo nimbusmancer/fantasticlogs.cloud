@@ -2,7 +2,7 @@
 title: google.iam.admin.v1.DeleteServiceAccountKey
 description: Deletes a service account key, potentially removing evidence of attacker-created credentials.
 tactics:
-  - defense-evasion
+  - stealth
 techniques:
   - T1070
 csp: GCP

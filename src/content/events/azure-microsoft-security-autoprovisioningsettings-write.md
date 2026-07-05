@@ -3,9 +3,9 @@ title: Microsoft.Security/autoProvisioningSettings/write
 description: Modifies auto-provisioning settings, potentially disabling automatic deployment of security
   monitoring agents.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.001
+  - T1685
 csp: Azure
 service: Azure - Microsoft Defender for Cloud
 tags: ["Azure", "Microsoft Defender for Cloud"]

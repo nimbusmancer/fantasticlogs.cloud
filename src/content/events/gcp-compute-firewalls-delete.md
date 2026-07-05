@@ -2,9 +2,9 @@
 title: compute.firewalls.delete
 description: Deletes a firewall rule from a GCP VPC network.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.007
+  - T1686.001
 csp: GCP
 service: GCP - Compute Engine
 tags: ["GCP", "Compute Engine"]
@@ -24,7 +24,7 @@ Cloud Audit Logs
 
 ### Sample Event
 
-Draco deletes the `billywig-public-ingress` firewall rule that restricts inbound 443 traffic to the BILLYWIG edge VPC, widening exposure or covering the tracks of an earlier `firewalls.patch` (T1562.007). Compute LROs emit a paired `last` entry on completion (`progress: 100`, `status: DONE`, `operation.last: true`); the `first` entry below is what defenders alert on.
+Draco deletes the `billywig-public-ingress` firewall rule that restricts inbound 443 traffic to the BILLYWIG edge VPC, widening exposure or covering the tracks of an earlier `firewalls.patch` (T1686.001). Compute LROs emit a paired `last` entry on completion (`progress: 100`, `status: DONE`, `operation.last: true`); the `first` entry below is what defenders alert on.
 
 ```json
 {

@@ -3,9 +3,9 @@ title: google.logging.v2.ConfigServiceV2.UpdateExclusion
 description: Modifies a logging exclusion filter to silently drop specific log entries, hiding ongoing
   attacker activity.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.008
+  - T1685.002
 csp: GCP
 service: GCP - Cloud Logging
 tags: ["GCP", "Cloud Logging"]

@@ -3,9 +3,9 @@ title: PutBucketPublicAccessBlock
 description: Modifies S3 bucket public access block settings, potentially disabling protections to allow
   public data exposure.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
@@ -26,7 +26,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial — defense evasion (precursor).** Draco disables the S3 block-public-access guardrails on `fantasticlogs-niffler-archive` by setting all four booleans to `false`. Without this, the subsequent `PutBucketAcl` (`public-read`) and `PutBucketPolicy` (allow external account) calls would have been blocked at the S3 layer regardless of bucket-level policy. This is the prerequisite step in many S3 exposure chains. T1562.
+**Adversarial — defense impairment (precursor).** Draco disables the S3 block-public-access guardrails on `fantasticlogs-niffler-archive` by setting all four booleans to `false`. Without this, the subsequent `PutBucketAcl` (`public-read`) and `PutBucketPolicy` (allow external account) calls would have been blocked at the S3 layer regardless of bucket-level policy. This is the prerequisite step in many S3 exposure chains. T1685.
 
 ```json
 {

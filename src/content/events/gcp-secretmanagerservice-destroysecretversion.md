@@ -4,10 +4,10 @@ description: Permanently destroys a specific version of a secret in GCP Secret M
   its data irrecoverable.
 tactics:
   - impact
-  - defense-evasion
+  - defense-impairment
 techniques:
   - T1485
-  - T1562
+  - T1685
 csp: GCP
 service: GCP - Secret Manager
 tags: ["GCP", "Secret Manager"]

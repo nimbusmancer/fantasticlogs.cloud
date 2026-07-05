@@ -4,6 +4,7 @@ description: Records a sign-in attempt to the AWS Management Console, capturing 
   status and whether MFA was used.
 tactics:
   - initial-access
+  - stealth
 techniques:
   - T1078.004
 csp: AWS

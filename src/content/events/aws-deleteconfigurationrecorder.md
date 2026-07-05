@@ -3,9 +3,9 @@ title: DeleteConfigurationRecorder
 description: Deletes the AWS Config configuration recorder, stopping resource configuration recording
   in the region.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - Config
 tags: ["AWS", "Config"]
@@ -25,7 +25,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco deletes the default Config configuration recorder (`default`), stopping all resource configuration recording in `us-east-1`. Without the recorder, downstream rules cannot evaluate compliance and history queries break. T1562 defense evasion.
+**Adversarial.** Draco deletes the default Config configuration recorder (`default`), stopping all resource configuration recording in `us-east-1`. Without the recorder, downstream rules cannot evaluate compliance and history queries break. T1685 defense impairment.
 
 ```json
 {

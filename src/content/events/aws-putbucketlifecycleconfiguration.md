@@ -4,10 +4,10 @@ description: Sets lifecycle rules on an S3 bucket to automatically transition ob
   storage tiers or expire them.
 tactics:
   - impact
-  - defense-evasion
+  - defense-impairment
 techniques:
   - T1485
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
@@ -28,7 +28,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial — defense evasion.** Draco applies a 1-day expiration lifecycle rule to the **CloudTrail log archive bucket** (`fantasticlogs-cloudtrail`). After 24 hours, S3 begins permanently deleting old log objects — destroying the forensic record of his preceding actions. This is the canonical "CloudTrail logs impairment via S3 lifecycle" technique that bypasses CloudTrail's own integrity controls (CloudTrail can't undo what S3 deletes). T1485 + T1562 + T1562.008.
+**Adversarial — defense impairment.** Draco applies a 1-day expiration lifecycle rule to the **CloudTrail log archive bucket** (`fantasticlogs-cloudtrail`). After 24 hours, S3 begins permanently deleting old log objects — destroying the forensic record of his preceding actions. This is the canonical "CloudTrail logs impairment via S3 lifecycle" technique that bypasses CloudTrail's own integrity controls (CloudTrail can't undo what S3 deletes). T1485 + T1685 + T1685.002.
 
 ```json
 {

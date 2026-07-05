@@ -4,10 +4,10 @@ description: Permanently deletes an Azure Key Vault; without soft-delete, all se
   certificates are unrecoverable.
 tactics:
   - impact
-  - defense-evasion
+  - defense-impairment
 techniques:
   - T1485
-  - T1562
+  - T1685
 csp: Azure
 service: Azure - Key Vault
 tags: ["Azure", "Key Vault"]

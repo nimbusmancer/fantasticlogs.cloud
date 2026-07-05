@@ -3,9 +3,9 @@ title: RemoveAccountFromOrganization
 description: Removes an AWS account from the organization, stripping it of SCP protections and centralized
   security controls.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - Organizations
 tags: ["AWS", "Organizations"]

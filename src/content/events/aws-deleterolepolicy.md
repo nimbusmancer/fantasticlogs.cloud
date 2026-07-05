@@ -2,10 +2,10 @@
 title: DeleteRolePolicy
 description: Deletes an inline policy embedded directly in an IAM role.
 tactics:
-  - defense-evasion
+  - defense-impairment
   - privilege-escalation
 techniques:
-  - T1562
+  - T1685
   - T1548
 csp: AWS
 service: AWS - IAM
@@ -27,7 +27,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco deletes the inline policy `DenyDestructiveOps` that was on `OccamyPipelineRole` — an explicit-deny guardrail that was preventing the role from deleting RDS/EBS resources. With the inline deny removed, the role's other allow policies become effective. T1562 + T1548.
+**Adversarial.** Draco deletes the inline policy `DenyDestructiveOps` that was on `OccamyPipelineRole` — an explicit-deny guardrail that was preventing the role from deleting RDS/EBS resources. With the inline deny removed, the role's other allow policies become effective. T1685 + T1548.
 
 ```json
 {

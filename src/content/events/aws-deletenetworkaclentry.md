@@ -3,9 +3,9 @@ title: DeleteNetworkAclEntry
 description: Removes a rule from a Network ACL, modifying traffic filtering for the associated
   VPC subnet.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.007
+  - T1686.001
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
@@ -25,7 +25,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco removes an explicit-deny entry (rule 100, ingress) from the production NACL guarding the OCCAMY subnets — opening up the deny-list before he attempts lateral movement. T1562.007 (Disable or Modify Cloud Firewall).
+**Adversarial.** Draco removes an explicit-deny entry (rule 100, ingress) from the production NACL guarding the OCCAMY subnets — opening up the deny-list before he attempts lateral movement. T1686.001 (Cloud Firewall).
 
 ```json
 {

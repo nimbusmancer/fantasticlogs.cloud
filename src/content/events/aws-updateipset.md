@@ -2,9 +2,9 @@
 title: UpdateIPSet
 description: Modifies the IP addresses or CIDR ranges in a GuardDuty IP set used for threat intelligence.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.001
+  - T1685
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
@@ -24,7 +24,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco updates the trusted-IP set `corp-egress` to point at a new S3 location whose contents include `203.0.113.66/32` and `203.0.113.77/32` (his egress IPs). Once GuardDuty fetches the new list (the next sync cycle), traffic from his addresses is excluded from anomaly detection. The IP-set update itself is the logged event; the *contents* live in S3 and aren't in the CloudTrail event. T1562.001.
+**Adversarial.** Draco updates the trusted-IP set `corp-egress` to point at a new S3 location whose contents include `203.0.113.66/32` and `203.0.113.77/32` (his egress IPs). Once GuardDuty fetches the new list (the next sync cycle), traffic from his addresses is excluded from anomaly detection. The IP-set update itself is the logged event; the *contents* live in S3 and aren't in the CloudTrail event. T1685.
 
 ```json
 {

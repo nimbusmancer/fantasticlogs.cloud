@@ -3,9 +3,9 @@ title: DeleteFlowLogs
 description: Deletes VPC Flow Log configurations, stopping the capture of network traffic metadata
   for the specified resources.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685.002
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
@@ -26,7 +26,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco deletes the VPC flow log shipping `vpc-0fantastic000001` traffic to PHOENIX before he stages any lateral movement — without flow logs, his EC2 instance metadata pivots and S3-VPC-endpoint exfil leave no network trace. T1562.
+**Adversarial.** Draco deletes the VPC flow log shipping `vpc-0fantastic000001` traffic to PHOENIX before he stages any lateral movement — without flow logs, his EC2 instance metadata pivots and S3-VPC-endpoint exfil leave no network trace. T1685.002.
 
 ```json
 {

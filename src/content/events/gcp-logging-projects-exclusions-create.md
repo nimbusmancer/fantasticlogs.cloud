@@ -3,9 +3,9 @@ title: logging.projects.exclusions.create
 description: Creates a log exclusion rule in Cloud Logging that prevents matching log entries from
   being ingested.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685.002
 csp: GCP
 service: GCP - Cloud Logging
 tags: ["GCP", "Cloud Logging"]
@@ -26,7 +26,7 @@ Cloud Audit Logs
 
 ### Sample Event
 
-Adversarial. Sibling event to `gcp-google-logging-v2-configservicev2-updateexclusion` — same defense-evasion goal, different mechanism. Here, instead of amending an existing exclusion, Draco **creates a fresh exclusion** named `low-noise-cloudfunctions` whose filter silently drops all entries matching either his user account or his external attacker email. New exclusions have a fresh `createTime` field, which gives defenders a stronger time-correlation signal compared to amended-existing exclusions — but defenders have to be looking specifically at exclusion-create events.
+Adversarial. Sibling event to `gcp-google-logging-v2-configservicev2-updateexclusion` — same defense-impairment goal, different mechanism. Here, instead of amending an existing exclusion, Draco **creates a fresh exclusion** named `low-noise-cloudfunctions` whose filter silently drops all entries matching either his user account or his external attacker email. New exclusions have a fresh `createTime` field, which gives defenders a stronger time-correlation signal compared to amended-existing exclusions — but defenders have to be looking specifically at exclusion-create events.
 
 ```json
 {

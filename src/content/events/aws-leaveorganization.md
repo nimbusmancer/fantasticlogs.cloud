@@ -3,9 +3,9 @@ title: LeaveOrganization
 description: Removes the current member account from its AWS Organization; the management account
   cannot leave.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - Organizations
 tags: ["AWS", "Organizations"]
@@ -25,7 +25,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco — having compromised credentials with `organizations:LeaveOrganization` permissions inside the production member account `555123456789` — calls `LeaveOrganization` to detach the prod account from the central AWS Org. After this, Service Control Policies (SCPs), centralised CloudTrail, and Org-level GuardDuty all stop applying — a comprehensive defense-evasion move that often presages destructive operations. T1562. (Note: the management/master account cannot leave its own org; this is only callable from a member account.)
+**Adversarial.** Draco — having compromised credentials with `organizations:LeaveOrganization` permissions inside the production member account `555123456789` — calls `LeaveOrganization` to detach the prod account from the central AWS Org. After this, Service Control Policies (SCPs), centralised CloudTrail, and Org-level GuardDuty all stop applying — a comprehensive defense-impairment move that often presages destructive operations. T1685. (Note: the management/master account cannot leave its own org; this is only callable from a member account.)
 
 ```json
 {

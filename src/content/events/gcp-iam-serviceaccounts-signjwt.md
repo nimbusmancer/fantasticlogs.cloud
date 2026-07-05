@@ -5,6 +5,7 @@ description: Signs a JWT on behalf of a service account via the IAM Credentials 
 tactics:
   - credential-access
   - privilege-escalation
+  - stealth
 techniques:
   - T1528
   - T1078.004

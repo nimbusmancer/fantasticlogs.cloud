@@ -2,9 +2,9 @@
 title: StopConfigurationRecorder
 description: Stops AWS Config from recording resource configuration changes in the region.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562
+  - T1685
 csp: AWS
 service: AWS - Config
 tags: ["AWS", "Config"]
@@ -24,7 +24,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco stops the default Config recorder `default` in `us-east-1`. With Config no longer recording, his subsequent persistence and resource-creation activity won't surface in the configuration timeline — useful for evading detections that compare drift over time. T1562. Pairs naturally with the `StopLogging` (CloudTrail) and `UpdateDetector` (GuardDuty) drafts in this shard.
+**Adversarial.** Draco stops the default Config recorder `default` in `us-east-1`. With Config no longer recording, his subsequent persistence and resource-creation activity won't surface in the configuration timeline — useful for evading detections that compare drift over time. T1685. Pairs naturally with the `StopLogging` (CloudTrail) and `UpdateDetector` (GuardDuty) drafts in this shard.
 
 ```json
 {

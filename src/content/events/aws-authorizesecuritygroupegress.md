@@ -3,10 +3,10 @@ title: AuthorizeSecurityGroupEgress
 description: Adds outbound rules to a VPC security group, permitting traffic from instances to
   specified destination IP ranges or security groups.
 tactics:
-  - defense-evasion
+  - defense-impairment
   - exfiltration
 techniques:
-  - T1562.007
+  - T1686.001
   - T1048
 csp: AWS
 service: AWS - EC2

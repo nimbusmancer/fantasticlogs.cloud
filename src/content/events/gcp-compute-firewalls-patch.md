@@ -2,9 +2,9 @@
 title: compute.firewalls.patch
 description: Modifies an existing firewall rule in a GCP VPC network.
 tactics:
-  - defense-evasion
+  - defense-impairment
 techniques:
-  - T1562.007
+  - T1686.001
 csp: GCP
 service: GCP - Compute Engine
 tags: ["GCP", "Compute Engine"]
