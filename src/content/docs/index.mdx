@@ -2,89 +2,14 @@
 title: TheCloud.Events
 description: A MITRE ATT&CK inspired cloud security event catalog
 template: splash
-pagination: false
-hero:
-  tagline: Cloud security events mapped to MITRE ATT&CK tactics and techniques
-  image:
-    file: ../../assets/tce-logo.svg
-  actions:
-    - text: Browse All Events
-      link: /events/
-      icon: magnifier
-      variant: primary
+prev: false
+next: false
+tableOfContents: false
+head:
+  - tag: style
+    content: '.sl-container { max-width: 72rem; } h1#_top { display: none; }'
 ---
 
-import { LinkCard, CardGrid } from '@astrojs/starlight/components';
-import EventOfTheDay from '../../components/EventOfTheDay.astro';
+import HomeConsole from '../../components/HomeConsole.astro';
 
-<EventOfTheDay />
-
-### Tactics
-
-<CardGrid stagger>
-	<LinkCard
-		title="Initial Access"
-		description="Techniques used to gain initial foothold"
-		href="/tactics/initial-access/"
-	/>
-	<LinkCard
-		title="Execution"
-		description="Techniques used to run malicious code"
-		href="/tactics/execution/"
-	/>
-	<LinkCard
-		title="Persistence"
-		description="Methods to maintain access across restarts"
-		href="/tactics/persistence/"
-	/>
-	<LinkCard
-		title="Privilege Escalation"
-		description="Techniques to gain higher-level permissions"
-		href="/tactics/privilege-escalation/"
-	/>
-	<LinkCard
-		title="Stealth"
-		description="Techniques to hide and blend in with normal behavior"
-		href="/tactics/stealth/"
-	/>
-	<LinkCard
-		title="Defense Impairment"
-		description="Techniques to break security tooling and monitoring"
-		href="/tactics/defense-impairment/"
-	/>
-	<LinkCard
-		title="Credential Access"
-		description="Techniques for stealing account credentials"
-		href="/tactics/credential-access/"
-	/>
-	<LinkCard
-		title="Discovery"
-		description="Techniques to gain knowledge about the system"
-		href="/tactics/discovery/"
-	/>
-	<LinkCard
-		title="Lateral Movement"
-		description="Methods to move through networks"
-		href="/tactics/lateral-movement/"
-	/>
-	<LinkCard
-		title="Collection"
-		description="Techniques for gathering information"
-		href="/tactics/collection/"
-	/>
-	<LinkCard
-		title="Exfiltration"
-		description="Techniques to steal data from the network"
-		href="/tactics/exfiltration/"
-	/>
-	<LinkCard
-		title="Impact"
-		description="Techniques causing disruption or damage"
-		href="/tactics/impact/"
-	/>
-	<LinkCard
-		title="All Events"
-		description="Browse all security events and incidents"
-		href="/events/"
-	/>
-</CardGrid>
+<HomeConsole />

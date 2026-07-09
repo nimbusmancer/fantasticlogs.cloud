@@ -1,7 +1,8 @@
 ---
 title: MITRE Map
 description: Cloud security events mapped to MITRE ATT&CK tactics.
-pagination: false
+prev: false
+next: false
 tableOfContents: false
 head:
   - tag: style
@@ -10,8 +11,6 @@ head:
 
 import MitreMatrix from '../../components/MitreMatrix.astro';
 
-## MITRE ATT&CK Map
-
-Events grouped by tactic and cloud provider. Click any event to go to its detail page, or click a tactic header to see all events under that tactic.
+The catalog as an ATT&CK matrix: one column per tactic, one cell per technique, with the events that produce evidence for it. Click a technique ID for its context page, an event for its detail page, or filter the matrix by provider.
 
 <MitreMatrix />

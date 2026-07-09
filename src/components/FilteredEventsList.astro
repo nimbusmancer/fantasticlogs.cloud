@@ -1,19 +1,15 @@
 ---
 import { getCollection } from 'astro:content';
 
-// Get all events at build time
 const allEvents = await getCollection('events');
 
-// Sort by title alphabetically
 const sortedEvents = allEvents.sort((a, b) =>
   a.data.title.localeCompare(b.data.title)
 );
 
-// Extract unique CSPs and tactics for filters
 const uniqueCSPs = [...new Set(allEvents.map(e => e.data.csp))].sort();
 const uniqueTactics = [...new Set(allEvents.flatMap(e => e.data.tactics))].sort();
 
-// Helper function to format tactic names
 function formatTactic(tacticSlug: string): string {
   return tacticSlug
     .split('-')
@@ -21,21 +17,25 @@ function formatTactic(tacticSlug: string): string {
     .join(' ');
 }
 
-// Serialize events data for client-side filtering
-const eventsData = sortedEvents.map(event => ({
-  slug: event.slug,
-  title: event.data.title,
-  description: event.data.description,
-  csp: event.data.csp,
-  service: event.data.service,
-  tactics: event.data.tactics,
-  techniques: event.data.techniques || [],
-  tags: event.data.tags || [],
-}));
+/* Everything a text query should match against, lowercased once at
+ * build time. */
+const searchBlob = (e: (typeof allEvents)[number]) =>
+  [e.data.title, e.data.service, e.data.csp, ...(e.data.tags ?? []), ...(e.data.techniques ?? [])]
+    .join(' ')
+    .toLowerCase();
 ---
 
 <div class="filtered-events-container not-content">
   <div class="filter-bar">
+    <input
+      id="events-query"
+      class="query-input"
+      type="search"
+      placeholder="filter by name, service, tag, or T-code…"
+      autocomplete="off"
+      spellcheck="false"
+    />
+
     <div class="filter-row">
       <div class="filter-group">
         <span class="filter-label">Provider</span>
@@ -71,131 +71,110 @@ const eventsData = sortedEvents.map(event => ({
     </div>
 
     <div class="filter-meta">
-      <span id="events-count" class="events-count">Showing {sortedEvents.length} events</span>
+      <span id="events-count" class="events-count">showing {sortedEvents.length} of {sortedEvents.length}</span>
       <button id="reset-filters" class="clear-btn" hidden>Clear filters ×</button>
     </div>
   </div>
 
-  <div class="events-results">
-    <div id="events-grid" class="events-grid">
-      {sortedEvents.map((event) => (
-        <article class="event-card" data-event-csp={event.data.csp} data-event-tactics={event.data.tactics.join(',')}>
-          <header class="event-header">
-            <h3 class="event-title">
-              {event.data.csp && (
-                <span class={`csp-tag csp-${event.data.csp.toLowerCase()}`}>
-                  {event.data.csp}
-                </span>
-              )}
-              <a href={`/events/${event.slug}`}>{event.data.title}</a>
-            </h3>
-          </header>
-
-          <p class="event-description">{event.data.description}</p>
-
-          <div class="meta-item">
-            <strong>Cloud Service:</strong>
-            <span>{event.data.service}</span>
-          </div>
-
-          <div class="meta-item">
-            <strong>Tactics:</strong>
-            <div class="pill-list">
-              {event.data.tactics.map((tacticName) => (
-                <a href={`/tactics/${tacticName}`} class="tactic-tag">
-                  {formatTactic(tacticName)}
-                </a>
-              ))}
-            </div>
-          </div>
-
-          {event.data.techniques && event.data.techniques.length > 0 && (
-            <div class="meta-item">
-              <strong>Techniques:</strong>
-              <div class="pill-list">
-                {event.data.techniques.map((technique) => (
-                  <a href={`/tags/${technique.toLowerCase().replace(/\./g, '-')}`} class="technique-tag">{technique}</a>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {event.data.tags && event.data.tags.length > 0 && (
-            <div class="meta-item">
-              <strong>Tags:</strong>
-              <div class="pill-list">
-                {event.data.tags.map((tag) => (
-                  <a href={`/tags/${tag.toLowerCase().replace(/\s+/g, '-')}`} class="tag">
-                    {tag}
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
-        </article>
-      ))}
-    </div>
+  <div class="events-index">
+    {sortedEvents.map((event) => (
+      <a
+        href={`/events/${event.slug}`}
+        class={`ev-row ev-row-${event.data.csp.toLowerCase()}`}
+        data-csp={event.data.csp}
+        data-tactics={event.data.tactics.join(',')}
+        data-search={searchBlob(event)}
+        title={event.data.description}
+      >
+        <span class="ev-csp">{event.data.csp.toLowerCase()}</span>
+        <span class="ev-name">{event.data.title}</span>
+        <span class="ev-service">{event.data.service}</span>
+        <span class="ev-tactics">
+          {event.data.tactics.length > 0
+            ? formatTactic(event.data.tactics[0]) + (event.data.tactics.length > 1 ? ` +${event.data.tactics.length - 1}` : '')
+            : '—'}
+        </span>
+      </a>
+    ))}
   </div>
 </div>
 
-<script define:vars={{ eventsData }}>
-  const pills = document.querySelectorAll('.pill[data-filter]');
-  const resetBtn = document.getElementById('reset-filters');
-  const countEl = document.getElementById('events-count');
+<script>
+  const input = document.getElementById('events-query') as HTMLInputElement;
+  const pills = document.querySelectorAll<HTMLButtonElement>('.pill[data-filter]');
+  const rows = document.querySelectorAll<HTMLElement>('.ev-row');
+  const countEl = document.getElementById('events-count')!;
+  const resetBtn = document.getElementById('reset-filters') as HTMLButtonElement;
 
-  function getActive(filterType) {
-    return Array.from(
-      document.querySelectorAll(`.pill[data-filter="${filterType}"][aria-pressed="true"]`)
-    ).map(btn => btn.getAttribute('data-value'));
+  function getActive(filterType: string): string[] {
+    return [...document.querySelectorAll(`.pill[data-filter="${filterType}"][aria-pressed="true"]`)]
+      .map(btn => btn.getAttribute('data-value') ?? '');
   }
 
-  function filterEvents() {
-    const selectedCSPs = getActive('csp');
-    const selectedTactics = getActive('tactic');
-    const hasActiveFilters = selectedCSPs.length > 0 || selectedTactics.length > 0;
+  function apply(updateUrl = true) {
+    const q = input.value.trim().toLowerCase();
+    const csps = getActive('csp');
+    const tactics = getActive('tactic');
+    let visible = 0;
 
-    resetBtn.hidden = !hasActiveFilters;
-
-    const eventCards = document.querySelectorAll('.event-card');
-    let visibleCount = 0;
-
-    eventCards.forEach(card => {
-      const eventCSP = card.getAttribute('data-event-csp');
-      const eventTactics = card.getAttribute('data-event-tactics').split(',');
-
-      const cspMatch = selectedCSPs.length === 0 || selectedCSPs.includes(eventCSP);
-      const tacticMatch = selectedTactics.length === 0 || eventTactics.some(t => selectedTactics.includes(t));
-
-      const visible = cspMatch && tacticMatch;
-      card.style.display = visible ? 'block' : 'none';
-      if (visible) visibleCount++;
+    rows.forEach(row => {
+      const matchQ = !q || (row.dataset.search ?? '').includes(q);
+      const matchC = csps.length === 0 || csps.includes(row.dataset.csp ?? '');
+      const matchT = tactics.length === 0 ||
+        (row.dataset.tactics ?? '').split(',').some(t => tactics.includes(t));
+      const show = matchQ && matchC && matchT;
+      row.hidden = !show;
+      if (show) visible++;
     });
 
-    countEl.textContent = `Showing ${visibleCount} event${visibleCount !== 1 ? 's' : ''}`;
+    countEl.textContent = `showing ${visible} of ${rows.length}`;
+    resetBtn.hidden = !q && csps.length === 0 && tactics.length === 0;
+
+    if (updateUrl) {
+      const params = new URLSearchParams();
+      if (q) params.set('q', q);
+      csps.forEach(c => params.append('csp', c));
+      tactics.forEach(t => params.append('tactic', t));
+      const qs = params.toString();
+      history.replaceState(null, '', qs ? `?${qs}` : location.pathname);
+    }
   }
 
+  // Restore state from the URL so filtered views are shareable links
+  const params = new URLSearchParams(location.search);
+  input.value = params.get('q') ?? '';
+  const urlCsps = params.getAll('csp');
+  const urlTactics = params.getAll('tactic');
+  pills.forEach(pill => {
+    const value = pill.getAttribute('data-value') ?? '';
+    const type = pill.getAttribute('data-filter');
+    const on = (type === 'csp' && urlCsps.includes(value)) ||
+      (type === 'tactic' && urlTactics.includes(value));
+    if (on) pill.setAttribute('aria-pressed', 'true');
+  });
+
+  input.addEventListener('input', () => apply());
   pills.forEach(pill => {
     pill.addEventListener('click', () => {
       const pressed = pill.getAttribute('aria-pressed') === 'true';
       pill.setAttribute('aria-pressed', String(!pressed));
-      filterEvents();
+      apply();
     });
   });
-
   resetBtn.addEventListener('click', () => {
+    input.value = '';
     pills.forEach(pill => pill.setAttribute('aria-pressed', 'false'));
-    filterEvents();
+    apply();
   });
 
-  // Initial state: show all
-  filterEvents();
+  apply(false);
 </script>
 
 <style>
   .filtered-events-container {
     display: flex;
     flex-direction: column;
-    gap: 2rem;
+    gap: 1.5rem;
     margin-top: 2rem;
   }
 
@@ -204,6 +183,27 @@ const eventsData = sortedEvents.map(event => ({
     display: flex;
     flex-direction: column;
     gap: 0.875rem;
+  }
+
+  .query-input {
+    font-family: var(--sl-font-mono);
+    font-size: 0.875rem;
+    padding: 0.55rem 0.85rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.375rem;
+    background: transparent;
+    color: var(--sl-color-white);
+    max-width: 30rem;
+    transition: border-color 0.15s ease;
+  }
+
+  .query-input::placeholder {
+    color: var(--sl-color-gray-4);
+  }
+
+  .query-input:focus {
+    outline: none;
+    border-color: var(--sl-color-accent-high);
   }
 
   .filter-row {
@@ -249,7 +249,7 @@ const eventsData = sortedEvents.map(event => ({
     border: 1px solid var(--sl-color-gray-5);
     background: transparent;
     color: var(--sl-color-gray-2);
-    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
     line-height: 1;
   }
 
@@ -258,42 +258,21 @@ const eventsData = sortedEvents.map(event => ({
     color: var(--sl-color-white);
   }
 
-  /* Tactic pills — active */
   .pill-tactic[aria-pressed="true"] {
     background: var(--sl-color-accent);
     border-color: var(--sl-color-accent);
     color: var(--sl-color-white);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--sl-color-accent) 35%, transparent);
   }
 
-  /* CSP pills — active states use brand colors */
-  .pill-csp-aws[aria-pressed="true"] {
-    background: #f59e0b;
-    border-color: #f59e0b;
-    color: #000;
-    box-shadow: 0 0 0 2px color-mix(in srgb, #f59e0b 30%, transparent);
-  }
-
-  .pill-csp-azure[aria-pressed="true"] {
-    background: #0078d4;
-    border-color: #0078d4;
-    color: #fff;
-    box-shadow: 0 0 0 2px color-mix(in srgb, #0078d4 35%, transparent);
-  }
-
-  .pill-csp-gcp[aria-pressed="true"] {
-    background: #34a853;
-    border-color: #34a853;
-    color: #fff;
-    box-shadow: 0 0 0 2px color-mix(in srgb, #34a853 35%, transparent);
-  }
+  .pill-csp-aws[aria-pressed="true"]   { background: #f59e0b; border-color: #f59e0b; color: #000; }
+  .pill-csp-azure[aria-pressed="true"] { background: #0078d4; border-color: #0078d4; color: #fff; }
+  .pill-csp-gcp[aria-pressed="true"]   { background: #34a853; border-color: #34a853; color: #fff; }
 
   .pill-csp-csp[aria-pressed="true"],
   .pill-csp-generic[aria-pressed="true"] {
     background: #6b7280;
     border-color: #6b7280;
     color: #fff;
-    box-shadow: 0 0 0 2px color-mix(in srgb, #6b7280 35%, transparent);
   }
 
   /* ── Filter meta row ────────────────────────────────────── */
@@ -304,7 +283,8 @@ const eventsData = sortedEvents.map(event => ({
   }
 
   .events-count {
-    font-size: 0.8125rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.75rem;
     color: var(--sl-color-gray-3);
   }
 
@@ -324,115 +304,78 @@ const eventsData = sortedEvents.map(event => ({
     color: var(--sl-color-white);
   }
 
-  /* ── Events grid ────────────────────────────────────────── */
-  .events-results {
-    width: 100%;
-  }
-
-  .events-grid {
-    display: grid;
-    gap: 1.5rem;
-  }
-
-  .event-card {
+  /* ── Event index rows ───────────────────────────────────── */
+  .events-index {
     border: 1px solid var(--sl-color-gray-5);
     border-radius: 0.5rem;
-    padding: 1.5rem;
-    background: var(--sl-color-bg-nav);
+    overflow: hidden;
   }
 
-  .event-header {
-    margin-bottom: 1rem;
+  /* The hidden attribute must beat our display: grid */
+  .ev-row[hidden] {
+    display: none;
   }
 
-  .event-title {
-    margin: 0 0 0.5rem 0;
-    font-size: 1.25rem;
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-  }
-
-  .event-title a {
-    color: var(--sl-color-white);
-    text-decoration: none;
-  }
-
-  .event-title a:hover {
-    text-decoration: underline;
-  }
-
-  .csp-tag {
-    padding: 0.25rem 0.5rem;
-    border-radius: 0.25rem;
-    font-weight: bold;
-    font-size: 0.75rem;
-    flex-shrink: 0;
-  }
-
-  .csp-aws   { background-color: #fbbf24; color: black; }
-  .csp-azure { background-color: #0078d4; color: white; }
-  .csp-gcp   { background-color: #34a853; color: white; }
-  .csp-csp   { background-color: #6b7280; color: white; }
-  .csp-generic { background-color: #6b7280; color: white; }
-
-  .event-description {
-    margin-bottom: 1rem;
-    color: var(--sl-color-gray-1);
-  }
-
-  .meta-item {
-    display: flex;
+  .ev-row {
+    display: grid;
+    grid-template-columns: 3.5rem minmax(0, 1fr) minmax(0, 14rem) minmax(0, 12rem);
     align-items: baseline;
-    gap: 0.5rem;
-    margin-bottom: 0.75rem;
-    font-size: 0.875rem;
+    gap: 1rem;
+    padding: 0.5rem 0.85rem;
+    border-bottom: 1px solid var(--sl-color-gray-6);
+    border-left: 2px solid transparent;
+    text-decoration: none;
+    transition: background 0.1s ease;
   }
 
-  .meta-item:last-child {
-    margin-bottom: 0;
+  .ev-row:last-child {
+    border-bottom: none;
   }
 
-  .meta-item strong {
-    flex-shrink: 0;
-    width: 120px;
+  .ev-row:hover {
+    background: var(--sl-color-gray-6);
+  }
+
+  .ev-row-aws   { border-left-color: #fbbf24; }
+  .ev-row-azure { border-left-color: #0078d4; }
+  .ev-row-gcp   { border-left-color: #34a853; }
+
+  .ev-csp {
+    font-family: var(--sl-font-mono);
+    font-size: 0.6875rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .ev-name {
+    font-family: var(--sl-font-mono);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--sl-color-gray-1);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ev-row:hover .ev-name {
     color: var(--sl-color-white);
   }
 
-  .pill-list {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-
-  .tactic-tag, .technique-tag, .tag {
-    display: inline-block;
-    padding: 0.25rem 0.5rem;
-    border-radius: 0.25rem;
+  .ev-service {
     font-size: 0.75rem;
-    text-decoration: none;
+    color: var(--sl-color-gray-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
-  .tactic-tag {
-    background-color: var(--sl-color-accent);
-    color: white;
+  .ev-tactics {
+    font-size: 0.75rem;
+    color: var(--sl-color-gray-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: right;
   }
-
-  .tactic-tag:hover { opacity: 0.8; }
-
-  .technique-tag {
-    background-color: #8b5cf6;
-    color: white;
-  }
-
-  .technique-tag:hover { opacity: 0.8; }
-
-  .tag {
-    background-color: var(--sl-color-gray-5);
-    color: var(--sl-color-gray-1);
-  }
-
-  .tag:hover { opacity: 0.8; }
 
   @media (max-width: 50rem) {
     .filter-group {
@@ -443,6 +386,15 @@ const eventsData = sortedEvents.map(event => ({
 
     .filter-label {
       min-width: unset;
+    }
+
+    .ev-row {
+      grid-template-columns: 3rem minmax(0, 1fr) minmax(0, 9rem);
+      gap: 0.6rem;
+    }
+
+    .ev-service {
+      display: none;
     }
   }
 </style>

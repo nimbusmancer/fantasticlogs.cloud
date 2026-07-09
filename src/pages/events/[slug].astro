@@ -19,10 +19,54 @@ const hasTactics = event.data.tactics.length > 0;
 const hasTechniques = event.data.techniques && event.data.techniques.length > 0;
 const hasMapping = hasTactics || hasTechniques;
 
-// Build enriched headings list — add MITRE ATT&CK Mapping heading for TOC
-const allHeadings = hasMapping
-  ? [...headings, { depth: 3, slug: 'mitre-attck-mapping', text: 'MITRE ATT&CK Mapping' }]
-  : headings;
+/* Related events, grouped by the graph edge itself: one group per
+ * shared ATT&CK technique (strongest edge, frontmatter order), then
+ * a same-service group for what's left. An event appears in its
+ * first matching group only. Tactic-only overlap is too weak to
+ * feature. */
+const allEvents = await getCollection('events');
+type Ev = (typeof allEvents)[number];
+type RelGroup = { label: string; name?: string; href?: string; events: Ev[]; more: number };
+
+const otherEvents = allEvents.filter(e => e.slug !== event.slug);
+const byTitle = (a: Ev, b: Ev) => a.data.title.localeCompare(b.data.title);
+const GROUP_CAP = 8;
+const seen = new Set<string>();
+const relatedGroups: RelGroup[] = [];
+
+for (const tid of event.data.techniques ?? []) {
+  const matches = otherEvents
+    .filter(e => !seen.has(e.slug) && (e.data.techniques ?? []).includes(tid))
+    .sort(byTitle);
+  if (matches.length === 0) continue;
+  const shown = matches.slice(0, GROUP_CAP);
+  shown.forEach(e => seen.add(e.slug));
+  relatedGroups.push({
+    label: `shares ${tid}`,
+    name: techniques[tid]?.name,
+    href: `/tags/${tid.toLowerCase().replace(/\./g, '-')}`,
+    events: shown,
+    more: matches.length - shown.length,
+  });
+}
+
+const serviceMatches = otherEvents
+  .filter(e => !seen.has(e.slug) && e.data.service === event.data.service)
+  .sort(byTitle);
+if (serviceMatches.length > 0) {
+  relatedGroups.push({
+    label: `same service (${event.data.service})`,
+    events: serviceMatches.slice(0, GROUP_CAP),
+    more: serviceMatches.length - Math.min(serviceMatches.length, GROUP_CAP),
+  });
+}
+
+// Build enriched headings list for the TOC
+const allHeadings = [
+  ...headings,
+  ...(hasMapping ? [{ depth: 3, slug: 'mitre-attck-mapping', text: 'MITRE ATT&CK Mapping' }] : []),
+  ...(relatedGroups.length ? [{ depth: 3, slug: 'related-events', text: 'Related Events' }] : []),
+];
 ---
 
 <StarlightPage
@@ -32,18 +76,23 @@ const allHeadings = hasMapping
   }}
   headings={allHeadings}
 >
-  <div class="event-meta">
-    {event.data.csp && (
-      <div class="meta-item">
-        <strong>CSP:</strong>
+  <header class="event-hero not-content">
+    <div class="hero-title">
+      {event.data.csp && (
         <span class={`csp-tag csp-${event.data.csp.toLowerCase()}`}>
           {event.data.csp}
         </span>
-      </div>
-    )}
+      )}
+      <h1 class="event-name">{event.data.title}</h1>
+    </div>
 
     <div class="meta-item">
-      <strong>Tactics:</strong>
+      <strong>service:</strong>
+      <span class="service-name">{event.data.service}</span>
+    </div>
+
+    <div class="meta-item">
+      <strong>tactics:</strong>
       <div class="tactics-list">
         {event.data.tactics.map((tactic) => (
           <a href={`/tactics/${tactic}`} class="tactic-link">
@@ -55,7 +104,7 @@ const allHeadings = hasMapping
 
     {event.data.techniques && (
       <div class="meta-item">
-        <strong>Techniques:</strong>
+        <strong>techniques:</strong>
         <div class="techniques-list">
           {event.data.techniques.map((technique) => (
             <a href={`/tags/${technique.toLowerCase().replace(/\s+/g, '-').replace(/\./g, '-')}`} class="technique-tag">{technique}</a>
@@ -66,7 +115,7 @@ const allHeadings = hasMapping
 
     {event.data.tags && (
       <div class="meta-item">
-        <strong>Tags:</strong>
+        <strong>tags:</strong>
         <div class="tags-list">
           {event.data.tags.map((tag) => (
             <a href={`/tags/${tag.toLowerCase().replace(/\s+/g, '-')}`} class="tag">
@@ -76,7 +125,7 @@ const allHeadings = hasMapping
         </div>
       </div>
     )}
-  </div>
+  </header>
 
   <div class="event-content">
     <Content />
@@ -120,22 +169,75 @@ const allHeadings = hasMapping
       )}
     </div>
   )}
+
+  {relatedGroups.length > 0 && (
+    <div class="related-events not-content">
+      <h3 id="related-events">Related Events</h3>
+      {relatedGroups.map(group => (
+        <div class="rel-group">
+          <div class="rel-group-label">
+            {group.href
+              ? <a href={group.href} class="rel-group-link" title={group.name}>{group.label}</a>
+              : <span>{group.label}</span>}
+            {group.name && <span class="rel-group-name">— {group.name}</span>}
+          </div>
+          <div class="rel-chips">
+            {group.events.map(e => (
+              <a
+                href={`/events/${e.slug}`}
+                class={`rel-chip rel-chip-${e.data.csp.toLowerCase()}`}
+                title={`${e.data.csp} — ${e.data.description}`}
+              >
+                {e.data.title}
+              </a>
+            ))}
+            {group.more > 0 && (
+              group.href
+                ? <a href={group.href} class="rel-more">+{group.more} more</a>
+                : <span class="rel-more">+{group.more} more</span>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  )}
 </StarlightPage>
 
 <style>
-  .event-meta {
-    background: var(--sl-color-bg-nav);
-    border: 1px solid var(--sl-color-gray-5);
-    border-radius: 0.5rem;
-    padding: 1.5rem;
-    margin-bottom: 2rem;
+  .event-hero {
+    padding-bottom: 1.5rem;
+    margin-bottom: 1.5rem;
+    border-bottom: 1px solid var(--sl-color-gray-5);
+  }
+
+  .hero-title {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.25rem;
+  }
+
+  .event-name {
+    font-family: var(--sl-font-mono);
+    font-size: clamp(1.6rem, 3.5vw, 2.15rem);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: var(--sl-color-white);
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .service-name {
+    font-size: 0.875rem;
+    color: var(--sl-color-gray-1);
   }
 
   .meta-item {
     display: flex;
     align-items: baseline;
     gap: 0.5rem;
-    margin-bottom: 1rem;
+    margin-bottom: 0.85rem;
   }
 
   .meta-item:last-child {
@@ -145,7 +247,11 @@ const allHeadings = hasMapping
   .meta-item strong {
     flex-shrink: 0;
     width: 120px;
-    color: var(--sl-color-white);
+    font-family: var(--sl-font-mono);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--sl-color-gray-3);
   }
 
   .csp-tag {
@@ -181,43 +287,36 @@ const allHeadings = hasMapping
     gap: 0.5rem;
   }
 
-  .tactic-link {
-    padding: 0.25rem 0.5rem;
-    background-color: var(--sl-color-accent);
-    color: white;
+  .tactic-link, .technique-tag, .tag {
+    padding: 0.2rem 0.5rem;
     border-radius: 0.25rem;
+    font-size: 0.8125rem;
     text-decoration: none;
-    font-size: 0.875rem;
+    border: 1px solid transparent;
+    transition: border-color 0.15s ease;
   }
 
-  .tactic-link:hover {
-    opacity: 0.8;
+  .tactic-link:hover, .technique-tag:hover, .tag:hover {
+    border-color: currentColor;
+  }
+
+  .tactic-link {
+    background-color: var(--fl-chip-tactic-bg);
+    border-color: var(--fl-chip-tactic-border);
+    color: var(--fl-chip-tactic-text);
   }
 
   .technique-tag {
-    padding: 0.25rem 0.5rem;
-    background-color: #8b5cf6;
-    color: white;
-    border-radius: 0.25rem;
-    font-size: 0.875rem;
-    text-decoration: none;
-  }
-
-  .technique-tag:hover {
-    opacity: 0.8;
+    font-family: var(--sl-font-mono);
+    background-color: var(--fl-chip-technique-bg);
+    border-color: var(--fl-chip-technique-border);
+    color: var(--fl-chip-technique-text);
   }
 
   .tag {
-    padding: 0.25rem 0.5rem;
-    background-color: var(--sl-color-gray-5);
-    color: var(--sl-color-gray-1);
-    border-radius: 0.25rem;
-    font-size: 0.875rem;
-    text-decoration: none;
-  }
-
-  .tag:hover {
-    opacity: 0.8;
+    background-color: var(--fl-chip-tag-bg);
+    border-color: var(--fl-chip-tag-border);
+    color: var(--fl-chip-tag-text);
   }
 
   .event-content {
@@ -235,19 +334,6 @@ const allHeadings = hasMapping
     color: var(--sl-color-white);
   }
 
-  .mitre-mapping .tactic-link {
-    padding: 0.25rem 0.5rem;
-    background-color: var(--sl-color-accent);
-    color: white;
-    border-radius: 0.25rem;
-    text-decoration: none;
-    font-size: 0.875rem;
-  }
-
-  .mitre-mapping .tactic-link:hover {
-    opacity: 0.8;
-  }
-
   .technique-details {
     margin-top: 0.75rem;
   }
@@ -262,7 +348,8 @@ const allHeadings = hasMapping
   }
 
   .technique-details a {
-    color: #8b5cf6;
+    font-family: var(--sl-font-mono);
+    color: var(--fl-chip-technique-text);
     font-weight: 600;
     text-decoration: none;
   }
@@ -274,5 +361,108 @@ const allHeadings = hasMapping
   .technique-desc {
     color: var(--sl-color-gray-2);
     font-size: 0.875rem;
+  }
+
+  /* ── Related events ─────────────────────────────────────── */
+  .related-events {
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--sl-color-gray-5);
+  }
+
+  .related-events h3 {
+    margin-bottom: 1rem;
+    color: var(--sl-color-white);
+  }
+
+  .rel-group {
+    margin-bottom: 1.1rem;
+  }
+
+  .rel-group:last-child {
+    margin-bottom: 0;
+  }
+
+  .rel-group-label {
+    display: flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.75rem;
+    color: var(--sl-color-gray-3);
+    margin-bottom: 0.5rem;
+    min-width: 0;
+  }
+
+  .rel-group-link {
+    color: var(--fl-chip-technique-text);
+    text-decoration: none;
+  }
+
+  .rel-group-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .rel-group-name {
+    color: var(--sl-color-gray-4);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .rel-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .rel-chip {
+    font-family: var(--sl-font-mono);
+    font-size: 0.75rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 2px;
+    background: var(--fl-chip-bg);
+    border-left: 2px solid var(--sl-color-gray-4);
+    color: var(--sl-color-gray-1);
+    text-decoration: none;
+    transition: color 0.15s ease, background 0.15s ease;
+  }
+
+  .rel-chip:hover {
+    color: var(--sl-color-white);
+    background: var(--sl-color-gray-5);
+  }
+
+  .rel-chip-aws   { border-left-color: #fbbf24; }
+  .rel-chip-azure { border-left-color: #0078d4; }
+  .rel-chip-gcp   { border-left-color: #34a853; }
+
+  .rel-more {
+    font-family: var(--sl-font-mono);
+    font-size: 0.71875rem;
+    align-self: center;
+    color: var(--sl-color-gray-3);
+    text-decoration: none;
+  }
+
+  a.rel-more:hover {
+    color: var(--sl-color-accent-high);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+</style>
+
+<!-- Route-scoped global style, only bundled on /events/* pages:
+     hide the stock Starlight title (the composed hero replaces it)
+     and keep any remaining content h1 in mono. -->
+<style is:global>
+  .content-panel h1#_top {
+    display: none;
+  }
+
+  .content-panel h1 {
+    font-family: var(--sl-font-mono);
+    letter-spacing: -0.02em;
   }
 </style>

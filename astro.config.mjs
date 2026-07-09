@@ -12,20 +12,34 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'TheCloud.Events',
+			logo: {
+				src: './src/assets/tce-logo.svg',
+				alt: '',
+			},
 			customCss: [
+				'@fontsource/ibm-plex-sans/400.css',
+				'@fontsource/ibm-plex-sans/600.css',
+				'@fontsource/ibm-plex-sans/700.css',
+				'@fontsource/ibm-plex-mono/400.css',
+				'@fontsource/ibm-plex-mono/500.css',
+				'@fontsource/ibm-plex-mono/600.css',
 				'./src/styles/custom.css',
 			],
 			sidebar: [
+				{ label: 'Home', slug: 'index' },
+				{ label: 'Events', slug: 'events' },
+				{ label: 'MITRE Map', slug: 'mitre-map' },
 				{
-					label: 'Overview',
+					label: 'Providers',
 					items: [
-						{ label: 'Home', slug: 'index' },
-						{ label: 'MITRE Map', slug: 'mitre-map' },
-						{ label: 'What\'s New', slug: 'whats-new' },
+						{ label: 'AWS', slug: 'csp/aws' },
+						{ label: 'Azure', slug: 'csp/azure' },
+						{ label: 'GCP', slug: 'csp/gcp' },
 					],
 				},
 				{
 					label: 'Tactics',
+					collapsed: true,
 					items: [
 						{ label: 'Initial Access', slug: 'tactics/initial-access' },
 						{ label: 'Execution', slug: 'tactics/execution' },
@@ -41,18 +55,7 @@ export default defineConfig({
 						{ label: 'Impact', slug: 'tactics/impact' },
 					],
 				},
-				{
-					label: 'Cloud Providers',
-					items: [
-						{ label: 'AWS', slug: 'csp/aws' },
-						{ label: 'Azure', slug: 'csp/azure' },
-						{ label: 'GCP', slug: 'csp/gcp' },
-					],
-				},
-				{
-					label: 'Events',
-					slug: 'events',
-				},
+				{ label: 'What\'s New', slug: 'whats-new' },
 			],
 		}),
 	],

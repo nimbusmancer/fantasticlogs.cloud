@@ -1,0 +1,439 @@
+---
+import { getCollection } from 'astro:content';
+
+const events = await getCollection('events');
+const total = events.length;
+const count = (csp: string) => events.filter(e => e.data.csp === csp).length;
+const cspCounts = { AWS: count('AWS'), Azure: count('Azure'), GCP: count('GCP') };
+
+const TACTICS = [
+  { slug: 'initial-access',       label: 'Initial Access' },
+  { slug: 'execution',            label: 'Execution' },
+  { slug: 'persistence',          label: 'Persistence' },
+  { slug: 'privilege-escalation', label: 'Privilege Escalation' },
+  { slug: 'stealth',              label: 'Stealth' },
+  { slug: 'defense-impairment',   label: 'Defense Impairment' },
+  { slug: 'credential-access',    label: 'Credential Access' },
+  { slug: 'discovery',            label: 'Discovery' },
+  { slug: 'lateral-movement',     label: 'Lateral Movement' },
+  { slug: 'collection',           label: 'Collection' },
+  { slug: 'exfiltration',         label: 'Exfiltration' },
+  { slug: 'impact',               label: 'Impact' },
+];
+const chain = TACTICS.map((t, i) => ({
+  ...t,
+  index: String(i + 1).padStart(2, '0'),
+  count: events.filter(e => e.data.tactics.includes(t.slug)).length,
+}));
+
+/* ── Event of the day: rotating log specimen ───────────────── *
+ * One real sample event per day in the hero panel, auto-
+ * discovered from every event whose Sample Event JSON parses
+ * and matches a schema preset (currently 256+ of 261). The JSON
+ * is extracted at build time (single source of truth), trimmed
+ * to the preset's field paths (+ per-event extras), and the
+ * title field links into the catalog. */
+const PRESETS = {
+  cloudtrail: {
+    source: 'cloudtrail', titlePath: 'eventName',
+    paths: ['eventSource', 'eventName', 'userIdentity.type', 'userIdentity.userName', 'sourceIPAddress'],
+  },
+  'azure-activity': {
+    source: 'azure activity log', titlePath: 'authorization.action',
+    paths: ['authorization.action', 'authorization.scope', 'caller', 'claims.ipaddr'],
+  },
+  'entra-audit': {
+    source: 'entra id audit log', titlePath: 'activityDisplayName',
+    paths: ['category', 'operationType', 'activityDisplayName', 'initiatedBy.user.userPrincipalName', 'initiatedBy.user.ipAddress', 'result'],
+  },
+  'gcp-audit': {
+    source: 'gcp cloud audit', titlePath: 'protoPayload.methodName',
+    paths: ['protoPayload.serviceName', 'protoPayload.methodName', 'protoPayload.authenticationInfo.principalEmail', 'protoPayload.requestMetadata.callerIp'],
+  },
+  'azure-storage': {
+    source: 'azure storage log', titlePath: 'OperationName',
+    paths: ['OperationName', 'Category', 'AccountName', 'AuthenticationType', 'CallerIpAddress'],
+  },
+  'azure-resource': {
+    source: 'azure resource log', titlePath: 'operationName',
+    paths: ['operationName', 'category', 'resultType', 'callerIpAddress'],
+  },
+} as const;
+
+/* Per-event fields worth showing beyond the schema preset */
+const EXTRAS: Record<string, string[]> = {
+  'aws-assumerole': ['requestParameters.roleArn'],
+  'aws-stoplogging': ['requestParameters.name'],
+};
+
+const getPath = (o: any, p: string) => p.split('.').reduce((a, k) => a?.[k], o);
+function setPath(o: any, p: string, v: any) {
+  const ks = p.split('.');
+  let cur = o;
+  for (const k of ks.slice(0, -1)) { cur[k] ??= {}; cur = cur[k]; }
+  cur[ks[ks.length - 1]] = v;
+}
+const esc = (s: unknown) => String(s)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+function renderNode(v: any, indent: number, path: string, titlePath: string, href: string): string {
+  if (v !== null && typeof v === 'object') return renderObj(v, indent, path, titlePath, href);
+  const text = typeof v === 'string' ? `"${esc(v)}"` : String(v);
+  if (path === titlePath) return `<a class="j-link" href="${href}" title="Open in the catalog">${text}</a>`;
+  return `<span class="j-val">${text}</span>`;
+}
+
+function renderObj(obj: any, indent: number, path: string, titlePath: string, href: string): string {
+  const entries = Object.entries(obj);
+  const entryHtml = ([k, v]: [string, any], pad: string) => {
+    const p = path ? `${path}.${k}` : k;
+    return `${pad}<span class="j-key">"${esc(k)}"</span>: ${renderNode(v, indent + 1, p, titlePath, href)}`;
+  };
+  const inline = entries.length <= 2 && entries.every(([, v]) => v === null || typeof v !== 'object');
+  if (inline) return `{ ${entries.map(e => entryHtml(e, '')).join(', ')} }`;
+  const pad = '  '.repeat(indent + 1);
+  return `{\n${entries.map(e => entryHtml(e, pad)).join(',\n')}\n${'  '.repeat(indent)}}`;
+}
+
+const specimens = [...events]
+  .sort((a, b) => a.slug.localeCompare(b.slug))
+  .flatMap(ev => {
+    const match = ev.body?.match(/```json\n([\s\S]*?)```/);
+    if (!match) return [];
+    let full;
+    try { full = JSON.parse(match[1]); } catch { return []; }
+
+    // Best-scoring preset whose title field resolves
+    let best: { preset: (typeof PRESETS)[keyof typeof PRESETS]; score: number } | undefined;
+    for (const preset of Object.values(PRESETS)) {
+      if (getPath(full, preset.titlePath) === undefined) continue;
+      const score = preset.paths.filter(p => getPath(full, p) !== undefined).length;
+      if (score >= 3 && score > (best?.score ?? 0)) best = { preset, score };
+    }
+    if (!best) return [];
+
+    const subset = {};
+    for (const p of [...best.preset.paths, ...(EXTRAS[ev.slug] ?? [])]) {
+      const v = getPath(full, p);
+      if (v !== undefined) setPath(subset, p, v);
+    }
+    return [{
+      slug: ev.slug,
+      source: best.preset.source,
+      tactics: ev.data.tactics,
+      html: renderObj(subset, 0, '', best.preset.titlePath, `/events/${ev.slug}/`),
+    }];
+  });
+---
+
+<div class="home-console not-content">
+  <section class="hero-grid">
+    <div class="hero-copy">
+      <h1>The cloud security<br />event catalog</h1>
+      <p class="lede">
+        {total} audit events across AWS, Azure, and GCP, mapped to MITRE
+        ATT&CK — what each one means, how adversaries use it, and how to
+        read it in the log.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="/events/">Browse events</a>
+        <a class="btn" href="/mitre-map/">MITRE map</a>
+      </div>
+      <p class="stat-line">
+        <span class="stat"><i class="dot dot-aws"></i>aws {cspCounts.AWS}</span>
+        <span class="stat"><i class="dot dot-azure"></i>azure {cspCounts.Azure}</span>
+        <span class="stat"><i class="dot dot-gcp"></i>gcp {cspCounts.GCP}</span>
+        <span class="stat stat-quiet">12 tactics</span>
+      </p>
+    </div>
+
+    <div class="hero-log" id="log-specimens">
+      {specimens.map((s, i) => (
+        <div class="log-variant" hidden={i > 0}>
+          <div class="log-head">
+            <span>{s.source}</span>
+            <span class="log-hint">event of the day</span>
+          </div>
+          <pre class="log-json" set:html={s.html} />
+          <div class="log-foot">
+            <span class="foot-label">mapped</span>
+            <div class="foot-chips">
+              {s.tactics.map((t: string) => (
+                <a class="foot-chip" href={`/tactics/${t}`}>{t}</a>
+              ))}
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="killchain">
+    <h2 class="section-label">kill chain</h2>
+    <ol class="chain">
+      {chain.map((t) => (
+        <li>
+          <a href={`/tactics/${t.slug}`} class="chain-item">
+            <span class="chain-index">{t.index}</span>
+            <span class="chain-name">{t.label}</span>
+            <span class="chain-count">{t.count}</span>
+          </a>
+        </li>
+      ))}
+    </ol>
+  </section>
+</div>
+
+<script>
+  // Deterministic daily pick: everyone sees the same event on the same
+  // UTC day, no rebuild needed. Multiplying the day number by a prime
+  // scatters the sequence (otherwise consecutive days would walk the
+  // pool alphabetically) while still visiting every event once per
+  // full cycle — the prime is coprime with any pool size.
+  const variants = document.querySelectorAll('.log-variant');
+  if (variants.length > 1) {
+    const day = Math.floor(Date.now() / 86400000);
+    const idx = (day * 104729) % variants.length;
+    variants.forEach((v, i) => { (v as HTMLElement).hidden = i !== idx; });
+  }
+</script>
+
+<style>
+  .home-console {
+    display: flex;
+    flex-direction: column;
+    gap: 3.5rem;
+    padding-top: 2rem;
+  }
+
+  /* ── Hero ───────────────────────────────────────────────── */
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: 3rem;
+    align-items: center;
+  }
+
+  .hero-copy h1 {
+    font-size: clamp(2rem, 4vw, 2.75rem);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    color: var(--sl-color-white);
+    margin: 0 0 1.25rem 0;
+  }
+
+  .lede {
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    color: var(--sl-color-gray-2);
+    margin: 0 0 1.75rem 0;
+    max-width: 34rem;
+  }
+
+  .hero-actions {
+    display: flex;
+    gap: 0.75rem;
+    margin-bottom: 1.75rem;
+  }
+
+  .btn {
+    font-family: var(--sl-font-mono);
+    font-size: 0.8125rem;
+    padding: 0.55rem 1.1rem;
+    border-radius: 0.25rem;
+    border: 1px solid var(--sl-color-gray-4);
+    color: var(--sl-color-gray-1);
+    text-decoration: none;
+    transition: border-color 0.15s ease;
+  }
+
+  .btn:hover {
+    border-color: var(--sl-color-accent-high);
+  }
+
+  .btn-primary {
+    background: var(--sl-color-accent);
+    border-color: var(--sl-color-accent);
+    color: var(--sl-color-white);
+  }
+
+  .btn-primary:hover {
+    border-color: var(--sl-color-accent-high);
+  }
+
+  .stat-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.75rem;
+    color: var(--sl-color-gray-2);
+    margin: 0;
+  }
+
+  .stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+
+  .stat-quiet {
+    color: var(--sl-color-gray-3);
+  }
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .dot-aws   { background: #fbbf24; }
+  .dot-azure { background: #0078d4; }
+  .dot-gcp   { background: #34a853; }
+
+  /* ── Sample log panel ───────────────────────────────────── */
+  .hero-log {
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.5rem;
+    overflow: hidden;
+  }
+
+  .log-head {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.5rem 1rem;
+    border-bottom: 1px solid var(--sl-color-gray-5);
+    font-family: var(--sl-font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.04em;
+    color: var(--sl-color-gray-3);
+  }
+
+  .log-json {
+    margin: 0;
+    padding: 1rem 1.25rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.78rem;
+    line-height: 1.65;
+    color: var(--sl-color-gray-3);
+    overflow-x: auto;
+    tab-size: 2;
+  }
+
+  .log-json :global(.j-key) {
+    color: var(--sl-color-gray-2);
+  }
+
+  .log-json :global(.j-val) {
+    color: var(--sl-color-gray-1);
+  }
+
+  .log-json :global(.j-link) {
+    color: var(--sl-color-accent-high);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .log-foot {
+    display: flex;
+    align-items: baseline;
+    gap: 0.75rem;
+    padding: 0.6rem 1rem;
+    border-top: 1px solid var(--sl-color-gray-5);
+  }
+
+  .foot-label {
+    font-family: var(--sl-font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.04em;
+    color: var(--sl-color-gray-3);
+    flex-shrink: 0;
+  }
+
+  .foot-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+
+  .foot-chip {
+    font-family: var(--sl-font-mono);
+    font-size: 0.6875rem;
+    padding: 0.15rem 0.45rem;
+    border-radius: 0.25rem;
+    background: var(--fl-chip-tactic-bg);
+    border: 1px solid var(--fl-chip-tactic-border);
+    color: var(--fl-chip-tactic-text);
+    text-decoration: none;
+    transition: border-color 0.15s ease;
+  }
+
+  .foot-chip:hover {
+    border-color: currentColor;
+  }
+
+  /* ── Kill chain ─────────────────────────────────────────── */
+  .section-label {
+    font-family: var(--sl-font-mono);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    text-transform: lowercase;
+    letter-spacing: 0.04em;
+    color: var(--sl-color-gray-3);
+    margin: 0 0 0.75rem 0;
+  }
+
+  .chain {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    gap: 0.5rem;
+  }
+
+  .chain-item {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    padding: 0.55rem 0.8rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.25rem;
+    text-decoration: none;
+    transition: border-color 0.15s ease;
+  }
+
+  .chain-item:hover {
+    border-color: var(--sl-color-accent-high);
+  }
+
+  .chain-index {
+    font-family: var(--sl-font-mono);
+    font-size: 0.6875rem;
+    color: var(--sl-color-gray-4);
+  }
+
+  .chain-name {
+    font-size: 0.8125rem;
+    color: var(--sl-color-gray-1);
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .chain-count {
+    font-family: var(--sl-font-mono);
+    font-size: 0.6875rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  /* ── Responsive ─────────────────────────────────────────── */
+  @media (max-width: 64rem) {
+    .hero-grid {
+      grid-template-columns: 1fr;
+      gap: 2rem;
+    }
+  }
+</style>

@@ -119,6 +119,11 @@ const sortedEvents = events.sort((a, b) =>
     border-radius: 0.5rem;
     padding: 1.5rem;
     background: var(--sl-color-bg-nav);
+    transition: border-color 0.15s ease;
+  }
+
+  .event-card:hover {
+    border-color: var(--sl-color-gray-4);
   }
 
   .event-header {
@@ -127,19 +132,22 @@ const sortedEvents = events.sort((a, b) =>
 
   .event-title {
     margin: 0 0 0.5rem 0;
-    font-size: 1.25rem;
+    font-size: 1.125rem;
     display: flex;
     align-items: center;
     gap: 0.75rem;
   }
 
   .event-title a {
+    font-family: var(--sl-font-mono);
+    font-weight: 600;
+    letter-spacing: -0.02em;
     color: var(--sl-color-white);
     text-decoration: none;
   }
 
   .event-title a:hover {
-    text-decoration: underline;
+    color: var(--sl-color-accent-high);
   }
 
   .csp-tag {
@@ -195,7 +203,12 @@ const sortedEvents = events.sort((a, b) =>
   .meta-item strong {
     flex-shrink: 0;
     width: 120px;
-    color: var(--sl-color-white);
+    font-family: var(--sl-font-mono);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    text-transform: lowercase;
+    letter-spacing: 0.02em;
+    color: var(--sl-color-gray-3);
   }
 
   .pill-list {
@@ -206,37 +219,34 @@ const sortedEvents = events.sort((a, b) =>
 
   .tactic-tag, .technique-tag, .tag {
     display: inline-block;
-    padding: 0.25rem 0.5rem;
+    padding: 0.2rem 0.5rem;
     border-radius: 0.25rem;
     font-size: 0.75rem;
     text-decoration: none;
+    border: 1px solid transparent;
+    transition: border-color 0.15s ease;
+  }
+
+  .tactic-tag:hover, .technique-tag:hover, .tag:hover {
+    border-color: currentColor;
   }
 
   .tactic-tag {
-    background-color: var(--sl-color-accent);
-    color: white;
-  }
-
-  .tactic-tag:hover {
-    opacity: 0.8;
+    background-color: var(--fl-chip-tactic-bg);
+    border-color: var(--fl-chip-tactic-border);
+    color: var(--fl-chip-tactic-text);
   }
 
   .technique-tag {
-    background-color: #8b5cf6;
-    color: white;
-  }
-
-  .technique-tag:hover {
-    opacity: 0.8;
+    font-family: var(--sl-font-mono);
+    background-color: var(--fl-chip-technique-bg);
+    border-color: var(--fl-chip-technique-border);
+    color: var(--fl-chip-technique-text);
   }
 
   .tag {
-    background-color: var(--sl-color-gray-5);
-    color: var(--sl-color-gray-1);
-    text-decoration: none;
-  }
-
-  .tag:hover {
-    opacity: 0.8;
+    background-color: var(--fl-chip-tag-bg);
+    border-color: var(--fl-chip-tag-border);
+    color: var(--fl-chip-tag-text);
   }
 </style>

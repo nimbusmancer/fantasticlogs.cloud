@@ -1,5 +1,156 @@
-/* Custom color overrides */
+/* TheCloud.Events theme — console pass
+ *
+ * Dark-first cool-gray palette with a cyan accent, IBM Plex type.
+ * Event names, technique IDs, and field labels render in mono — the
+ * site's identity is "log-native": names look like the tokens they are.
+ *
+ * Chip colors are shared across components via --fl-chip-* variables;
+ * component scoped styles reference these instead of hardcoding.
+ */
+
+/* ── Type ─────────────────────────────────────────────────── */
 :root {
-	--sl-color-accent-high: hsl(188, 14%, 68%);
+	--sl-font: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+	--sl-font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+}
+
+/* Site title reads as a domain — set it in mono */
+.site-title {
+	font-family: var(--sl-font-mono);
+	font-weight: 600;
+	letter-spacing: -0.02em;
+}
+
+/* ── Shell flattening ─────────────────────────────────────── *
+ * Header, sidebar, and cards sit directly on the page
+ * background — hairline borders do the separating, not
+ * elevated surfaces. Kills the stock docs-site framing. */
+:root {
+	--sl-color-bg-nav: var(--sl-color-black);
+	--sl-color-bg-sidebar: var(--sl-color-black);
+}
+
+/* Sidebar group labels: same voice as the top-level links —
+ * the caret alone signals expandability */
+#starlight__sidebar .group-label .large {
+	font-size: 0.875rem;
+	font-weight: 500;
+	color: var(--sl-color-gray-2);
+}
+
+#starlight__sidebar summary:hover .group-label .large {
+	color: var(--sl-color-white);
+}
+
+/* Current page: quiet fog pill instead of accent fill */
+#starlight__sidebar a[aria-current='page'],
+#starlight__sidebar a[aria-current='page']:hover,
+#starlight__sidebar a[aria-current='page']:focus {
+	background-color: var(--sl-color-gray-6);
+	color: var(--sl-color-white);
+}
+
+/* Sidebar links: quiet by default, white on hover */
+#starlight__sidebar a {
+	color: var(--sl-color-gray-2);
+	font-size: 0.84rem;
+}
+
+#starlight__sidebar a:hover {
+	color: var(--sl-color-white);
+}
+
+/* Top-level links: Starlight renders these large and bold — calm down */
+#starlight__sidebar a.large {
+	font-size: 0.875rem;
+	font-weight: 500;
+}
+
+/* Group caret */
+#starlight__sidebar summary .caret {
+	color: var(--sl-color-gray-4);
+}
+
+/* Provider entries get their brand dot, same as the homepage stat line */
+#starlight__sidebar a[href^='/csp/']::before {
+	content: '';
+	display: inline-block;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	margin-inline-end: 0.5rem;
+	vertical-align: 1px;
+	background: var(--sl-color-gray-4);
+}
+
+#starlight__sidebar a[href^='/csp/aws']::before   { background: #fbbf24; }
+#starlight__sidebar a[href^='/csp/azure']::before { background: #0078d4; }
+#starlight__sidebar a[href^='/csp/gcp']::before   { background: #34a853; }
+
+/* ── Dark theme (default) ─────────────────────────────────── *
+ * Fog: near-monochrome grays, accent is a pale mist — the same
+ * family as the original hand-picked hsl(188, 14%, 68%).
+ * Flat: color lives in text, not in washes or shadows.        */
+:root {
+	--sl-color-accent-low: #212629;
+	--sl-color-accent: #5c6b73;
+	--sl-color-accent-high: #a0b2ba;
+
+	--sl-color-white: #e9ecee;
+	--sl-color-gray-1: #ccd1d4;
+	--sl-color-gray-2: #a2a9ae;
+	--sl-color-gray-3: #757d83;
+	--sl-color-gray-4: #494f55;
+	--sl-color-gray-5: #2b3034;
+	--sl-color-gray-6: #181b1f;
+	--sl-color-black: #111418;
+
 	--sl-color-text-accent: var(--sl-color-accent-high);
+}
+
+/* ── Light theme ──────────────────────────────────────────── */
+:root[data-theme='light'] {
+	--sl-color-accent-low: #e3e6e8;
+	--sl-color-accent: #55636b;
+	--sl-color-accent-high: #3a464d;
+
+	--sl-color-white: #14181b;
+	--sl-color-gray-1: #272c30;
+	--sl-color-gray-2: #3f454a;
+	--sl-color-gray-3: #5d646a;
+	--sl-color-gray-4: #8d9398;
+	--sl-color-gray-5: #c7cbce;
+	--sl-color-gray-6: #eaecee;
+	--sl-color-gray-7: #f4f5f6;
+	--sl-color-black: #fcfcfd;
+
+	--sl-color-text-accent: var(--sl-color-accent);
+}
+
+/* ── Chip system ──────────────────────────────────────────── *
+ * Flat: every chip sits on the same neutral surface with a
+ * hairline border. The TEXT color codes the edge type:
+ *   tactic    — slate (accent family)
+ *   technique — muted lavender, mono (T-codes are tokens)
+ *   tag       — plain gray
+ * CSP badges keep solid brand colors as recognizable anchors. */
+:root {
+	--fl-chip-bg: color-mix(in srgb, var(--sl-color-gray-5) 45%, transparent);
+	--fl-chip-border: color-mix(in srgb, var(--sl-color-gray-4) 35%, transparent);
+
+	--fl-chip-tactic-bg: var(--fl-chip-bg);
+	--fl-chip-tactic-text: var(--sl-color-accent-high);
+	--fl-chip-tactic-border: var(--fl-chip-border);
+
+	--fl-chip-technique-bg: var(--fl-chip-bg);
+	--fl-chip-technique-text: #a19aaf;
+	--fl-chip-technique-border: var(--fl-chip-border);
+
+	--fl-chip-tag-bg: var(--fl-chip-bg);
+	--fl-chip-tag-text: var(--sl-color-gray-2);
+	--fl-chip-tag-border: var(--fl-chip-border);
+}
+
+:root[data-theme='light'] {
+	--fl-chip-technique-text: #5c5570;
 }

@@ -1,204 +1,366 @@
 ---
 import { getCollection } from 'astro:content';
+import { techniques, tactics } from '../data/mitre';
 
 const allEvents = await getCollection('events');
+type Ev = (typeof allEvents)[number];
 
-const TACTICS = [
-  { slug: 'initial-access',       label: 'Initial Access' },
-  { slug: 'execution',            label: 'Execution' },
-  { slug: 'persistence',          label: 'Persistence' },
-  { slug: 'privilege-escalation', label: 'Privilege Escalation' },
-  { slug: 'stealth',              label: 'Stealth' },
-  { slug: 'defense-impairment',   label: 'Defense Impairment' },
-  { slug: 'credential-access',    label: 'Credential Access' },
-  { slug: 'discovery',            label: 'Discovery' },
-  { slug: 'lateral-movement',     label: 'Lateral Movement' },
-  { slug: 'collection',           label: 'Collection' },
-  { slug: 'exfiltration',         label: 'Exfiltration' },
-  { slug: 'impact',               label: 'Impact' },
+const TACTIC_ORDER = [
+  'initial-access',
+  'execution',
+  'persistence',
+  'privilege-escalation',
+  'stealth',
+  'defense-impairment',
+  'credential-access',
+  'discovery',
+  'lateral-movement',
+  'collection',
+  'exfiltration',
+  'impact',
 ];
 
-const CSPS = ['AWS', 'Azure', 'GCP'] as const;
+const sortEvents = (arr: Ev[]) =>
+  [...arr].sort((a, b) => a.data.title.localeCompare(b.data.title));
 
-const eventsByTactic = TACTICS.map(tactic => {
-  const tacticEvents = allEvents.filter(e => e.data.tactics.includes(tactic.slug));
-  const byCsp = Object.fromEntries(
-    CSPS.map(csp => [
-      csp,
-      tacticEvents
-        .filter(e => e.data.csp === csp)
-        .sort((a, b) => a.data.title.localeCompare(b.data.title)),
-    ])
-  );
-  return { ...tactic, total: tacticEvents.length, byCsp };
+/* Column per tactic; within it, one cell per ATT&CK technique that
+ * (a) belongs to this tactic per the STIX kill chain and (b) has
+ * mapped events. Events whose techniques don't cover this tactic
+ * fall into a trailing "no technique mapping" cell. */
+const columns = TACTIC_ORDER.map(slug => {
+  const tacticEvents = allEvents.filter(e => e.data.tactics.includes(slug));
+  const byTechnique = new Map<string, Ev[]>();
+  const other: Ev[] = [];
+
+  for (const ev of tacticEvents) {
+    const tids = (ev.data.techniques ?? []).filter(
+      tid => techniques[tid]?.tactics.includes(slug)
+    );
+    if (tids.length === 0) other.push(ev);
+    for (const tid of tids) {
+      if (!byTechnique.has(tid)) byTechnique.set(tid, []);
+      byTechnique.get(tid)!.push(ev);
+    }
+  }
+
+  const cells = [...byTechnique.entries()]
+    .map(([tid, evs]) => ({
+      tid,
+      name: techniques[tid]?.name ?? tid,
+      description: techniques[tid]?.description ?? '',
+      events: sortEvents(evs),
+    }))
+    .sort((a, b) => b.events.length - a.events.length || a.tid.localeCompare(b.tid));
+
+  const info = tactics[slug];
+  return {
+    slug,
+    name: info?.name ?? slug,
+    taId: info?.id ?? '',
+    total: tacticEvents.length,
+    cells,
+    other: sortEvents(other),
+  };
 });
+
+const CSPS = ['AWS', 'Azure', 'GCP'];
+const techUrl = (tid: string) => `/tags/${tid.toLowerCase().replace(/\./g, '-')}`;
 ---
 
-<div class="vertical-matrix not-content">
-  <div class="vm-chain">
-    {eventsByTactic.map(({ slug, label, total, byCsp }, idx) => (
-      <div class="vm-stage">
-        {idx > 0 && <div class="vm-connector" />}
-        <div class="vm-tactic-header">
-          <a href={`/tactics/${slug}`} class="vm-tactic-name">{label}</a>
-          <span class="vm-tactic-count">{total} events</span>
-        </div>
-        <div class="vm-csp-rows">
-          {CSPS.map(csp => {
-            const events = byCsp[csp];
-            if (events.length === 0) return null;
-            return (
-              <div class={`vm-csp-row vm-csp-row-${csp.toLowerCase()}`}>
-                <div class="vm-csp-label">
-                  <span class={`vm-csp-badge vm-badge-${csp.toLowerCase()}`}>{csp}</span>
-                  <span class="vm-csp-count">{events.length}</span>
+<div class="mitre-matrix not-content">
+  <div class="matrix-controls">
+    <span class="filter-label">Provider</span>
+    <div class="pill-group">
+      {CSPS.map(csp => (
+        <button
+          class={`pill pill-csp-${csp.toLowerCase()}`}
+          data-value={csp}
+          aria-pressed="false"
+        >
+          {csp}
+        </button>
+      ))}
+    </div>
+  </div>
+
+  <div class="matrix">
+      {columns.map(col => (
+        <section class="col" data-tactic={col.slug}>
+          <header class="col-head">
+            <span class="ta-id">{col.taId}</span>
+            <a href={`/tactics/${col.slug}`} class="col-name">{col.name}</a>
+            <span class="col-count">{col.total}</span>
+          </header>
+          <div class="col-cells">
+            {col.cells.map(cell => (
+              <div class="cell">
+                <div class="cell-head">
+                  <a class="cell-tid" href={techUrl(cell.tid)} title={cell.description}>{cell.tid}</a>
+                  <span class="cell-name">{cell.name}</span>
                 </div>
-                <div class="vm-csp-events">
-                  {events.map(event => (
+                <div class="cell-events">
+                  {cell.events.map(ev => (
                     <a
-                      href={`/events/${event.slug}`}
-                      class={`vm-chip vm-chip-${csp.toLowerCase()}`}
-                      title={event.data.description}
+                      href={`/events/${ev.slug}`}
+                      class={`m-chip m-chip-${ev.data.csp.toLowerCase()}`}
+                      data-csp={ev.data.csp}
+                      data-slug={ev.slug}
+                      title={ev.data.description}
                     >
-                      {event.data.title}
+                      {ev.data.title}
                     </a>
                   ))}
                 </div>
               </div>
-            );
-          })}
-        </div>
-      </div>
-    ))}
+            ))}
+            {col.other.length > 0 && (
+              <div class="cell cell-other">
+                <div class="cell-head">
+                  <span class="cell-name cell-name-other">no technique mapping</span>
+                </div>
+                <div class="cell-events">
+                  {col.other.map(ev => (
+                    <a
+                      href={`/events/${ev.slug}`}
+                      class={`m-chip m-chip-${ev.data.csp.toLowerCase()}`}
+                      data-csp={ev.data.csp}
+                      data-slug={ev.slug}
+                      title={ev.data.description}
+                    >
+                      {ev.data.title}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      ))}
   </div>
 </div>
 
-<style>
-  .vertical-matrix {
-    margin-top: 1.5rem;
+<script>
+  const pills = document.querySelectorAll<HTMLButtonElement>('.mitre-matrix .pill');
+
+  function apply() {
+    const active = [...pills]
+      .filter(p => p.getAttribute('aria-pressed') === 'true')
+      .map(p => p.dataset.value);
+
+    document.querySelectorAll<HTMLElement>('.mitre-matrix .m-chip').forEach(chip => {
+      chip.hidden = active.length > 0 && !active.includes(chip.dataset.csp ?? '');
+    });
+
+    document.querySelectorAll<HTMLElement>('.mitre-matrix .cell').forEach(cell => {
+      cell.hidden = cell.querySelectorAll('.m-chip:not([hidden])').length === 0;
+    });
+
+    document.querySelectorAll<HTMLElement>('.mitre-matrix .col').forEach(col => {
+      const slugs = new Set(
+        [...col.querySelectorAll<HTMLElement>('.m-chip:not([hidden])')].map(c => c.dataset.slug)
+      );
+      const count = col.querySelector('.col-count');
+      if (count) count.textContent = String(slugs.size);
+    });
   }
 
-  /* ── Kill Chain ───────────────────────────────────────── */
-  .vm-chain {
+  pills.forEach(pill => {
+    pill.addEventListener('click', () => {
+      const pressed = pill.getAttribute('aria-pressed') === 'true';
+      pill.setAttribute('aria-pressed', String(!pressed));
+      apply();
+    });
+  });
+</script>
+
+<style>
+  .mitre-matrix {
+    margin-top: 1.5rem;
     display: flex;
     flex-direction: column;
+    gap: 1.25rem;
   }
 
-  .vm-stage {
-    position: relative;
-  }
-
-  .vm-connector {
-    width: 2px;
-    height: 1.5rem;
-    margin: 0 auto;
-    background: var(--sl-color-gray-5);
-  }
-
-  /* ── Tactic Header ────────────────────────────────────── */
-  .vm-tactic-header {
+  /* ── Controls ─────────────────────────────────────────── */
+  .matrix-controls {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    padding: 0.75rem 1rem;
-    background: var(--sl-color-bg-nav);
-    border: 1px solid var(--sl-color-gray-5);
-    border-radius: 0.5rem 0.5rem 0 0;
+    flex-wrap: wrap;
   }
 
-  .vm-tactic-name {
-    font-size: 1rem;
-    font-weight: 700;
-    color: var(--sl-color-white);
-    text-decoration: none;
-  }
-
-  .vm-tactic-name:hover {
-    color: var(--sl-color-accent-high);
-  }
-
-  .vm-tactic-count {
-    margin-left: auto;
+  .filter-label {
     font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
     color: var(--sl-color-gray-3);
   }
 
-  /* ── CSP Rows ─────────────────────────────────────────── */
-  .vm-csp-rows {
+  .pill-group {
+    display: flex;
+    gap: 0.375rem;
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 4.5rem;
+    padding: 0.3rem 0.75rem;
+    border-radius: 9999px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    cursor: pointer;
     border: 1px solid var(--sl-color-gray-5);
-    border-top: none;
-    border-radius: 0 0 0.5rem 0.5rem;
+    background: transparent;
+    color: var(--sl-color-gray-2);
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+    line-height: 1;
+  }
+
+  .pill:hover {
+    border-color: var(--sl-color-gray-3);
+    color: var(--sl-color-white);
+  }
+
+  .pill-csp-aws[aria-pressed="true"]   { background: #f59e0b; border-color: #f59e0b; color: #000; }
+  .pill-csp-azure[aria-pressed="true"] { background: #0078d4; border-color: #0078d4; color: #fff; }
+  .pill-csp-gcp[aria-pressed="true"]   { background: #34a853; border-color: #34a853; color: #fff; }
+
+  /* ── Matrix layout ────────────────────────────────────── *
+   * Tactics stack vertically in kill-chain order; technique
+   * cells flow as a wrapped grid inside each stage. One scroll
+   * direction, full technique anatomy. */
+  .matrix {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .col {
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.5rem;
     overflow: hidden;
   }
 
-  .vm-csp-row {
+  .col-head {
     display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
-    padding: 0.625rem 0.75rem;
-    border-bottom: 1px solid var(--sl-color-gray-6);
+    align-items: baseline;
+    gap: 0.5rem;
+    padding: 0.65rem 0.85rem;
+    border-bottom: 1px solid var(--sl-color-gray-5);
   }
 
-  .vm-csp-row:last-child {
-    border-bottom: none;
+  .col-cells {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr));
+    gap: 0.5rem;
+    padding: 0.75rem 0.85rem;
+    align-items: start;
   }
 
-  .vm-csp-row-aws   { border-left: 3px solid #fbbf24; }
-  .vm-csp-row-azure { border-left: 3px solid #0078d4; }
-  .vm-csp-row-gcp   { border-left: 3px solid #34a853; }
-
-  .vm-csp-label {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.125rem;
-    flex-shrink: 0;
-    width: 3.5rem;
-    padding-top: 0.125rem;
-  }
-
-  .vm-csp-badge {
+  .ta-id {
+    font-family: var(--sl-font-mono);
     font-size: 0.625rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    padding: 0.15rem 0.4rem;
-    border-radius: 3px;
+    color: var(--sl-color-gray-4);
   }
 
-  .vm-badge-aws   { background: #fbbf24; color: black; }
-  .vm-badge-azure { background: #0078d4; color: white; }
-  .vm-badge-gcp   { background: #34a853; color: white; }
-
-  .vm-csp-count {
-    font-size: 0.625rem;
-    color: var(--sl-color-gray-3);
-  }
-
-  .vm-csp-events {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
+  .col-name {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--sl-color-white);
+    text-decoration: none;
     flex: 1;
   }
 
-  /* ── Event Chips ──────────────────────────────────────── */
-  .vm-chip {
-    padding: 0.25rem 0.5rem;
-    border-radius: 4px;
-    font-size: 0.7rem;
-    font-weight: 500;
+  .col-name:hover {
+    color: var(--sl-color-accent-high);
+  }
+
+  .col-count {
+    font-family: var(--sl-font-mono);
+    font-size: 0.6875rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  /* ── Technique cells ──────────────────────────────────── */
+  .cell {
+    padding: 0.6rem 0.75rem 0.7rem;
+    border: 1px solid var(--sl-color-gray-6);
+    border-radius: 0.375rem;
+  }
+
+  .cell-head {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin-bottom: 0.45rem;
+  }
+
+  .cell-tid {
+    font-family: var(--sl-font-mono);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--fl-chip-technique-text);
     text-decoration: none;
-    background: var(--sl-color-gray-6);
+    flex-shrink: 0;
+  }
+
+  .cell-tid:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .cell-name {
+    font-size: 0.71875rem;
+    color: var(--sl-color-gray-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .cell-name-other {
+    font-family: var(--sl-font-mono);
+    font-size: 0.65rem;
+    letter-spacing: 0.03em;
+    color: var(--sl-color-gray-4);
+  }
+
+  .cell-events {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+
+  /* ── Event chips ──────────────────────────────────────── */
+  .m-chip[hidden] {
+    display: none;
+  }
+
+  .m-chip {
+    display: inline-block;
+    font-family: var(--sl-font-mono);
+    font-size: 0.6875rem;
+    padding: 0.18rem 0.45rem;
+    border-radius: 2px;
+    background: var(--fl-chip-bg);
+    border-left: 2px solid var(--sl-color-gray-4);
     color: var(--sl-color-gray-1);
-    transition: background 0.1s ease, color 0.1s ease;
+    text-decoration: none;
+    transition: color 0.15s ease, background 0.15s ease;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .vm-chip:hover {
+  .m-chip:hover {
     color: var(--sl-color-white);
+    background: var(--sl-color-gray-5);
   }
 
-  .vm-chip-aws:hover   { background: rgba(251, 191, 36, 0.2); }
-  .vm-chip-azure:hover { background: rgba(0, 120, 212, 0.2); }
-  .vm-chip-gcp:hover   { background: rgba(52, 168, 83, 0.2); }
+  .m-chip-aws   { border-left-color: #fbbf24; }
+  .m-chip-azure { border-left-color: #0078d4; }
+  .m-chip-gcp   { border-left-color: #34a853; }
 </style>
