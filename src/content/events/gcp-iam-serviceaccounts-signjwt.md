@@ -9,6 +9,7 @@ tactics:
 techniques:
   - T1528
   - T1078.004
+  - T1548.005
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
@@ -26,7 +27,7 @@ Signs a JWT on behalf of a service account via the IAM Credentials API, used for
 
 ### Log Source
 
-Cloud Audit Logs
+Cloud Audit Logs (Data Access) — IAM Credentials API operations are recorded on the Data Access stream, which is not enabled by default for IAM; without enablement in the audit config, JWT signing is not logged.
 
 ### Sample Event
 

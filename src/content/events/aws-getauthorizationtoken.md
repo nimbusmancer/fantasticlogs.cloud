@@ -26,7 +26,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco — running on a compromised EC2 worker that hosts an OCCAMY ingestion task — pulls the IMDS-exposed instance-profile credentials and calls `ecr:GetAuthorizationToken`. With the token, he can `docker pull` arbitrary images from the org's private ECR registries (data exfil) and `docker push` backdoored variants. T1552 (Unsecured Credentials: Cloud Instance Metadata API).
+**Adversarial.** Draco — running on a compromised EC2 worker that hosts an OCCAMY ingestion task — pulls the IMDS-exposed instance-profile credentials and calls `ecr:GetAuthorizationToken`. With the token, he can `docker pull` arbitrary images from the org's private ECR registries (data exfil) and `docker push` backdoored variants. T1552 (Unsecured Credentials) — the ECR token itself is the credential retrieved; the instance-metadata creds that authorize the call are a separate step, not what this event captures.
 
 ```json
 {

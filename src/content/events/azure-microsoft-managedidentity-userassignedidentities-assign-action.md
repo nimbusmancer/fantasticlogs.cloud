@@ -7,7 +7,6 @@ tactics:
   - persistence
 techniques:
   - T1098
-  - T1548
 csp: Azure
 service: Azure - Managed Identity
 tags: ["Azure", "Managed Identity"]

@@ -5,7 +5,7 @@ description: Adds an external IP access configuration to an instance, exposing a
 tactics:
   - initial-access
 techniques:
-  - T1190
+  - T1133
 csp: GCP
 service: GCP - Compute Engine
 tags: ["GCP", "Compute Engine"]

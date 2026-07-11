@@ -1,7 +1,7 @@
 ---
 title: CreateIPSet
-description: Creates a GuardDuty IP set — a list of trusted or known malicious IP addresses used
-  in threat intelligence.
+description: Creates a GuardDuty IP set — a trusted-IP allowlist whose addresses GuardDuty
+  excludes from findings.
 tactics:
   - defense-impairment
 techniques:
@@ -13,7 +13,7 @@ tags: ["AWS", "GuardDuty"]
 
 ### Event
 
-Creates a GuardDuty IP set — a list of trusted or known malicious IP addresses used in threat intelligence.
+Creates a GuardDuty IP set — a trusted-IP allowlist whose addresses GuardDuty excludes from findings. (A trusted IP set is distinct from a ThreatIntelSet, which lists known-malicious addresses; this event is the trusted allowlist.)
 
 ### Security Context
 
@@ -35,7 +35,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

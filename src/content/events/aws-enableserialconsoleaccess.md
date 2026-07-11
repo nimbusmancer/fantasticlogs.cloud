@@ -4,7 +4,6 @@ description: Enables the EC2 Serial Console at the account level, allowing direc
   to instances for troubleshooting.
 tactics:
   - lateral-movement
-  - execution
 techniques:
   - T1021
 csp: AWS

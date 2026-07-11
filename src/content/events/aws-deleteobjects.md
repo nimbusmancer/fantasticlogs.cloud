@@ -4,8 +4,10 @@ description: Deletes multiple S3 objects in a single batch request, more efficie
   delete operations.
 tactics:
   - impact
+  - defense-impairment
 techniques:
   - T1485
+  - T1685.002
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
@@ -21,7 +23,7 @@ Deletes multiple S3 objects in a single batch request, more efficient than indiv
 
 ### Log Source
 
-CloudTrail
+CloudTrail — `DeleteObjects` is an S3 object-level (**data**) event, which CloudTrail does not log by default. It is captured only if S3 data events are enabled for the bucket on the trail.
 
 ### Sample Event
 
@@ -35,7 +37,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

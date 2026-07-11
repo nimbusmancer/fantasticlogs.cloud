@@ -6,6 +6,7 @@ tactics:
   - persistence
   - execution
 techniques:
+  - T1651
   - T1059
   - T1546
 csp: Azure

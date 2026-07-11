@@ -3,6 +3,7 @@ title: CreatePolicyVersion
 description: Creates a new version of an IAM managed policy, which can optionally be set as the default
   active version.
 tactics:
+  - persistence
   - privilege-escalation
 techniques:
   - T1098
@@ -36,7 +37,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

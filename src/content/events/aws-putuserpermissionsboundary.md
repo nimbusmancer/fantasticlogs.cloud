@@ -3,9 +3,9 @@ title: PutUserPermissionsBoundary
 description: Sets a permissions boundary on an IAM user, limiting the maximum permissions they
   can ever be granted.
 tactics:
-  - defense-impairment
+  - privilege-escalation
 techniques:
-  - T1685
+  - T1548
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
@@ -35,7 +35,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

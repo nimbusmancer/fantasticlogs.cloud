@@ -3,9 +3,10 @@ title: Microsoft.KeyVault/vaults/accessPolicies/write
 description: Modifies Key Vault access policies, potentially granting unauthorized access to secrets,
   keys, and certificates.
 tactics:
-  - credential-access
+  - persistence
+  - privilege-escalation
 techniques:
-  - T1555
+  - T1098
 csp: Azure
 service: Azure - Key Vault
 tags: ["Azure", "Key Vault"]

@@ -6,8 +6,7 @@ tactics:
   - privilege-escalation
   - persistence
 techniques:
-  - T1098
-  - T1548
+  - T1098.003
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]

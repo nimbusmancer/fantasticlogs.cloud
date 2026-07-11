@@ -4,11 +4,9 @@ description: Executes a script or command on an Azure VM without requiring netwo
   such as SSH or RDP.
 tactics:
   - execution
-  - lateral-movement
 techniques:
   - T1651
   - T1059
-  - T1021
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]
@@ -90,7 +88,7 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` invokes the built-in `
   "subscriptionId": "20000000-0000-4000-8000-000000000001",
   "tenantId": "10000000-0000-4000-8000-000000000001",
   "properties": {
-    "statusCode": "Accepted",
+    "statusCode": "OK",
     "serviceRequestId": null,
     "requestbody": "{\"commandId\":\"RunShellScript\",\"script\":[\"mkdir -p /root/.ssh && echo 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDRACOEXAMPLEpubkeyfingerprintXXXXXXXXXXXXXXXXXXX draco@evilcorp.example' >> /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys\"]}",
     "eventCategory": "Administrative",

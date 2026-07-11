@@ -3,9 +3,9 @@ title: PutBucketPublicAccessBlock
 description: Modifies S3 bucket public access block settings, potentially disabling protections to allow
   public data exposure.
 tactics:
-  - defense-impairment
+  - collection
 techniques:
-  - T1685
+  - T1530
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
@@ -36,7 +36,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

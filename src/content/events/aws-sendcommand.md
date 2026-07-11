@@ -4,7 +4,6 @@ description: Remotely executes a command or script on one or more managed instan
   Manager Run Command.
 tactics:
   - execution
-  - lateral-movement
 techniques:
   - T1651
   - T1059
@@ -38,7 +37,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

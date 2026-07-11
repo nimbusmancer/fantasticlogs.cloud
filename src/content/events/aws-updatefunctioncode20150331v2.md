@@ -19,7 +19,7 @@ Updates the code of an existing Lambda function with a new deployment package or
 
 ### Security Context
 
-- Serverless function invocation can be abused to execute arbitrary code within the cloud environment without provisioning persistent infrastructure.
+- Overwriting an existing function's code implants attacker-controlled logic that runs on every future invocation, under the function's existing execution role and triggers — a durable foothold that survives without any new infrastructure.
 
 ### Log Source
 
@@ -37,7 +37,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

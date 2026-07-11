@@ -6,7 +6,7 @@ tactics:
   - privilege-escalation
   - persistence
 techniques:
-  - T1098
+  - T1098.003
 csp: Azure
 service: Azure - Authorization
 tags: ["Azure", "Authorization"]

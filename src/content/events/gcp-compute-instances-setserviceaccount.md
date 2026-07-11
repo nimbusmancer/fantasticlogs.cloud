@@ -19,6 +19,7 @@ Changes the service account attached to a Compute Engine instance, enabling priv
 
 - Swapping the service account on a Compute Engine instance immediately changes the credentials available via the metadata server, granting the instance — and any attacker on it — the permissions of the new service account.
 - This is a direct privilege escalation technique where an adversary replaces a low-privilege service account with a high-privilege one to access resources beyond their original scope.
+- `setServiceAccount` requires the instance to be **stopped** — it fails on a running VM. In practice the operation appears as a `compute.instances.stop` → `setServiceAccount` → `compute.instances.start` sequence, and that stop/start bracket around a service-account change is itself a useful detection signal.
 
 ### Log Source
 

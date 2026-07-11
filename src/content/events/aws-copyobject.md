@@ -24,7 +24,7 @@ Copies an object from one S3 location to another, within or across buckets, opti
 
 ### Log Source
 
-CloudTrail
+CloudTrail — `CopyObject` is an S3 object-level (**data**) event, which CloudTrail does not log by default. It is captured only if S3 data events are enabled for the bucket on the trail.
 
 ### Sample Event
 
@@ -38,7 +38,7 @@ Draco copies a sensitive object from `fantasticlogs-niffler-archive` (high-value
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

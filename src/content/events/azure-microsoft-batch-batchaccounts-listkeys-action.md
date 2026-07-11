@@ -4,10 +4,8 @@ description: Lists the access keys for an Azure Batch account, exposing credenti
   Batch API calls.
 tactics:
   - credential-access
-  - discovery
 techniques:
   - T1552
-  - T1526
 csp: Azure
 service: Azure - Batch
 tags: ["Azure", "Batch"]

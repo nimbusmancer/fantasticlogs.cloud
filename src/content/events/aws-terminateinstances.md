@@ -4,10 +4,8 @@ description: Permanently terminates one or more EC2 instances, releasing instanc
   associated resources.
 tactics:
   - impact
-  - defense-impairment
 techniques:
   - T1485
-  - T1685
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
@@ -38,7 +36,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

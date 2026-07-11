@@ -6,7 +6,7 @@ tactics:
   - credential-access
   - discovery
 techniques:
-  - T1552
+  - T1555.006
   - T1526
 csp: AWS
 service: AWS - SSM

@@ -6,7 +6,7 @@ tactics:
   - collection
   - exfiltration
 techniques:
-  - T1530
+  - T1213.006
   - T1537
 csp: GCP
 service: GCP - BigQuery
@@ -19,12 +19,12 @@ Creates and submits a BigQuery job (query, load, export, or copy) that accesses 
 
 ### Security Context
 
-- Accessing cloud storage objects can expose sensitive data including backups, configuration files, application data, and customer information.
-- Transferring data to external cloud accounts or regions can bypass network-based data loss prevention controls and exfiltrate large volumes of data.
+- A BigQuery job (query, load, export, or copy) can read across entire datasets and tables — a single query or export job can pull large volumes of warehoused data, including customer records, analytics, and PII.
+- Export and copy jobs write results to a Cloud Storage bucket or another project, moving warehoused data outside its original dataset and access boundary.
 
 ### Log Source
 
-Cloud Audit Logs
+Cloud Audit Logs — unlike most GCP services, BigQuery Data Access logs are **enabled by default**, so query, export, and copy jobs are recorded without additional audit-config changes.
 
 ### Sample Event
 

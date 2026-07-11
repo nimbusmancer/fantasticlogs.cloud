@@ -5,8 +5,7 @@ description: Modifies an existing Conditional Access policy, changing the condit
 tactics:
   - defense-impairment
 techniques:
-  - T1556
-  - T1685
+  - T1556.009
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
@@ -39,17 +38,13 @@ Adversarial. `draco@fantasticlogs.cloud` modifies the existing CA policy `CA001 
   "activityDateTime": "2026-04-15T18:14:55.4128088Z",
   "loggedByService": "Conditional Access",
   "operationType": "Update",
-  "tenantId": "10000000-0000-4000-8000-000000000001",
   "initiatedBy": {
     "app": null,
     "user": {
       "id": "30000000-0000-4000-8000-001010011010",
       "displayName": "Draco Malfoy",
       "userPrincipalName": "draco@fantasticlogs.cloud",
-      "ipAddress": "203.0.113.66",
-      "userType": "Member",
-      "homeTenantId": "10000000-0000-4000-8000-000000000001",
-      "homeTenantName": null
+      "ipAddress": "203.0.113.66"
     }
   },
   "targetResources": [

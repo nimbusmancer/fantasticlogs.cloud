@@ -3,11 +3,8 @@ title: Microsoft.KeyVault/vaults/keys/read
 description: Reads a cryptographic key from an Azure Key Vault.
 tactics:
   - credential-access
-  - discovery
 techniques:
-  - T1552
-  - T1526
-  - T1555
+  - T1555.006
 csp: Azure
 service: Azure - Key Vault
 tags: ["Azure", "Key Vault"]

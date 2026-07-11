@@ -6,7 +6,7 @@ tactics:
   - defense-impairment
 techniques:
   - T1485
-  - T1685
+  - T1578.003
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]

@@ -8,6 +8,7 @@ tactics:
 techniques:
   - T1072
   - T1059
+  - T1098
 csp: AWS
 service: AWS - CloudFormation
 tags: ["AWS", "CloudFormation"]
@@ -27,7 +28,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco creates a CloudFormation stack named `OccamyMonitoringEnhancement` from a TemplateURL pointing at the adversary-controlled S3 bucket. The template provisions: (1) an IAM user with admin permissions, (2) a Lambda function with the OCCAMY pipeline role, (3) a stable VPC endpoint to attacker infrastructure. Because the stack is created with `CAPABILITY_NAMED_IAM`, all of the IAM resources land at once with consistent provenance — and the audit trail is a single `CreateStack` event rather than a flurry of `CreateRole` / `CreateUser` / `AttachUserPolicy` events.
+**Adversarial.** Draco creates a CloudFormation stack named `OccamyMonitoringEnhancement` from a TemplateURL pointing at the adversary-controlled S3 bucket. The template provisions: (1) an IAM user with admin permissions, (2) a Lambda function with the OCCAMY pipeline role, (3) a stable VPC endpoint to attacker infrastructure. Because the stack is created with `CAPABILITY_NAMED_IAM`, all of the IAM resources land at once with consistent provenance. CloudFormation still emits the individual `CreateRole` / `CreateUser` / `AttachUserPolicy` events for the resources it provisions (invoked by the `cloudformation.amazonaws.com` service principal rather than by Draco directly), so the sub-resource creation is not hidden — but attributing it back to the operator requires correlating those events to this `CreateStack` call.
 
 ```json
 {
@@ -37,7 +38,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {
@@ -58,8 +59,7 @@ CloudTrail
     "capabilities": [
       "CAPABILITY_NAMED_IAM"
     ],
-    "onFailure": "DO_NOTHING",
-    "disableRollback": true
+    "onFailure": "DO_NOTHING"
   },
   "responseElements": {
     "stackId": "arn:aws:cloudformation:us-east-1:555123456789:stack/OccamyMonitoringEnhancement/66666666-0000-4000-8000-001010011010"

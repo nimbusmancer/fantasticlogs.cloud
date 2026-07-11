@@ -3,8 +3,10 @@ title: Add Verified Domain
 description: Adds a custom domain to a Microsoft Entra ID tenant and initiates the domain verification
   process.
 tactics:
-  - persistence
-techniques: []
+  - privilege-escalation
+  - defense-impairment
+techniques:
+  - T1484.002
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
@@ -16,7 +18,8 @@ Adds a custom domain to a Microsoft Entra ID tenant and initiates the domain ver
 
 ### Security Context
 
-- This action can establish persistent access mechanisms that survive credential rotation and remain active until explicitly discovered and removed.
+- Adding and verifying a domain becomes a trust-modification vector when the domain is configured as **Federated** rather than Managed: an adversary who controls a federated domain can mint SAML tokens for any user in the tenant (the "Golden SAML" / AADInternals technique), impersonating identities without their credentials.
+- The sample below is the benign Managed-authentication baseline; the notable variant is an `AuthenticationType` of `Federated` with an attacker-controlled issuer and signing certificate.
 
 ### Log Source
 
@@ -37,24 +40,19 @@ Legitimate. IAM admin Hermione Granger adds and verifies a new vanity domain `pa
   "activityDateTime": "2026-04-15T11:32:18.5072194Z",
   "loggedByService": "Core Directory",
   "operationType": "Update",
-  "tenantId": "10000000-0000-4000-8000-000000000001",
   "initiatedBy": {
     "app": null,
     "user": {
       "id": "30000000-0000-4000-8000-000000000001",
       "displayName": "Hermione Granger",
       "userPrincipalName": "hermione@fantasticlogs.cloud",
-      "ipAddress": "198.51.100.42",
-      "userType": "Member",
-      "homeTenantId": "10000000-0000-4000-8000-000000000001",
-      "homeTenantName": null
+      "ipAddress": "198.51.100.42"
     }
   },
   "targetResources": [
     {
       "id": "partners.fantasticlogs.cloud",
       "displayName": "partners.fantasticlogs.cloud",
-      "type": "Domain",
       "userPrincipalName": null,
       "groupType": null,
       "modifiedProperties": [

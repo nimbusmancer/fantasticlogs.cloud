@@ -4,7 +4,6 @@ description: Adds inbound rules to a VPC security group, permitting traffic from
   or security groups to reach instances.
 tactics:
   - defense-impairment
-  - initial-access
 techniques:
   - T1686.001
 csp: AWS
@@ -36,7 +35,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

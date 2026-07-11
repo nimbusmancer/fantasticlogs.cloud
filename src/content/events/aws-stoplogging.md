@@ -17,7 +17,7 @@ Stops logging API activity for a CloudTrail trail, disabling audit log collectio
 
 ### Security Context
 
-- Deleting or modifying audit logs destroys forensic evidence and prevents security teams from reconstructing the attack timeline.
+- StopLogging does not delete existing records — it halts *forward* collection, creating a blind spot in which subsequent activity on the trail is never captured. Prior events remain, but everything after the stop is invisible until logging is re-enabled.
 
 ### Log Source
 
@@ -35,7 +35,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

@@ -6,8 +6,8 @@ tactics:
   - defense-impairment
   - credential-access
 techniques:
-  - T1685
-  - T1555
+  - T1686.001
+  - T1555.006
 csp: Azure
 service: Azure - Azure Key Vault
 tags: ["Azure", "Azure Key Vault"]

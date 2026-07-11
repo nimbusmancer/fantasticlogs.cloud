@@ -25,7 +25,7 @@ Cloud Audit Logs
 
 ### Sample Event
 
-Draco purges the `cloudaudit.googleapis.com%2Fdata_access` log stream from the production project to destroy forensic evidence of his earlier reads against secrets and snapshots (T1070). The deletion itself is recorded on the Admin Activity stream because activity logs are immutable in GCP.
+Draco purges the `cloudaudit.googleapis.com%2Fdata_access` log stream from the production project to destroy forensic evidence of his earlier reads against secrets and snapshots (T1685.002 — Disable or Modify Cloud Log). The deletion itself is recorded on the Admin Activity stream because activity logs are immutable in GCP.
 
 ```json
 {

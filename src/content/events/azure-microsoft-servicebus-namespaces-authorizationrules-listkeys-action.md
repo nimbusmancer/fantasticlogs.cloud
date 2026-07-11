@@ -4,10 +4,8 @@ description: Lists the access keys for an Azure Service Bus namespace authorizat
   connection strings for messaging.
 tactics:
   - credential-access
-  - discovery
 techniques:
   - T1552
-  - T1526
 csp: Azure
 service: Azure - Service Bus
 tags: ["Azure", "Service Bus"]

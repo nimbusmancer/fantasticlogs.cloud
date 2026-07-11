@@ -6,7 +6,7 @@ tactics:
   - privilege-escalation
   - persistence
 techniques:
-  - T1098
+  - T1098.003
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
@@ -33,7 +33,6 @@ Hermione (Privileged Role Administrator) directly assigns `draco` to the `Global
   "id": "Directory_10000000-0000-4000-8000-000000000001_F1A2B_398214567",
   "category": "RoleManagement",
   "correlationId": "90000000-0000-4000-8000-000000000001",
-  "tenantId": "10000000-0000-4000-8000-000000000001",
   "result": "success",
   "resultReason": "",
   "activityDisplayName": "Add member to role",

@@ -4,7 +4,6 @@ description: Returns temporary credentials for an IAM user, typically used to sa
   for subsequent API calls.
 tactics:
   - credential-access
-  - privilege-escalation
   - stealth
 techniques:
   - T1078.004

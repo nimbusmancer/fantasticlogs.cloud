@@ -4,7 +4,6 @@ description: Generates a sign-in token used to construct a federation URL for si
   the AWS Management Console.
 tactics:
   - credential-access
-  - initial-access
   - lateral-movement
 techniques:
   - T1528

@@ -3,12 +3,10 @@ title: ModifyImageAttribute
 description: Modifies attributes of an AMI, such as making it public or sharing it with specific
   AWS accounts.
 tactics:
-  - defense-impairment
-  - exfiltration
   - collection
+  - exfiltration
 techniques:
-  - T1685
-  - T1578
+  - T1530
   - T1537
 csp: AWS
 service: AWS - EC2
@@ -41,7 +39,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

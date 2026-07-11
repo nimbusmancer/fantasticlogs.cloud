@@ -3,7 +3,6 @@ title: Microsoft.Network/virtualNetworks/virtualNetworkPeerings/write
 description: Creates or modifies a virtual network peering, enabling network connectivity for lateral
   movement across VNets.
 tactics:
-  - lateral-movement
   - defense-impairment
 techniques:
   - T1599

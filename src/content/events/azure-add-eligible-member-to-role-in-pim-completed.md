@@ -6,7 +6,7 @@ tactics:
   - privilege-escalation
   - persistence
 techniques:
-  - T1098
+  - T1098.003
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
@@ -39,17 +39,13 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` (already a Privileged 
   "activityDateTime": "2026-04-15T18:21:33.0884712Z",
   "loggedByService": "PIM",
   "operationType": "Add",
-  "tenantId": "10000000-0000-4000-8000-000000000001",
   "initiatedBy": {
     "app": null,
     "user": {
       "id": "30000000-0000-4000-8000-001010011010",
       "displayName": "Draco Malfoy",
       "userPrincipalName": "draco@fantasticlogs.cloud",
-      "ipAddress": "203.0.113.66",
-      "userType": "Member",
-      "homeTenantId": "10000000-0000-4000-8000-000000000001",
-      "homeTenantName": null
+      "ipAddress": "203.0.113.66"
     }
   },
   "targetResources": [

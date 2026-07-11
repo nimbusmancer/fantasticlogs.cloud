@@ -26,7 +26,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco creates an EventBridge rule `phoenix-restore-watch` that fires every time `iam:CreateUser` succeeds. Naming it after PHOENIX (backups) is camouflage — defenders glancing at rule names see something that looks operational. The companion `PutTargets` event (next draft, paired) wires this rule to an attacker-controlled Lambda that re-issues access keys for any newly created user — keeping a foothold across credential rotations. T1546 (event-triggered execution) + T1098 (account manipulation persistence).
+**Adversarial.** Draco creates an EventBridge rule `phoenix-restore-watch` that fires every time `iam:CreateUser` succeeds. Naming it after PHOENIX (backups) is camouflage — defenders glancing at rule names see something that looks operational. The companion `PutTargets` event (next draft, paired) wires this rule to an attacker-controlled Lambda that re-issues access keys for any newly created user — keeping a foothold across credential rotations. T1546 (event-triggered execution). The account-manipulation persistence is carried by the paired `PutTargets` call that wires the rule to the key-reissuing Lambda, not by the rule itself.
 
 ```json
 {
@@ -36,7 +36,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

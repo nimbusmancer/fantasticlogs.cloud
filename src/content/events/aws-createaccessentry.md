@@ -6,7 +6,6 @@ tactics:
   - persistence
   - privilege-escalation
 techniques:
-  - T1136.003
   - T1098
 csp: AWS
 service: AWS - EKS
@@ -20,7 +19,7 @@ Creates an access entry for an EKS cluster, granting an IAM principal Kubernetes
 ### Security Context
 
 - Account manipulation is a primary persistence technique, allowing adversaries to maintain access through modified permissions or credentials.
-- Creating cloud accounts provides a durable backdoor that persists independently of any compromised user's credentials.
+- An access entry maps an existing IAM principal to Kubernetes permissions (up to `system:masters`), granting cluster admin without touching cluster-internal RBAC — a durable path that survives changes to the principal's other credentials.
 
 ### Log Source
 
@@ -38,7 +37,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

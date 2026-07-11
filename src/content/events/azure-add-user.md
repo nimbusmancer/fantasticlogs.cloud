@@ -39,17 +39,13 @@ Hermione (IAM admin) creates a new contractor user `luna@fantasticlogs.cloud` in
   "activityDateTime": "2026-04-15T14:08:42.1827341Z",
   "loggedByService": "Core Directory",
   "operationType": "Add",
-  "tenantId": "10000000-0000-4000-8000-000000000001",
   "initiatedBy": {
     "app": null,
     "user": {
       "id": "30000000-0000-4000-8000-000000000001",
       "displayName": "Hermione Granger",
       "userPrincipalName": "hermione@fantasticlogs.cloud",
-      "ipAddress": "198.51.100.42",
-      "userType": "Member",
-      "homeTenantId": "10000000-0000-4000-8000-000000000001",
-      "homeTenantName": null
+      "ipAddress": "198.51.100.42"
     }
   },
   "targetResources": [

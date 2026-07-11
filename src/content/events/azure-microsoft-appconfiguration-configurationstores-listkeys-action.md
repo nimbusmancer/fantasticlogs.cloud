@@ -4,10 +4,8 @@ description: Lists the access keys for an Azure App Configuration store, exposin
   to read or write configuration data.
 tactics:
   - credential-access
-  - discovery
 techniques:
   - T1552
-  - T1526
 csp: Azure
 service: Azure - App Configuration
 tags: ["Azure", "App Configuration"]

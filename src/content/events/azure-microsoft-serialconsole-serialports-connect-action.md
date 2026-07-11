@@ -7,6 +7,7 @@ tactics:
   - execution
 techniques:
   - T1021
+  - T1059
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]

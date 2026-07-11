@@ -4,10 +4,9 @@ description: Removes a protected item from Azure Backup, stopping protection and
   backup data.
 tactics:
   - impact
-  - defense-impairment
 techniques:
   - T1485
-  - T1685
+  - T1490
 csp: Azure
 service: Azure - Backup
 tags: ["Azure", "Backup"]

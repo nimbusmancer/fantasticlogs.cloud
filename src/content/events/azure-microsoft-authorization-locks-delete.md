@@ -3,9 +3,9 @@ title: Microsoft.Authorization/locks/delete
 description: Deletes a resource lock, removing protection against deletion or modification of critical
   resources.
 tactics:
-  - defense-impairment
+  - impact
 techniques:
-  - T1685
+  - T1485
 csp: Azure
 service: Azure - Authorization
 tags: ["Azure", "Authorization"]

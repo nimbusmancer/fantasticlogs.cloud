@@ -4,10 +4,8 @@ description: Permanently deletes an IAM user; all attached policies, group membe
   must be removed first.
 tactics:
   - impact
-  - defense-impairment
 techniques:
   - T1531
-  - T1685
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
@@ -38,7 +36,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

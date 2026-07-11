@@ -22,11 +22,11 @@ Invokes a Lambda function synchronously or asynchronously, triggering its execut
 
 ### Log Source
 
-CloudTrail
+CloudTrail — Lambda `Invoke` is a **data event** (`eventCategory: Data`, `managementEvent: false`), which CloudTrail does not log by default. It is captured only if Lambda data events are enabled on the trail.
 
 ### Sample Event
 
-**Adversarial — execution.** Draco invokes the prod `phoenix-restore-handler` Lambda function with a crafted payload that triggers the function's restore-from-backup path against a snapshot ARN under the adversary's control. Lambda runs with the function's execution role (which has `s3:PutObject` to a customer-data bucket) — by overwriting destination data, Draco gets effective code execution under a privileged role he never directly possessed. T1648 (Cloud API) + T1059 (Command and Scripting Interpreter — via the function's runtime).
+**Adversarial — execution.** Draco invokes the prod `phoenix-restore-handler` Lambda function with a crafted payload that triggers the function's restore-from-backup path against a snapshot ARN under the adversary's control. Lambda runs with the function's execution role (which has `s3:PutObject` to a customer-data bucket) — by overwriting destination data, Draco gets effective code execution under a privileged role he never directly possessed. T1648 (Serverless Execution) + T1059 (Command and Scripting Interpreter — via the function's runtime).
 
 ```json
 {
@@ -36,7 +36,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

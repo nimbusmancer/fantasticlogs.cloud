@@ -13,7 +13,7 @@ tags: ["AWS", "IAM"]
 
 ### Event
 
-Creates a virtual MFA device, potentially allowing an attacker to register MFA on a compromised account for persistent access.
+Creates a virtual MFA device that can be associated with an IAM user for multi-factor authentication. (Creation alone does not attach it to a user — a follow-up `EnableMFADevice` call binds the device to an identity.)
 
 ### Security Context
 
@@ -36,7 +36,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

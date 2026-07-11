@@ -3,11 +3,9 @@ title: PutBucketPolicy
 description: Applies or replaces the resource-based policy on an S3 bucket, defining who can access
   it and how.
 tactics:
-  - defense-impairment
-  - exfiltration
   - collection
+  - exfiltration
 techniques:
-  - T1685
   - T1530
   - T1537
 csp: AWS
@@ -40,7 +38,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

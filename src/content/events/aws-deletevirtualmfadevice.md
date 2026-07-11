@@ -3,8 +3,9 @@ title: DeleteVirtualMFADevice
 description: Deletes a virtual MFA device, weakening account security by removing multi-factor authentication.
 tactics:
   - persistence
+  - defense-impairment
 techniques:
-  - T1098
+  - T1556.006
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
@@ -35,7 +36,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

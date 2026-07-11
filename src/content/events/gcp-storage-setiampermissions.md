@@ -3,11 +3,10 @@ title: storage.setIamPermissions
 description: Sets the IAM policy on a Cloud Storage bucket or object, controlling which principals
   can access it.
 tactics:
-  - defense-impairment
   - privilege-escalation
   - collection
 techniques:
-  - T1685
+  - T1098.003
   - T1530
 csp: GCP
 service: GCP - Cloud Storage

@@ -4,7 +4,7 @@ description: Pushes an SSH public key to an EC2 instance's serial console interf
   access over the serial port.
 tactics:
   - lateral-movement
-  - execution
+  - persistence
 techniques:
   - T1098.004
   - T1021.004
@@ -39,7 +39,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

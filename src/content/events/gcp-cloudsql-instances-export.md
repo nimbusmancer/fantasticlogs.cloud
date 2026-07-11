@@ -6,7 +6,7 @@ tactics:
   - collection
 techniques:
   - T1537
-  - T1530
+  - T1213.006
 csp: GCP
 service: GCP - Cloud SQL
 tags: ["GCP", "Cloud SQL"]
@@ -18,8 +18,8 @@ Exports data from a Cloud SQL instance to a Cloud Storage bucket.
 
 ### Security Context
 
-- Accessing cloud storage objects can expose sensitive data including backups, configuration files, application data, and customer information.
-- Transferring data to external cloud accounts or regions can bypass network-based data loss prevention controls and exfiltrate large volumes of data.
+- Exporting a Cloud SQL instance writes the full database (or selected databases) as a SQL dump or CSV to a Cloud Storage bucket — a single operation that copies customer records, credentials, and application state out of the database engine.
+- Directing the export to an external or attacker-controlled bucket moves the data outside the database's network boundary in one call, bypassing table- and row-level access controls that would constrain a normal query path.
 
 ### Log Source
 

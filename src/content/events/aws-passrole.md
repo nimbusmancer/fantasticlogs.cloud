@@ -31,7 +31,7 @@ CloudTrail
 
 **Adversarial — privilege escalation.** Draco has `iam:PassRole` for `GraphornAdminRole` and `ec2:RunInstances`. He launches an EC2 with that role attached as the instance profile, then SSHes into the instance and uses the now-attached IMDS credentials to act as the GRAPHORN admin role — a classic IAM privesc that bypasses all the IAM-user MFA controls. T1548 + T1078.004.
 
-**Note for SME:** `PassRole` does not generate a standalone CloudTrail event — this draft therefore models the **carrier event** (`RunInstances`) where the PassRole authorization happens. The persona doc may want a follow-up note clarifying this for any future PassRole-related events.
+**Note:** `PassRole` does not generate a standalone CloudTrail event. The authorization is evaluated as part of the **carrier API call** that consumes the role — here `RunInstances` — so that is where `iam:PassRole` activity is observed. Detection keys on the carrier event (e.g. `RunInstances` with `iamInstanceProfile` set), not on a `PassRole` event that never appears.
 
 ```json
 {
@@ -41,7 +41,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

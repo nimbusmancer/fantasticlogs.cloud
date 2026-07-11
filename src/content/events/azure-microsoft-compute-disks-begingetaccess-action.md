@@ -28,7 +28,7 @@ Azure Activity Log
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` calls `beginGetAccess` on the production OS disk `vm-demiguise-infer-001-osdisk` with `access: "Read"` and `durationInSeconds: 3600`. Azure mints a temporary SAS URL pointing at the disk's underlying blob in a Microsoft-managed storage account; Draco downloads the raw VHD outside Azure for offline credential extraction. Maps to T1530 (Cloud Storage Object) + T1537 (Transfer Data to Cloud Account).
+Adversarial. Compromised user `draco@fantasticlogs.cloud` calls `beginGetAccess` on the production OS disk `vm-demiguise-infer-001-osdisk` with `access: "Read"` and `durationInSeconds: 3600`. Azure mints a temporary SAS URL pointing at the disk's underlying blob in a Microsoft-managed storage account; Draco downloads the raw VHD outside Azure for offline credential extraction. Maps to T1530 (Data from Cloud Storage) + T1537 (Transfer Data to Cloud Account).
 
 ```json
 {

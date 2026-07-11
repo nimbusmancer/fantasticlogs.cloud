@@ -13,7 +13,7 @@ tags: ["AWS", "EventBridge"]
 
 ### Event
 
-Attaches execution targets to an EventBridge rule, connecting event triggers to attacker-controlled compute.
+Adds or updates targets for an EventBridge rule, defining which resources are invoked when the rule matches an event.
 
 ### Security Context
 
@@ -36,7 +36,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

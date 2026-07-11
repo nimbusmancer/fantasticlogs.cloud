@@ -4,7 +4,7 @@ description: Disables multi-factor authentication for a user account, weakening 
 tactics:
   - persistence
 techniques:
-  - T1556
+  - T1556.006
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
@@ -38,17 +38,13 @@ Compromised user `draco@fantasticlogs.cloud` (already privileged from an earlier
   "activityDateTime": "2026-04-15T18:04:51.6037229Z",
   "loggedByService": "Core Directory",
   "operationType": "Update",
-  "tenantId": "10000000-0000-4000-8000-000000000001",
   "initiatedBy": {
     "app": null,
     "user": {
       "id": "30000000-0000-4000-8000-001010011010",
       "displayName": "Draco Malfoy",
       "userPrincipalName": "draco@fantasticlogs.cloud",
-      "ipAddress": "203.0.113.66",
-      "userType": "Member",
-      "homeTenantId": "10000000-0000-4000-8000-000000000001",
-      "homeTenantName": null
+      "ipAddress": "203.0.113.66"
     }
   },
   "targetResources": [

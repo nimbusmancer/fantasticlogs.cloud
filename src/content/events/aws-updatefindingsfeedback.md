@@ -1,10 +1,8 @@
 ---
 title: UpdateFindingsFeedback
 description: Updates the feedback status on GuardDuty findings, marking them as useful or not useful.
-tactics:
-  - defense-impairment
-techniques:
-  - T1685
+tactics: []
+techniques: []
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
@@ -16,8 +14,8 @@ Updates the feedback status on GuardDuty findings, marking them as useful or not
 
 ### Security Context
 
-- Marking findings as false positives suppresses them from default GuardDuty views and can influence automated suppression rules, allowing adversaries to hide evidence of their activity from SOC analysts.
-- This is a targeted defense impairment technique where an attacker with sufficient permissions manipulates the feedback mechanism designed for tuning, turning it into a tool for concealment.
+- `UpdateFindingsFeedback` submits a useful / not-useful signal on a finding to AWS. Contrary to a common assumption, it does **not** archive the finding, remove it from the console, or create a suppression rule — the finding remains visible and exportable in your account.
+- Because the action does not actually conceal anything, its value to an adversary is limited; the effective GuardDuty-evasion paths are suppression rules / filters (`CreateFilter`), `ArchiveFindings`, trusted-IP sets (`CreateIPSet`), or disabling the detector. Treat this event mainly as a weak signal of an actor probing the finding-management surface.
 
 ### Log Source
 
@@ -25,7 +23,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial.** Draco marks two of his own findings as `NOT_USEFUL` — the GuardDuty `Recon:IAMUser/UserPermissions` and `Persistence:IAMUser/AnomalousBehavior` findings that fired earlier in the kill chain. Marking findings as `NOT_USEFUL` doesn't archive them but suppresses them from default views and trains GuardDuty's machine-learning suppression heuristics. T1685.
+**Adversarial.** Draco marks two of his own findings as `NOT_USEFUL` — the GuardDuty `Recon:IAMUser/UserPermissions` and `Persistence:IAMUser/AnomalousBehavior` findings that fired earlier in the kill chain. Marking findings as `NOT_USEFUL` sends usefulness feedback to AWS; it does not archive them, remove them from the console, or suppress future findings — so the two findings remain visible to the SOC. T1685.
 
 ```json
 {
@@ -35,7 +33,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

@@ -3,10 +3,8 @@ title: SecretManagerService.AccessSecretVersion
 description: Retrieves the plaintext value of a specific secret version from GCP Secret Manager.
 tactics:
   - credential-access
-  - discovery
 techniques:
-  - T1552
-  - T1526
+  - T1555.006
 csp: GCP
 service: GCP - Secret Manager
 tags: ["GCP", "Secret Manager"]

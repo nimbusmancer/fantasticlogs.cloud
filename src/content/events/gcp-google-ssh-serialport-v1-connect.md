@@ -7,6 +7,7 @@ tactics:
   - execution
 techniques:
   - T1021.004
+  - T1059
 csp: GCP
 service: GCP - SSH Serial Port
 tags: ["GCP", "SSH Serial Port"]

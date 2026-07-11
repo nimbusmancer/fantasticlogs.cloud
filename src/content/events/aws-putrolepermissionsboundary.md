@@ -3,9 +3,9 @@ title: PutRolePermissionsBoundary
 description: Sets a permissions boundary on an IAM role, capping the maximum permissions the role
   can be granted.
 tactics:
-  - defense-impairment
+  - privilege-escalation
 techniques:
-  - T1685
+  - T1548
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
@@ -35,7 +35,7 @@ CloudTrail
     "principalId": "AIDAHERM10NE000ADM1N",
     "arn": "arn:aws:iam::555123456789:user/hermione",
     "accountId": "555123456789",
-    "accessKeyId": "AKIAHERM10NEEXAMPLE1",
+    "accessKeyId": "ASIAHERM10NEEXAMPLE1",
     "userName": "hermione",
     "sessionContext": {
       "attributes": {

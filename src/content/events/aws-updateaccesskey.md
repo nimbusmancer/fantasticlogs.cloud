@@ -34,7 +34,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {
@@ -51,7 +51,7 @@ CloudTrail
   "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
   "requestParameters": {
     "userName": "hermione",
-    "accessKeyId": "AKIAHERM10NEEXAMPLE1",
+    "accessKeyId": "ASIAHERM10NEEXAMPLE1",
     "status": "Inactive"
   },
   "responseElements": null,

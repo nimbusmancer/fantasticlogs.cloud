@@ -35,7 +35,7 @@ CloudTrail
     "principalId": "AIDAHERM10NE000ADM1N",
     "arn": "arn:aws:iam::555700070007:user/hermione",
     "accountId": "555700070007",
-    "accessKeyId": "AKIAHERM10NEEXAMPLE1",
+    "accessKeyId": "ASIAHERM10NEEXAMPLE1",
     "userName": "hermione",
     "sessionContext": {
       "attributes": {

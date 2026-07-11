@@ -6,7 +6,8 @@ tactics:
   - exfiltration
   - collection
 techniques:
-  - T1530
+  - T1213.006
+  - T1537
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]
@@ -14,7 +15,7 @@ tags: ["AWS", "RDS"]
 
 ### Event
 
-Modifies an RDS instance configuration, potentially making it publicly accessible for data exfiltration.
+Modifies settings on an RDS database instance, such as instance class, storage, networking, and access configuration.
 
 ### Security Context
 
@@ -27,7 +28,7 @@ CloudTrail
 
 ### Sample Event
 
-**Adversarial — exfiltration prep.** Draco modifies the BOWTRUCKLE production RDS instance (`bowtruckle-prod-db`) to set `PubliclyAccessible: true` and reassign it to a security-group with `0.0.0.0/0` ingress. Combined with the master DB password he already grabbed from Secrets Manager (see `aws-getsecretvalue`), this gives him a direct internet-reachable connection string he can hit from his own infra. T1530 (Data from Cloud Storage Object).
+**Adversarial — exfiltration prep.** Draco modifies the BOWTRUCKLE production RDS instance (`bowtruckle-prod-db`) to set `PubliclyAccessible: true` and reassign it to a security-group with `0.0.0.0/0` ingress. Combined with the master DB password he already grabbed from Secrets Manager (see `aws-getsecretvalue`), this gives him a direct internet-reachable connection string he can hit from his own infra. T1213.006 (Data from Information Repositories: Databases).
 
 ```json
 {
@@ -37,7 +38,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

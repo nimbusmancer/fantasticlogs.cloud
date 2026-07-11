@@ -6,7 +6,7 @@ tactics:
   - execution
   - lateral-movement
 techniques:
-  - T1651
+  - T1609
   - T1059
   - T1021
 csp: Azure

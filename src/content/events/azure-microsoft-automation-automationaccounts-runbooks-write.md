@@ -7,6 +7,7 @@ tactics:
 techniques:
   - T1072
   - T1059
+  - T1546
 csp: Azure
 service: Azure - Automation
 tags: ["Azure", "Automation"]

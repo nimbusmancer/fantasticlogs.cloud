@@ -1,8 +1,8 @@
 ---
 title: generateAccessToken
 description: Generates a short-lived OAuth2 access token for a service account, used for impersonation
-  or workload federation. This is the admin activity audit log format; see also iam.serviceAccounts.getAccessToken
-  for the data access format.
+  or workload federation. Recorded on the Data Access audit-log stream (not enabled by default for
+  IAM); see also iam.serviceAccounts.getAccessToken.
 tactics:
   - credential-access
   - privilege-escalation
@@ -10,6 +10,7 @@ tactics:
 techniques:
   - T1528
   - T1078.004
+  - T1548.005
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]

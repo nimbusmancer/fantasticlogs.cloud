@@ -4,7 +4,7 @@ description: Creates a new long-term access key for an IAM user, enabling progra
   AWS services.
 tactics:
   - persistence
-  - credential-access
+  - privilege-escalation
 techniques:
   - T1098.001
 csp: AWS
@@ -37,7 +37,7 @@ Hermione (IAM admin) provisions a long-term access key for Ron in the production
     "principalId": "AIDAHERM10NE000ADM1N",
     "arn": "arn:aws:iam::555123456789:user/hermione",
     "accountId": "555123456789",
-    "accessKeyId": "AKIAHERM10NEEXAMPLE1",
+    "accessKeyId": "ASIAHERM10NEEXAMPLE1",
     "userName": "hermione",
     "sessionContext": {
       "attributes": {

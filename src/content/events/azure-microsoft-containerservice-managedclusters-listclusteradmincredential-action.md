@@ -4,7 +4,6 @@ description: Retrieves the cluster-admin kubeconfig for an AKS cluster, granting
   access to the cluster.
 tactics:
   - credential-access
-  - privilege-escalation
   - discovery
 techniques:
   - T1552

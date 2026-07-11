@@ -3,7 +3,6 @@ title: Microsoft.Automation/automationAccounts/jobs/write
 description: Creates or starts a runbook job in an Azure Automation account.
 tactics:
   - execution
-  - persistence
 techniques:
   - T1072
   - T1059

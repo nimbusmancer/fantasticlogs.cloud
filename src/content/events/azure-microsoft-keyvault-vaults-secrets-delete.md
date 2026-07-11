@@ -3,10 +3,8 @@ title: Microsoft.KeyVault/vaults/secrets/delete
 description: Deletes a secret from an Azure Key Vault.
 tactics:
   - impact
-  - defense-impairment
 techniques:
   - T1485
-  - T1685
 csp: Azure
 service: Azure - Key Vault
 tags: ["Azure", "Key Vault"]
@@ -18,85 +16,44 @@ Deletes a secret from an Azure Key Vault.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+- Destructive deletion of a secret breaks any application or service that retrieves it at runtime, causing operational disruption until it is restored or recreated.
+- With soft-delete enabled the secret can be recovered during the retention window; without it, deletion is permanent.
 
 ### Log Source
 
-Azure Activity Log
+Azure Key Vault diagnostic logs — deleting a secret is a **data-plane** operation captured in the vault's `AuditEvent` diagnostic category (which requires a diagnostic setting on the vault to be collected); it is not recorded in the subscription-level Activity Log, which only sees control-plane operations such as deleting the vault itself.
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` deletes the secret `bowtruckle/prod/db-password` in `kv-bowtruckle-prod` — destructive impact on the dependent application that pulls the DB password at startup, and a defense-impairment side-effect (removes evidence of which secret was previously reachable from the modified access policy).
+Adversarial. `draco@fantasticlogs.cloud` deletes the secret `bowtruckle/prod/db-password` in `kv-bowtruckle-prod` — destructive impact on the dependent application that pulls the DB password at startup, which fails on its next credential fetch.
 
 ```json
 {
-  "authorization": {
-    "action": "Microsoft.KeyVault/vaults/secrets/delete",
-    "scope": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-bowtruckle-vault/providers/Microsoft.KeyVault/vaults/kv-bowtruckle-prod/secrets/bowtruckle-prod-db-password"
-  },
-  "caller": "draco@fantasticlogs.cloud",
-  "channels": "Operation",
-  "claims": {
-    "appid": "04b07795-8ddb-461a-bbee-02f9e1bf7b46",
-    "ipaddr": "203.0.113.66",
-    "name": "Draco Malfoy",
-    "http://schemas.microsoft.com/identity/claims/objectidentifier": "30000000-0000-4000-8000-001010011010",
-    "puid": "1003200000000666",
-    "http://schemas.microsoft.com/identity/claims/tenantid": "10000000-0000-4000-8000-000000000001",
-    "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/upn": "draco@fantasticlogs.cloud",
-    "http://schemas.microsoft.com/identity/claims/wids": "e8611ab8-c189-46e8-94e1-60213ab1f814",
-    "uti": "kvSecDel204ExampleUti",
-    "ver": "1.0"
-  },
+  "time": "2026-04-15T18:13:42.6029771Z",
+  "resourceId": "/SUBSCRIPTIONS/20000000-0000-4000-8000-000000000001/RESOURCEGROUPS/RG-BOWTRUCKLE-VAULT/PROVIDERS/MICROSOFT.KEYVAULT/VAULTS/KV-BOWTRUCKLE-PROD",
+  "operationName": "SecretDelete",
+  "operationVersion": "7.4",
+  "category": "AuditEvent",
+  "resultType": "Success",
+  "resultSignature": "OK",
+  "resultDescription": "",
+  "durationMs": "33",
+  "callerIpAddress": "203.0.113.66",
   "correlationId": "90000000-0000-4000-8000-000100001000",
-  "description": "",
-  "eventDataId": "90000000-0000-4000-8000-000100001001",
-  "eventName": {
-    "value": "EndRequest",
-    "localizedValue": "End request"
+  "identity": {
+    "claim": {
+      "http://schemas.microsoft.com/identity/claims/objectidentifier": "30000000-0000-4000-8000-001010011010",
+      "appid": "04b07795-8ddb-461a-bbee-02f9e1bf7b46",
+      "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/upn": "draco@fantasticlogs.cloud",
+      "http://schemas.microsoft.com/identity/claims/scope": "user_impersonation"
+    }
   },
-  "category": {
-    "value": "Administrative",
-    "localizedValue": "Administrative"
-  },
-  "eventTimestamp": "2026-04-15T18:13:42.6029771Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-bowtruckle-vault/providers/Microsoft.KeyVault/vaults/kv-bowtruckle-prod/secrets/bowtruckle-prod-db-password/events/90000000-0000-4000-8000-000100001001/ticks/638798241426029771",
-  "level": "Informational",
-  "operationId": "90000000-0000-4000-8000-000100001010",
-  "operationName": {
-    "value": "Microsoft.KeyVault/vaults/secrets/delete",
-    "localizedValue": "Delete Secret"
-  },
-  "resourceGroupName": "rg-bowtruckle-vault",
-  "resourceProviderName": {
-    "value": "Microsoft.KeyVault",
-    "localizedValue": "Microsoft.KeyVault"
-  },
-  "resourceType": {
-    "value": "Microsoft.KeyVault/vaults/secrets",
-    "localizedValue": "Microsoft.KeyVault/vaults/secrets"
-  },
-  "resourceId": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-bowtruckle-vault/providers/Microsoft.KeyVault/vaults/kv-bowtruckle-prod/secrets/bowtruckle-prod-db-password",
-  "status": {
-    "value": "Succeeded",
-    "localizedValue": "Succeeded"
-  },
-  "subStatus": {
-    "value": "OK",
-    "localizedValue": "OK (HTTP Status Code: 200)"
-  },
-  "submissionTimestamp": "2026-04-15T18:13:43.0428841Z",
-  "subscriptionId": "20000000-0000-4000-8000-000000000001",
-  "tenantId": "10000000-0000-4000-8000-000000000001",
   "properties": {
-    "statusCode": "OK",
-    "serviceRequestId": null,
-    "eventCategory": "Administrative",
-    "entity": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-bowtruckle-vault/providers/Microsoft.KeyVault/vaults/kv-bowtruckle-prod/secrets/bowtruckle-prod-db-password",
-    "message": "Microsoft.KeyVault/vaults/secrets/delete",
-    "hierarchy": "10000000-0000-4000-8000-000000000001/20000000-0000-4000-8000-000000000001"
+    "id": "https://kv-bowtruckle-prod.vault.azure.net/secrets/bowtruckle-prod-db-password",
+    "clientInfo": "python/3.11.6 (Linux-5.15.0-1052-aws-x86_64-with-glibc2.35) AZURECLI/2.56.0 (DEB)",
+    "requestUri": "https://kv-bowtruckle-prod.vault.azure.net/secrets/bowtruckle-prod-db-password?api-version=7.4",
+    "httpStatusCode": 200
   },
-  "relatedEvents": []
+  "tenantId": "10000000-0000-4000-8000-000000000001"
 }
 ```

@@ -6,6 +6,7 @@ tactics:
   - credential-access
   - privilege-escalation
   - initial-access
+  - persistence
   - stealth
 techniques:
   - T1528

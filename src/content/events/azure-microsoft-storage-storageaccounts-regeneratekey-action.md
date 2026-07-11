@@ -6,7 +6,7 @@ tactics:
   - credential-access
   - impact
 techniques:
-  - T1528
+  - T1552
   - T1531
 csp: Azure
 service: Azure - Azure Storage

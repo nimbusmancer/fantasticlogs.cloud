@@ -4,7 +4,6 @@ description: Records a request to recover or reset the AWS account root user pas
   reset process.
 tactics:
   - initial-access
-  - credential-access
   - stealth
 techniques:
   - T1078.004

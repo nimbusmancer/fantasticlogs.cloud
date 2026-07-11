@@ -39,17 +39,13 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` adds a federated ident
   "activityDateTime": "2026-04-15T18:33:07.4419006Z",
   "loggedByService": "Core Directory",
   "operationType": "Update",
-  "tenantId": "10000000-0000-4000-8000-000000000001",
   "initiatedBy": {
     "app": null,
     "user": {
       "id": "30000000-0000-4000-8000-001010011010",
       "displayName": "Draco Malfoy",
       "userPrincipalName": "draco@fantasticlogs.cloud",
-      "ipAddress": "203.0.113.66",
-      "userType": "Member",
-      "homeTenantId": "10000000-0000-4000-8000-000000000001",
-      "homeTenantName": null
+      "ipAddress": "203.0.113.66"
     }
   },
   "targetResources": [

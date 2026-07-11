@@ -54,11 +54,6 @@ CloudTrail
   "eventType": "AwsServiceEvent",
   "managementEvent": true,
   "recipientAccountId": "555123456789",
-  "eventCategory": "Management",
-  "tlsDetails": {
-    "tlsVersion": "TLSv1.3",
-    "cipherSuite": "TLS_AES_128_GCM_SHA256",
-    "clientProvidedHostHeader": "ec2.us-east-1.amazonaws.com"
-  }
+  "eventCategory": "Management"
 }
 ```

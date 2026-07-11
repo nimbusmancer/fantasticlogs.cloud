@@ -4,10 +4,9 @@ description: Records use of the actAs permission, where one identity impersonate
   of a GCP service account.
 tactics:
   - privilege-escalation
-  - lateral-movement
   - stealth
 techniques:
-  - T1548
+  - T1548.005
   - T1078.004
 csp: GCP
 service: GCP - IAM

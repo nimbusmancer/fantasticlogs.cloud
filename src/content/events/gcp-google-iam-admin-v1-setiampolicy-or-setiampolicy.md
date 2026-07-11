@@ -1,5 +1,5 @@
 ---
-title: google.iam.admin.v1.SetIAMPolicy or SetIAMPolicy
+title: google.iam.admin.v1.SetIamPolicy
 description: Replaces the complete IAM policy for a GCP resource, controlling access for all principals.
 tactics:
   - privilege-escalation

@@ -13,7 +13,7 @@ tags: ["AWS", "EC2"]
 
 ### Event
 
-Associates an IAM instance profile with an EC2 instance, potentially attaching a high-privilege role to an attacker-controlled instance.
+Associates an IAM instance profile with an EC2 instance, granting the instance permissions defined by the profile's IAM role.
 
 ### Security Context
 
@@ -36,7 +36,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

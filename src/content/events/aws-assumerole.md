@@ -9,6 +9,7 @@ tactics:
   - stealth
 techniques:
   - T1078.004
+  - T1550.001
 csp: AWS
 service: AWS - STS
 tags: ["AWS", "STS"]
@@ -40,7 +41,7 @@ Hermione assumes `GraphornAdminRole` from her IAM user using the AWS CLI.
         "principalId": "AIDAHERM10NE000ADM1N",
         "arn": "arn:aws:iam::555123456789:user/hermione",
         "accountId": "555123456789",
-        "accessKeyId": "AKIAHERM10NEEXAMPLE1",
+        "accessKeyId": "ASIAHERM10NEEXAMPLE1",
         "userName": "hermione"
     },
     "eventTime": "2026-04-15T13:42:11Z",

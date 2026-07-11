@@ -4,10 +4,8 @@ description: Creates and registers a new application in Microsoft Entra ID, esta
   that can authenticate and request access tokens.
 tactics:
   - persistence
-  - privilege-escalation
 techniques:
   - T1136.003
-  - T1098
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
@@ -41,17 +39,13 @@ Compromised account `draco@fantasticlogs.cloud` registers a new Entra ID applica
   "activityDateTime": "2026-04-15T15:42:09.5162088Z",
   "loggedByService": "Core Directory",
   "operationType": "Add",
-  "tenantId": "10000000-0000-4000-8000-000000000001",
   "initiatedBy": {
     "app": null,
     "user": {
       "id": "30000000-0000-4000-8000-001010011010",
       "displayName": "Draco Malfoy",
       "userPrincipalName": "draco@fantasticlogs.cloud",
-      "ipAddress": "203.0.113.66",
-      "userType": "Member",
-      "homeTenantId": "10000000-0000-4000-8000-000000000001",
-      "homeTenantName": null
+      "ipAddress": "203.0.113.66"
     }
   },
   "targetResources": [

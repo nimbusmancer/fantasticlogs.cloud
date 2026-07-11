@@ -6,7 +6,7 @@ tactics:
   - defense-impairment
 techniques:
   - T1485
-  - T1685
+  - T1685.002
 csp: Azure
 service: Azure - Event Hubs
 tags: ["Azure", "Event Hubs"]

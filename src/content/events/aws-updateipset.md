@@ -1,6 +1,7 @@
 ---
 title: UpdateIPSet
-description: Modifies the IP addresses or CIDR ranges in a GuardDuty IP set used for threat intelligence.
+description: Modifies the IP addresses or CIDR ranges in a GuardDuty trusted-IP set (allowlist),
+  whose entries GuardDuty excludes from findings.
 tactics:
   - defense-impairment
 techniques:
@@ -12,7 +13,7 @@ tags: ["AWS", "GuardDuty"]
 
 ### Event
 
-Modifies the IP addresses or CIDR ranges in a GuardDuty IP set used for threat intelligence.
+Modifies the IP addresses or CIDR ranges in a GuardDuty trusted-IP set (allowlist), whose entries GuardDuty excludes from findings. (A trusted IP set is distinct from a ThreatIntelSet, which lists known-malicious addresses.)
 
 ### Security Context
 
@@ -34,7 +35,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

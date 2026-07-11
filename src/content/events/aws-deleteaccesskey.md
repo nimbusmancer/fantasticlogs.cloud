@@ -3,11 +3,9 @@ title: DeleteAccessKey
 description: Permanently deletes an IAM user's access key, revoking the associated programmatic
   access credentials.
 tactics:
-  - defense-impairment
   - impact
 techniques:
   - T1531
-  - T1685
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
@@ -19,8 +17,8 @@ Permanently deletes an IAM user's access key, revoking the associated programmat
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Resource destruction eliminates data and services that may be difficult or impossible to recover, especially without adequate backups.
+- Deleting an access key revokes the programmatic credentials tied to it. Routinely this is credential rotation; adversarially it is used to lock a legitimate operator or defender out of their own account (account access removal).
+- Because the key is destroyed rather than disabled, any automation still authenticating with it fails immediately — the impact is on availability of access, not on stored data.
 
 ### Log Source
 
@@ -38,7 +36,7 @@ CloudTrail
     "principalId": "AIDAHERM10NE000ADM1N",
     "arn": "arn:aws:iam::555123456789:user/hermione",
     "accountId": "555123456789",
-    "accessKeyId": "AKIAHERM10NEEXAMPLE1",
+    "accessKeyId": "ASIAHERM10NEEXAMPLE1",
     "userName": "hermione",
     "sessionContext": {
       "attributes": {

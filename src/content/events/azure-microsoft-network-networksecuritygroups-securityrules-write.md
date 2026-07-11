@@ -4,7 +4,6 @@ description: Creates or updates a security rule in an Azure Network Security Gro
   inbound or outbound traffic.
 tactics:
   - defense-impairment
-  - lateral-movement
 techniques:
   - T1686.001
 csp: Azure

@@ -4,10 +4,8 @@ description: Creates a service principal in Entra ID, representing the identity 
   application within a tenant.
 tactics:
   - persistence
-  - privilege-escalation
 techniques:
   - T1136.003
-  - T1098
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
@@ -41,17 +39,13 @@ Hermione registers the in-tenant `Phoenix-Backup` enterprise application; Entra 
   "activityDateTime": "2026-04-15T16:11:53.4419006Z",
   "loggedByService": "Core Directory",
   "operationType": "Add",
-  "tenantId": "10000000-0000-4000-8000-000000000001",
   "initiatedBy": {
     "app": null,
     "user": {
       "id": "30000000-0000-4000-8000-000000000001",
       "displayName": "Hermione Granger",
       "userPrincipalName": "hermione@fantasticlogs.cloud",
-      "ipAddress": "198.51.100.42",
-      "userType": "Member",
-      "homeTenantId": "10000000-0000-4000-8000-000000000001",
-      "homeTenantName": null
+      "ipAddress": "198.51.100.42"
     }
   },
   "targetResources": [

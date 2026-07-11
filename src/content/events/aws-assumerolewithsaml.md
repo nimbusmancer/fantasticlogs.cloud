@@ -9,6 +9,7 @@ tactics:
   - stealth
 techniques:
   - T1078.004
+  - T1550.001
 csp: AWS
 service: AWS - STS
 tags: ["AWS", "STS"]

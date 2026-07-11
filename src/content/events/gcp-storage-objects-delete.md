@@ -21,7 +21,7 @@ Deletes objects from Cloud Storage, used in data destruction or anti-forensics o
 
 ### Log Source
 
-Cloud Audit Logs
+Cloud Audit Logs (Data Access) — Data Access audit logs are not enabled by default for `storage.googleapis.com`; without per-bucket / per-project enablement in the IAM audit config, object deletions are not recorded.
 
 ### Sample Event
 

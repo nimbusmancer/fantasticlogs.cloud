@@ -4,10 +4,9 @@ description: Sets lifecycle configuration on an S3 bucket to automate object tra
   over time.
 tactics:
   - impact
-  - defense-impairment
 techniques:
   - T1485
-  - T1685
+  - T1490
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
@@ -38,7 +37,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

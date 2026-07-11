@@ -5,7 +5,7 @@ description: Creates a new key for a GCP service account, producing a JSON crede
   for the data access format.
 tactics:
   - persistence
-  - credential-access
+  - privilege-escalation
 techniques:
   - T1098.001
 csp: GCP
@@ -65,8 +65,8 @@ Draco — having compromised a session that already has `iam.serviceAccountKeys.
     "request": {
       "@type": "type.googleapis.com/google.iam.admin.v1.CreateServiceAccountKeyRequest",
       "name": "projects/fantasticlogs-prod/serviceAccounts/occamy-pipeline@fantasticlogs-prod.iam.gserviceaccount.com",
-      "private_key_type": 2,
-      "key_algorithm": 2
+      "privateKeyType": "TYPE_GOOGLE_CREDENTIALS_FILE",
+      "keyAlgorithm": "KEY_ALG_RSA_2048"
     },
     "response": {
       "@type": "type.googleapis.com/google.iam.admin.v1.ServiceAccountKey",

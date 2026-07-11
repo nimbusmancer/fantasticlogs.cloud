@@ -1,7 +1,7 @@
 ---
 title: PutImage
-description: Pushes a container image to ECR, potentially introducing backdoored images into the deployment
-  pipeline.
+description: Registers a container image manifest in ECR (the layer blobs are uploaded separately),
+  finalizing an image push and potentially introducing a backdoored image into the pipeline.
 tactics:
   - persistence
 techniques:
@@ -36,7 +36,7 @@ CloudTrail
     "principalId": "AIDADRAC0MALF0YBADGY",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
     "userName": "draco",
     "sessionContext": {
       "attributes": {

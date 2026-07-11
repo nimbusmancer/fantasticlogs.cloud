@@ -39,17 +39,13 @@ Adversarial. Compromised User Administrator account `draco@fantasticlogs.cloud` 
   "activityDateTime": "2026-04-15T19:14:02.7184310Z",
   "loggedByService": "Authentication Methods",
   "operationType": "Update",
-  "tenantId": "10000000-0000-4000-8000-000000000001",
   "initiatedBy": {
     "app": null,
     "user": {
       "id": "30000000-0000-4000-8000-001010011010",
       "displayName": "Draco Malfoy",
       "userPrincipalName": "draco@fantasticlogs.cloud",
-      "ipAddress": "203.0.113.66",
-      "userType": "Member",
-      "homeTenantId": "10000000-0000-4000-8000-000000000001",
-      "homeTenantName": null
+      "ipAddress": "203.0.113.66"
     }
   },
   "targetResources": [

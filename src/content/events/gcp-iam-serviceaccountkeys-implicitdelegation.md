@@ -1,13 +1,12 @@
 ---
-title: iam.serviceAccountKeys.implicitDelegation
+title: iam.serviceAccounts.implicitDelegation
 description: Records a token exchange where a service account implicitly delegates its authority
   to another identity.
 tactics:
   - privilege-escalation
-  - lateral-movement
   - stealth
 techniques:
-  - T1548
+  - T1548.005
   - T1078.004
 csp: GCP
 service: GCP - IAM

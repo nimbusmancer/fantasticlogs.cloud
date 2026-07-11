@@ -4,7 +4,6 @@ description: Sets or updates instance-level metadata on a Compute Engine VM, whi
   SSH keys or startup scripts.
 tactics:
   - persistence
-  - execution
   - lateral-movement
 techniques:
   - T1098.004
@@ -21,7 +20,6 @@ Sets or updates instance-level metadata on a Compute Engine VM, which can includ
 ### Security Context
 
 - Injecting SSH keys provides direct interactive access to compute instances, bypassing IAM authentication and most monitoring tools.
-- Execution capabilities in cloud services can be abused to run malicious code, establish C2 channels, or perform reconnaissance.
 - SSH-based lateral movement provides adversaries with interactive command-line access to other compute instances in the environment.
 
 ### Log Source
