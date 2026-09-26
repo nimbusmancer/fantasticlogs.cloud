@@ -1,0 +1,469 @@
+---
+import { getCollection } from 'astro:content';
+import { techniques, tactics } from '../data/mitre';
+import { normalizeSearch } from '../utils/search';
+
+const allEvents = await getCollection('events');
+type Ev = (typeof allEvents)[number];
+
+const TACTIC_ORDER = [
+  'initial-access',
+  'execution',
+  'persistence',
+  'privilege-escalation',
+  'stealth',
+  'defense-impairment',
+  'credential-access',
+  'discovery',
+  'lateral-movement',
+  'collection',
+  'exfiltration',
+  'impact',
+];
+
+const sortEvents = (arr: Ev[]) =>
+  [...arr].sort((a, b) => a.data.title.localeCompare(b.data.title));
+
+/* Section per tactic; within it, one card per ATT&CK technique that
+ * (a) belongs to this tactic per the STIX kill chain and (b) has
+ * mapped events. Events whose techniques don't cover this tactic
+ * fall into a trailing "no technique mapping" card. */
+const columns = TACTIC_ORDER.map(slug => {
+  const tacticEvents = allEvents.filter(e => e.data.tactics.includes(slug));
+  const byTechnique = new Map<string, Ev[]>();
+  const other: Ev[] = [];
+
+  for (const ev of tacticEvents) {
+    const tids = (ev.data.techniques ?? []).filter(
+      tid => techniques[tid]?.tactics.includes(slug)
+    );
+    if (tids.length === 0) other.push(ev);
+    for (const tid of tids) {
+      if (!byTechnique.has(tid)) byTechnique.set(tid, []);
+      byTechnique.get(tid)!.push(ev);
+    }
+  }
+
+  const cells = [...byTechnique.entries()]
+    .map(([tid, evs]) => ({
+      tid,
+      name: techniques[tid]?.name ?? tid,
+      description: techniques[tid]?.description ?? '',
+      events: sortEvents(evs),
+    }))
+    .sort((a, b) => b.events.length - a.events.length || a.tid.localeCompare(b.tid));
+
+  const info = tactics[slug];
+  return {
+    slug,
+    name: info?.name ?? slug,
+    taId: info?.id ?? '',
+    total: tacticEvents.length,
+    cells,
+    other: sortEvents(other),
+    description: info?.description.split('. ')[0] ?? '',
+  };
+});
+
+const CSPS = ['AWS', 'Azure', 'GCP'];
+const techUrl = (tid: string) => `/tags/${tid.toLowerCase().replace(/\./g, '-')}`;
+
+const mappedEvents = new Set(columns.flatMap(col => [...col.cells.flatMap(cell => cell.events), ...col.other].map(ev => ev.slug))).size;
+const mappedTechniques = new Set(columns.flatMap(col => col.cells.map(cell => cell.tid))).size;
+const maxEvents = Math.max(...columns.map(col => col.total), 1);
+const eventSearch = (ev: Ev, tid: string, name: string, tactic: string) => normalizeSearch([
+  ev.data.title, ev.data.description, ev.data.csp, ev.data.service,
+  ...(ev.data.tags ?? []), tid, name, tactic,
+  ...(ev.data.techniques ?? []).flatMap(id => [id, techniques[id]?.name ?? '']),
+  ...ev.data.tactics.map(slug => tactics[slug]?.name ?? slug),
+].join(' '));
+---
+
+<div class="mitre-matrix not-content" id="mitre-explorer">
+  <div class="map-intro">
+    <div>
+      <p class="eyebrow">One catalog. Two ways to explore.</p>
+      <p class="intro-copy">Find the evidence you’re looking for.</p>
+      <p class="intro-note">Explore adversary behavior in the map, or look up an API in the event list. Your filters follow you between views.</p>
+    </div>
+    <div class="map-totals" aria-label="Catalog totals">
+      <div><strong>{allEvents.length}</strong><span>catalog events</span></div>
+      <div><strong>{mappedTechniques}</strong><span>techniques</span></div>
+      <div><strong>{columns.length}</strong><span>tactics</span></div>
+    </div>
+  </div>
+
+    <div class="view-switcher" role="tablist" aria-label="Explore view">
+      <button id="map-tab" role="tab" aria-selected="true" aria-controls="map-results" data-view="map">Map <span>Explore behaviors</span></button>
+      <button id="list-tab" role="tab" aria-selected="false" aria-controls="event-list-panel" tabindex="-1" data-view="list">Event list <span>Look up an event</span></button>
+    </div>
+
+  <div class="explorer-controls">
+    <div class="search-control">
+      <label for="map-query">Find a technique or event</label>
+      <input id="map-query" type="search" placeholder="Try cloud accounts, disable logging, or T1078.004" autocomplete="off" spellcheck="false" />
+    </div>
+    <fieldset class="provider-controls">
+      <legend>Cloud providers</legend>
+      <div class="provider-buttons">
+        {CSPS.map(csp => (
+          <button class="provider-button" data-provider={csp} aria-pressed="false">
+            <span class={`provider-dot dot-${csp.toLowerCase()}`}></span>{csp}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  </div>
+
+  <div class="overview-heading" data-map-only><h2>Explore tactics</h2><span>Select a tactic to focus the map</span></div>
+  <div class="tactic-overview" data-map-only role="group" aria-label="Filter by tactic">
+    {columns.map((col, i) => (
+      <button class="tactic-button" data-tactic-filter={col.slug} aria-pressed="false" aria-controls="map-results event-list-panel">
+        <span class="tactic-top"><span>{String(i + 1).padStart(2, '0')} / {col.taId}</span><span class="tactic-total">{col.total}</span></span>
+        <span class="tactic-label">{col.name}</span>
+        <span class="tactic-meter" aria-hidden="true"><span style={`width: ${col.total / maxEvents * 100}%`}></span></span>
+        <span class="sr-only"> catalog events</span>
+      </button>
+    ))}
+  </div>
+
+  <div class="list-tactic-control" hidden>
+    <label for="list-tactic">Tactic</label>
+    <select id="list-tactic"><option value="">All tactics</option>{columns.map(col => <option value={col.slug}>{col.name}</option>)}</select>
+    <span>One row per event, including events without a MITRE mapping.</span>
+  </div>
+
+  <div class="results-toolbar">
+    <p id="map-status" role="status" aria-live="polite" aria-atomic="true">{mappedEvents} events · {mappedTechniques} techniques · {columns.length} tactics</p>
+    <div class="result-actions">
+      <button id="map-reset" hidden>Clear filters</button>
+      <button id="map-expand" aria-controls="map-results">Expand events</button>
+    </div>
+  </div>
+
+  <div class="matrix" id="map-results" role="tabpanel" aria-labelledby="map-tab" tabindex="0">
+    {columns.map((col, i) => (
+      <section class="tactic-section" data-tactic={col.slug} aria-labelledby={`heading-${col.slug}`}>
+        <header class="tactic-heading">
+          <span class="stage-number">{String(i + 1).padStart(2, '0')}</span>
+          <div class="tactic-heading-copy">
+            <div class="tactic-title"><h2 id={`heading-${col.slug}`}><a href={`/tactics/${col.slug}`}>{col.name}</a></h2><span>{col.taId}</span></div>
+            <p>{col.description}.</p>
+          </div>
+          <span class="section-count">{col.total} events</span>
+        </header>
+        <div class="technique-grid">
+          {[...col.cells, ...(col.other.length ? [{ tid: '', name: 'Other mapped events', description: '', events: col.other }] : [])].map(cell => (
+            <details class="technique-card" data-technique={cell.tid}>
+              <summary>
+                <span class="technique-top"><span class="technique-id">{cell.tid || 'No technique assigned'}</span><span class="disclosure" aria-hidden="true">+</span></span>
+                <h3>{cell.name}</h3>
+                <span class="technique-meta">
+                  <span class="technique-count">{cell.events.length} {cell.events.length === 1 ? 'event' : 'events'}</span>
+                  <span class="technique-providers">
+                    {CSPS.filter(csp => cell.events.some(ev => ev.data.csp === csp)).map(csp => <span data-card-provider={csp}><i class={`provider-dot dot-${csp.toLowerCase()}`}></i>{csp}</span>)}
+                  </span>
+                </span>
+              </summary>
+              <div class="technique-content">
+                {cell.tid && <a class="technique-context" href={techUrl(cell.tid)}>Technique context <span aria-hidden="true">↗</span></a>}
+                <div class="event-links">
+                  {cell.events.map(ev => (
+                    <a href={`/events/${ev.slug}`} class="map-event" data-csp={ev.data.csp} data-slug={ev.slug} data-search={eventSearch(ev, cell.tid, cell.name, col.name)}>
+                      <span class={`event-provider provider-${ev.data.csp?.toLowerCase()}`}>{ev.data.csp}</span>
+                      <span class="event-text"><span class="event-title">{ev.data.title}</span><span class="event-service">{ev.data.service}</span></span>
+                      <span class="event-arrow" aria-hidden="true">↗</span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            </details>
+          ))}
+        </div>
+      </section>
+    ))}
+  </div>
+  <div id="event-list-panel" role="tabpanel" aria-labelledby="list-tab" tabindex="0" hidden>
+    <div class="catalog-list">
+      <div class="catalog-heading" aria-hidden="true"><span>Cloud</span><span>Event / service</span><span>MITRE mapping</span><span></span></div>
+      {sortEvents(allEvents).map(ev => <a class="catalog-row" href={`/events/${ev.slug}`} data-csp={ev.data.csp} data-tactics={ev.data.tactics.join(',')} data-search={eventSearch(ev, '', '', '')}>
+        <span class="catalog-provider"><i class={`provider-dot dot-${ev.data.csp?.toLowerCase()}`}></i>{ev.data.csp}</span>
+        <span class="catalog-event"><strong>{ev.data.title}</strong><span>{ev.data.service}</span></span>
+        <span class="catalog-mapping">{ev.data.techniques?.length ? ev.data.techniques.join(' · ') : 'Not mapped'}</span>
+        <span class="catalog-arrow" aria-hidden="true">↗</span>
+      </a>)}
+    </div>
+  </div>
+  <div class="map-empty" hidden>
+    <h2>No matching evidence</h2>
+    <p>Try a broader search or clear your provider and tactic filters.</p>
+    <button id="map-empty-reset">Clear all filters</button>
+  </div>
+
+  <footer class="navigator-export" data-map-only>
+    <div><h2>Take the map with you</h2><p>ATT&CK Navigator layers scored by catalog event count. Exports contain the full catalog for each provider.</p></div>
+    <nav aria-label="Download ATT&CK Navigator layers">
+      <a href="/layers/combined.json" download>All providers ↓</a>
+      {CSPS.map(csp => <a href={`/layers/${csp.toLowerCase()}.json`} download>{csp} ↓</a>)}
+    </nav>
+  </footer>
+</div>
+
+<script>
+  import { matchesSearch } from '../utils/search';
+  const root = document.getElementById('mitre-explorer')!;
+  const input = root.querySelector<HTMLInputElement>('#map-query')!;
+  const providers = [...root.querySelectorAll<HTMLButtonElement>('[data-provider]')];
+  const tacticButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-tactic-filter]')];
+  const sections = [...root.querySelectorAll<HTMLElement>('.tactic-section')];
+  const cards = [...root.querySelectorAll<HTMLDetailsElement>('.technique-card')];
+  const events = [...root.querySelectorAll<HTMLAnchorElement>('.map-event')];
+  const reset = root.querySelector<HTMLButtonElement>('#map-reset')!;
+  const expand = root.querySelector<HTMLButtonElement>('#map-expand')!;
+  let focusedTactic = '';
+  let view = 'map';
+  const tabs = [...root.querySelectorAll<HTMLButtonElement>('[data-view]')];
+  const listRows = [...root.querySelectorAll<HTMLElement>('.catalog-row')];
+  const tacticSelect = root.querySelector<HTMLSelectElement>('#list-tactic');
+  function updateView() {
+    tabs.forEach(tab => {
+      const selected = tab.dataset.view === view;
+      tab.setAttribute('aria-selected', String(selected));
+      tab.tabIndex = selected ? 0 : -1;
+    });
+    root.querySelector<HTMLElement>('#map-results')!.hidden = view !== 'map';
+    root.querySelector<HTMLElement>('#event-list-panel')!.hidden = view !== 'list';
+    root.querySelectorAll<HTMLElement>('[data-map-only]').forEach(el => { el.hidden = view !== 'map'; });
+    root.querySelector<HTMLElement>('.list-tactic-control')!.hidden = view !== 'list';
+    expand.hidden = view !== 'map';
+    tacticSelect!.value = focusedTactic;
+  }
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+  function updateExpandLabel() {
+    const visible = cards.filter(card => !card.hidden && !card.closest<HTMLElement>('.tactic-section')!.hidden);
+    expand.textContent = visible.length > 0 && visible.every(card => card.open) ? 'Collapse events' : 'Expand events';
+    expand.disabled = visible.length === 0;
+  }
+
+  function apply(updateUrl = true) {
+    const selected = providers.filter(button => button.getAttribute('aria-pressed') === 'true').map(button => button.dataset.provider!);
+    const query = input.value.trim();
+    const matchingSlugs = new Set<string>();
+    const matchingTechniques = new Set<string>();
+    let tacticCount = 0;
+    events.forEach(event => {
+      event.hidden = (selected.length > 0 && !selected.includes(event.dataset.csp ?? '')) || !matchesSearch(event.dataset.search ?? '', query);
+    });
+    cards.forEach(card => {
+      const matches = [...card.querySelectorAll<HTMLElement>('.map-event')].filter(event => !event.hidden);
+      card.hidden = matches.length === 0;
+      card.querySelector('.technique-count')!.textContent = plural(matches.length, 'event');
+      card.querySelectorAll<HTMLElement>('[data-card-provider]').forEach(provider => {
+        provider.hidden = !matches.some(event => event.dataset.csp === provider.dataset.cardProvider);
+      });
+    });
+    const counts = sections.map(section => new Set([...section.querySelectorAll<HTMLElement>('.map-event')].filter(event => !event.hidden).map(event => event.dataset.slug!)).size);
+    const maximum = Math.max(...counts, 1);
+    sections.forEach((section, index) => {
+      const button = tacticButtons[index];
+      button.querySelector('.tactic-total')!.textContent = String(counts[index]);
+      button.querySelector<HTMLElement>('.tactic-meter > span')!.style.width = `${counts[index] / maximum * 100}%`;
+      button.setAttribute('aria-pressed', String(focusedTactic === section.dataset.tactic));
+      section.hidden = counts[index] === 0 || (!!focusedTactic && focusedTactic !== section.dataset.tactic);
+      section.querySelector('.section-count')!.textContent = plural(counts[index], 'event');
+      if (!section.hidden) {
+        tacticCount++;
+        section.querySelectorAll<HTMLElement>('.map-event:not([hidden])').forEach(event => matchingSlugs.add(event.dataset.slug!));
+        section.querySelectorAll<HTMLElement>('.technique-card:not([hidden])').forEach(card => { if (card.dataset.technique) matchingTechniques.add(card.dataset.technique); });
+      }
+    });
+    let listCount = 0;
+    listRows.forEach(row => {
+      row.hidden = (selected.length > 0 && !selected.includes(row.dataset.csp ?? '')) ||
+        (!!focusedTactic && !(row.dataset.tactics ?? '').split(',').includes(focusedTactic)) ||
+        !matchesSearch(row.dataset.search ?? '', query);
+      if (!row.hidden) listCount++;
+    });
+    updateView();
+    root.querySelector('#map-status')!.textContent = view === 'list' ? `${plural(listCount, 'event')} · alphabetical order` : `${plural(matchingSlugs.size, 'event')} · ${plural(matchingTechniques.size, 'technique')} · ${plural(tacticCount, 'tactic')}`;
+    root.querySelector<HTMLElement>('.map-empty')!.hidden = (view === 'list' ? listCount : matchingSlugs.size) > 0;
+    reset.hidden = !query && selected.length === 0 && !focusedTactic;
+    updateExpandLabel();
+    if (updateUrl) {
+      const url = new URL(location.href);
+      if (view === 'list') url.searchParams.set('view', 'list');
+      else url.searchParams.delete('view');
+      ['q', 'csp', 'tactic'].forEach(key => url.searchParams.delete(key));
+      if (query) url.searchParams.set('q', query);
+      selected.forEach(csp => url.searchParams.append('csp', csp));
+      if (focusedTactic) url.searchParams.set('tactic', focusedTactic);
+      history.replaceState(null, '', url);
+    }
+  }
+
+  function restore() {
+    const params = new URLSearchParams(location.search);
+    view = params.get('view') === 'list' ? 'list' : 'map';
+    input.value = params.get('q') ?? '';
+    focusedTactic = tacticButtons.some(button => button.dataset.tacticFilter === params.get('tactic')) ? params.get('tactic')! : '';
+    providers.forEach(button => button.setAttribute('aria-pressed', String(params.getAll('csp').includes(button.dataset.provider!))));
+    apply(false);
+  }
+  providers.forEach(button => button.addEventListener('click', () => {
+    button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+    apply();
+  }));
+  tacticButtons.forEach(button => button.addEventListener('click', () => {
+    focusedTactic = focusedTactic === button.dataset.tacticFilter ? '' : button.dataset.tacticFilter!;
+    apply();
+  }));
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => { view = tab.dataset.view!; apply(); });
+    tab.addEventListener('keydown', event => {
+      let next: number;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      else return;
+      event.preventDefault();
+      tabs[next].focus();
+      tabs[next].click();
+    });
+  });
+  tacticSelect?.addEventListener('change', () => { focusedTactic = tacticSelect.value; apply(); });
+  input.addEventListener('input', () => apply());
+  function clearFilters() {
+    input.value = '';
+    focusedTactic = '';
+    providers.forEach(button => button.setAttribute('aria-pressed', 'false'));
+    apply();
+    input.focus();
+  }
+  reset.addEventListener('click', clearFilters);
+  root.querySelector('#map-empty-reset')!.addEventListener('click', clearFilters);
+  expand.addEventListener('click', () => {
+    const visible = cards.filter(card => !card.hidden && !card.closest<HTMLElement>('.tactic-section')!.hidden);
+    const open = !visible.every(card => card.open);
+    visible.forEach(card => { card.open = open; });
+    updateExpandLabel();
+  });
+  cards.forEach(card => card.addEventListener('toggle', updateExpandLabel));
+  window.addEventListener('popstate', restore);
+  restore();
+</script>
+
+<style>
+  .view-switcher { display: flex; gap: 0.5rem; border-bottom: 1px solid var(--fl-border); padding-bottom: 0.75rem; }
+  .view-switcher button { display: flex; align-items: center; gap: 0.75rem; padding: 0.8rem 1rem; border: 1px solid transparent; border-radius: 0.5rem; background: transparent; color: var(--sl-color-gray-2); font-weight: 600; font-size: 0.875rem; }
+  .view-switcher button span { font-size: 0.75rem; font-weight: 400; color: var(--sl-color-gray-3); }
+  .view-switcher button[aria-selected='true'] { background: var(--sl-color-accent-low); border-color: var(--sl-color-accent-high); color: var(--sl-color-accent-high); }
+  .list-tactic-control { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; font-size: 0.8125rem; }
+  .list-tactic-control label { font-weight: 600; }
+  .list-tactic-control span { color: var(--sl-color-gray-3); font-size: 0.75rem; }
+  .list-tactic-control select { background: var(--fl-surface); color: var(--sl-color-white); border: 1px solid var(--fl-border); padding: 0.6rem; border-radius: 0.5rem; font: inherit; }
+  .catalog-list { border: 1px solid var(--fl-border); border-radius: 0.75rem; background: var(--fl-surface); overflow: clip; }
+  .catalog-row, .catalog-heading { display: grid; grid-template-columns: 4rem minmax(0, 1fr) minmax(0, 12rem) 1rem; align-items: center; gap: 1rem; padding: 1rem 1.25rem; }
+  .catalog-heading { font: 0.625rem var(--sl-font-mono); text-transform: uppercase; letter-spacing: 0.08em; background: var(--fl-surface-raised); color: var(--sl-color-gray-3); }
+  .catalog-row { text-decoration: none; border-top: 1px solid var(--fl-border); }
+  .catalog-row:hover { background: var(--fl-surface-raised); }
+  .catalog-provider { display: flex; gap: 0.4rem; align-items: center; font: 0.6875rem var(--sl-font-mono); color: var(--sl-color-gray-2); }
+  .catalog-event { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
+  .catalog-event strong { font: 500 0.8125rem/1.5 var(--sl-font-mono); color: var(--sl-color-white); overflow-wrap: anywhere; }
+  .catalog-event > span { font-size: 0.75rem; color: var(--sl-color-gray-3); }
+  .catalog-mapping { font: 0.6875rem/1.7 var(--sl-font-mono); color: var(--fl-chip-technique-text); overflow-wrap: anywhere; }
+  .catalog-arrow { color: var(--sl-color-gray-3); }
+  @media (max-width: 50rem) {
+    .view-switcher button { flex: 1; flex-direction: column; align-items: start; gap: 0.25rem; }
+    .catalog-row, .catalog-heading { grid-template-columns: 3.5rem minmax(0, 1fr) 1rem; padding: 1rem; gap: 0.5rem; }
+    .catalog-mapping, .catalog-heading > :nth-child(3) { display: none; }
+  }
+
+  .mitre-matrix { display: flex; flex-direction: column; gap: 1.5rem; }
+  .mitre-matrix [hidden] { display: none !important; }
+  .map-intro { display: flex; justify-content: space-between; align-items: center; gap: 2rem; padding-block: 0.25rem 0.75rem; }
+  .eyebrow { font: 0.6875rem var(--sl-font-mono); text-transform: uppercase; letter-spacing: 0.1em; color: var(--sl-color-accent-high); margin: 0 0 0.75rem; }
+  .intro-copy { font-size: clamp(1.25rem, 2vw, 1.75rem); font-weight: 600; letter-spacing: -0.025em; line-height: 1.3; color: var(--sl-color-white); margin: 0 0 0.75rem; text-wrap: balance; }
+  .intro-note { max-width: 39rem; font-size: 0.875rem; color: var(--sl-color-gray-2); margin: 0; line-height: 1.6; }
+  .map-totals { display: flex; gap: 1.75rem; flex-shrink: 0; }
+  .map-totals > div { display: flex; flex-direction: column; gap: 0.25rem; }
+  .map-totals strong { font: 500 2rem var(--sl-font-mono); letter-spacing: -0.06em; color: var(--sl-color-white); }
+  .map-totals span { font: 0.6875rem var(--sl-font-mono); color: var(--sl-color-gray-3); }
+  .explorer-controls { display: flex; align-items: end; gap: 1.5rem; background: var(--fl-surface); border: 1px solid var(--fl-border); border-radius: 0.875rem; padding: 1.25rem; }
+  .search-control { flex: 1; min-width: 0; }
+  .search-control label, legend { display: block; font-size: 0.75rem; font-weight: 600; color: var(--sl-color-gray-2); margin-bottom: 0.5rem; }
+  input { width: 100%; min-width: 0; color: var(--sl-color-white); background: var(--sl-color-bg); border: 1px solid var(--fl-border); border-radius: 0.5rem; padding: 0.75rem; font: 0.8125rem var(--sl-font-mono); }
+  input::placeholder { color: var(--sl-color-gray-3); }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  legend { padding: 0; }
+  .provider-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  button { cursor: pointer; font-family: inherit; }
+  .provider-button { display: inline-flex; align-items: center; gap: 0.5rem; border: 1px solid var(--fl-border); background: var(--fl-surface); color: var(--sl-color-gray-2); padding: 0.75rem; border-radius: 0.5rem; font-size: 0.8125rem; }
+  .provider-button[aria-pressed='true'] { border-color: var(--sl-color-accent-high); background: var(--sl-color-accent-low); color: var(--sl-color-white); }
+  .provider-dot { width: 6px; height: 6px; display: inline-block; border-radius: 50%; flex-shrink: 0; }
+  .dot-aws { background: #fbbf24; } .dot-azure { background: #0078d4; } .dot-gcp { background: #34a853; }
+  .overview-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.5rem 1rem; margin-top: 0.5rem; }
+  .overview-heading h2, .navigator-export h2 { margin: 0; font-size: 0.9375rem; color: var(--sl-color-white); }
+  .overview-heading > span { font-size: 0.75rem; color: var(--sl-color-gray-3); }
+  .tactic-overview { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.5rem; margin-top: -0.75rem; }
+  .tactic-button { display: flex; flex-direction: column; gap: 0.75rem; text-align: left; padding: 0.875rem; border: 1px solid var(--fl-border); border-radius: 0.625rem; background: var(--fl-surface); color: var(--sl-color-gray-2); }
+  .tactic-button:hover, .provider-button:hover { border-color: var(--sl-color-accent-high); }
+  .tactic-button[aria-pressed='true'] { background: var(--sl-color-accent-low); border-color: var(--sl-color-accent-high); }
+  .tactic-top { display: flex; justify-content: space-between; align-items: center; gap: 0.3rem; font: 0.5625rem var(--sl-font-mono); }
+  .tactic-total { font-size: 0.75rem; color: var(--sl-color-accent-high); }
+  .tactic-label { font-size: 0.75rem; font-weight: 600; color: var(--sl-color-white); flex: 1; }
+  .tactic-meter { height: 3px; background: var(--fl-border); border-radius: 2px; overflow: hidden; }
+  .tactic-meter > span { height: 100%; display: block; background: var(--sl-color-accent-high); opacity: 0.65; }
+  .results-toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; border-bottom: 1px solid var(--fl-border); padding-bottom: 1rem; }
+  #map-status { font: 0.75rem var(--sl-font-mono); color: var(--sl-color-gray-2); margin: 0; }
+  .result-actions { display: flex; gap: 1rem; }
+  .result-actions button, #map-empty-reset { padding: 0.4rem 0; background: none; border: 0; color: var(--sl-color-accent-high); font-size: 0.8125rem; text-decoration: underline; text-underline-offset: 4px; }
+  .result-actions button:disabled { opacity: 0.5; cursor: default; }
+  .matrix { display: flex; flex-direction: column; gap: 2.5rem; }
+  .tactic-heading { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+  .stage-number { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; flex-shrink: 0; border: 1px solid var(--fl-border); border-radius: 0.625rem; background: var(--fl-surface); font: 0.8125rem var(--sl-font-mono); color: var(--sl-color-accent-high); }
+  .tactic-heading-copy { flex: 1; min-width: 0; }
+  .tactic-title { display: flex; align-items: baseline; gap: 0.75rem; flex-wrap: wrap; }
+  .tactic-title h2 { font-size: 1.0625rem; margin: 0; letter-spacing: -0.015em; }
+  .tactic-title a { color: var(--sl-color-white); text-decoration: none; }
+  .tactic-title a:hover { color: var(--sl-color-accent-high); }
+  .tactic-title > span, .section-count { font: 0.6875rem var(--sl-font-mono); color: var(--sl-color-gray-3); }
+  .section-count { white-space: nowrap; }
+  .tactic-heading p { font-size: 0.8125rem; color: var(--sl-color-gray-3); margin: 0.35rem 0 0; line-height: 1.5; }
+  .technique-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 0.75rem; }
+  .technique-card { min-width: 0; border: 1px solid var(--fl-border); border-radius: 0.75rem; background: var(--fl-surface); overflow: clip; }
+  .technique-card:hover { border-color: var(--sl-color-gray-3); }
+  .technique-card[open] { border-color: var(--sl-color-accent-high); }
+  summary { padding: 1.125rem; list-style: none; cursor: pointer; }
+  summary::-webkit-details-marker { display: none; }
+  summary:focus-visible { outline-offset: -4px; }
+  .technique-top { display: flex; justify-content: space-between; align-items: center; }
+  .technique-id { font: 0.6875rem var(--sl-font-mono); color: var(--fl-chip-technique-text); }
+  .disclosure { font: 1rem var(--sl-font-mono); color: var(--sl-color-gray-3); transition: transform 0.15s; }
+  details[open] .disclosure { transform: rotate(45deg); }
+  summary h3 { font-size: 0.9375rem; font-weight: 600; line-height: 1.4; margin: 0.65rem 0 1rem; min-height: 2.65em; color: var(--sl-color-white); }
+  .technique-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; font: 0.625rem var(--sl-font-mono); color: var(--sl-color-gray-3); }
+  .technique-providers { display: flex; gap: 0.625rem; }
+  .technique-providers > span { display: inline-flex; gap: 0.3rem; align-items: center; }
+  .technique-content { border-top: 1px solid var(--fl-border); }
+  .technique-context { display: flex; justify-content: space-between; padding: 0.8rem 1.125rem; font-size: 0.75rem; color: var(--sl-color-accent-high); text-decoration: none; background: var(--fl-surface-raised); }
+  .map-event { display: flex; align-items: baseline; gap: 0.625rem; padding: 0.75rem 1rem; border-top: 1px solid var(--fl-border); text-decoration: none; }
+  .map-event:hover { background: var(--fl-surface-raised); }
+  .event-provider { font: 0.5625rem var(--sl-font-mono); color: var(--sl-color-gray-2); border-left: 2px solid var(--sl-color-gray-3); padding-left: 0.35rem; }
+  .provider-aws { border-color: #fbbf24; } .provider-azure { border-color: #0078d4; } .provider-gcp { border-color: #34a853; }
+  .event-text { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 0.3rem; }
+  .event-title { font: 0.6875rem/1.6 var(--sl-font-mono); color: var(--sl-color-gray-1); overflow-wrap: anywhere; }
+  .event-service { font-size: 0.6875rem; color: var(--sl-color-gray-3); overflow-wrap: anywhere; }
+  .event-arrow { color: var(--sl-color-gray-3); font-size: 0.75rem; }
+  .map-empty { padding: 3rem 1rem; text-align: center; border: 1px dashed var(--fl-border); border-radius: 0.75rem; }
+  .map-empty h2 { font-size: 1.125rem; } .map-empty p { font-size: 0.875rem; color: var(--sl-color-gray-3); }
+  .navigator-export { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-top: 0.75rem; padding: 1.5rem; border: 1px solid var(--fl-border); border-radius: 0.875rem; background: var(--fl-surface); }
+  .navigator-export p { font-size: 0.8125rem; color: var(--sl-color-gray-3); max-width: 32rem; margin: 0.5rem 0 0; }
+  .navigator-export nav { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .navigator-export a { border: 1px solid var(--fl-border); border-radius: 0.375rem; padding: 0.5rem 0.75rem; font: 0.6875rem var(--sl-font-mono); color: var(--sl-color-accent-high); text-decoration: none; }
+  .navigator-export a:hover { border-color: var(--sl-color-accent-high); }
+  @media (max-width: 80rem) { .tactic-overview { grid-template-columns: repeat(4, minmax(0, 1fr)); } .technique-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .map-intro { align-items: start; flex-direction: column; gap: 1.25rem; } }
+  @media (max-width: 50rem) { .explorer-controls { align-items: stretch; flex-direction: column; gap: 1rem; } .tactic-overview { grid-template-columns: repeat(3, minmax(0, 1fr)); } .section-count { display: none; } }
+  @media (max-width: 35rem) { .tactic-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); } .technique-grid { grid-template-columns: 1fr; } .tactic-button { padding: 0.75rem; } .tactic-heading { align-items: start; gap: 0.75rem; } .map-totals { gap: 2rem; } }
+</style>

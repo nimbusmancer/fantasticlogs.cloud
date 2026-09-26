@@ -1,6 +1,6 @@
-/* TheCloud.Events theme — console pass
+/* TheCloud.Events theme — field guide
  *
- * Dark-first cool-gray palette with a cyan accent, IBM Plex type.
+ * Dark-first cool-gray palette, quiet teal accents, IBM Plex type.
  * Event names, technique IDs, and field labels render in mono — the
  * site's identity is "log-native": names look like the tokens they are.
  *
@@ -153,4 +153,55 @@
 
 :root[data-theme='light'] {
 	--fl-chip-technique-text: #5c5570;
+}
+
+/* Subtle drafting-paper texture. Solid reading surfaces keep logs legible. */
+:root {
+  --fl-dot: #293238;
+  --fl-surface: #141a1e;
+  --fl-surface-raised: #1b2328;
+  --fl-border: #303c43;
+  --fl-action-bg: #b8ddd5;
+  --fl-action-text: #152b28;
+  --sl-color-accent-high: #b8ddd5;
+  --sl-color-accent-low: #223833;
+  --sl-color-gray-3: #929da5;
+}
+
+:root[data-theme='light'] {
+  --fl-dot: #d9e0df;
+  --fl-surface: #ffffff;
+  --fl-surface-raised: #f1f5f4;
+  --fl-border: #d5dfdc;
+  --fl-action-bg: #245c50;
+  --fl-action-text: #ffffff;
+  --sl-color-accent-high: #245c50;
+  --sl-color-accent-low: #e2efea;
+  --sl-color-gray-3: #596970;
+  --sl-color-text-accent: #245c50;
+}
+
+body {
+  background-image: radial-gradient(circle, var(--fl-dot) 0.75px, transparent 0.85px);
+  background-size: 22px 22px;
+}
+
+:where(a, button, input, select, summary):focus-visible {
+  outline: 2px solid var(--sl-color-accent-high);
+  outline-offset: 4px;
+}
+
+::selection { background: var(--sl-color-accent-low); color: var(--sl-color-white); }
+
+#starlight__sidebar a { border-radius: 0.4rem; }
+#starlight__sidebar a[aria-current='page'] {
+  box-shadow: inset 2px 0 var(--sl-color-accent-high);
+}
+
+.content-panel h1 { letter-spacing: -0.035em; text-wrap: balance; }
+.sl-markdown-content { overflow-wrap: break-word; }
+.sl-markdown-content :is(pre, .expressive-code) { background-color: var(--fl-surface); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
 }

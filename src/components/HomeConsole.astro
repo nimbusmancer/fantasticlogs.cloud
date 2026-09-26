@@ -129,6 +129,7 @@ const specimens = [...events]
 <div class="home-console not-content">
   <section class="hero-grid">
     <div class="hero-copy">
+      <p class="eyebrow"><span></span> A field guide to cloud evidence</p>
       <h1>The cloud security<br />event catalog</h1>
       <p class="lede">
         {total} audit events across AWS, Azure, and GCP, mapped to MITRE
@@ -136,8 +137,7 @@ const specimens = [...events]
         read it in the log.
       </p>
       <div class="hero-actions">
-        <a class="btn btn-primary" href="/events/">Browse events</a>
-        <a class="btn" href="/mitre-map/">MITRE map</a>
+        <a class="btn btn-primary" href="/explore/">Explore the catalog</a>
       </div>
       <p class="stat-line">
         <span class="stat"><i class="dot dot-aws"></i>aws {cspCounts.AWS}</span>
@@ -169,11 +169,11 @@ const specimens = [...events]
   </section>
 
   <section class="killchain">
-    <h2 class="section-label">kill chain</h2>
+    <div class="section-heading"><h2 class="section-label">Explore by tactic</h2><span>Follow the evidence across the attack lifecycle</span></div>
     <ol class="chain">
       {chain.map((t) => (
         <li>
-          <a href={`/tactics/${t.slug}`} class="chain-item">
+          <a href={`/explore/?tactic=${t.slug}`} class="chain-item">
             <span class="chain-index">{t.index}</span>
             <span class="chain-name">{t.label}</span>
             <span class="chain-count">{t.count}</span>
@@ -199,11 +199,21 @@ const specimens = [...events]
 </script>
 
 <style>
+  .eyebrow {
+    display: flex; align-items: center; gap: 0.6rem;
+    font: 0.6875rem var(--sl-font-mono); text-transform: uppercase;
+    letter-spacing: 0.09em; color: var(--sl-color-accent-high); margin: 0 0 1.25rem;
+  }
+  .eyebrow span { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .section-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 1rem; margin-bottom: 1rem; }
+  .section-heading .section-label { font-size: 0.875rem; color: var(--sl-color-white); text-transform: none; margin: 0; }
+  .section-heading > span { font-size: 0.8125rem; color: var(--sl-color-gray-3); }
+
   .home-console {
     display: flex;
     flex-direction: column;
-    gap: 3.5rem;
-    padding-top: 2rem;
+    gap: 4rem;
+    padding-block: 2.5rem 1rem;
   }
 
   /* ── Hero ───────────────────────────────────────────────── */
@@ -215,9 +225,9 @@ const specimens = [...events]
   }
 
   .hero-copy h1 {
-    font-size: clamp(2rem, 4vw, 2.75rem);
+    font-size: clamp(2.5rem, 4.5vw, 3.75rem);
     line-height: 1.1;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.045em;
     color: var(--sl-color-white);
     margin: 0 0 1.25rem 0;
   }
@@ -233,14 +243,16 @@ const specimens = [...events]
   .hero-actions {
     display: flex;
     gap: 0.75rem;
+    flex-wrap: wrap;
     margin-bottom: 1.75rem;
   }
 
   .btn {
     font-family: var(--sl-font-mono);
     font-size: 0.8125rem;
-    padding: 0.55rem 1.1rem;
-    border-radius: 0.25rem;
+    padding: 0.8rem 1.2rem;
+    border-radius: 0.5rem;
+    background: var(--fl-surface);
     border: 1px solid var(--sl-color-gray-4);
     color: var(--sl-color-gray-1);
     text-decoration: none;
@@ -252,9 +264,9 @@ const specimens = [...events]
   }
 
   .btn-primary {
-    background: var(--sl-color-accent);
-    border-color: var(--sl-color-accent);
-    color: var(--sl-color-white);
+    background: var(--fl-action-bg);
+    border-color: var(--fl-action-bg);
+    color: var(--fl-action-text);
   }
 
   .btn-primary:hover {
@@ -295,14 +307,18 @@ const specimens = [...events]
   /* ── Sample log panel ───────────────────────────────────── */
   .hero-log {
     border: 1px solid var(--sl-color-gray-5);
-    border-radius: 0.5rem;
+    border-radius: 0.875rem;
+    background: var(--fl-surface);
+    box-shadow: 0 16px 48px -28px #0005;
+    min-width: 0;
     overflow: hidden;
   }
 
   .log-head {
     display: flex;
     justify-content: space-between;
-    padding: 0.5rem 1rem;
+    padding: 0.85rem 1rem;
+    background: var(--fl-surface-raised);
     border-bottom: 1px solid var(--sl-color-gray-5);
     font-family: var(--sl-font-mono);
     font-size: 0.6875rem;
@@ -312,7 +328,7 @@ const specimens = [...events]
 
   .log-json {
     margin: 0;
-    padding: 1rem 1.25rem;
+    padding: 1.5rem 1.25rem;
     font-family: var(--sl-font-mono);
     font-size: 0.78rem;
     line-height: 1.65;
@@ -389,7 +405,7 @@ const specimens = [...events]
     margin: 0;
     padding: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.5rem;
   }
 
@@ -397,9 +413,10 @@ const specimens = [...events]
     display: flex;
     align-items: baseline;
     gap: 0.6rem;
-    padding: 0.55rem 0.8rem;
+    padding: 1rem;
+    background: var(--fl-surface);
     border: 1px solid var(--sl-color-gray-5);
-    border-radius: 0.25rem;
+    border-radius: 0.5rem;
     text-decoration: none;
     transition: border-color 0.15s ease;
   }
@@ -430,6 +447,14 @@ const specimens = [...events]
   }
 
   /* ── Responsive ─────────────────────────────────────────── */
+  @media (max-width: 48rem) {
+    .chain { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 30rem) {
+    .chain { grid-template-columns: 1fr; }
+  }
+
   @media (max-width: 64rem) {
     .hero-grid {
       grid-template-columns: 1fr;

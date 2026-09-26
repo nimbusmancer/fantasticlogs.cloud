@@ -1,0 +1,25 @@
+---
+interface Props { view: 'map' | 'list' }
+const { view } = Astro.props;
+const destination = view === 'list' ? '/explore/?view=list' : '/explore/';
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href={new URL('/explore/', Astro.site)} />
+    <title>Continue to Explore — TheCloud.Events</title>
+    <noscript><meta http-equiv="refresh" content={`0;url=${destination}`} /></noscript>
+    <script is:inline define:vars={{ view }}>
+      const destination = new URL('/explore/', location.origin);
+      destination.search = location.search;
+      destination.hash = location.hash;
+      if (view === 'list') destination.searchParams.set('view', 'list');
+      else destination.searchParams.delete('view');
+      location.replace(destination.href);
+    </script>
+  </head>
+  <body><p>The catalog has moved to <a href={destination}>Explore</a>.</p></body>
+</html>
