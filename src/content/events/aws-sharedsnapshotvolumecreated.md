@@ -1,6 +1,6 @@
 ---
 title: SharedSnapshotVolumeCreated
-description: "Service event indicating use of a shared EBS snapshot to create a volume."
+description: "AWS service event notifying a snapshot owner that an external account created an EBS volume from a shared snapshot."
 tactics:
   - exfiltration
 techniques:
@@ -8,41 +8,39 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact serviceEventDetails fields require lab capture."
 ---
 
 ### Event
 
-AWS documents this CloudTrail notification for snapshot owners monitoring use of snapshots they shared. It is an AwsServiceEvent, not a customer-callable API. Volume creation does not prove attachment, a filesystem mount, or data reads. Correlate account and snapshot evidence with the consuming account’s operation records where available.
+AWS emits `SharedSnapshotVolumeCreated` in the **snapshot owner's** CloudTrail as an `AwsServiceEvent` (not a customer-callable API) when another AWS account creates an EBS volume from a snapshot shared with it. Volume creation does not independently prove volume attachment, filesystem mount, or data reads. Correlate account and snapshot evidence with the consuming account's `CreateVolume` record where available.
 
 ### Security Context
 
-Unexpected external use can support a transfer-to-cloud-account investigation (T1537). Approved backup/migration consumers generate the same notification. Do not infer individual user identity, complete data extraction, or a specific source/destination schema from an illustrative service event.
+Unexpected external volume creation from a shared snapshot provides strong owner-side evidence of Transfer Data to Cloud Account (T1537). Approved cross-account backup, testing, and migration workflows generate the same notification. Do not infer individual caller identity in the external account or guaranteed filesystem inspection from this service notification alone.
 
 ### Log Source
 
-CloudTrail service notification with `eventSource: ec2.amazonaws.com` and `eventName: SharedSnapshotVolumeCreated`. Check errors and resulting resource state; a null response does not by itself indicate failure.
+CloudTrail AWS service event (`eventType: AwsServiceEvent`) with `eventSource: ec2.amazonaws.com` and `eventName: SharedSnapshotVolumeCreated`, delivered to the snapshot owner's account (`recipientAccountId`) in the snapshot's Region.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `recipientAccountId, userIdentity` | Owner/consumer attribution where available; validate the actual event schema. |
-| `serviceEventDetails` | Snapshot and operation details; the minimal sample intentionally omits unverified directional fields. |
-| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID` | Timeline, service Region, account, and correlation identifiers. |
+| `userIdentity`, `userIdentity.accountId` | External consuming AWS account (`type: AWSAccount`) that created the volume. |
+| `serviceEventDetails`, `serviceEventDetails.snapshotId` | Shared EBS snapshot identifier and additional service metadata; exact field set requires lab capture. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID` | Timeline, snapshot Region, snapshot-owner account, and correlation ID. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
-2. Resolve the shared snapshot, its owner, authorized consumers, encryption, and [ModifySnapshotAttribute](/events/aws-modifysnapshotattribute/) history.
-3. Verify the consuming account and correlate the initiating copy/volume operation. Preserve exact raw serviceEventDetails; do not assume source/destination mean account IDs.
-4. Confirm task/resource outcome and downstream use separately; distinguish permitted consumption from malicious transfer.
+1. Identify the external consuming account (`userIdentity.accountId`) and compare it with approved cross-account consumers.
+2. Resolve the shared snapshot (`serviceEventDetails.snapshotId`), its originating volume ([CreateSnapshot](/events/aws-createsnapshot/)), encryption/KMS key, and prior [ModifySnapshotAttribute](/events/aws-modifysnapshotattribute/) sharing changes.
+3. Correlate [SharedSnapshotCopyInitiated](/events/aws-sharedsnapshotcopyinitiated/) and, if the external account is within your organization, its `CreateVolume` / `AttachVolume` events.
+4. Revoke unauthorized snapshot sharing (`ModifySnapshotAttribute` removal) and KMS key access immediately if exfiltration is confirmed.
 
 ### Sample Event
 
-**Synthetic scenario.** A minimal synthetic owner-side notification names the shared snapshot and external account. Fields whose exact schema was not established are omitted; no copy completion or host access is claimed.
-
-Exact CloudTrail field presence, service-event details, response nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not establish content sensitivity, ownership intent, or downstream actions.
+**Synthetic scenario.** A minimal synthetic owner-side `AwsServiceEvent` notifies account `555123456789` that external account `555666661337` created a volume from shared snapshot `snap-0123456789abcdef0`. Unverified fields inside `serviceEventDetails` are intentionally omitted pending lab capture; no volume attachment, mount, or data read is claimed.
 
 ```json
 {
@@ -72,6 +70,6 @@ Exact CloudTrail field presence, service-event details, response nesting, and ti
 
 ### Sources
 
-- [Operation documentation](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modifying-snapshot-permissions.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modifying-snapshot-permissions.html)
+- [Share an Amazon EBS snapshot](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modifying-snapshot-permissions.html)
+- [EC2 CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
 - [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)

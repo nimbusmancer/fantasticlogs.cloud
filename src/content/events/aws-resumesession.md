@@ -6,71 +6,63 @@ tactics:
   - execution
 techniques:
   - T1651
-  - T1021
+  - T1021.008
 csp: AWS
 service: AWS - SSM
 tags: ["AWS", "SSM"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Requests reconnection to an existing disconnected session, subject to authorization and session eligibility. It does not recreate a terminated or expired session or establish that arbitrary callers can take over another user’s connection.
+Requests reconnection to an existing disconnected AWS Systems Manager Session Manager session, subject to authorization and session eligibility. It does not recreate a terminated or expired session or allow arbitrary callers to hijack another user's connection. Target instance ID, document name, and parameters are not repeated in `ResumeSession`; recover them from the originating `StartSession` record.
 
 ### Security Context
 
-Unauthorized remote administration can support cloud-tool execution or lateral movement (T1651/T1021). Ordinary support uses the same API. Do not infer shell commands solely from session lifecycle events.
+Unauthorized Session Manager use can support Cloud Administration Command (T1651) and Direct Cloud VM Connections (T1021.008). Ordinary operational support uses the same API. Do not infer shell commands solely from session lifecycle events.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: ssm.amazonaws.com` and `eventName: ResumeSession`. Inspect errorCode/errorMessage and follow-up state. A missing or null response body does not alone establish success or failure.
+CloudTrail management event with `eventSource: ssm.amazonaws.com` and `eventName: ResumeSession`. Inspect `errorCode`, `errorMessage`, and follow-up session state. CloudTrail redacts `responseElements.tokenValue` and `streamUrl` as `HIDDEN_DUE_TO_SECURITY_REASONS`.
 
 ### Key Fields
 
-Fields below refer to requestParameters unless otherwise noted. Exact CloudTrail serialization should be checked against the original record.
-
 | Field | Investigation value |
 | --- | --- |
-| `target, documentName, parameters` | For StartSession, node and session mode; recover these from the originating event when resuming. |
-| `sessionId` | Correlate the session lifecycle without parsing a node ID out of the session identifier. |
-| `userIdentity`, `eventTime`, `awsRegion`, `eventID` (top level) | Caller/session, timeline, Region, and correlation identifiers. |
+| `requestParameters.sessionId` | Session identifier to correlate with originating `StartSession` (which carries `target` and `documentName`) and `TerminateSession`. |
+| `responseElements.tokenValue`, `responseElements.streamUrl` | Redacted in CloudTrail (`HIDDEN_DUE_TO_SECURITY_REASONS`). |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and client origin (note whether IP changed since `StartSession`). |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, SSM Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish denied or expired-session reconnection attempts from resumed sessions. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
-2. Verify caller permissions, original session owner, target, selected document, and maintenance approval.
-3. Correlate start, resume, and termination records with managed-node evidence.
-4. Review configured S3/CloudWatch session logs where available. SSH and port-forwarding session content logging is unsupported; CloudTrail lifecycle records are not transcripts.
+1. Confirm the recorded outcome and compare caller, source IP, and timing with the originating [StartSession](/events/aws-startsession/) event and approved maintenance.
+2. Recover the target managed node, document name (interactive shell vs. port forwarding / SSH), and session parameters from `StartSession`.
+3. Correlate start, resume, and termination records (`TerminateSession`) with host-level telemetry on the target instance.
+4. Review configured S3 or CloudWatch Logs Session Manager transcripts where enabled. Note that SSH and port-forwarding session content is not recorded in Session Manager logs.
 
 ### Sample Event
 
-**Synthetic scenario.** The record illustrates reconnection to the earlier synthetic session. It provides no command history or proof of subsequent host activity.
-
-Exact CloudTrail field presence, response nesting, redaction, and timestamp formatting remain unverified against captured logs. Illustrative names do not establish intent or downstream behavior.
+**Synthetic scenario.** Draco reconnects to an existing synthetic Session Manager session using a long-term IAM user access key. The record provides no target node ID, command history, or proof of subsequent host activity. Exact CloudTrail field presence and redaction markers remain unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T20:01:08Z",
   "eventSource": "ssm.amazonaws.com",
   "eventName": "ResumeSession",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ssm.resume-session",
   "requestParameters": {
     "sessionId": "draco-0123456789abcdef0"
   },
@@ -96,7 +88,8 @@ Exact CloudTrail field presence, response nesting, redaction, and timestamp form
 
 ### Sources
 
-- [Operation documentation](https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_ResumeSession.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-logging.html)
+- [ResumeSession API](https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_ResumeSession.html)
+- [Logging Session Manager activity](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-logging.html)
+- [SSM CloudTrail logging](https://docs.aws.amazon.com/systems-manager/latest/userguide/monitoring-cloudtrail-logs.html)
 - [MITRE ATT&CK T1651](https://attack.mitre.org/techniques/T1651/)
-- [MITRE ATT&CK T1021](https://attack.mitre.org/techniques/T1021/)
+- [MITRE ATT&CK T1021.008](https://attack.mitre.org/techniques/T1021/008/)

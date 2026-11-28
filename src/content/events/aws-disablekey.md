@@ -8,12 +8,12 @@ techniques:
 csp: AWS
 service: AWS - KMS
 tags: ["AWS", "KMS"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Changes an eligible KMS key to Disabled. This is a KMS key, not a plaintext data key. It does not erase ciphertext or key material and can be reversed with EnableKey. Management operations remain possible; service behavior and cached data keys affect when workloads experience failures. Multi-Region related keys have independent enabled states.
+Changes an eligible KMS key to `Disabled`. This is a KMS key, not a plaintext data key. It does not erase ciphertext or key material and can be reversed with `EnableKey`. Management operations remain possible; service behavior and cached data keys affect when workloads experience failures. Multi-Region related keys have independent enabled states.
 
 ### Security Context
 
@@ -21,52 +21,45 @@ Unauthorized disablement may disrupt dependent services (contextual T1489). Inci
 
 ### Log Source
 
-CloudTrail management event with `eventSource: kms.amazonaws.com` and `eventName: DisableKey`. Check errors and resulting resource state; a null response does not by itself indicate failure.
+CloudTrail management event with `eventSource: kms.amazonaws.com` and `eventName: DisableKey`. Although the raw KMS `DisableKey` HTTP response has no body, CloudTrail records the resolved key ARN in `responseElements.keyId` (as well as `resources`). Check `errorCode`, `errorMessage`, and resulting key state.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.keyId, resources` | Target key/account/Region and resolved ARN. |
-| `userIdentity, eventTime` | Caller and timing for correlation with actual service failures. |
-| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID` | Timeline, service Region, account, and correlation identifiers. |
+| `requestParameters.keyId`, `responseElements.keyId`, `resources` | Requested key identifier and resolved KMS key ARN, account, and Region. |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and supporting client context. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, KMS Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejected attempts from successful disablement. |
 
 ### What to Investigate
 
 1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
-2. Verify the resulting key state and authorized maintenance/containment context.
-3. Inventory real key dependencies, cached access, and related regional keys; inspect observed failures rather than inferring them.
-4. Correlate later EnableKey or [ScheduleKeyDeletion](/events/aws-schedulekeydeletion/) and assess recoverability separately from disabling.
+2. Verify the resulting key state and authorized maintenance or containment context.
+3. Inventory real key dependencies, cached data-key access, and related multi-Region keys; inspect observed service failures rather than inferring them.
+4. Correlate later `EnableKey`, [PutKeyPolicy](/events/aws-putkeypolicy/), or [ScheduleKeyDeletion](/events/aws-schedulekeydeletion/) calls and assess recoverability separately from disabling.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco disables a fictional KMS key. The sample does not establish all dependent resources or instantaneous failures across S3, EBS, and RDS.
-
-Exact CloudTrail field presence, service-event details, response nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not establish content sensitivity, ownership intent, or downstream actions.
+**Synthetic scenario.** Draco disables a fictional KMS key using a long-term IAM user access key. The sample does not establish all dependent resources or instantaneous failures across S3, EBS, and RDS. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T20:02:11Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T20:31:18Z",
   "eventSource": "kms.amazonaws.com",
   "eventName": "DisableKey",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/kms.disable-key",
   "requestParameters": {
     "keyId": "60000000-0000-4000-8000-000000000001"
   },
@@ -97,7 +90,8 @@ Exact CloudTrail field presence, service-event details, response nesting, and ti
 
 ### Sources
 
-- [Operation documentation](https://docs.aws.amazon.com/kms/latest/APIReference/API_DisableKey.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/kms/latest/developerguide/enabling-keys.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/kms/latest/developerguide/key-state.html)
+- [DisableKey API](https://docs.aws.amazon.com/kms/latest/APIReference/API_DisableKey.html)
+- [Enabling and disabling KMS keys](https://docs.aws.amazon.com/kms/latest/developerguide/enabling-keys.html)
+- [KMS key states](https://docs.aws.amazon.com/kms/latest/developerguide/key-state.html)
+- [KMS CloudTrail logging](https://docs.aws.amazon.com/kms/latest/developerguide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1489](https://attack.mitre.org/techniques/T1489/)

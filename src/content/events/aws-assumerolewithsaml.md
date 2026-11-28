@@ -12,43 +12,43 @@ techniques:
 csp: AWS
 service: AWS - STS
 tags: ["AWS", "STS"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact SAML field serialization awaits lab capture."
 ---
 
 ### Event
 
-Uses a SAML assertion from a trusted provider to obtain a role session; the caller does not need existing AWS credentials. Session duration is limited by the request, the role setting, and the assertion’s SessionNotOnOrAfter value. The default API session duration is one hour; requested durations range from 15 minutes to the role maximum, up to 12 hours. Optional session policies restrict role-policy permissions rather than adding grants.
+Uses a SAML 2.0 assertion from a trusted identity provider to obtain an IAM role session without existing AWS credentials. Session duration is limited by the request, the role's maximum session duration, and the assertion’s `SessionNotOnOrAfter` attribute (default 1 hour; up to 12 hours). Optional session policies restrict role permissions rather than adding grants.
 
 ### Security Context
 
-Normal SSO or workload federation generates this event. T1078.004 applies contextually to abuse of cloud identities; T1550.001 requires evidence of unauthorized use of authentication material. A successful exchange does not itself establish token theft, cross-account lateral movement, or the privileges implied by a role name.
+Normal enterprise SSO or federated CLI logins generate this event routinely. `T1078.004` applies contextually to abuse of federated cloud identities; `T1550.001` applies when an adversary redeems stolen or forged SAML assertions (such as Golden SAML) to obtain temporary AWS credentials. A successful exchange does not itself establish token forgery, cross-account lateral movement, or administrator privileges.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: sts.amazonaws.com` and `eventName: AssumeRoleWithSAML`. Check errorCode and errorMessage before treating an attempt as successful; responseElements: null alone does not indicate failure. CloudTrail logs federation requests, but some malformed unauthenticated requests may not be recorded. Do not equate absence with absence of attempted abuse.
+CloudTrail records this STS operation as a **read management event** (`readOnly: true`), even though it issues credentials; a write-only trail misses it. Search for `eventSource: sts.amazonaws.com` and `eventName: AssumeRoleWithSAML`. Calls to the legacy global STS endpoint log in `us-east-1`; regional endpoints log in their respective Region. CloudTrail omits the raw `SAMLAssertion` from `requestParameters` and `secretAccessKey` from `responseElements.credentials`. Check `errorCode` and `errorMessage`; some malformed unauthenticated requests may not be logged at all.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `userIdentity` | Federated identity and provider context; corroborate with identity-provider records. |
-| `requestParameters.roleArn` | Target role; inspect its event-time trust and permissions. |
-| `responseElements.assumedRoleUser, credentials.accessKeyId` | Role-session and temporary-key correlation identifiers, not proof of subsequent use. |
-| `responseElements` | Subject, audience, issuer/provider, and expiration when present; field availability varies. |
-| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+| `userIdentity` | Federated `SAMLUser` identity and provider hash; corroborate with IdP authentication logs. |
+| `requestParameters.roleArn`, `requestParameters.principalArn` | Target role and IAM SAML provider ARN; inspect event-time trust and permissions. |
+| `requestParameters.sAMLAssertionID`, `requestParameters.roleSessionName` | SAML assertion correlation identifier and resulting session name. |
+| `responseElements.assumedRoleUser.arn`, `responseElements.credentials.accessKeyId` | Resulting role session ARN and temporary `ASIA` key for pivoting to subsequent API calls. |
+| `responseElements.subject`, `responseElements.issuer`, `responseElements.audience`, `responseElements.nameQualifier` | Assertion metadata when present; compare against expected corporate IdP configuration. |
+| `eventTime`, `awsRegion`, `sourceIPAddress`, `eventID`, `requestID` | Timeline, endpoint Region, source IP (`AWS Internal` during console federation), and correlation IDs. |
+| `errorCode`, `errorMessage` | Distinguish failed or rejected federation attempts from issued sessions. |
 
 ### What to Investigate
 
-1. Confirm the outcome and match the caller, target, and timing to an approved workflow. Review failed attempts separately.
-2. Correlate assertion identity and timing with IdP authentication logs. Hardware MFA and the end-user source address cannot be inferred from AWS Internal.
-3. Review role trust at the event time, session policies, tags, and effective permissions. Compare requested duration with the actual expiration.
-4. Track downstream role-session API activity and recent [trust-policy changes](/events/aws-updateassumerolepolicy/). Verify authorization and token provenance before labeling routine federation malicious.
+1. Confirm the outcome and match the federated subject, target role, and timing to an approved SSO or CLI session. Review failed attempts separately.
+2. Correlate `sAMLAssertionID`, `subject`, and timing with IdP authentication logs to verify MFA and original client IP (which cannot be inferred when `sourceIPAddress` is `AWS Internal`).
+3. Review the target role's trust policy, session policies, principal tags, and effective permissions, and check for unexpected [SAML provider creation](/events/aws-createsamlprovider/) or [trust-policy changes](/events/aws-updateassumerolepolicy/).
+4. Pivot on `responseElements.credentials.accessKeyId` and `responseElements.assumedRoleUser.arn` to trace downstream role-session API activity.
 
 ### Sample Event
 
-**Synthetic scenario.** An illustrative corporate SAML exchange returns a GraphornAdminRole session. AWS Internal is a sample source value, not a universal SAML network path or proof of hardware MFA.
-
-Exact CloudTrail nesting, field presence, redaction, and timestamp formatting remain unverified against captured logs. Credential/token placeholders and metadata placeholders are illustrative, not usable credentials or complete provider metadata.
+**Synthetic scenario.** A corporate SAML browser sign-in exchanges an assertion for a `GraphornAdminRole` session (`sourceIPAddress: "AWS Internal"` reflects AWS Sign-In calling STS internally during console federation; direct API/CLI callers log their own IP). Exact CloudTrail `SAMLUser` field presence, `packedPolicySize` typing, and `sessionToken` serialization remain unverified against a lab capture.
 
 ```json
 {
@@ -82,12 +82,12 @@ Exact CloudTrail nesting, field presence, redaction, and timestamp formatting re
   },
   "responseElements": {
     "credentials": {
-      "accessKeyId": "ASIAGRAPH0RNSESS1ON1",
+      "accessKeyId": "ASIAGRAPHORNSESSON23",
       "sessionToken": "<encoded session token blob>",
       "expiration": "Apr 15, 2026, 2:42:11 PM"
     },
     "assumedRoleUser": {
-      "assumedRoleId": "AROAGRAPH0RNADM1NR01:hermione@fantasticlogs.cloud",
+      "assumedRoleId": "AROAGRAPHORNADMINRO23:hermione@fantasticlogs.cloud",
       "arn": "arn:aws:sts::555123456789:assumed-role/GraphornAdminRole/hermione@fantasticlogs.cloud"
     },
     "packedPolicySize": 1,
@@ -126,8 +126,8 @@ Exact CloudTrail nesting, field presence, redaction, and timestamp formatting re
 
 ### Sources
 
-- [Operation documentation](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRoleWithSAML.html)
-- [CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [AssumeRoleWithSAML API](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRoleWithSAML.html)
+- [Logging IAM and STS calls with CloudTrail](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [SAML 2.0 federation in IAM](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_saml.html)
 - [MITRE ATT&CK T1078.004](https://attack.mitre.org/techniques/T1078/004/)
 - [MITRE ATT&CK T1550.001](https://attack.mitre.org/techniques/T1550/001/)

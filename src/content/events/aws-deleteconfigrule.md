@@ -8,66 +8,57 @@ techniques:
 csp: AWS
 service: AWS - Config
 tags: ["AWS", "Config"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Deletes the named rule and its evaluation results in the account and Region. Deletion is asynchronous: the rule enters DELETING before removal completes. This does not itself stop the configuration recorder or delete every resource’s history.
+Deletes the named AWS Config rule and its evaluation results in the account and Region. Deletion is asynchronous (`DELETING` before completion) and does not stop the configuration recorder or erase resource configuration history.
 
 ### Security Context
 
-Unauthorized removal can impair a compliance check. Approved rule replacement or retirement is also legitimate. A rule name does not prove its source, scope, or remediation behavior, and other controls may still detect or block the underlying change.
-
-The T1685 mapping applies to deliberate defensive impairment; the API name alone does not establish malicious intent.
+Unauthorized rule deletion can blind compliance checks and automated remediation (`T1685`), while routine rule replacement uses the same API.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: config.amazonaws.com` and `eventName: DeleteConfigRule`. Search regional Event history or your retained management-event collection; collection scope and retention determine the available evidence.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: config.amazonaws.com` and `eventName: DeleteConfigRule`. Search regional Event history or retained management-event logs.
 
 ### Key Fields
 
-| Field | Investigation use |
+| Field | Investigation value |
 | --- | --- |
-| `requestParameters.configRuleName` | Rule to compare with its prior definition. |
+| `requestParameters.configRuleName` | Deleted AWS Config rule name; recover its prior definition and remediation targets. |
 | `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and correlate with approved work. |
-| `awsRegion`, `recipientAccountId` | Scope the affected environment. |
-| `errorCode`, `errorMessage` | Check rejection before inferring a completed change; null responseElements alone is not proof of success. |
+| `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Scope the Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Check `ResourceInUseException` or `AccessDenied` (`responseElements: null` is normal on success). |
 
 ### What to Investigate
 
-1. Confirm approval and inspect errors, including ResourceInUseException when an associated remediation prevents deletion.
-2. Recover the previous rule source, parameters, resource scope, and remediation configuration from retained records or infrastructure code.
-3. Use DescribeConfigRules to assess DELETING versus completed removal and check replacement coverage.
-4. Correlate with [DeleteConfigurationRecorder](/events/aws-deleteconfigurationrecorder/) and review retained compliance evidence for the affected resources.
+1. Confirm approval and inspect errors (including `ResourceInUseException` when an active remediation blocks deletion).
+2. Recover the prior rule scope, parameters, and remediation actions from IaC or Config history.
+3. Correlate with [DeleteConfigurationRecorder](/events/aws-deleteconfigurationrecorder/) and [StopConfigurationRecorder](/events/aws-stopconfigurationrecorder/).
 
 ### Sample Event
 
-**Synthetic impairment scenario.** Draco requests deletion of a rule named s3-bucket-public-read-prohibited. Its name suggests a purpose but does not prove its definition or guarantee subsequent public-access changes evade all controls. No top-level error is shown. Exact CloudTrail serialization and optional fields have not been validated by capture.
+**Synthetic impairment scenario.** An IAM user (`draco`) deletes `s3-bucket-public-read-prohibited` in `us-east-1`. Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T19:02:11Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T19:41:18Z",
   "eventSource": "config.amazonaws.com",
   "eventName": "DeleteConfigRule",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/configservice.delete-config-rule",
   "requestParameters": {
     "configRuleName": "s3-bucket-public-read-prohibited"
   },

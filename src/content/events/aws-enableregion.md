@@ -8,52 +8,50 @@ techniques:
 csp: AWS
 service: AWS - Account Management
 tags: ["AWS", "Account Management"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-EnableRegion starts account preparation in an opt-in Region. The Region cannot be used until preparation completes, which can take minutes to hours. The API’s recorded awsRegion is distinct from requestParameters.regionName, the Region being enabled.
+`EnableRegion` starts account preparation in an opt-in AWS Region. The Region cannot be used until preparation completes, which can take minutes to hours. AWS Account Management is a global service endpoint (`account.us-east-1.amazonaws.com`), so the event's recorded `awsRegion` (`us-east-1`) is distinct from `requestParameters.regionName`, the opt-in Region being enabled. An Organizations management account or delegated administrator can also specify `requestParameters.accountId` to enable a Region in a member account.
 
 ### Security Context
 
-Unexpected use of previously unused Regions can support T1535, but enabling a Region does not guarantee a monitoring blind spot. Multi-Region CloudTrail trails extend to newly enabled Regions, subject to propagation and delivery delays; other regional controls require individual verification.
+Unexpected activation of previously unused opt-in Regions can support Unused/Unsupported Cloud Regions (T1535), but enabling a Region does not guarantee a monitoring blind spot. Multi-Region CloudTrail trails extend to newly enabled Regions (subject to propagation and delivery delays), whereas regional security services such as GuardDuty, Security Hub, and AWS Config require individual verification or organization auto-enablement.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: account.amazonaws.com` and `eventName: EnableRegion`. Verify collection across the relevant accounts and Regions. Inspect response and error fields; the event does not by itself prove downstream use.
+AWS CloudTrail management event with `eventSource: account.amazonaws.com` and `eventName: EnableRegion`, recorded in `us-east-1`. Verify collection of global-service and `us-east-1` management events across relevant accounts. Inspect `errorCode` and `errorMessage`; requesting activation does not prove completion or downstream resource deployment.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `userIdentity, sourceIPAddress` | Recorded identity/client context, not proof of malicious intent. |
-| `eventName, eventSource, awsRegion` | Operation and collection context; distinguish requested target Region when applicable. |
-| `requestParameters, responseElements` | Request scope and outcome, where present. |
-| `eventID, eventTime, errorCode, errorMessage` | Timing, correlation, and errors; inspect related completion/sign-in records. |
+| `requestParameters.regionName`, `requestParameters.accountId` | Target opt-in Region being enabled and optional target member account (when invoked via Organizations). |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and supporting client context. |
+| `awsRegion`, `recipientAccountId`, `requestID`, `eventID`, `eventTime` | Recording Region (`us-east-1`), account, correlation IDs, and timestamp. |
+| `errorCode`, `errorMessage` | Distinguish rejected attempts from accepted activation requests. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Confirm the target account and requested Region against approved geographic requirements and account policies.
-3. Check the resulting Region status and subsequent resource creation, rather than assuming immediate usability.
-4. Verify actual CloudTrail delivery and regional security-service coverage; use regional Event History when investigating propagation delays.
+1. Confirm the recorded outcome and compare actor, target account, and timing with approved geographic expansion policies or SCPs (`aws:RequestedRegion`).
+2. Check the resulting Region opt-in status (`GetRegionOptStatus`) and subsequent resource creation in `requestParameters.regionName`, rather than assuming immediate usability.
+3. Verify actual CloudTrail delivery and regional security-service coverage (GuardDuty, Config, Security Hub) in the newly enabled Region; inspect regional Event history if propagation delays are suspected.
+4. Correlate caller activity before and after activation for credential compromise or compute/crypto-mining deployment.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests activation of ap-east-1. The sample does not show completed activation, security-control configuration, or resources deployed there.
-
-Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
+**Synthetic scenario.** Draco requests activation of opt-in Region `ap-east-1` using a long-term IAM user access key. The sample does not show completed activation, security-control configuration, or resources deployed there. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
     "userName": "draco"
   },
   "eventTime": "2026-04-15T20:54:33Z",
@@ -61,7 +59,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
   "eventName": "EnableRegion",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/2.15.30 Python/3.11.6 Linux/5.15.0-1052-aws exe/x86_64.ubuntu.22 prompt/off command/account.enable-region",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/account.enable-region",
   "requestParameters": {
     "regionName": "ap-east-1"
   },
@@ -83,6 +81,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [AWS documentation](https://docs.aws.amazon.com/accounts/latest/APIReference/API_EnableRegion.html)
-- [AWS documentation](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-multi-region-trails.html)
+- [EnableRegion API](https://docs.aws.amazon.com/accounts/latest/APIReference/API_EnableRegion.html)
+- [Account Management CloudTrail logging](https://docs.aws.amazon.com/accounts/latest/reference/logging-using-cloudtrail.html)
+- [CloudTrail multi-Region trails](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-multi-region-trails.html)
 - [MITRE ATT&CK T1535](https://attack.mitre.org/techniques/T1535/)

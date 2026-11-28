@@ -8,52 +8,52 @@ techniques:
 csp: AWS
 service: AWS - Organizations
 tags: ["AWS", "Organizations"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; Organizations timestamp format awaits lab capture."
 ---
 
 ### Event
 
-Creates a member account asynchronously from the organization management account. The request identifies an email address, account name, and optional administration role name. IN_PROGRESS is not completed creation; correlate the request ID with DescribeCreateAccountStatus or CreateAccountResult.
+Creates an AWS Organizations member account asynchronously from the organization management account. The request supplies a unique root email address, account name, optional billing access setting, and optional cross-account administration role name (default `OrganizationAccountAccessRole`). `IN_PROGRESS` is not completed creation; correlate the request ID (`car-*`) with `DescribeCreateAccountStatus` or the `CreateAccountResult` service event.
 
 ### Security Context
 
-Unauthorized account creation can establish additional cloud infrastructure or access (contextual T1136.003). Approved account provisioning is common. Creating a member account does not automatically create an independent backdoor into existing accounts; effective access depends on trust, policies, and subsequent credentials.
+Unauthorized member-account creation can establish shadow cloud infrastructure for resource abuse, staging, or persistent access (`T1136.003`). Approved account vending (Control Tower / Account Factory) uses the same API routinely. Creating a member account does not automatically grant access into existing member accounts; effective access depends on SCPs, trust policies, and credentials inside the new account.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: organizations.amazonaws.com` and `eventName: CreateAccount`. Verify collection across the relevant accounts and Regions. Inspect response and error fields; the event does not by itself prove downstream use.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: organizations.amazonaws.com` and `eventName: CreateAccount`. AWS Organizations is a global service hosted in `us-east-1`, and `CreateAccount` is logged in the **organization management account** in `us-east-1`. Ensure global/management-account logs are collected and inspect `errorCode`/`errorMessage` alongside the asynchronous `CreateAccountResult` service event.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `userIdentity, sourceIPAddress` | Recorded identity/client context, not proof of malicious intent. |
-| `eventName, eventSource, awsRegion` | Operation and collection context; distinguish requested target Region when applicable. |
-| `requestParameters, responseElements` | Request scope and outcome, where present. |
-| `eventID, eventTime, errorCode, errorMessage` | Timing, correlation, and errors; inspect related completion/sign-in records. |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Management-account caller and session context; compare against approved account-vending automation. |
+| `requestParameters.email`, `requestParameters.accountName` | Root email address and display name of the requested member account. |
+| `requestParameters.roleName`, `requestParameters.iamUserAccessToBilling` | Cross-account administration role created in the new account and billing access setting. |
+| `responseElements.createAccountStatus.id`, `responseElements.createAccountStatus.state` | Asynchronous request ID (`car-*`) and initial status (`IN_PROGRESS`) for correlating completion. |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, management account ID, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejected creation requests from accepted asynchronous jobs. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify the management-account actor, approved account owner/email, and requested role name.
-3. Follow the creation request to SUCCEEDED or FAILED and recover the actual new account ID.
-4. Review organization policies, new-account access roles, root-access management, and subsequent account activity.
+1. Confirm the recorded outcome and compare the management-account caller, target email, and timing with approved account-vending tickets.
+2. Check whether `requestParameters.email` belongs to a controlled corporate domain or an unfamiliar external address.
+3. Follow `responseElements.createAccountStatus.id` through `DescribeCreateAccountStatus` / `CreateAccountResult` to confirm `SUCCEEDED` or `FAILED` and recover the resulting 12-digit member account ID.
+4. Review applied SCPs, root access settings, and subsequent `AssumeRole` or workload activity in the new account.
 
 ### Sample Event
 
-**Synthetic scenario.** Hermione requests a sandbox member account. The response is IN_PROGRESS, with no completed account or subsequent access shown. The session MFA field is illustrative and does not establish business approval.
-
-Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
+**Synthetic scenario.** An IAM user (`hermione`), authenticated via an MFA-verified temporary IAM user session (`ASIA` key with `sessionContext`), requests a sandbox member account from the management account (`555700070007`). The response reports `IN_PROGRESS`; completion and resulting account ID require separate correlation. Exact `requestedTimestamp` formatting has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDAHERM10NE000ADM1N",
+    "principalId": "AIDAHERMIONE000ADMIN2",
     "arn": "arn:aws:iam::555700070007:user/hermione",
     "accountId": "555700070007",
-    "accessKeyId": "ASIAHERM10NEEXAMPLE1",
+    "accessKeyId": "ASIAHERMIONEEXAMPL23",
     "userName": "hermione",
     "sessionContext": {
       "attributes": {
@@ -67,7 +67,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
   "eventName": "CreateAccount",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "198.51.100.42",
-  "userAgent": "aws-cli/2.15.30 Python/3.11.6 Linux/5.15.0-1052-aws exe/x86_64.ubuntu.22 prompt/off command/organizations.create-account",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/organizations.create-account",
   "requestParameters": {
     "email": "aws-luna-sandbox@fantasticlogs.cloud",
     "accountName": "Luna Onboarding Sandbox",
@@ -99,5 +99,6 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [AWS documentation](https://docs.aws.amazon.com/organizations/latest/APIReference/API_CreateAccount.html)
+- [CreateAccount API](https://docs.aws.amazon.com/organizations/latest/APIReference/API_CreateAccount.html)
+- [Logging AWS Organizations API calls with CloudTrail](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_security_incident-response.html#orgs_cloudtrail)
 - [MITRE ATT&CK T1136.003](https://attack.mitre.org/techniques/T1136/003/)

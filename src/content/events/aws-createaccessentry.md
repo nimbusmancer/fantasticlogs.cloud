@@ -5,71 +5,63 @@ tactics:
   - persistence
   - privilege-escalation
 techniques:
-  - T1098
+  - T1098.006
 csp: AWS
 service: AWS - EKS
 tags: ["AWS", "EKS"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; EKS timestamp and ARN format await lab capture."
 ---
 
 ### Event
 
-Associates an IAM principal with an EKS cluster using access-entry authentication. The cluster must use API or API_AND_CONFIG_MAP mode. A STANDARD entry can use Kubernetes groups, EKS access-policy associations, or both. A group name grants no Kubernetes privileges unless applicable RBAC bindings exist; creating the entry does not create IAM credentials.
+Associates an IAM principal with an Amazon EKS cluster using native EKS access-entry authentication (available when the cluster authentication mode is `API` or `API_AND_CONFIG_MAP`). A `STANDARD` entry can map the principal to Kubernetes groups, be paired with EKS access policies via `AssociateAccessPolicy`, or both. A group name grants no Kubernetes privileges unless matching RBAC bindings exist; creating the entry does not create IAM credentials.
 
 ### Security Context
 
-Unauthorized access-entry creation may manipulate persistent access or elevate privileges (T1098). Actual permissions depend on RBAC and associated access policies/scopes. The entry alone does not prove cluster-admin access, successful authentication, or workload changes.
+Unauthorized EKS access-entry creation can establish persistent Kubernetes cluster access or elevate cluster privileges (`T1098.006`, Additional Container Cluster Roles) without modifying the legacy `aws-auth` ConfigMap. Attackers frequently follow `CreateAccessEntry` with `AssociateAccessPolicy` (for example, attaching `AmazonEKSClusterAdminPolicy`). Actual cluster impact depends on RBAC bindings and associated EKS access policies.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: eks.amazonaws.com` and `eventName: CreateAccessEntry`. Inspect errorCode/errorMessage and follow-up state. A missing or null response body does not alone establish success or failure.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: eks.amazonaws.com` and `eventName: CreateAccessEntry`. Inspect `errorCode`/`errorMessage` and check follow-up `AssociateAccessPolicy` calls and Kubernetes API server audit logs.
 
 ### Key Fields
 
-Fields below refer to requestParameters unless otherwise noted. Exact CloudTrail serialization should be checked against the original record.
-
 | Field | Investigation value |
 | --- | --- |
-| `clusterName, principalArn, type` | Cluster, existing IAM principal, and access-entry type; preserve raw CloudTrail field spelling. |
-| `kubernetesGroups` | Group names to resolve against Kubernetes RBAC, not self-contained permission grants. |
-| `userIdentity`, `eventTime`, `awsRegion`, `eventID` (top level) | Caller/session, timeline, Region, and correlation identifiers. |
+| `requestParameters.clusterName`, `requestParameters.principalArn`, `requestParameters.type` | Target EKS cluster, mapped IAM user/role ARN, and access-entry type (`STANDARD`, node types). |
+| `requestParameters.kubernetesGroups` | Mapped Kubernetes group names to resolve against cluster `RoleBinding`/`ClusterRoleBinding` objects. |
+| `responseElements.accessEntry.accessEntryArn`, `responseElements.accessEntry.username` | Created EKS access entry ARN and mapped Kubernetes username. |
+| `userIdentity`, `eventTime`, `awsRegion`, `eventID`, `requestID` | Caller/credential context, timeline, Region, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejected attempts from created entries. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
-2. Check authentication mode, principal ownership, entry type, and change approval.
-3. Resolve group RoleBindings/ClusterRoleBindings and associated EKS access policies with their scopes.
-4. Allow for eventual consistency and correlate Kubernetes audit records with actual API actions.
+1. Confirm the recorded outcome and compare caller, `principalArn`, cluster, and timing with approved cluster onboarding or IaC runs.
+2. Check for an immediate follow-up `AssociateAccessPolicy` call granting `AmazonEKSClusterAdminPolicy` or `AmazonEKSAdminPolicy` (and inspect its `accessScope`).
+3. Resolve any `kubernetesGroups` against Kubernetes `ClusterRoleBinding`/`RoleBinding` manifests (watch for `system:masters`).
+4. Correlate EKS control-plane Kubernetes audit logs for subsequent API calls made as the mapped principal.
 
 ### Sample Event
 
-**Synthetic scenario.** A STANDARD entry maps an IAM user to the custom group incident-reviewers. The sample does not include an RBAC binding or an EKS access-policy association, so no particular Kubernetes privilege is established.
-
-Exact CloudTrail field presence, response nesting, redaction, and timestamp formatting remain unverified against captured logs. Illustrative names do not establish intent or downstream behavior.
+**Synthetic scenario.** An IAM user (`draco`) creates a `STANDARD` EKS access entry mapping himself to `incident-reviewers` on `demiguise-prod`. No RBAC binding or `AssociateAccessPolicy` call is shown, so cluster privileges are not established by this record alone. Exact EKS `createdAt` timestamp encoding and `accessEntryArn` format have not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T21:34:21Z",
   "eventSource": "eks.amazonaws.com",
   "eventName": "CreateAccessEntry",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/eks.create-access-entry",
   "requestParameters": {
     "principalArn": "arn:aws:iam::555123456789:user/draco",
     "kubernetesGroups": [
@@ -111,7 +103,7 @@ Exact CloudTrail field presence, response nesting, redaction, and timestamp form
 
 ### Sources
 
-- [Operation documentation](https://docs.aws.amazon.com/eks/latest/APIReference/API_CreateAccessEntry.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/eks/latest/userguide/creating-access-entries.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/eks/latest/userguide/grant-k8s-access.html)
-- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)
+- [CreateAccessEntry API](https://docs.aws.amazon.com/eks/latest/APIReference/API_CreateAccessEntry.html)
+- [Creating EKS access entries](https://docs.aws.amazon.com/eks/latest/userguide/creating-access-entries.html)
+- [Granting IAM users access to Kubernetes](https://docs.aws.amazon.com/eks/latest/userguide/grant-k8s-access.html)
+- [MITRE ATT&CK T1098.006](https://attack.mitre.org/techniques/T1098/006/)

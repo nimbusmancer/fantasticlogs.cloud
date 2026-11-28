@@ -8,66 +8,57 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Deletes the target’s login password. For an IAM user, this removes password-based console sign-in; it does not delete the user or their access keys. The API also supports root-password removal through the documented AssumeRoot workflow.
+Deletes the target IAM user's console password without deleting the user or their programmatic access keys. The API also supports centralized root-password removal through the `AssumeRoot` workflow when `userName` is omitted.
 
 ### Security Context
 
-Unauthorized password removal can deny a legitimate user access and fits T1531. Approved offboarding, migration to federation, or centralized root-credential management can also explain the operation. Do not treat this as proof of complete lockout or termination of every existing session.
-
-The mapping describes a possible adversarial use, not a verdict on every occurrence.
+Unauthorized password removal can lock out legitimate administrators from the AWS Management Console (`T1531`). Approved offboarding or federation migration produces the same event. Existing access keys and active sessions must be assessed separately.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: DeleteLoginProfile`. Review IAM global-service event collection and retention, rather than searching only the workload’s Region. This audit record describes the request, not every downstream access outcome.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazonaws.com` and `eventName: DeleteLoginProfile`. IAM is a global service logged in `us-east-1`; include IAM global-service events in collection.
 
 ### Key Fields
 
-| Field | Investigation use |
+| Field | Investigation value |
 | --- | --- |
-| `requestParameters.userName` | Target user when supplied; omitted-name cases require caller and AssumeRoot context. |
-| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute and correlate the caller’s activity. |
-| `recipientAccountId`, `awsRegion` | Account and recording Region; IAM resources are not regional. |
-| `errorCode`, `errorMessage` | Check failures; a null response alone does not prove success. |
+| `requestParameters.userName` | Target IAM user (distinct from `userIdentity.userName`; omitted for `AssumeRoot`). |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Caller and client context. |
+| `recipientAccountId`, `awsRegion`, `eventID`, `requestID` | Account, recording Region (`us-east-1`), and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish failed attempts from completed deletion (`responseElements: null` is normal on success). |
 
 ### What to Investigate
 
-1. Confirm authorization and identify the actual target rather than assuming the caller is the affected user.
-2. Inspect request errors and verify login-profile state through GetLoginProfile.
-3. Assess remaining access keys, federation paths, and active sessions separately; password deletion is not a complete access-revocation procedure.
-4. Correlate with [ConsoleLogin](/events/aws-consolelogin/) and other credential changes, then verify the approved recovery or offboarding outcome.
+1. Confirm authorization and identify the target user separately from the caller.
+2. Check remaining access keys, federation paths, and active sessions.
+3. Correlate [ConsoleLogin](/events/aws-consolelogin/), [CreateLoginProfile](/events/aws-createloginprofile/), and [DeleteAccessKey](/events/aws-deleteaccesskey/).
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests removal of Hermione’s console password. The request does not establish her administrative role, prove all her access stopped, or show that Draco’s access persisted. No error fields are shown. Exact CloudTrail serialization and optional identity/session fields have not been validated by capture.
+**Synthetic scenario.** An IAM user (`draco`) removes the console password for `hermione`. Remaining programmatic keys and active sessions are not shown here. Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T19:02:11Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T19:55:48Z",
   "eventSource": "iam.amazonaws.com",
   "eventName": "DeleteLoginProfile",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/iam.delete-login-profile",
   "requestParameters": {
     "userName": "hermione"
   },

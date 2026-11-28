@@ -9,66 +9,59 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Creates a virtual MFA device and returns enrollment material to the caller. EnableMFADevice is a separate operation that associates it with a user. The device name does not identify an association, and creation does not replace an existing MFA device.
+Creates a virtual MFA device and returns its seed/QR enrollment material to the API caller. Associating the device with an IAM user requires a separate `EnableMFADevice` call. Creating a device does not replace or deactivate an existing MFA device.
 
 ### Security Context
 
-Creating a device can prepare unauthorized MFA enrollment, contextually related to T1098.005. Normal enrollment is common. Possession of an MFA seed alone does not grant access or survive a password reset as a complete authentication method; IAM supports multiple MFA devices, so an additional device does not automatically lock out the owner.
+Registering an unauthorized virtual MFA device can prepare persistent MFA enrollment for a compromised user (`T1098.005`), especially when combined with `EnableMFADevice` on a user that previously lacked MFA or already supports multiple MFA devices. Normal MFA setup uses the same API routinely.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: CreateVirtualMFADevice`. Check `errorCode` and `errorMessage`; a null response alone does not establish success or failure. Include IAM global-service events in collection.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazonaws.com` and `eventName: CreateVirtualMFADevice`. IAM is a global service logged in `us-east-1`; include IAM global-service events in collection. CloudTrail logs `responseElements.virtualMFADevice.serialNumber` while omitting sensitive `base32StringSeed` and `qRCodePNG` fields. Inspect `errorCode` and `errorMessage`.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.virtualMFADeviceName, path` | Requested device identity, not the associated user. |
-| `responseElements.virtualMFADevice.serialNumber` | Device ARN for later EnableMFADevice correlation; seed material is sensitive. |
-| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline and correlation identifiers. |
-| `sourceIPAddress`, `userAgent` | Supporting context, not a definitive attacker fingerprint. |
+| `userIdentity` | Caller and credential context. |
+| `requestParameters.virtualMFADeviceName`, `requestParameters.path` | Requested device name/path (does not identify the bound user until `EnableMFADevice`). |
+| `responseElements.virtualMFADevice.serialNumber` | Device ARN for correlating subsequent `EnableMFADevice` and `ConsoleLogin` (`MFAIdentifier`). |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+| `sourceIPAddress`, `userAgent` | Supporting context; not a definitive attacker fingerprint. |
+| `errorCode`, `errorMessage` | Distinguish failed attempts from created MFA devices. |
 
 ### What to Investigate
 
-1. Confirm the outcome and compare the caller, target, and timing with an approved workflow. Review failed attempts separately.
-2. Match creation to an enrollment request and inspect the caller; do not infer ownership from the device name.
-3. Find a subsequent EnableMFADevice for the same serial number and identify the target user. Creation alone leaves enrollment incomplete.
-4. Inspect existing devices and [DeactivateMFADevice](/events/aws-deactivatemfadevice/) activity, then correlate authentication evidence. Do not request or expose the seed.
+1. Confirm the outcome and compare the caller, device name, and timing with approved MFA enrollment.
+2. Search for a subsequent `EnableMFADevice` referencing `responseElements.virtualMFADevice.serialNumber` to identify which IAM user was bound to the device.
+3. Check for nearby [DeactivateMFADevice](/events/aws-deactivatemfadevice/) or [DeleteVirtualMFADevice](/events/aws-deletevirtualmfadevice/) activity and correlate [ConsoleLogin](/events/aws-consolelogin/) (`additionalEventData.MFAIdentifier`).
 
 ### Sample Event
 
-**Synthetic scenario.** Draco creates draco-totp. No enablement or removal of another device is shown, so the sample does not establish enrollment or lockout.
-
-Exact CloudTrail field presence, redaction, response nesting, and timestamp formatting have not been verified against a captured event. Sensitive values are omitted; examples do not prove authentication or downstream actions.
+**Synthetic scenario.** An IAM user (`draco`) creates virtual MFA device `draco-totp`. CloudTrail omits the TOTP seed/QR code, and no `EnableMFADevice` binding is shown here. Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-16T01:44:21Z",
   "eventSource": "iam.amazonaws.com",
   "eventName": "CreateVirtualMFADevice",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/iam.create-virtual-mfa-device",
   "requestParameters": {
     "virtualMFADeviceName": "draco-totp"
   },

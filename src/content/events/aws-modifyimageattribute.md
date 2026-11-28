@@ -8,16 +8,16 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Changes an AMI attribute. Launch-permission additions can share an image with accounts, organizations, or OUs, or make eligible images public; other attribute changes may not share data at all.
+Changes an AMI attribute. Launch-permission additions can share an image with specific AWS accounts, organizations, or OUs, or make eligible images public; other attribute changes (such as description) may not share data at all.
 
 ### Security Context
 
-Unauthorized AMI sharing can support transfer to another cloud account (T1537). Approved image distribution is common. Sharing is regional and does not prove a recipient launched or copied the image. Encrypted backing snapshots require suitable KMS access; AMIs using the default AWS managed encryption key cannot be shared. The request does not reveal image contents.
+Unauthorized AMI sharing can support Transfer Data to Cloud Account (T1537). Approved image distribution is common. Sharing is regional and does not prove a recipient launched or copied the image. Encrypted backing snapshots require suitable KMS access; AMIs using the default AWS managed encryption key cannot be shared. The request does not reveal image contents.
 
 The mapping describes a possible adversarial sequence, not a verdict on every occurrence.
 
@@ -29,46 +29,40 @@ CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName
 
 | Field | Investigation use |
 | --- | --- |
-| `requestParameters.imageId` | Regional AMI. |
+| `requestParameters.imageId` | Regional AMI being modified. |
 | `requestParameters.launchPermission` | Inspect additions versus removals and account, organization, OU, or public-group recipients. |
 | `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the caller and correlate with approved work. |
-| `recipientAccountId`, `awsRegion` | Account and recording Region; distinguish caller, target, and resource scope. |
-| `errorCode`, `errorMessage` | Check request failures and confirm resulting state; null response alone is not proof of success. |
+| `recipientAccountId`, `awsRegion`, `requestID`, `eventID` | Account, recording Region, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Check request failures (`DryRunOperation`, access errors) and confirm resulting state. |
 
 ### What to Investigate
 
-1. Confirm approval and inspect errors or DryRunOperation before treating the request as a change.
-2. Compare DescribeImageAttribute launch permissions with the prior state and identify the actual recipient ownership.
+1. Confirm approval and inspect errors or `DryRunOperation` before treating the request as a change.
+2. Compare `DescribeImageAttribute` launch permissions with the prior state and identify the actual recipient ownership.
 3. Review backing snapshot encryption and required KMS access; do not assume sharing alone permits every launch or copy.
-4. Correlate recipient launch/copy evidence where available with [ModifyInstanceAttribute](/events/aws-modifyinstanceattribute/). Review image contents separately before claiming sensitive-data exposure.
+4. Correlate preceding [CreateImage](/events/aws-createimage/), [ModifyInstanceAttribute](/events/aws-modifyinstanceattribute/), and recipient launch/copy evidence where available. Review image contents separately before claiming sensitive-data exposure.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco adds fictional account 555666661337 to a fictional AMI’s launch permissions. Adversarial ownership, embedded secrets, usable encryption keys, and subsequent launch are assumptions requiring separate evidence. No top-level error is shown. Exact CloudTrail serialization and optional identity/session fields remain unverified by capture.
+**Synthetic scenario.** Draco adds external account `555666661337` to a fictional AMI's `launchPermission` using a long-term IAM user access key. Adversarial ownership, embedded secrets, usable encryption keys, and subsequent launch require separate evidence. No top-level error is shown; exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T21:42:08Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T22:41:09Z",
   "eventSource": "ec2.amazonaws.com",
   "eventName": "ModifyImageAttribute",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ec2.modify-image-attribute",
   "requestParameters": {
     "imageId": "ami-0123456789abcdef0",
     "launchPermission": {
@@ -104,5 +98,5 @@ CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName
 
 - [ModifyImageAttribute API](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_ModifyImageAttribute.html)
 - [AMI sharing and encryption](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/sharingamis-explicit.html)
-- [CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
+- [EC2 CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
 - [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)

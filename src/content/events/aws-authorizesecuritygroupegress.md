@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -19,57 +19,51 @@ Adds outbound security-group rules for specified destinations, protocols, and po
 
 Unauthorized expansion may prepare a path for outbound activity, while approved service connectivity is routine. A security-group allow rule does not override network ACLs or routing. This event does not show a data transfer or establish which protocol carried one.
 
-T1686.001 applies when the change deliberately impairs cloud firewall controls; the API name alone does not establish malicious intent.
+`T1686.001` applies when the change deliberately impairs cloud firewall controls; the API name alone does not establish malicious intent.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: AuthorizeSecurityGroupEgress`. Search regional Event history or retained management-event logs, accounting for collection scope and retention. For APIs supporting dry runs, `DryRunOperation` reports sufficient permissions without making the change.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazonaws.com` and `eventName: AuthorizeSecurityGroupEgress`. Search regional Event history or retained management-event logs, accounting for collection scope and retention. For APIs supporting dry runs, `errorCode: DryRunOperation` reports sufficient permissions without making the change.
 
 ### Key Fields
 
-| Field | Investigation use |
+| Field | Investigation value |
 | --- | --- |
-| `requestParameters.groupId` | Changed security group. |
+| `requestParameters.groupId` | Changed security group ID. |
 | `requestParameters.ipPermissions` | Destination ranges or references, protocols, and ports. |
-| `responseElements.securityGroupRuleSet` | Created rule IDs and configuration, when present. |
+| `responseElements.securityGroupRuleSet` | Created rule IDs (`sgr-*`) and configuration, when present. |
 | `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and compare with approved work. |
-| `awsRegion`, `recipientAccountId` | Scope the account and regional context. |
-| `errorCode`, `errorMessage` | Distinguish rejection from an apparent completed request; verify actual state. |
+| `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Scope the account, Region, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejection or dry-run checks from a completed change. |
 
 ### What to Investigate
 
 1. Confirm approval and inspect errors or dry-run status before treating the request as a change.
 2. Compare previous and current rules, including other security groups on affected interfaces; assess whether the new rule expands effective access.
 3. Check routes, network ACLs, and destination controls for the actual outbound path.
-4. Correlate with [AuthorizeSecurityGroupIngress](/events/aws-authorizesecuritygroupingress/) and network/application evidence before concluding data left the environment.
+4. Correlate with [AuthorizeSecurityGroupIngress](/events/aws-authorizesecuritygroupingress/) and VPC Flow Logs or host telemetry before concluding data left the environment.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests outbound TCP 443 to all IPv4 destinations on a fictional group. The earlier restrictive configuration is an assumption, not shown here. This does not bypass a network ACL or demonstrate transfer. No top-level error is shown. Exact CloudTrail serialization and optional fields remain unverified by capture. The inherited request/response nesting is illustrative; API transport examples alone do not validate CloudTrail field encoding.
+**Synthetic scenario.** An IAM user (`draco`) adds outbound TCP 443 to `0.0.0.0/0` on `sg-0123456789abcdef0`. Prior restrictive rules, network ACLs, and actual egress traffic are not shown here. Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T21:14:08Z",
   "eventSource": "ec2.amazonaws.com",
   "eventName": "AuthorizeSecurityGroupEgress",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ec2.authorize-security-group-egress",
   "requestParameters": {
     "groupId": "sg-0123456789abcdef0",
     "ipPermissions": {

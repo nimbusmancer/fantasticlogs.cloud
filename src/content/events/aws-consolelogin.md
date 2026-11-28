@@ -10,52 +10,53 @@ techniques:
 csp: AWS
 service: AWS - SignIn
 tags: ["AWS", "SignIn"]
-reviewNote: "Documentation reviewed: September 28, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-`ConsoleLogin` records an AWS Management Console sign-in attempt. Inspect `responseElements.ConsoleLogin` for success or failure; this event is a sign-in record, not a resource-changing API call. [AWS sign-in examples](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-aws-console-sign-in-events.html).
+`ConsoleLogin` records an AWS Management Console sign-in attempt by a root user, IAM user, or federated session. Inspect `responseElements.ConsoleLogin` (`Success` or `Failure`) to determine the authentication outcome; this event is a sign-in record (`eventType: AwsConsoleSignIn`), not a resource-mutating API call.
 
 ### Security Context
 
-A successful sign-in from an unusual context can be a starting point for investigating account compromise. A failed attempt does not establish that the caller obtained access.
+A successful sign-in from an unusual context can be a starting point for investigating account compromise (`T1078.004`). A failed attempt does not establish that the caller obtained access.
 
-**Legitimate uses:** routine interactive administration, approved emergency access, and sign-ins from new corporate egress addresses. An unfamiliar IP or absent MFA indication needs identity and workflow context.
+**Legitimate uses:** routine interactive administration, approved emergency access, and sign-ins from new corporate egress addresses. An unfamiliar IP or `MFAUsed: No` requires identity and workflow context.
 
-**Mapping rationale:** unauthorized use of a valid cloud account can support initial access or activity that blends into normal administration. Confirm the authentication outcome and subsequent behavior before applying that interpretation.
+**Mapping rationale:** unauthorized use of a valid cloud account can support initial access or activity that blends into normal administration (`initial-access`, `stealth`). Confirm the authentication outcome and subsequent behavior before applying that interpretation.
 
 ### Log Source
 
-Search CloudTrail for `eventSource: signin.amazonaws.com`, `eventName: ConsoleLogin`, and `eventType: AwsConsoleSignIn`. The recorded Region depends on user type and sign-in endpoint, so do not search only one Region based on the resources the user later accessed. Federated examples also have different field shapes; this page's sample illustrates an IAM user. [AWS sign-in logging](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-aws-console-sign-in-events.html).
+AWS CloudTrail management event (`readOnly: false`, `eventType: AwsConsoleSignIn`) with `eventSource: signin.amazonaws.com` and `eventName: ConsoleLogin`. The recorded Region depends on user type and sign-in endpoint (IAM/root sign-ins commonly log in `us-east-1`, while regional sign-in endpoints log regionally), so search across Regions. Failed sign-ins set `responseElements.ConsoleLogin: "Failure"`, include top-level `errorMessage` (for example, `Failed authentication`), and mask nonexistent usernames as `HIDDEN_DUE_TO_SECURITY_REASONS`.
 
 ### Key Fields
 
-| Field | Investigation use |
+| Field | Investigation value |
 | --- | --- |
-| `responseElements.ConsoleLogin` | Determine whether this attempt succeeded or failed. |
-| `userIdentity.type` and `userIdentity.arn` | Establish the identity type and account context where available. |
-| `additionalEventData.MFAUsed` | Assess the MFA indication for this sign-in flow; do not generalize one flow's fields to every identity system. |
-| `sourceIPAddress` and `userAgent` | Compare origin and client with expected access patterns. |
-| `eventTime` and `awsRegion` | Correlate attempts and identify the regional record. |
+| `responseElements.ConsoleLogin` | Determine whether the sign-in attempt recorded `Success` or `Failure`. |
+| `userIdentity.type`, `userIdentity.arn` | Establish identity type (`Root`, `IAMUser`, `AssumedRole`) and account context; unknown usernames are masked on failure. |
+| `additionalEventData.MFAUsed`, `additionalEventData.MFAIdentifier` | Assess whether MFA was used during console sign-in and which MFA device ARN satisfied it (varies by identity flow). |
+| `sourceIPAddress`, `userAgent` | Compare client origin and browser fingerprint against expected patterns. |
+| `eventTime`, `awsRegion`, `eventID` | Timeline, sign-in endpoint Region, and correlation identifier. |
+| `errorMessage` | Present on failed sign-ins (e.g., `Failed authentication`) rather than `errorCode`. |
 
 ### What to Investigate
 
 1. Separate failures from successes and compare nearby attempts for the same identity. Check whether a success followed an unusual burst of failures.
-2. Confirm the identity and expected sign-in path with account owners or identity records. Do not infer a physical location solely from an IP address.
+2. Confirm the identity and expected sign-in path with account owners or identity records. Do not infer physical location solely from an IP address.
 3. Correlate later management activity by identity and time, using additional session evidence when available. Look for [CreateAccessKey](/events/aws-createaccesskey/), permission changes, or [StopLogging](/events/aws-stoplogging/).
-4. Document the limits of the correlation: a matching user and time window alone do not uniquely identify one console session, and this record does not show everything the user did afterward.
+4. Document correlation limits: a matching user and time window alone do not uniquely identify one console session, and this record does not show subsequent actions.
 
 ### Sample Event
 
-**Synthetic scenario — successful IAM user sign-in.** Hermione signs in with an MFA indication. `Success` and `MFAUsed: Yes` describe this attempt; they do not independently prove that the activity was authorized.
+**Synthetic scenario — successful IAM user sign-in.** An IAM user (`hermione`) signs into the AWS Management Console with MFA (`MFAUsed: "Yes"`). `Success` and `MFAUsed` describe this sign-in attempt; they do not independently prove authorization.
 
 ```json
 {
-  "eventVersion": "1.08",
+  "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDAHERM10NE000ADM1N",
+    "principalId": "AIDAHERMIONE000ADMIN2",
     "arn": "arn:aws:iam::555123456789:user/hermione",
     "accountId": "555123456789",
     "userName": "hermione"
@@ -94,3 +95,4 @@ Search CloudTrail for `eventSource: signin.amazonaws.com`, `eventName: ConsoleLo
 
 - [AWS Management Console sign-in events and regional behavior](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-aws-console-sign-in-events.html)
 - [CloudTrail record fields](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-record-contents.html)
+- [MITRE ATT&CK T1078.004](https://attack.mitre.org/techniques/T1078/004/)

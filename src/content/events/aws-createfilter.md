@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; GuardDuty filter criterion serialization awaits lab capture."
 ---
 
 ### Event
@@ -17,23 +17,23 @@ reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic i
 
 ### Security Context
 
-An unauthorized archive rule can impair alert handling. Approved tuning for known benign activity is also common. T1685 applies when the filter is used to weaken defensive workflows; inspect its action and criteria before making that assessment.
+An unauthorized `ARCHIVE` rule can blind alert pipelines (`T1685`), while approved tuning for known benign scanners uses the same API. Inspect `action` and `findingCriteria` before assessing impact.
 
-Suppression rules still allow matching findings to be generated and retained as archived findings for 90 days. Those suppressed findings are not sent to Security Hub CSPM, S3, Detective, or EventBridge. They are also excluded as signals for Extended Threat Detection attack sequences. This differs from manually archiving findings.
+Suppression rules still generate and retain matching findings as archived for 90 days, but suppressed findings are **not** delivered to Security Hub, S3, Detective, or EventBridge and are excluded as signals for Extended Threat Detection—differing sharply from manual `ArchiveFindings`.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eventName: CreateFilter`. Review management-event collection for the affected account and Region, independently of the finding-delivery integrations the rule may affect.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: guardduty.amazonaws.com` and `eventName: CreateFilter`. Review management-event collection for the affected account and Region independently of the GuardDuty finding-delivery integrations the rule may silence.
 
 ### Key Fields
 
-| Field | Investigation use |
+| Field | Investigation value |
 | --- | --- |
-| `requestParameters.detectorId`, `awsRegion` | Scope the filter. |
-| `requestParameters.name`, `responseElements.name` | Identify the created filter, when returned. |
-| `requestParameters.action` | Distinguish `ARCHIVE` from `NOOP`. |
+| `requestParameters.detectorId`, `awsRegion` | Scope the regional GuardDuty detector. |
+| `requestParameters.name`, `responseElements.name` | Identify the created filter name, when returned. |
+| `requestParameters.action` | Distinguish `ARCHIVE` (suppression) from `NOOP` (saved view only). |
 | `requestParameters.findingCriteria` | Determine exactly which finding fields and values match. |
-| `userIdentity`, `eventTime`, `sourceIPAddress` | Attribute and correlate creation. |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `eventID`, `requestID` | Attribute creation and correlate related activity. |
 | `errorCode`, `errorMessage` | Check whether the request was rejected. |
 
 ### What to Investigate
@@ -45,31 +45,25 @@ CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eve
 
 ### Sample Event
 
-**Synthetic impairment scenario.** Draco requests an `ARCHIVE` filter matching the AWS API caller-IP field `service.action.awsApiCallAction.remoteIpDetails.ipAddressV4`. The example IP represents a fictional source. The rule does not match all possible uses of that IP across finding types. The returned name illustrates creation; exact CloudTrail serialization has not been validated by capture.
+**Synthetic impairment scenario.** An IAM user (`draco`) creates an `ARCHIVE` suppression rule matching caller IP `203.0.113.66` on `service.action.awsApiCallAction.remoteIpDetails.ipAddressV4`. Exact GuardDuty `findingCriteria` serialization (`equals` vs. `eq`) has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T22:31:09Z",
   "eventSource": "guardduty.amazonaws.com",
   "eventName": "CreateFilter",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/guardduty.create-filter",
   "requestParameters": {
     "detectorId": "60000000000040008000001010011010",
     "name": "incident-response-noise-filter",

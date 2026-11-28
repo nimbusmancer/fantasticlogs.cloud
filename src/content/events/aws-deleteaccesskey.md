@@ -8,52 +8,51 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Deletes the specified long-term access key; it cannot later be reactivated. This operation does not target an ASIA temporary-session key. If userName is omitted, IAM determines the user from the signing credentials as documented by the API.
+Permanently deletes a long-term IAM access key (`AKIA*`); deleted keys cannot be reactivated. This operation cannot delete temporary `ASIA*` session keys. If `userName` is omitted, IAM targets the signing IAM user (or root user when called as root).
 
 ### Security Context
 
-Unauthorized deletion can disrupt workloads or operators relying on the key (T1531). Planned rotation commonly removes old keys. Other keys, console access, and already-issued sessions require separate assessment. Avoid claiming instantaneous universal lockout from one key operation.
+Unauthorized deletion can disrupt workloads or lock out administrators relying on programmatic credentials (`T1531`). Planned key rotation and offboarding routinely delete old keys. Other access keys, console passwords, and active STS sessions must be evaluated separately.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: DeleteAccessKey`. Check `errorCode` and `errorMessage`; a null response alone does not establish success or failure. Include IAM global-service events in collection.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazonaws.com` and `eventName: DeleteAccessKey`. IAM is a global service logged in `us-east-1`; include IAM global-service events in collection. Check `errorCode` and `errorMessage` (`responseElements: null` is normal on success).
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.accessKeyId` | Target long-term key; distinguish it from the caller’s key. |
-| `requestParameters.userName` | Key owner when specified; may differ from the caller. |
-| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline and correlation identifiers. |
+| `userIdentity` | Caller and credential/session context; distinguish caller key from deleted key. |
+| `requestParameters.accessKeyId` | Target long-term `AKIA` key deleted. |
+| `requestParameters.userName` | Target IAM user when specified; omission targets the caller. |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
 | `sourceIPAddress`, `userAgent` | Supporting context, not a definitive attacker fingerprint. |
+| `errorCode`, `errorMessage` | Distinguish failed attempts from permanent deletion. |
 
 ### What to Investigate
 
-1. Confirm the outcome and compare the caller, target, and timing with an approved workflow. Review failed attempts separately.
-2. Recover ownership, prior status, last-use evidence, and the approved rotation or incident record.
-3. Correlate [CreateAccessKey](/events/aws-createaccesskey/) and dependent workload authentication failures; do not invent a replacement key.
-4. Check other credentials and issued sessions separately. Deletion cannot be reversed by UpdateAccessKey.
+1. Confirm the outcome and match the caller, target user, and timing to an approved key-rotation or incident-response ticket.
+2. Check the deleted key's prior usage (`GetAccessKeyLastUsed`) to identify affected automation or operators.
+3. Correlate [CreateAccessKey](/events/aws-createaccesskey/) and [UpdateAccessKey](/events/aws-updateaccesskey/) to distinguish planned rotation from unilateral lockout.
 
 ### Sample Event
 
-**Synthetic scenario.** Hermione deletes a key for ron. A replacement key and completed workload migration are not shown.
-
-Exact CloudTrail field presence, redaction, response nesting, and timestamp formatting have not been verified against a captured event. Sensitive values are omitted; examples do not prove authentication or downstream actions.
+**Synthetic scenario.** An IAM user (`hermione`), authenticated via an MFA-verified temporary IAM user session (`ASIA` key with `sessionContext`), permanently deletes an `AKIA` access key belonging to `ron`. Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDAHERM10NE000ADM1N",
+    "principalId": "AIDAHERMIONE000ADMIN2",
     "arn": "arn:aws:iam::555123456789:user/hermione",
     "accountId": "555123456789",
-    "accessKeyId": "ASIAHERM10NEEXAMPLE1",
+    "accessKeyId": "ASIAHERMIONEEXAMPL23",
     "userName": "hermione",
     "sessionContext": {
       "attributes": {
@@ -67,10 +66,10 @@ Exact CloudTrail field presence, redaction, response nesting, and timestamp form
   "eventName": "DeleteAccessKey",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "198.51.100.42",
-  "userAgent": "aws-cli/2.15.30 Python/3.11.6 Linux/5.15.0-1052-aws exe/x86_64.ubuntu.22 prompt/off command/iam.delete-access-key",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/iam.delete-access-key",
   "requestParameters": {
     "userName": "ron",
-    "accessKeyId": "AKIAR0NWEA5LEYEXAMP2"
+    "accessKeyId": "AKIARONWEASLEYEXMP23"
   },
   "responseElements": null,
   "requestID": "90000000-0000-4000-8000-000011001010",

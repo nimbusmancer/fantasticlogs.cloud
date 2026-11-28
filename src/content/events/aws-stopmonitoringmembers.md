@@ -8,16 +8,16 @@ techniques:
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Suspends GuardDuty monitoring for the specified members. This stops monitoring and new findings for those members, rather than merely stopping central aggregation. Existing findings remain, and the accounts stay associated. Malware Protection for S3 configurations are not affected by this suspension.
+Suspends GuardDuty monitoring for the specified member accounts. This stops monitoring and new findings for those members, rather than merely stopping central aggregation. Existing findings remain, and the accounts stay associated. Malware Protection for S3 configurations are not affected by this suspension.
 
 ### Security Context
 
-Unauthorized suspension can create a detection gap; approved account maintenance can also explain it. Organization auto-enable set to ALL prevents this operation. Assess each requested member separately and check other Regions independently.
+Unauthorized suspension can create a detection gap; approved account maintenance can also explain it. Organization auto-enable set to `ALL` prevents this operation. Assess each requested member separately and check other Regions independently.
 
 The T1685 mapping applies to deliberate defensive impairment; the API name alone does not establish malicious intent.
 
@@ -30,36 +30,36 @@ CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eve
 | Field | Investigation use |
 | --- | --- |
 | `requestParameters.detectorId` | Administrator detector, not a member detector. |
-| `requestParameters.accountIds` | Members requested for suspension. |
+| `requestParameters.accountIds` | Member accounts requested for suspension. |
 | `responseElements.unprocessedAccounts` | Per-account failures and reasons, when recorded. |
 | `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and correlate with approved work. |
-| `awsRegion`, `recipientAccountId` | Scope the affected environment. |
-| `errorCode`, `errorMessage` | Check rejection before inferring a completed change; null responseElements alone is not proof of success. |
+| `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Scope the administrator account, Region, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Check rejection before inferring a completed change; `null` `responseElements` alone is not proof of success. |
 
 ### What to Investigate
 
-1. Confirm authorization and organization settings. Inspect both top-level errors and unprocessedAccounts.
-2. Check member relationship and monitoring status through GetMembers or ListMembers; do not equate an existing detector with active monitoring.
+1. Confirm authorization and organization settings. Inspect both top-level errors and `unprocessedAccounts`.
+2. Check member relationship and monitoring status through `GetMembers` or `ListMembers`; do not equate an existing detector with active monitoring.
 3. Establish the affected interval and inspect retained findings and independent evidence for each member.
-4. Correlate with [DisassociateMembers](/events/aws-disassociatemembers/). Verify monitoring resumes after an approved StartMonitoringMembers operation.
+4. Correlate with [DisassociateMembers](/events/aws-disassociatemembers/) and [DeleteMembers](/events/aws-deletemembers/). Verify monitoring resumes after an approved `StartMonitoringMembers` operation.
 
 ### Sample Event
 
-**Synthetic impairment scenario.** A role session in administrator account 555424242424 requests suspension for member 555123456789. The empty failure list illustrates a processed request, not proof of the prior monitoring state or later restoration. No top-level error is shown. Exact CloudTrail serialization and optional fields have not been validated by capture.
+**Synthetic scenario.** An assumed role session in administrator account `555424242424` requests suspension for member `555123456789`. The empty `unprocessedAccounts` list illustrates a processed request, not proof of the prior monitoring state or later restoration. No top-level error is shown; exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "AssumedRole",
-    "principalId": "AROAERUMPENT1RR0006:draco-ir-session",
+    "principalId": "AROAERUMPENTIRR000623:draco-ir-session",
     "arn": "arn:aws:sts::555424242424:assumed-role/IncidentResponseRole/draco-ir-session",
     "accountId": "555424242424",
-    "accessKeyId": "ASIAERUMPENT1RSESS01",
+    "accessKeyId": "ASIAERUMPENTIRSESS01",
     "sessionContext": {
       "sessionIssuer": {
         "type": "Role",
-        "principalId": "AROAERUMPENT1RR0006",
+        "principalId": "AROAERUMPENTIRR000623",
         "arn": "arn:aws:iam::555424242424:role/IncidentResponseRole",
         "accountId": "555424242424",
         "userName": "IncidentResponseRole"
@@ -75,7 +75,7 @@ CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eve
   "eventName": "StopMonitoringMembers",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/guardduty.stop-monitoring-members",
   "requestParameters": {
     "detectorId": "0123456789abcdef0123456789abcdef",
     "accountIds": [
@@ -104,5 +104,5 @@ CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eve
 
 - [StopMonitoringMembers API](https://docs.aws.amazon.com/guardduty/latest/APIReference/API_StopMonitoringMembers.html)
 - [Suspending member monitoring](https://docs.aws.amazon.com/guardduty/latest/ug/suspending-guardduty-member-account-from-admin.html)
-- [CloudTrail logging](https://docs.aws.amazon.com/guardduty/latest/ug/logging-using-cloudtrail.html)
+- [GuardDuty CloudTrail logging](https://docs.aws.amazon.com/guardduty/latest/ug/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

@@ -8,71 +8,61 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Creates an IAM user, optionally with tags, a path, and a permissions boundary. Access keys, a console password, group membership, and identity-policy grants are separate operations.
+Creates an IAM user, optionally with tags, a path, and a permissions boundary. Access keys, console passwords, group memberships, and identity-policy grants are separate API calls.
 
 ### Security Context
 
-An unauthorized user may be preparation for persistent access, matching T1136.003 when created for adversarial use. User creation alone does not prove the new identity can authenticate or perform privileged actions. Normal onboarding also uses this API.
+An unauthorized IAM user can establish a persistent backdoor account (`T1136.003`), though user creation alone grants neither credentials nor permissions. Normal onboarding and automation use the same API.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: CreateUser`. Include IAM global-service events in collection. Check `errorCode` and `errorMessage`; `responseElements: null` alone does not establish failure.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazonaws.com` and `eventName: CreateUser`. IAM is a global service logged in `us-east-1`; include IAM global-service events in collection. Check `errorCode` and `errorMessage`.
 
 ### Key Fields
 
-Request fields below are under `requestParameters` unless another path is shown.
-
 | Field | Investigation value |
 | --- | --- |
-| `userIdentity` | Caller and session context; distinguish the caller from the target. |
-| `userName, path, tags` | Requested identity and optional organizational context; names are not proof of purpose. |
-| `permissionsBoundary` | Optional limit on identity-based grants; not itself a grant. |
-| `responseElements.user` | Returned ARN and user ID; use the ID to distinguish deletion and recreation. |
+| `userIdentity` | Caller and credential context; distinguish the caller from the created user. |
+| `requestParameters.userName`, `requestParameters.path`, `requestParameters.tags` | New IAM user name and optional path/tags (distinct from `userIdentity.userName`). |
+| `requestParameters.permissionsBoundary` | Optional permissions boundary ARN limiting identity grants. |
+| `responseElements.user.arn`, `responseElements.user.userId` | Returned ARN and stable `AIDA*` user ID (distinguishes deletion and recreation). |
 | `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
 | `sourceIPAddress`, `userAgent` | Supporting context; neither proves malicious intent. |
-| `errorCode`, `errorMessage` | Distinguish failed attempts from completed changes. |
+| `errorCode`, `errorMessage` | Distinguish failed attempts from created users. |
 
 ### What to Investigate
 
-1. Confirm the request outcome, calling identity, account, and approved change. A recorded attempt is not necessarily a completed change.
-2. Match the user to approved onboarding or automation and inspect any supplied boundary and tags.
-3. Correlate [CreateAccessKey](/events/aws-createaccesskey/) and [CreateLoginProfile](/events/aws-createloginprofile/) before claiming usable credentials exist.
-4. Review group and policy assignments and actual authentication or API activity. A matching employee name does not establish impersonation without additional evidence.
+1. Confirm the request outcome, calling identity, and approved onboarding ticket. Review failed attempts separately.
+2. Inspect any supplied `permissionsBoundary` and tags.
+3. Correlate [CreateAccessKey](/events/aws-createaccesskey/) and [CreateLoginProfile](/events/aws-createloginprofile/) to verify whether usable credentials were minted for the user.
+4. Review [AttachUserPolicy](/events/aws-attachuserpolicy/), [PutUserPolicy](/events/aws-putuserpolicy/), and [AddUserToGroup](/events/aws-addusertogroup/) calls granting permissions, plus subsequent API activity by the new user.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco creates `luna`. The event shows no password, access keys, or permission assignment. Any relationship to a planned new hire or subsequent credential creation requires separate evidence.
-
-This is an illustrative CloudTrail-shaped record. Exact field presence, timestamp formatting, and policy-document serialization have not been verified against a captured event. Preserve raw records before decoding any nested policy documents.
+**Synthetic scenario.** An IAM user (`draco`) creates `luna`. No credentials or permissions are created in this event. Exact CloudTrail field presence has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-16T01:31:08Z",
   "eventSource": "iam.amazonaws.com",
   "eventName": "CreateUser",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/iam.create-user",
   "requestParameters": {
     "userName": "luna"
   },

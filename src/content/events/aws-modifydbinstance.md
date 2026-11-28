@@ -8,66 +8,60 @@ techniques:
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Changes requested settings such as network associations, sizing, credentials, and backup behavior. ApplyImmediately requests application of eligible changes, but timing and restart effects depend on the parameter and pending modifications. PubliclyAccessible does not independently grant network or database access. Existing storage encryption cannot simply be turned off through this API.
+Changes requested RDS DB instance settings such as network associations, sizing, master credentials, and backup behavior. `ApplyImmediately` requests immediate application of eligible changes, but timing and reboot effects depend on the parameter and pending modifications. `PubliclyAccessible` does not independently grant network or database access without public routing and permissive security-group rules. Existing storage encryption cannot simply be disabled through this API.
 
 ### Security Context
 
-Unauthorized network changes can weaken cloud firewall controls (contextual T1686.001). Ordinary maintenance uses the same broad API. A security-group ID does not disclose its rules; neither this event nor a public-address flag proves data collection or cross-account transfer.
+Unauthorized network exposure or firewall changes can weaken cloud firewall controls (contextual T1686.001). Ordinary maintenance uses the same broad API. A security-group ID does not disclose its rules; neither this event nor `publiclyAccessible: true` proves data collection or cross-account transfer.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: rds.amazonaws.com` and `eventName: ModifyDBInstance`. Check errors and resulting resource state; a null response does not by itself indicate failure.
+CloudTrail management event with `eventSource: rds.amazonaws.com` and `eventName: ModifyDBInstance`. Check `errorCode`, `errorMessage`, and resulting DB instance state; a `modifying` status does not confirm completed application.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.dBInstanceIdentifier` | Target and deployment type. |
-| `requestParameters.publiclyAccessible, vpcSecurityGroupIds, applyImmediately` | Requested changes; inspect actual rules and application timing. |
-| `responseElements.dBInstanceStatus` | Modifying is not completion. |
-| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID` | Timeline, service Region, account, and correlation identifiers. |
+| `requestParameters.dBInstanceIdentifier` | Target DB instance and deployment type. |
+| `requestParameters.publiclyAccessible`, `requestParameters.vpcSecurityGroupIds`, `requestParameters.applyImmediately` | Requested exposure, firewall association, and application timing; inspect actual security-group rules separately. |
+| `responseElements.dBInstanceStatus` | `modifying` indicates request acceptance, not completed application. |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and supporting client context. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, RDS Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejected modification attempts from accepted changes. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
-2. Compare requested changes and previous/pending configuration to approved maintenance.
-3. Verify actual VPC routes, subnet configuration, security-group rules, endpoint reachability, and database authentication after application.
-4. Correlate database authentication/query logs and [GetSecretValue](/events/aws-getsecretvalue/) only when linked evidence supports it.
+1. Confirm the recorded outcome and compare caller, target, and timing with approved maintenance.
+2. Compare requested changes (including `masterUserPassword`, `publiclyAccessible`, `vpcSecurityGroupIds`, `backupRetentionPeriod`, or `deletionProtection`) against prior configuration.
+3. Verify actual VPC routes, subnet internet gateway routing, security-group rules, endpoint reachability, and database authentication after application.
+4. Correlate database authentication/query logs, [AuthorizeSecurityGroupIngress](/events/aws-authorizesecuritygroupingress/), and [GetSecretValue](/events/aws-getsecretvalue/) only when linked evidence supports it.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests public accessibility and another security group. The sample does not show 0.0.0.0/0 rules, a stolen password, or a successful connection.
-
-Exact CloudTrail field presence, service-event details, response nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not establish content sensitivity, ownership intent, or downstream actions.
+**Synthetic scenario.** Draco sets `publiclyAccessible: true` and attaches a security group to `bowtruckle-prod-db` with `applyImmediately: true` using a long-term IAM user access key. The sample does not show `0.0.0.0/0` rules, a stolen password, or a successful connection. Exact CloudTrail field presence and RDS response casing remain unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T21:42:08Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T22:25:31Z",
   "eventSource": "rds.amazonaws.com",
   "eventName": "ModifyDBInstance",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/rds.modify-db-instance",
   "requestParameters": {
     "dBInstanceIdentifier": "bowtruckle-prod-db",
     "publiclyAccessible": true,
@@ -112,6 +106,7 @@ Exact CloudTrail field presence, service-event details, response nesting, and ti
 
 ### Sources
 
-- [Operation documentation](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_ModifyDBInstance.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html)
+- [ModifyDBInstance API](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_ModifyDBInstance.html)
+- [Encrypting Amazon RDS resources](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html)
+- [RDS CloudTrail logging](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1686.001](https://attack.mitre.org/techniques/T1686/001/)

@@ -2,72 +2,67 @@
 title: PutKeyPolicy
 description: "Replaces the policy on a KMS key."
 tactics:
+  - persistence
   - privilege-escalation
 techniques:
   - T1098
 csp: AWS
 service: AWS - KMS
 tags: ["AWS", "KMS"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Replaces the named key policy, normally default. It can broaden or restrict access. Cross-account use requires key-policy authorization and external IAM authorization and is supported only for designated KMS operations; kms:* does not enable every administrative operation across accounts. The lockout safety check addresses future policy administration, not whether a policy is least privilege.
+Replaces the named KMS key policy (normally `default`). It can broaden or restrict access, or remove key administrators. Cross-account use requires both key-policy authorization and external IAM authorization and is supported only for designated KMS operations; `kms:*` does not enable every administrative operation across accounts. The `bypassPolicyLockoutSafetyCheck` parameter addresses future policy administration lockout, not least privilege.
 
 ### Security Context
 
-Unauthorized policy changes can manipulate access (T1098), but approved key administration is routine. Account-principal delegation does not give everyone in that account automatic decryption rights. KMS authorization does not itself supply ciphertext, access to storage, or satisfy encryption-context conditions.
+Unauthorized key-policy changes can manipulate access for persistence or privilege escalation (contextual T1098), while approved key administration is routine. Account-principal delegation does not give everyone in an external account automatic decryption rights. KMS authorization alone does not supply ciphertext, grant access to S3/EBS/RDS storage, or satisfy encryption-context conditions.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: kms.amazonaws.com` and `eventName: PutKeyPolicy`. Check errors and resulting resource state; a null response does not by itself indicate failure.
+CloudTrail management event with `eventSource: kms.amazonaws.com` and `eventName: PutKeyPolicy`. Check `errorCode`, `errorMessage`, and resulting key policy state; `responseElements: null` does not by itself indicate failure.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.keyId, policyName` | Target KMS key and policy. |
-| `requestParameters.policy` | Full replacement document; parse the embedded JSON. |
-| `requestParameters.bypassPolicyLockoutSafetyCheck` | Whether the policy-administration safety check was bypassed. |
-| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID` | Timeline, service Region, account, and correlation identifiers. |
+| `requestParameters.keyId`, `requestParameters.policyName`, `resources` | Target KMS key ARN and policy name (`default`). |
+| `requestParameters.policy` | Full replacement JSON policy document; parse embedded statements and compare with prior state. |
+| `requestParameters.bypassPolicyLockoutSafetyCheck` | Whether the key-administrator lockout safety check was bypassed. |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and supporting client context. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, KMS Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish `MalformedPolicyDocumentException` or access denials from applied changes. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
-2. Compare prior/new statements, including removed administrators, conditions, and denies.
-3. Check external identities’ IAM authorization, supported operations, grants, key state, and access to relevant encrypted data.
-4. Correlate actual cryptographic use and [GetObject](/events/aws-getobject/) where appropriate. A policy update alone is not data extraction.
+1. Confirm the recorded outcome and compare caller, target key, and timing with the approved workflow.
+2. Compare prior and new statements, including added external accounts, removed key administrators, conditions, and explicit denies.
+3. Check external identities' IAM authorization, grants (`CreateGrant`), key state, and access to encrypted data (S3 buckets, EBS snapshots, RDS snapshots, Secrets Manager).
+4. Correlate cryptographic operations (`Decrypt`, `GenerateDataKey`), [ModifySnapshotAttribute](/events/aws-modifysnapshotattribute/), and [GetObject](/events/aws-getobject/) where appropriate. A policy update alone is not data extraction.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco submits a policy delegating kms:* to an external account while retaining the owner-account statement. It does not show external IAM delegation, ciphertext access, or successful decryption.
-
-Exact CloudTrail field presence, service-event details, response nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not establish content sensitivity, ownership intent, or downstream actions.
+**Synthetic scenario.** Draco updates the `default` key policy to delegate `kms:*` to external account `555666661337` while retaining the owner-account statement, using a long-term IAM user access key. It does not show external IAM delegation, ciphertext access, or successful decryption. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T21:42:08Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-16T00:11:53Z",
   "eventSource": "kms.amazonaws.com",
   "eventName": "PutKeyPolicy",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/kms.put-key-policy",
   "requestParameters": {
     "keyId": "60000000-0000-4000-8000-000000000001",
     "policyName": "default",
@@ -99,6 +94,7 @@ Exact CloudTrail field presence, service-event details, response nesting, and ti
 
 ### Sources
 
-- [Operation documentation](https://docs.aws.amazon.com/kms/latest/APIReference/API_PutKeyPolicy.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html)
+- [PutKeyPolicy API](https://docs.aws.amazon.com/kms/latest/APIReference/API_PutKeyPolicy.html)
+- [Allowing users in other accounts to use a KMS key](https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html)
+- [KMS CloudTrail logging](https://docs.aws.amazon.com/kms/latest/developerguide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

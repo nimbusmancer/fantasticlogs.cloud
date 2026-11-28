@@ -10,68 +10,62 @@ techniques:
 csp: AWS
 service: AWS - KMS
 tags: ["AWS", "KMS"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; deletionDate timestamp encoding requires lab capture."
 ---
 
 ### Event
 
-Schedules deletion with a 7–30 day waiting period, defaulting to 30. A key in PendingDeletion cannot perform cryptographic operations, so disruption can precede final deletion. A multi-Region primary with replicas instead waits in PendingReplicaDeletion; its countdown starts after the last replica is deleted.
+Schedules deletion of a KMS key with a 7–30 day waiting period, defaulting to 30 days. A key in `PendingDeletion` immediately becomes unavailable for cryptographic operations, so disruption can precede permanent destruction. A multi-Region primary key with replicas enters `PendingReplicaDeletion`; its countdown starts only after the last replica is deleted.
 
 ### Security Context
 
-Unauthorized key destruction can cause data loss (T1485) and impair tools that depend on it (T1685). Approved key retirement is also legitimate. Assess key type, replicas, dependent ciphertext, and independent recoverable copies rather than claiming every encrypted record is immediately destroyed.
+Unauthorized key destruction can cause data loss (T1485) and impair tools or logging pipelines that depend on it (T1685). Approved key retirement is also legitimate. Assess key type, replicas, dependent ciphertext, and independent recoverable copies rather than claiming every encrypted record is immediately erased.
 
 The mapping describes a possible adversarial sequence, not a verdict on every occurrence.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: kms.amazonaws.com` and `eventName: ScheduleKeyDeletion`. Check collection scope and retention before interpreting absent records. Check whether KMS events were excluded from the retained trail or event-data-store collection.
+CloudTrail management event with `eventSource: kms.amazonaws.com` and `eventName: ScheduleKeyDeletion`. Check collection scope and retention before interpreting absent records — in particular, verify whether `kms.amazonaws.com` events were excluded from your trail's `excludeManagementEventSources` selector.
 
 ### Key Fields
 
 | Field | Investigation use |
 | --- | --- |
-| `requestParameters.keyId` | Key ID or ARN; identify actual dependencies. |
-| `requestParameters.pendingWindowInDays` | Requested waiting period. |
-| `responseElements.keyState`, `responseElements.deletionDate` | Returned state and scheduled date when present; confirm with DescribeKey. |
+| `requestParameters.keyId`, `resources` | Target KMS key ID or ARN; identify actual dependent resources. |
+| `requestParameters.pendingWindowInDays` | Requested waiting period (7–30 days; 7 is the shortest allowed). |
+| `responseElements.keyState`, `responseElements.deletionDate` | Returned state (`PendingDeletion`) and scheduled deletion date; confirm with `DescribeKey`. |
 | `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the caller and correlate with approved work. |
-| `recipientAccountId`, `awsRegion` | Account and recording Region; distinguish caller, target, and resource scope. |
-| `errorCode`, `errorMessage` | Check request failures and confirm resulting state; null response alone is not proof of success. |
+| `recipientAccountId`, `awsRegion`, `requestID`, `eventID` | Account, KMS Region, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Check request failures and confirm resulting state; `null` response alone is not proof of success. |
 
 ### What to Investigate
 
-1. Confirm approval, inspect errors, and verify key state with DescribeKey.
-2. Identify key type, multi-Region replicas, affected services, and remaining usable copies of data.
-3. For unauthorized scheduling, use the approved recovery process before final deletion. CancelKeyDeletion leaves the key Disabled; EnableKey is a separate step.
-4. Correlate with [DeleteObjects](/events/aws-deleteobjects/) and verify dependent services and decryption recover after remediation.
+1. Confirm approval, inspect errors, and verify key state with `DescribeKey`.
+2. Identify key type, multi-Region replicas, affected services (S3, EBS, RDS, Secrets Manager, CloudTrail), and remaining usable copies of data.
+3. For unauthorized scheduling, invoke `CancelKeyDeletion` before the waiting window expires. Note that `CancelKeyDeletion` leaves the key `Disabled`; `EnableKey` is a separate required step.
+4. Correlate with [DisableKey](/events/aws-disablekey/) and [DeleteObjects](/events/aws-deleteobjects/), and verify dependent services recover after remediation.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests a seven-day deletion window for a fictional key. The illustration assumes a single-Region key, but does not prove CloudTrail usage or loss of every log copy. The displayed deletion-date encoding is illustrative. No top-level error is shown. Exact CloudTrail serialization and optional identity/session fields remain unverified by capture.
+**Synthetic scenario.** Draco schedules a seven-day deletion window for a fictional single-Region KMS key using a long-term IAM user access key. The sample does not prove CloudTrail encryption usage or loss of every log copy. Exact CloudTrail `deletionDate` timestamp encoding remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T20:08:42Z",
   "eventSource": "kms.amazonaws.com",
   "eventName": "ScheduleKeyDeletion",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/kms.schedule-key-deletion",
   "requestParameters": {
     "keyId": "arn:aws:kms:us-east-1:555123456789:key/60000000-0000-4000-8000-000000000010",
     "pendingWindowInDays": 7
@@ -108,6 +102,6 @@ CloudTrail management event with `eventSource: kms.amazonaws.com` and `eventName
 
 - [ScheduleKeyDeletion API](https://docs.aws.amazon.com/kms/latest/APIReference/API_ScheduleKeyDeletion.html)
 - [CancelKeyDeletion API](https://docs.aws.amazon.com/kms/latest/APIReference/API_CancelKeyDeletion.html)
-- [CloudTrail logging](https://docs.aws.amazon.com/kms/latest/developerguide/logging-using-cloudtrail.html)
+- [KMS CloudTrail logging](https://docs.aws.amazon.com/kms/latest/developerguide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)
 - [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

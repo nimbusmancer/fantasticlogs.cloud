@@ -8,57 +8,57 @@ techniques:
 csp: AWS
 service: AWS - SSM
 tags: ["AWS", "SSM"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Retrieves specified parameter names, optionally with version or label selectors. withDecryption applies to SecureString and is ignored for String and StringList. The API can return valid parameters together with InvalidParameters; a successful request does not mean every requested name was returned.
+Retrieves up to ten specified Parameter Store parameter names, optionally with version or label selectors. `withDecryption` applies to `SecureString` parameters and is ignored for `String` and `StringList`. The API can return valid parameters together with `InvalidParameters`; a successful request does not mean every requested name existed or was returned.
 
 ### Security Context
 
-Unauthorized retrieval of stored credentials can match T1555.006. Decryption is also routine application behavior and is not proof of harvesting. Parameter names do not establish type or content. This is a named-value read, not inherently cloud-service enumeration.
+Unauthorized retrieval of stored credentials can match Cloud Secrets Management Stores (T1555.006). Decryption is also routine application behavior and is not proof of harvesting. Parameter names do not establish type or content. This is a named-value read, not inherently cloud-service enumeration.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: ssm.amazonaws.com` and `eventName: GetParameters`. Check `errorCode` and `errorMessage`; a null response alone does not establish success or failure.
+AWS CloudTrail read-only (`readOnly: true`) management event with `eventSource: ssm.amazonaws.com` and `eventName: GetParameters`. Write-only CloudTrail trails do not capture read-only management events; ensure Read or All management events are enabled on your trail or event data store. Check `errorCode` and `errorMessage`; `responseElements: null` is expected because CloudTrail omits parameter values.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.names` | Requested parameters and any selectors; verify type and historical version. |
+| `requestParameters.names` | Requested parameter names and any version/label selectors; verify type and historical version. |
 | `requestParameters.withDecryption` | Decryption request, not evidence of malicious intent or successful decryption. |
-| `responseElements` | Values and per-name outcomes may be unavailable in CloudTrail; do not infer all-name success. |
-| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline and correlation identifiers. |
-| `sourceIPAddress`, `userAgent` | Supporting context, not a definitive attacker fingerprint. |
+| `userIdentity`, `userIdentity.sessionContext.ec2RoleDelivery` | Caller attribution and EC2 IMDS delivery version (`2.0` vs. `1.0`) when invoked by an instance role. |
+| `responseElements` | Expected `null` in CloudTrail; parameter values and per-name `InvalidParameters` outcomes are not logged. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, SSM Region, account, and correlation identifiers. |
+| `sourceIPAddress`, `userAgent` | Client context, useful for spotting EC2 instance credentials used from an external IP. |
+| `errorCode`, `errorMessage` | Distinguish denied reads (`AccessDeniedException`) from completed requests. |
 
 ### What to Investigate
 
-1. Confirm the outcome and compare the caller, target, and timing with an approved workflow. Review failed attempts separately.
-2. Check expected workload access and resolve the requested names to historical types, versions, and sensitivity.
-3. Assess SSM and KMS authorization and per-name outcomes using available application evidence; protect returned values rather than copying them into logs.
-4. Correlate subsequent use of any credentials with the relevant service logs. Compare [GetSecretValue](/events/aws-getsecretvalue/) only when targets or callers establish a relationship.
+1. Confirm the outcome and compare the caller, source IP, and timing with an approved workload. Review failed attempts separately.
+2. When an EC2 instance role calls `GetParameters` from an external IP address, investigate potential instance-credential theft via SSRF or host compromise.
+3. Resolve the requested parameter names to historical types, versions, and KMS keys; protect returned values rather than copying them into tickets or logs.
+4. Correlate subsequent use of any credentials with downstream service logs, and compare [GetSecretValue](/events/aws-getsecretvalue/) or `GetParameter`/`GetParametersByPath` activity for the same caller.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests three named parameters with decryption enabled. The sample does not prove they were all SecureString, all returned, or read using stolen instance credentials.
-
-Exact CloudTrail field presence, redaction, response nesting, and timestamp formatting have not been verified against a captured event. Sensitive values are omitted; examples do not prove authentication or downstream actions.
+**Synthetic scenario.** An EC2 instance role session (`OccamyPipelineRole` on `i-0123456789abcdef0`, delivered via IMDSv2) requests three named parameters with `withDecryption: true` from an external IP (`203.0.113.66`). The sample does not independently prove all three were `SecureString` or returned without `InvalidParameters`. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "AssumedRole",
-    "principalId": "AROAOCCAMYP1PEL1NE02:i-0123456789abcdef0",
+    "principalId": "AROAOCCAMYPIPELIN0223:i-0123456789abcdef0",
     "arn": "arn:aws:sts::555123456789:assumed-role/OccamyPipelineRole/i-0123456789abcdef0",
     "accountId": "555123456789",
-    "accessKeyId": "ASIAOCCAMY1MDS5SESS01",
+    "accessKeyId": "ASIAOCCAMYIMDSSESS01",
     "sessionContext": {
       "sessionIssuer": {
         "type": "Role",
-        "principalId": "AROAOCCAMYP1PEL1NE02",
+        "principalId": "AROAOCCAMYPIPELIN0223",
         "arn": "arn:aws:iam::555123456789:role/OccamyPipelineRole",
         "accountId": "555123456789",
         "userName": "OccamyPipelineRole"
@@ -75,7 +75,7 @@ Exact CloudTrail field presence, redaction, response nesting, and timestamp form
   "eventName": "GetParameters",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ssm.get-parameters",
   "requestParameters": {
     "names": [
       "/bowtruckle/prod/db/master-password",
@@ -103,5 +103,5 @@ Exact CloudTrail field presence, redaction, response nesting, and timestamp form
 ### Sources
 
 - [GetParameters API](https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_GetParameters.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/systems-manager/latest/userguide/monitoring-cloudtrail-logs.html)
+- [SSM CloudTrail logging](https://docs.aws.amazon.com/systems-manager/latest/userguide/monitoring-cloudtrail-logs.html)
 - [MITRE ATT&CK T1555.006](https://attack.mitre.org/techniques/T1555/006/)

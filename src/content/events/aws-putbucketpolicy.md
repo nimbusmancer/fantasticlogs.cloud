@@ -8,65 +8,59 @@ techniques:
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Replaces the complete policy, so inspect removed statements as well as additions. Cross-account delegation to an account principal does not automatically authorize every identity in that account; caller-side authorization, explicit denies, object ownership, Block Public Access, and KMS controls can matter. A specified external account is not equivalent to anonymous public access.
+Replaces the complete S3 bucket policy, so inspect removed statements as well as additions. Cross-account delegation to an account root principal does not automatically authorize every identity in that account; caller-side IAM authorization, explicit denies, object ownership, Block Public Access, and KMS controls still apply. Granting access to a specific external account is not equivalent to anonymous public access.
 
 ### Security Context
 
-Unauthorized external grants can prepare transfer to another account (contextual T1537). Normal integrations use the same API. A policy change alone does not prove object reads or bypass every IAM control.
+Unauthorized external grants can prepare Transfer Data to Cloud Account (contextual T1537). Normal cross-account integrations use the same API. A policy change alone does not prove object reads or bypass every IAM control.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: s3.amazonaws.com` and `eventName: PutBucketPolicy`. Check errors and resulting resource state; a null response does not by itself indicate failure.
+CloudTrail management event with `eventSource: s3.amazonaws.com` and `eventName: PutBucketPolicy`. Check `errorCode`, `errorMessage`, and resulting bucket policy state; `responseElements: null` does not by itself indicate failure.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.bucketName, bucketPolicy` | Target and complete submitted policy; encoding/field names vary. |
-| `resources` | Owner account context for the target bucket. |
-| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID` | Timeline, service Region, account, and correlation identifiers. |
+| `requestParameters.bucketName`, `resources` | Target bucket ARN and owner account context. |
+| `requestParameters.bucketPolicy` | Complete submitted policy document; inspect principals, actions, resources, and conditions. |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and supporting client context. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, bucket Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish Block Public Access or permission rejections from applied policies. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
-2. Compare old/new principals, actions, resources, conditions, and denies.
-3. Verify external-account ownership, caller-side authorization, and encryption/ownership constraints. Do not equate a root account ARN with all principals being automatically allowed.
+1. Confirm the recorded outcome and compare caller, target bucket, and timing with the approved workflow.
+2. Compare prior and new statements — principals, actions, resources, conditions, and explicit denies (such as TLS or VPC endpoint restrictions removed).
+3. Verify external-account ownership, caller-side authorization, and KMS/object-ownership constraints. Do not equate an account root ARN with all principals in that account being automatically allowed.
 4. Correlate [GetObject](/events/aws-getobject/) and [CopyObject](/events/aws-copyobject/) from the newly authorized identities before claiming data transfer.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco submits a policy naming an external account. The sample does not show that account’s IAM policies or any successful object access.
-
-Exact CloudTrail field presence, service-event details, response nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not establish content sensitivity, ownership intent, or downstream actions.
+**Synthetic scenario.** Draco submits a bucket policy granting `s3:GetObject` and `s3:ListBucket` to external account `555666661337` on `fantasticlogs-niffler-archive` in `us-west-2`, using a long-term IAM user access key. The sample does not show that account's IAM policies or any subsequent object access. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T21:42:08Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T23:39:21Z",
   "eventSource": "s3.amazonaws.com",
   "eventName": "PutBucketPolicy",
   "awsRegion": "us-west-2",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "[aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6]",
+  "userAgent": "[aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/s3api.put-bucket-policy]",
   "requestParameters": {
     "bucketName": "fantasticlogs-niffler-archive",
     "Host": "fantasticlogs-niffler-archive.s3.us-west-2.amazonaws.com",
@@ -119,8 +113,8 @@ Exact CloudTrail field presence, service-event details, response nesting, and ti
 
 ### Sources
 
-- [Operation documentation](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutBucketPolicy.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html)
+- [PutBucketPolicy API](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutBucketPolicy.html)
+- [Blocking public access to Amazon S3 storage](https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html)
+- [Cross-account policy evaluation logic](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html)
 - [S3 CloudTrail logging](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html)
 - [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)

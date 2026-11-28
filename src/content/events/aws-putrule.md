@@ -8,67 +8,60 @@ techniques:
 csp: AWS
 service: AWS - EventBridge
 tags: ["AWS", "EventBridge"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Defines an event pattern, schedule, or both and sets rule state. Updating a rule replaces supplied properties and can reset omitted properties to null. Targets are configured separately. An enabled rule needs matching delivered events and usable targets/permissions to cause downstream activity.
+Defines an EventBridge `eventPattern`, a `scheduleExpression`, or both, and sets rule state (`ENABLED` or `DISABLED`). Updating an existing rule replaces supplied properties and can reset omitted optional properties. Targets are configured separately via `PutTargets`. An enabled rule requires matching delivered events (or a schedule) plus valid targets and permissions to trigger downstream execution.
 
 ### Security Context
 
-Unauthorized event-triggered automation can support persistence (T1546). Normal automation uses identical APIs. CloudTrail-based event patterns require the relevant event collection/delivery; a rule ARN does not prove any match or target execution.
+Unauthorized event-triggered automation can support Event Triggered Execution (T1546) — for example, firing a backdoor Lambda function whenever a specific CloudTrail event occurs (scheduled rules can similarly establish recurring execution). Normal automation uses identical APIs. CloudTrail-based event patterns require active CloudTrail management-event delivery; a created rule ARN alone does not prove any match or target execution.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: events.amazonaws.com` and `eventName: PutRule`. Inspect errorCode/errorMessage and follow-up state. A missing or null response body does not alone establish success or failure.
+CloudTrail management event with `eventSource: events.amazonaws.com` and `eventName: PutRule`. Note that rules matching IAM/global events must be created in `us-east-1` on the `default` event bus. Inspect `errorCode`, `errorMessage`, and resulting rule configuration.
 
 ### Key Fields
 
-Fields below refer to requestParameters unless otherwise noted. Exact CloudTrail serialization should be checked against the original record.
-
 | Field | Investigation value |
 | --- | --- |
-| `name, eventBusName, state` | Rule identity, bus, and enabled state. |
-| `eventPattern, scheduleExpression` | Matching logic or schedule; parse embedded pattern JSON. |
-| `userIdentity`, `eventTime`, `awsRegion`, `eventID` (top level) | Caller/session, timeline, Region, and correlation identifiers. |
+| `requestParameters.name`, `requestParameters.eventBusName`, `requestParameters.state` | Rule name, event bus (`default` or custom), and enabled/disabled state. |
+| `requestParameters.eventPattern`, `requestParameters.scheduleExpression` | Matching event pattern (parse embedded JSON) or cron/rate schedule. |
+| `responseElements.ruleArn` | Created or updated rule ARN for correlation with target attachments. |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and supporting client context. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, EventBridge Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejected rule definitions from created/updated rules. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
-2. Compare the complete prior and new rule, including omitted properties and approved purpose.
-3. Inspect [PutTargets](/events/aws-puttargets/) history, current targets, authorization, and input transformations.
-4. Check source-event availability and rule/target metrics plus downstream logs before asserting execution.
+1. Confirm the recorded outcome and compare caller, rule name, and timing with the approved workflow.
+2. Compare the complete prior and new rule definition, including embedded `eventPattern` or `scheduleExpression` and omitted properties.
+3. Inspect [PutTargets](/events/aws-puttargets/) history, current targets, execution role permissions, and input transformations.
+4. Check EventBridge invocation metrics (`TriggeredRules`, `Invocations`, `FailedInvocations`) and downstream target logs before asserting execution.
 
 ### Sample Event
 
-**Synthetic scenario.** An enabled rule matches CloudTrail CreateUser events. No targets, matched event, or invocation are shown.
-
-Exact CloudTrail field presence, response nesting, redaction, and timestamp formatting remain unverified against captured logs. Illustrative names do not establish intent or downstream behavior.
+**Synthetic scenario.** Draco creates an enabled EventBridge rule matching CloudTrail `CreateUser` events using a long-term IAM user access key. No targets, matched events, or invocations are shown. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T19:28:11Z",
   "eventSource": "events.amazonaws.com",
   "eventName": "PutRule",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/events.put-rule",
   "requestParameters": {
     "name": "phoenix-restore-watch",
     "eventPattern": "{\"source\":[\"aws.iam\"],\"detail-type\":[\"AWS API Call via CloudTrail\"],\"detail\":{\"eventSource\":[\"iam.amazonaws.com\"],\"eventName\":[\"CreateUser\"]}}",
@@ -96,5 +89,6 @@ Exact CloudTrail field presence, response nesting, redaction, and timestamp form
 
 ### Sources
 
-- [Operation documentation](https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_PutRule.html)
+- [PutRule API](https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_PutRule.html)
+- [EventBridge CloudTrail logging and monitoring](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-logging-monitoring.html)
 - [MITRE ATT&CK T1546](https://attack.mitre.org/techniques/T1546/)

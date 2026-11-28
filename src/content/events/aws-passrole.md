@@ -1,6 +1,6 @@
 ---
 title: PassRole
-description: "An IAM permission checked when a caller assigns a role to an AWS service; not an API event."
+description: "An IAM permission checked when a caller assigns a role to an AWS service; not a standalone CloudTrail API event."
 tactics:
   - privilege-escalation
 techniques:
@@ -8,66 +8,60 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Synthetic host-service RunInstances illustration; iam:PassRole has no standalone CloudTrail event."
 ---
 
 ### Event
 
-iam:PassRole is an authorization check, not a callable API or standalone CloudTrail event. Investigate the service API that accepts the role, such as RunInstances with an instance profile. Passing a role requires appropriate service-operation permissions and compatible role trust; PassRole alone neither assumes the role nor returns credentials. The passed role must be in the same account as the service receiving it.
+`iam:PassRole` is an authorization check, not a callable API or standalone CloudTrail event. Investigate the underlying AWS service API that accepts a role or instance profile — such as EC2 `RunInstances`, Lambda `CreateFunction20150331` / `UpdateFunctionConfiguration20150331v2`, CloudFormation `CreateStack`, Glue `CreateDevEndpoint`, or ECS `RegisterTaskDefinition`. Passing a role requires both the service-operation permission and `iam:PassRole` on the target role (plus compatible role trust); `iam:PassRole` alone neither assumes the role nor returns credentials. The passed role must reside in the same account as the receiving service.
 
 ### Security Context
 
-Abuse can enable privilege escalation when a caller can configure a service to use a more powerful role and control useful work performed by that service. Normal deployment uses the same permission. T1548 is contextual to this escalation path; the event does not establish a universal MFA bypass or direct use of the role by the caller.
+Abuse can enable privilege escalation (contextual T1548) when a caller can attach a more privileged role to an AWS service and control code, commands, or infrastructure executed by that service. Normal deployment uses the same permission. The underlying service event does not establish a universal MFA bypass or direct credential retrieval without corroborating workload activity.
 
 ### Log Source
 
-There is no PassRole CloudTrail event. Use the underlying service management event; this sample shows RunInstances from ec2.amazonaws.com. Check errorCode and errorMessage before treating an attempt as successful; responseElements: null alone does not indicate failure.
+There is **no** `PassRole` CloudTrail event (`eventName: PassRole` does not exist). Hunt on the underlying service management events that consume a role; this illustrative sample shows `eventSource: ec2.amazonaws.com` and `eventName: RunInstances` with `requestParameters.iamInstanceProfile`. Check `errorCode` and `errorMessage` (for example, `UnauthorizedOperation` or `AccessDenied` citing `iam:PassRole`) before treating an attempt as successful.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `eventName, eventSource` | Underlying service operation; the sample is ec2.amazonaws.com RunInstances. |
-| `requestParameters.iamInstanceProfile` | Requested profile; resolve the contained IAM role for the PassRole check. |
+| `eventName`, `eventSource` | Underlying AWS service operation that triggered the `iam:PassRole` check (here `ec2.amazonaws.com` `RunInstances`). |
+| `requestParameters.iamInstanceProfile` | Requested instance profile (or `role` / `roleArn` on other services); resolve the contained IAM role ARN. |
 | `responseElements.instancesSet` | Created instance identifiers and launch state, not evidence of role credential use. |
-| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and supporting client context. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, service Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Failed `iam:PassRole` checks appear as access denials on the host service API. |
 
 ### What to Investigate
 
-1. Confirm the outcome and match the caller, target, and timing to an approved workflow. Review failed attempts separately.
-2. Identify the service operation, role/profile, and caller. Check the caller’s service permissions and iam:PassRole scope, including iam:PassedToService conditions.
-3. Review role trust and effective permissions, and whether the caller could control the workload or access its credentials.
-4. Correlate instance or service execution and downstream role-session actions. Compare [profile association changes](/events/aws-associateiaminstanceprofile/) and approved deployment records.
+1. Confirm the outcome and match the caller, target service, passed role, and timing to an approved deployment workflow. Review denied attempts separately.
+2. Inspect the caller's `iam:PassRole` scope, including whether `iam:PassedToService` conditions or resource ARN restrictions limit which roles can be passed.
+3. Review the passed role's trust policy and effective permissions, and determine whether the caller can execute code or read IMDS/runtime credentials inside the receiving workload.
+4. Correlate downstream role-session actions (`AssumedRole`) and compare [AssociateIamInstanceProfile](/events/aws-associateiaminstanceprofile/), [ReplaceIamInstanceProfileAssociation](/events/aws-replaceiaminstanceprofileassociation/), and [CreateStack](/events/aws-createstack/) records.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco launches an instance with GraphornAdminInstanceProfile. The response shows a pending instance, not SSH access, metadata retrieval, or demonstrated administrator permissions.
-
-Exact CloudTrail nesting, field presence, redaction, and timestamp formatting remain unverified against captured logs. Credential/token placeholders and metadata placeholders are illustrative, not usable credentials or complete provider metadata.
+**Synthetic scenario.** Draco launches an EC2 instance with `GraphornAdminInstanceProfile` using a long-term IAM user access key, which triggers an underlying `iam:PassRole` authorization check by EC2. The response shows a `pending` instance, not SSH access, IMDS retrieval, or demonstrated administrator permissions. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T21:42:08Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T23:03:11Z",
   "eventSource": "ec2.amazonaws.com",
   "eventName": "RunInstances",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ec2.run-instances",
   "requestParameters": {
     "instancesSet": {
       "items": [
@@ -98,7 +92,7 @@ Exact CloudTrail nesting, field presence, redaction, and timestamp formatting re
           "instanceType": "t3.medium",
           "iamInstanceProfile": {
             "arn": "arn:aws:iam::555123456789:instance-profile/GraphornAdminInstanceProfile",
-            "id": "AIPAGRAPH0RNINSTPR0F"
+            "id": "AIPAGRAPHORNINSTPR023"
           }
         }
       ]
@@ -121,8 +115,7 @@ Exact CloudTrail nesting, field presence, redaction, and timestamp formatting re
 
 ### Sources
 
-- [Operation documentation](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html)
-- [CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/iam-roles-for-amazon-ec2.html)
+- [Granting a user permissions to pass a role to an AWS service](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html)
+- [IAM roles for Amazon EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/iam-roles-for-amazon-ec2.html)
+- [EC2 CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
 - [MITRE ATT&CK T1548](https://attack.mitre.org/techniques/T1548/)

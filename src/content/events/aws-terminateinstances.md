@@ -3,72 +3,66 @@ title: TerminateInstances
 description: "Terminates EC2 instances, with storage impact determined by their configuration."
 tactics:
   - impact
+  - defense-impairment
 techniques:
   - T1485
+  - T1578.003
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Terminates the specified instances asynchronously. Instance-store data is lost; EBS volumes are deleted or retained according to DeleteOnTermination. Snapshots remain separate. Termination protection can block actions, and multi-instance requests involving protected instances across Availability Zones can have mixed outcomes. Auto Scaling may launch replacements.
+Terminates the specified EC2 instances asynchronously. Instance-store data is lost; attached EBS volumes are deleted or retained according to each block-device mapping's `DeleteOnTermination` setting. EBS snapshots remain separate. Termination protection (`DisableApiTermination`) can block actions, and multi-instance requests involving protected instances across Availability Zones can produce mixed outcomes. Auto Scaling groups may launch replacement instances.
 
 ### Security Context
 
-Unauthorized termination can disrupt services and destroy unretained data (T1485). Scaling and retirement generate the same API. Resource names alone do not prove backup destruction, and shutting-down is not final completion.
+Unauthorized termination can disrupt production workloads and destroy unretained volume data (T1485), or remove adversary-created or compromised compute instances to destroy forensic evidence (T1578.003 — Delete Cloud Instance). Routine Auto Scaling and lifecycle retirement generate the same API. Resource IDs alone do not prove backup destruction, and `shutting-down` is not final completion.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: TerminateInstances`. Check errors and subsequent resource/task state; request acceptance is not always completion. A null response alone does not establish success or failure.
+AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: TerminateInstances`. Check `errorCode`, `errorMessage`, and subsequent instance state; `shutting-down` indicates acceptance rather than completed termination.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.instancesSet` | All targeted instances; resolve each independently. |
-| `responseElements.instancesSet` | Per-instance previous/current states. |
-| `errorCode, awsRegion` | Errors and regional context; assess Availability Zones and protection per target. |
-| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller and supporting context; not proof of malicious intent. |
-| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, scope, and correlation identifiers. |
+| `requestParameters.instancesSet` | All targeted instance IDs; resolve each workload independently. |
+| `responseElements.instancesSet` | Per-instance `previousState` and `currentState` transitions. |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and supporting client context. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, EC2 Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish `OperationNotPermitted` (termination protection) or dry-run errors from accepted terminations. |
 
 ### What to Investigate
 
-1. Confirm the operation outcome and compare caller, target, and timing with the approved workflow. Review failed attempts separately.
-2. Verify lifecycle approval, protection settings, group membership, and workload ownership for every target.
-3. Check final instance states, instance-store use, DeleteOnTermination settings, surviving volumes, and snapshots.
-4. Correlate [DeleteVolume](/events/aws-deletevolume/) and application health, including replacement instances. Do not treat a batch request as proof of identical outcomes for all targets.
+1. Confirm the operation outcome and compare caller, target instances, and timing with approved lifecycle or Auto Scaling workflows. Review failed attempts separately.
+2. Verify termination protection settings, workload ownership, and whether the terminated instance had recently been created or modified by the same caller (anti-forensics / T1578.003).
+3. Check final instance states, instance-store usage, `DeleteOnTermination` settings, surviving EBS volumes, and snapshots.
+4. Correlate [DeleteVolume](/events/aws-deletevolume/), [DeleteSnapshot](/events/aws-deletesnapshot/), and application health, including Auto Scaling replacement instances.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests two terminations and both responses are shutting-down. The sample does not establish their operational roles, deleted storage, final states, or recovery loss.
-
-Exact CloudTrail field presence, response wrappers, and timestamp serialization remain unverified against captured records. Resource identifiers are fictional; neither names nor this illustrative record establish data contents or downstream actions.
+**Synthetic scenario.** Draco requests termination of two EC2 instances using a long-term IAM user access key, and both responses transition from `running` to `shutting-down`. The sample does not establish their operational roles, `DeleteOnTermination` settings, or recovery loss. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T21:14:51Z",
   "eventSource": "ec2.amazonaws.com",
   "eventName": "TerminateInstances",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ec2.terminate-instances",
   "requestParameters": {
     "instancesSet": {
       "items": [
@@ -128,4 +122,6 @@ Exact CloudTrail field presence, response wrappers, and timestamp serialization 
 ### Sources
 
 - [TerminateInstances API](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_TerminateInstances.html)
+- [EC2 CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)
+- [MITRE ATT&CK T1578.003](https://attack.mitre.org/techniques/T1578/003/)

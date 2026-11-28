@@ -3,71 +3,66 @@ title: CreateImage
 description: "Starts creation of an EBS-backed AMI from an EC2 instance."
 tactics:
   - collection
+  - defense-impairment
 techniques:
   - T1530
+  - T1578.001
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Creates an EBS-backed AMI from a running or stopped instance. Inspect block-device mappings for the included EBS volumes; it does not preserve running memory or instance-store contents. noReboot true avoids reboot but captures only written data and can leave application recovery necessary. The default permits reboot.
+Creates an EBS-backed AMI from a running or stopped EC2 instance, implicitly snapshotting attached EBS volumes specified in block-device mappings. It does not capture running memory or instance-store volumes. Setting `noReboot: true` avoids rebooting the instance (reducing host disruption) at the risk of filesystem inconsistency.
 
 ### Security Context
 
-Unauthorized backup creation can stage collection of sensitive data (contextual T1530). Approved backups, troubleshooting, and migrations are common. Creation alone does not transfer data to another account; identify subsequent access and handling before claiming exfiltration.
+Unauthorized AMI creation can stage collection of sensitive host disks (`T1530`) or duplicate a workload's volumes offline to inspect credentials and secrets without triggering host EDR (`T1578.001`). Approved golden-image builds and backups use the same API routinely. Creation alone does not share the AMI externally.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: CreateImage`. Check errors and subsequent resource/task state; request acceptance is not always completion. A null response alone does not establish success or failure.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazonaws.com` and `eventName: CreateImage`. Check `errorCode`/`errorMessage` and follow the returned `imageId` and underlying EBS snapshots (`CreateSnapshot` events may also appear).
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.instanceId, noReboot, blockDeviceMapping` | Source and requested backup/image settings; exact paths are shown in the sample. |
-| `responseElements` | Returned resource ID and initial state, where present; track to completion. |
+| `requestParameters.instanceId`, `requestParameters.name`, `requestParameters.noReboot` | Source EC2 instance, AMI name, and whether instance reboot was suppressed. |
+| `responseElements.imageId` | Created AMI ID (`ami-*`) for correlating sharing, launch, or deregistration. |
 | `userIdentity`, `sourceIPAddress`, `userAgent` | Caller and supporting context; not proof of malicious intent. |
-| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, scope, and correlation identifiers. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejected or dry-run requests from accepted AMI creation. |
 
 ### What to Investigate
 
-1. Confirm the operation outcome and compare caller, target, and timing with the approved workflow. Review failed attempts separately.
-2. Resolve the source’s owner, sensitivity, encryption, and expected backup or imaging schedule.
-3. Follow creation to completion and inspect the resulting resource and included storage. Do not infer contents from names.
-4. Correlate [ModifyImageAttribute](/events/aws-modifyimageattribute/) and actual recipient use; sharing and KMS permissions are separate evidence.
+1. Confirm the operation outcome and compare caller, target instance, and timing with approved imaging or backup workflows.
+2. Inspect the source instance's role, attached EBS volumes, KMS encryption keys, and data sensitivity.
+3. Follow `responseElements.imageId` to completion and check whether it was launched into another subnet/account or copied across Regions.
+4. Correlate [ModifyImageAttribute](/events/aws-modifyimageattribute/) and [ModifySnapshotAttribute](/events/aws-modifysnapshotattribute/) for external sharing attempts.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests an AMI with noReboot true. The returned image ID does not prove readiness, stealth, external sharing, or recipient access.
-
-Exact CloudTrail field presence, response wrappers, and timestamp serialization remain unverified against captured records. Resource identifiers are fictional; neither names nor this illustrative record establish data contents or downstream actions.
+**Synthetic scenario.** An IAM user (`draco`) creates an AMI (`ami-0123456789abcdef0`) from `i-0123456789abcdef0` with `noReboot: true`. No external sharing or subsequent launch is shown. Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T22:44:18Z",
   "eventSource": "ec2.amazonaws.com",
   "eventName": "CreateImage",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ec2.create-image",
   "requestParameters": {
     "instanceId": "i-0123456789abcdef0",
     "name": "occamy-prod-debug-666",
@@ -96,4 +91,6 @@ Exact CloudTrail field presence, response wrappers, and timestamp serialization 
 ### Sources
 
 - [CreateImage API](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_CreateImage.html)
+- [Logging Amazon EC2 API calls with CloudTrail](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
 - [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)
+- [MITRE ATT&CK T1578.001](https://attack.mitre.org/techniques/T1578/001/)

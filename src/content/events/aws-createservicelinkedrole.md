@@ -8,52 +8,50 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Creates a service-linked role with service-defined trust and permissions. The linked service controls its policies and deletion prerequisites. The caller does not choose an arbitrary trust policy or gain the ability to assume the role simply by creating it.
+Creates an IAM service-linked role with AWS-defined trust and managed permissions. The linked service controls its policies and deletion prerequisites; the caller cannot customize the trust policy or directly assume the role.
 
 ### Security Context
 
-Creation is common when enabling an AWS service. Service-linked roles are not restricted by SCPs, but this exemption does not give the creator general unrestricted access: the relevant service must perform supported actions through its role. T1098.003 is contextual only where a broader unauthorized service workflow establishes additional access; creation alone does not show escalation.
+Service-linked role creation is routine when onboarding AWS services. Although service-linked roles are exempt from AWS Organizations SCPs, that exemption applies only to actions performed by the linked service—not arbitrary caller actions. `T1098.003` applies only where an unauthorized service-onboarding workflow is leveraged for broader access.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: CreateServiceLinkedRole`. Check errorCode and errorMessage before treating an attempt as successful; responseElements: null alone does not indicate failure. Include IAM global-service events in collection.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazonaws.com` and `eventName: CreateServiceLinkedRole`. IAM is a global service logged in `us-east-1`; include IAM global-service events in collection. Inspect `errorCode` and `errorMessage`.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.aWSServiceName` | Linked service principal; casing here follows the illustrative record. |
-| `responseElements.role` | Service-linked path, ARN, and trust document. |
-| `userIdentity` | Actual logged caller; do not relabel an IAMUser as an AWSService identity. |
+| `userIdentity` | Actual logged caller (`IAMUser`, `AssumedRole`, or delegated `AWSService`). |
+| `requestParameters.aWSServiceName` | Linked AWS service principal (AWS IAM CloudTrail uses `aWSServiceName` casing). |
+| `responseElements.role.arn`, `responseElements.role.path` | Created service-linked role ARN under `/aws-service-role/<service>/`. |
 | `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejected attempts (or already-existing role) from created roles. |
 
 ### What to Investigate
 
-1. Confirm the outcome and match the caller, target, and timing to an approved workflow. Review failed attempts separately.
-2. Match the service to an approved enablement or configuration change and its documented service-linked-role behavior.
-3. Inspect the service-defined trust and policy scope; identify which service operations the caller could actually invoke.
-4. Correlate service onboarding and subsequent service actions. Distinguish role creation from unauthorized use and check the recorded caller rather than inferring it from a user-agent string.
+1. Confirm the outcome and match the caller, target service, and timing to an approved service enablement.
+2. Inspect the linked service's documented role permissions and verify whether onboarding that service was authorized in the account.
+3. Correlate adjacent service-enablement events in the same time window.
 
 ### Sample Event
 
-**Synthetic scenario.** Hermione directly requests the GuardDuty service-linked role. This sample uses IAMUser attribution and does not claim to reproduce the automatic CreateDetector onboarding flow.
-
-Exact CloudTrail nesting, field presence, redaction, and timestamp formatting remain unverified against captured logs. Credential/token placeholders and metadata placeholders are illustrative, not usable credentials or complete provider metadata.
+**Synthetic scenario.** An IAM user (`hermione`), authenticated via an MFA-verified temporary IAM user session (`ASIA` key with `sessionContext`), directly creates `AWSServiceRoleForAmazonGuardDuty`. Exact CloudTrail field presence has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDAHERM10NE000ADM1N",
+    "principalId": "AIDAHERMIONE000ADMIN2",
     "arn": "arn:aws:iam::555123456789:user/hermione",
     "accountId": "555123456789",
-    "accessKeyId": "ASIAHERM10NEEXAMPLE1",
+    "accessKeyId": "ASIAHERMIONEEXAMPL23",
     "userName": "hermione",
     "sessionContext": {
       "attributes": {
@@ -67,7 +65,7 @@ Exact CloudTrail nesting, field presence, redaction, and timestamp formatting re
   "eventName": "CreateServiceLinkedRole",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "198.51.100.42",
-  "userAgent": "aws-cli/2.15.30 Python/3.11.6 Linux/5.15.0-1052-aws exe/x86_64.ubuntu.22 prompt/off command/iam.create-service-linked-role",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/iam.create-service-linked-role",
   "requestParameters": {
     "aWSServiceName": "guardduty.amazonaws.com",
     "description": "Service-linked role for GuardDuty"

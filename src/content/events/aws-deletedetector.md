@@ -8,67 +8,58 @@ techniques:
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-`DeleteDetector` deletes the specified GuardDuty detector in the account and Region. Disabling GuardDuty stops its monitoring there and loses the service's existing findings and configuration. It does not establish that other Regions or independent security tools are disabled.
+Deletes the specified regional GuardDuty detector, disabling GuardDuty in that account and Region and discarding its active findings and detector settings. It does not affect other Regions or independent security tools.
 
 ### Security Context
 
-An attacker may delete a detector to impair threat detection. An approved account shutdown or service retirement can produce the same event. T1685 describes the defensive-tool impairment behavior, not a verdict on the caller.
-
-Deletion differs from suspension through `UpdateDetector`: suspension retains existing findings. After disabling, re-enabling GuardDuty does not restore its lost findings or configuration. Look for copies exported before deletion. In multi-account environments, inspect administrator/member relationships; AWS requires member accounts to be disassociated or deleted before suspension or disabling.
+An attacker may delete a detector to disable threat detection (`T1685`), while account decommissioning produces the same event. Unlike suspending via `UpdateDetector`, deleting discards existing findings permanently unless previously exported to S3/Security Hub/SIEM. In multi-account setups, member accounts must be disassociated or deleted first.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eventName: DeleteDetector`. GuardDuty control-plane API calls are recorded by CloudTrail. Search Event history or your retained management-event collection; deleting the detector is not itself a request to stop CloudTrail delivery.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: guardduty.amazonaws.com` and `eventName: DeleteDetector`. Deleting a GuardDuty detector does not disable CloudTrail.
 
 ### Key Fields
 
-| Field | Investigation use |
+| Field | Investigation value |
 | --- | --- |
-| `requestParameters.detectorId` | Identify the regional detector. |
-| `awsRegion`, `recipientAccountId` | Scope the deletion; do not assume organization-wide impact. |
-| `userIdentity` | Trace the principal and session behind the request. |
-| `eventTime`, `sourceIPAddress`, `userAgent` | Correlate with change records and other caller activity. |
-| `errorCode`, `errorMessage` | Distinguish rejected requests from apparent success; confirm actual detector state. |
+| `requestParameters.detectorId` | Deleted regional GuardDuty detector ID. |
+| `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Scope the Region, account, and correlation identifiers. |
+| `userIdentity` | Caller and credential/session context. |
+| `eventTime`, `sourceIPAddress`, `userAgent` | Correlate with change tickets and adjacent caller activity. |
+| `errorCode`, `errorMessage` | Distinguish rejected attempts from completed deletion (`responseElements: null` is normal on success). |
 
 ### What to Investigate
 
-1. Check authorization and request errors. Use `ListDetectors` in the affected account and Region to verify current state.
-2. Recover the previous detector settings and account relationships from retained records. Check other Regions independently.
-3. Preserve any previously exported findings from S3 or downstream systems. Establish the interval between deletion and verified restoration of protection.
-4. Correlate with [UpdateDetector](/events/aws-updatedetector/) and [StopLogging](/events/aws-stoplogging/), then review available evidence for activity during the coverage gap.
+1. Check authorization and request errors; verify state via `ListDetectors` in the affected Region.
+2. Check other AWS Regions independently and review member/administrator relationships.
+3. Preserve previously exported findings from S3, Security Hub, or SIEM and correlate with [UpdateDetector](/events/aws-updatedetector/), [DisassociateMembers](/events/aws-disassociatemembers/), and [StopLogging](/events/aws-stoplogging/).
 
 ### Sample Event
 
-**Synthetic impairment scenario.** Draco requests deletion of a fictional GuardDuty detector in `us-east-1`. No error fields are shown. The sample cannot demonstrate the previous feature configuration, retained external findings, or protection in other Regions. Exact CloudTrail serialization and optional fields remain unverified by capture.
+**Synthetic impairment scenario.** An IAM user (`draco`) deletes a GuardDuty detector in `us-east-1`. Prior detector settings and protection status in other Regions are not shown here. Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T19:02:11Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T19:18:54Z",
   "eventSource": "guardduty.amazonaws.com",
   "eventName": "DeleteDetector",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/guardduty.delete-detector",
   "requestParameters": {
     "detectorId": "0123456789abcdef0123456789abcdef"
   },

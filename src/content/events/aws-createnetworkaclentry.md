@@ -8,68 +8,60 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Adds a numbered rule to a network ACL. Rules are evaluated in ascending number order until the first match. The ACL applies to its associated subnets, which may include more than one subnet.
+Adds a numbered rule to a VPC network ACL. Rules are evaluated in ascending `ruleNumber` order until the first match. Because NACLs are stateless and apply to all associated subnets, both inbound and outbound rules affect bidirectional traffic.
 
 ### Security Context
 
-An unauthorized allow rule may weaken filtering; an unauthorized deny can also interrupt traffic. Approved network changes are common. A rule at 90 only takes precedence over later matching rules when no earlier rule matches. Network ACLs are stateless, so check both directions and other controls.
-
-T1686.001 applies when the change deliberately impairs cloud firewall controls; the API name alone does not establish malicious intent.
+An unauthorized `allow` rule with a lower rule number can bypass later `deny` rules (`T1686.001`); an unauthorized `deny` can also disrupt traffic. Approved network maintenance produces the same event.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: CreateNetworkAclEntry`. Search regional Event history or retained management-event logs, accounting for collection scope and retention. For APIs supporting dry runs, `DryRunOperation` reports sufficient permissions without making the change.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazonaws.com` and `eventName: CreateNetworkAclEntry`. Search regional Event history or retained management-event logs; `errorCode: DryRunOperation` reports sufficient permissions without modifying the ACL.
 
 ### Key Fields
 
-| Field | Investigation use |
+| Field | Investigation value |
 | --- | --- |
-| `requestParameters.networkAclId` | ACL and associated subnets. |
-| `requestParameters.ruleNumber`, `requestParameters.egress` | Rule order and direction. |
-| `requestParameters.ruleAction`, `requestParameters.protocol`, `requestParameters.cidrBlock` | Decision and traffic match; inspect port/ICMP fields when relevant. |
-| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and compare with approved work. |
-| `awsRegion`, `recipientAccountId` | Scope the account and regional context. |
-| `errorCode`, `errorMessage` | Distinguish rejection from an apparent completed request; verify actual state. |
+| `requestParameters.networkAclId` | Target NACL and its associated subnets. |
+| `requestParameters.ruleNumber`, `requestParameters.egress` | Evaluation precedence (ascending) and traffic direction (`false` = inbound, `true` = outbound). |
+| `requestParameters.ruleAction`, `requestParameters.protocol`, `requestParameters.cidrBlock` | Allow/deny decision, protocol (`"-1"` = all), and CIDR match (inspect port/ICMP fields when present). |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and compare with approved network changes. |
+| `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Scope the account, Region, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejection or dry-run checks from a completed rule addition. |
 
 ### What to Investigate
 
-1. Confirm authorization, errors, and dry-run outcome. Verify the stored rule.
-2. Compare the complete ordered rule list in the affected direction; identify the first match for relevant traffic.
-3. Identify all associated subnets and evaluate return traffic, security groups, and routing.
-4. Correlate with [DeleteNetworkAclEntry](/events/aws-deletenetworkaclentry/) and traffic evidence before assigning a realized exposure.
+1. Confirm authorization, errors, and dry-run outcome. Verify the stored NACL rule table.
+2. Compare the complete ordered rule list in the affected direction to see whether an earlier rule already matches.
+3. Identify all associated subnets and evaluate return traffic, security groups, and route tables.
+4. Correlate with [DeleteNetworkAclEntry](/events/aws-deletenetworkaclentry/) and VPC Flow Logs before assessing realized exposure.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests an inbound all-protocol allow at rule 90 for a documentation-only address. Its effect depends on earlier rules, subnet associations, return traffic, and other controls; it is not a demonstrated end-to-end bypass. No top-level error is shown. Exact CloudTrail serialization and optional fields remain unverified by capture. The inherited request/response nesting is illustrative; API transport examples alone do not validate CloudTrail field encoding.
+**Synthetic scenario.** An IAM user (`draco`) adds an inbound all-protocol (`"-1"`) `allow` entry at rule `90` for `203.0.113.66/32` on `acl-0123456789abcdef0`. Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T23:46:09Z",
   "eventSource": "ec2.amazonaws.com",
   "eventName": "CreateNetworkAclEntry",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ec2.create-network-acl-entry",
   "requestParameters": {
     "networkAclId": "acl-0123456789abcdef0",
     "ruleNumber": 90,

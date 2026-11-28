@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -17,22 +17,22 @@ reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic i
 
 ### Security Context
 
-Unauthorized archiving can remove findings from an active triage queue. Legitimate incident closure and false-positive handling also use this operation. T1685 applies to deliberate impairment of defensive workflows, not every archive request.
+Unauthorized archiving can remove findings from an active triage queue. Legitimate incident closure and false-positive handling also use this operation. `T1685` applies to deliberate impairment of defensive workflows, not every archive request.
 
 Archived findings remain available for review. Manual archiving does not have the same delivery behavior as a suppression rule: EventBridge still receives notifications for manually archived findings and their subsequent occurrences. Do not assume that a SIEM has lost previously ingested evidence.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eventName: ArchiveFindings`. Search the relevant account and Region in Event history or retained management-event logs. The API audit record is separate from the findings it references.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: guardduty.amazonaws.com` and `eventName: ArchiveFindings`. Search the relevant account and Region in Event history or retained management-event logs. The API audit record is separate from the findings it references.
 
 ### Key Fields
 
-| Field | Investigation use |
+| Field | Investigation value |
 | --- | --- |
-| `requestParameters.detectorId`, `awsRegion` | Identify the regional detector. |
-| `requestParameters.findingIds` | Retrieve the actual findings; IDs alone do not reveal their types or severity. |
-| `userIdentity`, `recipientAccountId` | Identify the caller and account; check administrator/member relationships. |
-| `eventTime`, `sourceIPAddress`, `userAgent` | Correlate with triage records and other activity. |
+| `requestParameters.detectorId`, `awsRegion` | Identify the regional GuardDuty detector. |
+| `requestParameters.findingIds` | Retrieve the actual findings via `GetFindings`; IDs alone do not reveal finding types or severity. |
+| `userIdentity`, `recipientAccountId` | Identify the caller and account; check GuardDuty administrator/member relationships. |
+| `eventTime`, `sourceIPAddress`, `userAgent`, `eventID`, `requestID` | Timeline, client context, and correlation identifiers. |
 | `errorCode`, `errorMessage` | Identify rejected requests before assessing impact. |
 
 ### What to Investigate
@@ -44,37 +44,31 @@ CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eve
 
 ### Sample Event
 
-**Synthetic impairment scenario.** Draco requests archiving three fictional findings. Their types, connection to Draco's activity, and effect on a SOC queue are not encoded in this request. No error fields are shown; exact CloudTrail serialization and optional identity fields remain unverified by capture.
+**Synthetic impairment scenario.** An IAM user (`draco`) requests archiving three synthetic 32-character GuardDuty finding IDs. Their types, connection to the caller's activity, and effect on a SOC queue are not encoded in this request. Exact CloudTrail serialization of `requestParameters` and `responseElements` has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T20:14:52Z",
   "eventSource": "guardduty.amazonaws.com",
   "eventName": "ArchiveFindings",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/guardduty.archive-findings",
   "requestParameters": {
     "detectorId": "60000000000040008000001010011010",
     "findingIds": [
-      "fa0b00f1ca5cade666ec0badad0badad0",
-      "fa0b00f1ca5cade666ec0badad0badad1",
-      "fa0b00f1ca5cade666ec0badad0badad2"
+      "fa0b00f1ca5cade666ec0badad0bada0",
+      "fa0b00f1ca5cade666ec0badad0bada1",
+      "fa0b00f1ca5cade666ec0badad0bada2"
     ]
   },
   "responseElements": null,

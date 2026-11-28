@@ -8,67 +8,60 @@ techniques:
 csp: AWS
 service: AWS - Lambda
 tags: ["AWS", "Lambda"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-RequestResponse waits for a synchronous result; Event queues an asynchronous invocation; DryRun checks parameters and authorization without running the function. API acceptance does not establish function success. Asynchronous processing can retry and produce duplicate execution.
+`RequestResponse` waits for a synchronous result; `Event` queues an asynchronous invocation; `DryRun` checks parameters and authorization without running the function. API acceptance does not establish function success. Asynchronous processing can retry and produce duplicate execution.
 
 ### Security Context
 
-Unauthorized use of an existing function can support serverless execution (T1648). The function’s deployed code determines how input is handled; an invocation payload does not inherently provide arbitrary code execution.
+Unauthorized invocation of an existing function can support Serverless Execution (T1648). The function's deployed code determines how input is handled; an invocation payload does not inherently provide arbitrary code execution unless the function itself has been modified or accepts unsafe input.
 
 ### Log Source
 
-CloudTrail data event with `eventSource: lambda.amazonaws.com` and `eventName: Invoke`. Lambda data-event collection must be configured for the relevant resources in a trail or event data store; these events are not included in Event history or default management-event collection. Inspect errorCode/errorMessage and follow-up state. A missing or null response body does not alone establish success or failure.
+CloudTrail data event with `eventSource: lambda.amazonaws.com` and `eventName: Invoke`. Lambda data-event collection must be configured for the relevant functions in a trail or CloudTrail Lake event data store; these events are not included in Event history or default management-event collection. Inspect `errorCode`, `errorMessage`, and CloudWatch function logs; `responseElements: null` is normal for Lambda data events and does not establish success or failure.
 
 ### Key Fields
 
-Fields below refer to requestParameters unless otherwise noted. Exact CloudTrail serialization should be checked against the original record.
-
 | Field | Investigation value |
 | --- | --- |
-| `functionName, qualifier` | Function and requested version or alias. |
-| `invocationType` | Distinguish synchronous, queued, and dry-run requests. |
-| `userIdentity`, `eventTime`, `awsRegion`, `eventID` (top level) | Caller/session, timeline, Region, and correlation identifiers. |
+| `requestParameters.functionName`, `requestParameters.qualifier` | Invoked Lambda function and requested version or alias (`$LATEST` vs. published version). |
+| `requestParameters.invocationType` | Distinguish synchronous (`RequestResponse`), queued (`Event`), and permission-check (`DryRun`) calls. |
+| `resources` | Resolved Lambda function ARN and owner account. |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and supporting client context. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, Lambda Region, account, and correlation identifiers (correlate `requestID` with CloudWatch Logs). |
+| `errorCode`, `errorMessage` | Distinguish denied or throttled requests from accepted invocations. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
-2. Resolve the version actually invoked and the caller’s intended workflow.
-3. Inspect invocation errors and function logs/metrics; null responseElements does not prove success or failure.
-4. Correlate runtime behavior and any asynchronous retries before counting executions or claiming data access.
+1. Confirm the recorded outcome and compare caller, target function, and timing with the approved workflow.
+2. Resolve the function version or alias actually invoked and inspect recent [UpdateFunctionCode20150331v2](/events/aws-updatefunctioncode20150331v2/) or [UpdateFunctionConfiguration20150331v2](/events/aws-updatefunctionconfiguration20150331v2/) changes.
+3. Inspect CloudWatch Logs and metrics using `requestID`; `responseElements: null` does not expose function return payloads or runtime errors.
+4. Correlate IAM activity performed by the function's execution role during the invocation window.
 
 ### Sample Event
 
-**Synthetic scenario.** A synchronous request selects $LATEST. No function output or runtime success is shown.
-
-Exact CloudTrail field presence, response nesting, redaction, and timestamp formatting remain unverified against captured logs. Illustrative names do not establish intent or downstream behavior.
+**Synthetic scenario.** Draco makes a synchronous `Invoke` call targeting `$LATEST` of `phoenix-restore-handler` using a long-term IAM user access key. No function payload, return output, or runtime success is shown. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T21:42:08Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T22:09:48Z",
   "eventSource": "lambda.amazonaws.com",
   "eventName": "Invoke",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/lambda.invoke",
   "requestParameters": {
     "functionName": "arn:aws:lambda:us-east-1:555123456789:function:phoenix-restore-handler",
     "invocationType": "RequestResponse",
@@ -99,6 +92,6 @@ Exact CloudTrail field presence, response nesting, redaction, and timestamp form
 
 ### Sources
 
-- [Operation documentation](https://docs.aws.amazon.com/lambda/latest/api/API_Invoke.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/lambda/latest/dg/logging-using-cloudtrail.html)
+- [Invoke API](https://docs.aws.amazon.com/lambda/latest/api/API_Invoke.html)
+- [Lambda CloudTrail logging](https://docs.aws.amazon.com/lambda/latest/dg/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1648](https://attack.mitre.org/techniques/T1648/)

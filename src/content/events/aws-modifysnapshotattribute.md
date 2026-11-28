@@ -8,66 +8,59 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; attributeType casing requires lab capture."
 ---
 
 ### Event
 
-Can add or remove createVolumePermission or modify the description. Inspect the attribute and direction of change. Sharing authorizes use of a snapshot; it does not itself copy, mount, or read its contents. Encrypted snapshots cannot be public, and snapshots encrypted with the default AWS managed EBS key cannot be shared. Customer-managed-key sharing also requires suitable KMS access.
+Can add or remove `createVolumePermission` or modify the snapshot description. Inspect the attribute and direction of change. Sharing authorizes use of a snapshot; it does not itself copy, mount, or read its contents. Encrypted snapshots cannot be made public, and snapshots encrypted with the default AWS managed EBS key cannot be shared. Customer-managed-key sharing also requires suitable KMS access.
 
 ### Security Context
 
-Unauthorized external sharing can support T1537, while approved migration and recovery use the same API. A removed permission or changed description is not an exfiltration grant. Recipient ownership, encryption, and actual use determine the security outcome.
+Unauthorized external sharing can support Transfer Data to Cloud Account (T1537), while approved migration and recovery use the same API. A removed permission or changed description is not an exfiltration grant. Recipient ownership, encryption, and actual use determine the security outcome.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: ModifySnapshotAttribute`. Check errors and subsequent resource/task state; request acceptance is not always completion. A null response alone does not establish success or failure.
+AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: ModifySnapshotAttribute`. Check `errorCode`, `errorMessage`, and resulting snapshot permissions.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.snapshotId` | Snapshot owner, source volume, encryption, and sensitivity. |
-| `requestParameters.attributeType, createVolumePermission` | Attribute and added/removed account IDs or public group; casing is illustrative. |
+| `requestParameters.snapshotId` | Target EBS snapshot; check owner, source volume, encryption, and sensitivity. |
+| `requestParameters.attributeType`, `requestParameters.createVolumePermission` | Attribute modified and added/removed account IDs or public `all` group; exact casing requires lab capture. |
 | `userIdentity`, `sourceIPAddress`, `userAgent` | Caller and supporting context; not proof of malicious intent. |
-| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, scope, and correlation identifiers. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, EC2 Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejected permission changes from applied sharing grants. |
 
 ### What to Investigate
 
-1. Confirm the operation outcome and compare caller, target, and timing with the approved workflow. Review failed attempts separately.
-2. Compare permissions before and after the request, including public exposure and block-public-access controls.
+1. Confirm the operation outcome and compare caller, target snapshot, and timing with the approved workflow. Review failed attempts separately.
+2. Compare permissions before and after the request, including public exposure and EBS snapshot block-public-access controls.
 3. Verify recipient ownership and applicable customer-managed-key permissions. Do not assume a permission update alone enables decryption.
-4. Correlate recipient copy or volume-creation evidence, including [SharedSnapshotVolumeCreated](/events/aws-sharedsnapshotvolumecreated/). Do not invent a mounted filesystem or recovered secrets.
+4. Correlate preceding [CreateSnapshot](/events/aws-createsnapshot/) and recipient copy or volume-creation evidence, including [SharedSnapshotCopyInitiated](/events/aws-sharedsnapshotcopyinitiated/) and [SharedSnapshotVolumeCreated](/events/aws-sharedsnapshotvolumecreated/).
 
 ### Sample Event
 
-**Synthetic scenario.** Draco adds an external account to a snapshot’s volume-creation permissions. The sample does not show encryption settings or any recipient copy, mount, or read.
-
-Exact CloudTrail field presence, response wrappers, and timestamp serialization remain unverified against captured records. Resource identifiers are fictional; neither names nor this illustrative record establish data contents or downstream actions.
+**Synthetic scenario.** Draco adds external account `555666661337` to a fictional EBS snapshot's volume-creation permissions using a long-term IAM user access key. The sample does not show encryption settings or any recipient copy, mount, or read. Exact CloudTrail field presence and `attributeType` casing remain unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T21:42:08Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T22:55:42Z",
   "eventSource": "ec2.amazonaws.com",
   "eventName": "ModifySnapshotAttribute",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ec2.modify-snapshot-attribute",
   "requestParameters": {
     "snapshotId": "snap-0fedcba9876543210",
     "attributeType": "CREATE_VOLUME_PERMISSION",
@@ -103,5 +96,6 @@ Exact CloudTrail field presence, response wrappers, and timestamp serialization 
 ### Sources
 
 - [ModifySnapshotAttribute API](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_ModifySnapshotAttribute.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modifying-snapshot-permissions.html)
+- [Share an Amazon EBS snapshot](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-modifying-snapshot-permissions.html)
+- [EC2 CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
 - [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)

@@ -1625,3 +1625,672 @@ Production build passed (390 pages), as did git diff --check. The final batch pa
 The English OS Login audit reference, updated October 2, 2026, omits ImportSshPublicKey from both the audited and explicitly unlogged lists. The German reference, updated September 15, still lists it as Data Access (DATA_WRITE). Neither guaranteed emission nor guaranteed absence is established from this discrepancy; the page calls for environment-specific validation and no longer offers a purported native audit fixture. Both references explicitly identify UpdateSshPublicKey as unlogged. The deprecated SCC method remains documented in the audit reference, but its effect on a current deployment must be established separately.
 
 Completion means a primary-documentation review, not captured-log/lab validation. Optional payload disclosure, provider serialization, actual outcomes, recoverability in a particular deployment, and the earlier batch-specific uncertainties remain subject to the limits recorded throughout this log and on individual pages. No secrets or keys were retrieved or created; no cloud changes, deployment, or commits were performed.
+
+
+---
+
+## 2026-11-27 — Full Audit Pass 2: AWS Batch 1 (1–10 of 144)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; not committed or deployed.
+- **Review level:** Full forensic audit of AI-generated logs, API semantics, Key Fields spotlight alignment, Sources, and authoritative MITRE ATT&CK Enterprise v19.1 mappings against AWS primary docs. Synthetic samples only; no lab capture performed in this batch.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [AddPermission20150331v2](src/content/events/aws-addpermission20150331v2.md) | Fixed invalid 21-char `ASIA` key + unmotivated `sessionContext` + CLI v1 userAgent to 20-char static `AKIA` `IAMUser` call; expanded Key Fields with full `requestParameters.*`, `responseElements.statement`, and `errorCode`/`errorMessage`; retained `T1098` (Lambda resource-based policy). |
+| [AddRoleToInstanceProfile](src/content/events/aws-addroletoinstanceprofile.md) | Upgraded technique mapping `T1098` → `T1098.003` (Additional Cloud Roles) to match MITRE v19.1 and Cross-Cloud Rosetta Stone; fixed 21-char `ASIA` key + `sessionContext` → 20-char `AKIA` `IAMUser` call; added `userIdentity`, `sourceIPAddress`, `userAgent`, and `errorCode`/`errorMessage` to Key Fields; cross-linked `ReplaceIamInstanceProfileAssociation`. |
+| [AddUserToGroup](src/content/events/aws-addusertogroup.md) | Upgraded `T1098` → `T1098.003`; removed copy-paste boilerplate claiming nested "policy-document serialization" (API has no policy document); qualified `requestParameters.userName` / `requestParameters.groupName` in Key Fields so click-to-spotlight does not collide with `userIdentity.userName`; fixed 21-char `ASIA` key + `sessionContext`. |
+| [ArchiveFindings](src/content/events/aws-archivefindings.md) | Fixed malformed 33-char GuardDuty `findingIds` to valid 32-char lowercase hex strings; fixed 21-char `ASIA` key + `sessionContext`; added `eventID`/`requestID` to Key Fields; retained `T1685` (`defense-impairment`). |
+| [AssociateIamInstanceProfile](src/content/events/aws-associateiaminstanceprofile.md) | Upgraded `T1098` → `T1098.003` and added `persistence` alongside `privilege-escalation`; fixed 21-char `ASIA` key + `sessionContext` and normalized `AIPA` ID; expanded Key Fields and explicitly flagged EC2 `requestParameters`/`responseElements` wrapper nesting (`AssociateIamInstanceProfileRequest`) as awaiting lab capture; cross-linked `ReplaceIamInstanceProfileAssociation`. |
+| [AssumeRole](src/content/events/aws-assumerole.md) | Fixed impossible `IAMUser` + `ASIA` accessKeyId without `sessionContext` by switching caller to 20-char static `AKIA` key; clarified global (`sts.amazonaws.com` → `us-east-1`) vs. regional STS endpoint logging and `sessionToken` logged / `secretAccessKey` omitted; added MITRE links to Sources; normalized JSON formatting. |
+| [AssumeRoleWithSAML](src/content/events/aws-assumerolewithsaml.md) | Added missing `readOnly: true` (read management event) and global vs. regional STS endpoint caveats; noted raw `SAMLAssertion` and `secretAccessKey` omission; fixed duplicate `cloudtrail-integration.html` link in Sources; expanded Key Fields (`principalArn`, `sAMLAssertionID`, `errorCode`/`errorMessage`); normalized `ASIA` (20-char) and `AROA` (21-char) IDs; contextualized Golden SAML redemption under `T1550.001`. |
+| [AssumeRoleWithWebIdentity](src/content/events/aws-assumerolewithwebidentity.md) | Fixed invalid 21-char `ASIA0CCAMYP1PESESS01N` → 20-char `ASIA` key; added missing `readOnly: true` (read management event) and raw `WebIdentityToken` omission caveats; fixed duplicate `cloudtrail-integration.html` link in Sources; expanded Key Fields and cross-linked `CreateOpenIDConnectProvider`. |
+| [AttachGroupPolicy](src/content/events/aws-attachgrouppolicy.md) | Upgraded `T1098` → `T1098.003`; removed copy-paste "policy-document serialization" boilerplate (API only logs `groupName` and `policyArn`); fixed 21-char `ASIA` key + `sessionContext`; cross-linked `AddUserToGroup`. |
+| [AttachRolePolicy](src/content/events/aws-attachrolepolicy.md) | Upgraded `T1098` → `T1098.003` (explicit MITRE AWS example); removed copy-paste "policy-document serialization" boilerplate; fixed 21-char `ASIA` key + `sessionContext`; cross-linked `UpdateAssumeRolePolicy` and `AssumeRole`. |
+
+### Primary sources consulted
+
+- AWS Lambda `AddPermission` API & CloudTrail logging docs (`docs.aws.amazon.com/lambda/latest/api/API_AddPermission.html`, `logging-using-cloudtrail.html`)
+- AWS IAM `AddRoleToInstanceProfile`, `AddUserToGroup`, `AttachGroupPolicy`, `AttachRolePolicy` APIs & IAM/STS CloudTrail integration docs (`docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html`)
+- AWS GuardDuty `ArchiveFindings` API & CloudTrail docs (`docs.aws.amazon.com/guardduty/latest/APIReference/API_ArchiveFindings.html`)
+- AWS EC2 `AssociateIamInstanceProfile` API & CloudTrail docs (`docs.aws.amazon.com/AWSEC2/latest/APIReference/API_AssociateIamInstanceProfile.html`)
+- AWS STS `AssumeRole`, `AssumeRoleWithSAML`, `AssumeRoleWithWebIdentity` APIs & SAML/OIDC federation docs
+- MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`): `T1098`, `T1098.003`, `T1078.004`, `T1550.001`, `T1685`
+
+### Lab-capture verification requested (Batch 1)
+
+The following Batch 1 events have service-specific CloudTrail serialization details that cannot be guaranteed from API docs alone and should be checked against real captured CloudTrail records when available:
+
+1. **`AssociateIamInstanceProfile`** (HIGH priority) — Verify whether real EC2 CloudTrail nests `requestParameters` under `AssociateIamInstanceProfileRequest` / `associateIamInstanceProfileRequest` and whether `responseElements` wraps `iamInstanceProfileAssociation` under `AssociateIamInstanceProfileResponse`.
+2. **`AssumeRoleWithSAML`** (MEDIUM priority) — Verify exact `userIdentity` (`SAMLUser` fields), `requestParameters` (`sAMLAssertionID`, `principalTags`, `transitiveTagKeys`), and `responseElements` (`credentials.sessionToken` presence, `packedPolicySize` type, `subjectType` format).
+3. **`AssumeRoleWithWebIdentity`** (MEDIUM priority) — Verify `userIdentity` (`WebIdentityUser`), `responseElements.provider` vs. `providerId`, `credentials.sessionToken`, and `additionalEventData.identityProviderConnectionVerificationMethod` (e.g., GitHub Actions OIDC or EKS IRSA capture).
+4. **`ArchiveFindings`** (LOW-MEDIUM priority) — Verify whether `requestParameters` includes path param `detectorId` alongside `findingIds` and whether `responseElements` is `null` or `{}`.
+5. **`AddPermission20150331v2`** (LOW priority) — Verify exact `responseElements.statement` escaping and whether `resources` is populated in CloudTrail `1.09`+.
+
+### Validation performed
+
+- Ran `ASTRO_TELEMETRY_DISABLED=1 XDG_CONFIG_HOME=/tmp npm run build` (static site generation check; not a full TypeScript check).
+- Verified JSON parsing, Quick Hunt extraction (5 tabs on all 10 events), AWS ID formats (`AKIA`/`ASIA` 20 chars, `AIDA`/`AROA`/`AIPA` 21 chars, GuardDuty hex 32 chars), MITRE v19.1 technique/tactic validity, internal `/events/` cross-links, and duplicate source URLs across all 10 files.
+- Progress: **AWS 10 / 144 audited** (Pass 2 total: **10 / 262**).
+
+---
+
+## 2026-11-27 — Full Audit Pass 2: AWS Batch 2 (11–20 of 144)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; not committed or deployed.
+- **Review level:** Full forensic audit of AI-generated logs, API semantics, Key Fields spotlight alignment, Sources, and authoritative MITRE ATT&CK Enterprise v19.1 mappings against AWS primary docs. Synthetic samples only; no lab capture performed in this batch.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [AttachUserPolicy](src/content/events/aws-attachuserpolicy.md) | Upgraded `T1098` → `T1098.003` (Additional Cloud Roles; explicit MITRE AWS example); removed bogus copy-paste "policy-document serialization" disclaimer; fixed 21-char `ASIA` + `sessionContext` → 20-char `AKIA` static CLI call; cross-linked `AddUserToGroup`. |
+| [AuthorizeDBSecurityGroupIngress](src/content/events/aws-authorizedbsecuritygroupingress.md) | Retained `T1686.001` (`defense-impairment`) and intentional historical 2021 pre-EC2-Classic-retirement scenario; fixed 21-char `ASIA` + `sessionContext` → 20-char `AKIA` + 2021-era CLI v2 userAgent; added `eventID`/`requestID` to Key Fields. |
+| [AuthorizeSecurityGroupEgress](src/content/events/aws-authorizesecuritygroupegress.md) | Retained `T1686.001` (`defense-impairment`); verified EC2 `ipPermissions.items`, `_return: true`, and `securityGroupRuleSet.items` structure; fixed 21-char `ASIA` + `sessionContext` → 20-char `AKIA`; added `eventID`/`requestID` to Key Fields. |
+| [AuthorizeSecurityGroupIngress](src/content/events/aws-authorizesecuritygroupingress.md) | Retained `T1686.001` (`defense-impairment`); fixed 21-char `ASIA` + `sessionContext` → 20-char `AKIA`; added `eventID`/`requestID` to Key Fields. |
+| [ChangePassword](src/content/events/aws-changepassword.md) | Retained `T1098` (`persistence`) and `T1531` (`impact`); verified `requestParameters: null` password redaction; added `us-east-1` global IAM note and `errorCode`/`errorMessage` to Key Fields; fixed 21-char `ASIA` + `sessionContext` → 20-char `AKIA`. |
+| [ConsoleLogin](src/content/events/aws-consolelogin.md) | Retained `T1078.004` (`initial-access`, `stealth`); verified `readOnly: false`, `MFAIdentifier`, and `AwsConsoleSignIn`; added failed-login behavior (`ConsoleLogin: Failure`, top-level `errorMessage`, `HIDDEN_DUE_TO_SECURITY_REASONS` masking); normalized `AIDA` ID to 21 chars and `eventVersion: 1.09`; added MITRE link to Sources. |
+| [CopyObject](src/content/events/aws-copyobject.md) | Retained `T1530` (`collection`) and `T1537` (`exfiltration`); fixed **3 major JSON defects**: (1) `awsRegion: us-east-1` contradicted `us-west-2` destination `Host`/`clientProvidedHostHeader` → aligned to `us-west-2`, (2) `additionalEventData.CipherSuite` TLS 1.2 contradicted `tlsDetails` TLS 1.3 → aligned to `TLS_AES_128_GCM_SHA256`, (3) `bytesTransferredOut: 4827193.0` inflated server-side copy HTTP response → adjusted to `234.0` and documented caveat; fixed 21-char `ASIA` + `sessionContext` → 20-char `AKIA` while preserving S3 bracketed `[...]` `userAgent`; expanded Key Fields and cross-account visibility notes. |
+| [CreateAccessEntry](src/content/events/aws-createaccessentry.md) | Upgraded `T1098` → **`T1098.006`** (Additional Container Cluster Roles — textbook EKS cluster RBAC grant); verified `createdAt: 1776288861.0` matches `2026-04-15T21:34:21Z`; fixed 21-char `ASIA` + `sessionContext` → 20-char `AKIA`; expanded Key Fields (`requestParameters.*`, `responseElements.accessEntry.*`, `errorCode`/`errorMessage`); documented `AssociateAccessPolicy` follow-up pattern. |
+| [CreateAccessKey](src/content/events/aws-createaccesskey.md) | Retained `T1098.001` (`persistence`, `privilege-escalation`); kept valid MFA-authenticated `IAMUser` + 20-char `ASIA` + `sessionContext` scenario and explicitly explained `GetSessionToken` context in prose; normalized `AIDA` (21 chars) and `createDate` formatting; noted `us-east-1` IAM logging and `secretAccessKey` omission; added MITRE link. |
+| [CreateAccount](src/content/events/aws-createaccount.md) | Retained `T1136.003` (`persistence`); added `us-east-1` management-account global Organizations logging caveat; replaced generic Key Fields with specific `requestParameters.*` and `responseElements.createAccountStatus.*` paths; normalized `AIDA` ID and clarified MFA temporary session context; added Organizations CloudTrail doc to Sources. |
+
+### Primary sources consulted
+
+- AWS IAM `AttachUserPolicy`, `ChangePassword`, `CreateAccessKey` APIs & IAM CloudTrail integration docs
+- AWS RDS `AuthorizeDBSecurityGroupIngress` API & RDS CloudTrail logging docs
+- AWS EC2 `AuthorizeSecurityGroupEgress`, `AuthorizeSecurityGroupIngress` APIs & EC2 CloudTrail docs
+- AWS CloudTrail Console Sign-In Events reference (`cloudtrail-event-reference-aws-console-sign-in-events.html`)
+- AWS S3 `CopyObject` API & S3 CloudTrail data-event logging docs
+- AWS EKS `CreateAccessEntry` API & EKS Access Management docs
+- AWS Organizations `CreateAccount` API & Organizations CloudTrail logging docs
+- MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`): `T1098`, `T1098.001`, `T1098.003`, `T1098.006`, `T1078.004`, `T1136.003`, `T1530`, `T1531`, `T1537`, `T1686.001`
+
+### Lab-capture verification requested (Batch 2)
+
+1. **`CopyObject` cross-account** (HIGH priority) — Capture a real cross-account S3 `CopyObject` CloudTrail data event to verify `recipientAccountId` vs. source/destination bucket trails, `awsRegion`, `resources[]` entries, and `additionalEventData.bytesTransferredIn` / `bytesTransferredOut`.
+2. **`CreateAccessEntry`** (MEDIUM priority) — Verify EKS `responseElements.accessEntry.createdAt` / `modifiedAt` encoding (Unix epoch float vs. formatted string) and `accessEntryArn` suffix shape.
+3. **`CreateAccount`** (LOW–MEDIUM priority) — Verify `responseElements.createAccountStatus.requestedTimestamp` format and `CreateAccountResult` companion service-event shape.
+4. **`AuthorizeDBSecurityGroupIngress`** (LEGACY / N/A) — EC2-Classic is retired; cannot be newly lab-captured on standard VPC-only accounts.
+
+### AWS gap-analysis candidates noted (for post-AWS pass)
+
+- `eks:AssociateAccessPolicy` (EKS — pairs directly with `CreateAccessEntry` to attach `AmazonEKSClusterAdminPolicy`, `T1098.006`).
+
+### Validation performed
+
+- Ran `ASTRO_TELEMETRY_DISABLED=1 XDG_CONFIG_HOME=/tmp npm run build` (static site generation check; not a full TypeScript check).
+- Verified JSON parsing, Quick Hunt extraction (5 tabs on all 10 events), AWS ID formats, MITRE v19.1 technique/tactic alignment, internal `/events/` links, zero duplicate Source URLs, rendered `reviewNote`, and `git diff --check`.
+- Progress: **AWS 20 / 144 audited** (Pass 2 total: **20 / 262**).
+
+---
+
+## 2026-11-27 — Full Audit Pass 2: AWS Batch 3 (21–30 of 144)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; not committed or deployed.
+- **Review level:** Full forensic audit of AI-generated logs, API semantics, Key Fields spotlight alignment, Sources, and authoritative MITRE ATT&CK Enterprise v19.1 mappings against AWS primary docs. Synthetic samples only; no lab capture performed in this batch.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [CreateAssociation](src/content/events/aws-createassociation.md) | Retained `T1053`, `T1651` (`persistence`, `execution`); noted SSM CloudTrail redaction of `requestParameters.parameters` requiring `DescribeAssociation` pivot; fixed 21-char `ASIA` + `sessionContext` → 20-char `AKIA`; expanded Key Fields and cross-linked `SendCommand`/`StartSession`. |
+| [CreateDBSnapshot](src/content/events/aws-createdbsnapshot.md) | Added `defense-impairment` + **`T1578.001`** (Create Snapshot) alongside `collection` + `T1530`; flattened RDS `responseElements` (removed AI-invented `dBSnapshot` wrapper to match AWS RDS CloudTrail docs, while flagging wrapper shape for lab capture) and added `dBSnapshotArn`; fixed `IAMUser`/`AKIA`; noted automated backups do not emit this event; cross-linked `RestoreDBInstanceFromDBSnapshot` and added RDS CloudTrail doc. |
+| [CreateDevEndpoint](src/content/events/aws-createdevendpoint.md) | Retained `privilege-escalation` + `T1098`; fixed `IAMUser`/`AKIA`; expanded Key Fields (`requestParameters.*`, `responseElements.status`, `errorCode`/`errorMessage`); cross-linked `PassRole` and `UpdateDevEndpoint`. |
+| [CreateFilter](src/content/events/aws-createfilter.md) | Retained `defense-impairment` + `T1685`; fixed `IAMUser`/`AKIA`; added `eventID`/`requestID` to Key Fields; flagged `findingCriteria` (`equals` vs. `eq`) serialization for lab capture. |
+| [CreateImage](src/content/events/aws-createimage.md) | Added `defense-impairment` + **`T1578.001`** (Create Snapshot) alongside `collection` + `T1530`; fixed `IAMUser`/`AKIA`; qualified Key Fields (`requestParameters.instanceId`, `responseElements.imageId`, `errorCode`/`errorMessage`); cross-linked `ModifySnapshotAttribute` and added EC2 CloudTrail doc. |
+| [CreateInstanceExportTask](src/content/events/aws-createinstanceexporttask.md) | Retained `collection` + `T1530`; fixed contradictory destination bucket name (`draco-exfil-bucket-666` belonged to external account `555666661337` in `CopyObject`, violating same-account VM Export rules) → `occamy-vm-exports-staging`; fixed `IAMUser`/`AKIA`; added `errorCode`/`errorMessage` and EC2 CloudTrail doc. |
+| [CreateIPSet](src/content/events/aws-createipset.md) | Retained `defense-impairment` + `T1685`; fixed `IAMUser`/`AKIA`; added `eventID`/`requestID` to Key Fields. |
+| [CreateKeyPair](src/content/events/aws-createkeypair.md) | Retained `persistence`, `privilege-escalation` + `T1098.004`; explicitly noted `keyMaterial` (private key) omission in CloudTrail; removed leftover paired-article phrasing ("Neither operation"); fixed `IAMUser`/`AKIA`; added `userIdentity`, `errorCode`/`errorMessage` to Key Fields; cross-linked `ImportKeyPair`. |
+| [CreateLoginProfile](src/content/events/aws-createloginprofile.md) | Retained `persistence`, `privilege-escalation` + `T1098.001`; removed bogus copy-paste "policy-document serialization" disclaimer and leftover "Neither operation" phrasing; qualified `requestParameters.userName` so spotlight doesn't collide with `userIdentity.userName`; removed AI-hallucinated `HIDDEN_DUE_TO_SECURITY_REASONS` password string in favor of omitted `password` (flagged for lab capture); added `us-east-1` IAM note; fixed `IAMUser`/`AKIA`; replaced irrelevant Policy Evaluation source link with IAM password management doc. |
+| [CreateNetworkAclEntry](src/content/events/aws-createnetworkaclentry.md) | Retained `defense-impairment` + `T1686.001`; fixed `IAMUser`/`AKIA`; added `eventID`/`requestID` to Key Fields. |
+
+### Primary sources consulted
+
+- AWS SSM `CreateAssociation` API & State Manager docs
+- AWS RDS `CreateDBSnapshot` API & RDS CloudTrail logging docs
+- AWS Glue `CreateDevEndpoint` API & Glue dev endpoints docs
+- AWS GuardDuty `CreateFilter`, `CreateIPSet` APIs & suppression/list docs
+- AWS EC2 `CreateImage`, `CreateInstanceExportTask`, `CreateKeyPair`, `CreateNetworkAclEntry` APIs & EC2 CloudTrail / VM Export docs
+- AWS IAM `CreateLoginProfile` API, IAM password management & CloudTrail integration docs
+- MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`): `T1053`, `T1098`, `T1098.001`, `T1098.004`, `T1530`, `T1578.001`, `T1651`, `T1685`, `T1686.001`
+
+### Lab-capture verification requested (Batch 3)
+
+1. **`CreateAssociation`** (HIGH priority) — Verify whether SSM redacts `requestParameters.parameters` (e.g., `HIDDEN_DUE_TO_SECURITY_REASONS` or omitted) in real CloudTrail captures and verify `responseElements.associationDescription` date formatting.
+2. **`CreateDBSnapshot`** (HIGH priority) — Verify whether RDS CloudTrail emits flat `responseElements` snapshot fields (per RDS CloudTrail guide) or wraps them under `dBSnapshot`, and verify `dBSnapshotIdentifier` vs. `dbSnapshotIdentifier` casing.
+3. **`CreateLoginProfile`** (MEDIUM priority) — Verify whether `requestParameters` omits `password` completely or logs `HIDDEN_DUE_TO_SECURITY_REASONS`, and confirm `passwordResetRequired` presence when defaulted vs. explicit.
+4. **`CreateInstanceExportTask`** (MEDIUM priority) — Verify `requestParameters.exportToS3` vs. `exportToS3Task` field name in EC2 CloudTrail.
+5. **`CreateFilter`** (LOW priority) — Verify `requestParameters.findingCriteria.criterion` operator casing (`equals` vs. `eq`).
+
+### AWS gap-analysis candidates noted (for post-AWS pass)
+
+- `rds:CreateDBClusterSnapshot` & `rds:ModifyDBClusterSnapshotAttribute` (Aurora cluster snapshots — distinct from DB instance snapshots; `T1530`, `T1578.001`, `T1537`).
+- `ec2:RunInstances` (VM launch / `Create Cloud Instance` `T1578.002`, crypto-mining / rogue VM / key-pair attachment correlation).
+
+### Validation performed
+
+- Ran `ASTRO_TELEMETRY_DISABLED=1 XDG_CONFIG_HOME=/tmp npm run build` (static site generation check; not a full TypeScript check).
+- Verified JSON parsing, Quick Hunt extraction (5 tabs on all 10 events), AWS ID formats, MITRE v19.1 technique/tactic alignment, internal `/events/` links, zero duplicate Source URLs, rendered `reviewNote`, and `git diff --check`.
+- Progress: **AWS 30 / 144 audited** (Pass 2 total: **30 / 262**).
+
+---
+
+## 2026-11-27 — Full Audit Pass 2: AWS Batch 4 (31–40 of 144)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; part of AWS `/goal` run.
+- **Review level:** Full forensic audit against AWS primary docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples; no lab capture performed.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [CreateOpenIDConnectProvider](src/content/events/aws-createopenidconnectprovider.md) | Retained `T1556`, `T1484.002`; fixed 21-char `ASIA` + `sessionContext` → 20-char `AKIA` + CLI v2; added `userIdentity`, `errorCode`/`errorMessage`, `us-east-1` IAM note, and `CreateRole` cross-link. |
+| [CreatePolicy](src/content/events/aws-createpolicy.md) | Upgraded `T1098` → **`T1098.003`** (Additional Cloud Roles); fixed `IAMUser`/`AKIA`; qualified `requestParameters.*` in Key Fields; added `us-east-1` IAM note and `AttachGroupPolicy` link. |
+| [CreatePolicyVersion](src/content/events/aws-createpolicyversion.md) | Upgraded `T1098` → **`T1098.003`** (explicit MITRE AWS example); fixed `IAMUser`/`AKIA`; qualified `requestParameters.*` in Key Fields; added `us-east-1` IAM note and `ListEntitiesForPolicy` pivot. |
+| [CreateRole](src/content/events/aws-createrole.md) | Retained `T1098.003`; fixed 20-char `roleId` (`AROA0666BACKDOORROLE` → 21-char `AROA0666BACKDOORROL23`); fixed `IAMUser`/`AKIA`; noted JSON-escaped request vs. URL-encoded response `assumeRolePolicyDocument`; qualified Key Fields. |
+| [CreateSAMLProvider](src/content/events/aws-createsamlprovider.md) | Retained `T1556`, `T1484.002`; fixed `IAMUser`/`AKIA`; added `userIdentity`, `errorCode`/`errorMessage`, `us-east-1` IAM note, and `GetSAMLProvider` pivot; flagged `sAMLMetadataDocument` redaction vs. omission for lab capture. |
+| [CreateServiceLinkedRole](src/content/events/aws-createservicelinkedrole.md) | Retained `T1098.003`; normalized `AIDA` ID to 21 chars and explicitly documented MFA-authenticated `ASIA` + `sessionContext` scenario; added `errorCode`/`errorMessage` and `us-east-1` IAM note. |
+| [CreateSnapshot](src/content/events/aws-createsnapshot.md) | Added `defense-impairment` + **`T1578.001`** (Create Snapshot) alongside `collection` + `T1530`; fixed `IAMUser`/`AKIA`; qualified Key Fields; cross-linked `SharedSnapshotCopyInitiated`, `SharedSnapshotVolumeCreated`, and noted EBS Direct APIs; added EC2 CloudTrail doc. |
+| [CreateStack](src/content/events/aws-createstack.md) | Retained `execution` + `T1072`; fixed `IAMUser`/`AKIA`; noted `templateBody` CloudTrail truncation limits; qualified Key Fields (`requestParameters.*`, `responseElements.stackId`, `errorCode`/`errorMessage`); cross-linked `PassRole` and added CloudFormation CloudTrail doc. |
+| [CreateUser](src/content/events/aws-createuser.md) | Retained `persistence` + `T1136.003`; removed bogus copy-paste "policy-document serialization" disclaimer; qualified `requestParameters.userName` so spotlight doesn't collide with `userIdentity.userName`; fixed `IAMUser`/`AKIA`; added `us-east-1` IAM note. |
+| [CreateVirtualMFADevice](src/content/events/aws-createvirtualmfadevice.md) | Retained `persistence`, `privilege-escalation` + `T1098.005`; noted `base32StringSeed`/`qRCodePNG` omission in CloudTrail; fixed `IAMUser`/`AKIA`; added `userIdentity`, `errorCode`/`errorMessage`, `us-east-1` IAM note, and `DeleteVirtualMFADevice`/`ConsoleLogin` cross-links. |
+
+### Lab-capture verification requested (Batch 4)
+
+1. **`CreateSAMLProvider`** (MEDIUM) — Verify whether `requestParameters.sAMLMetadataDocument` is logged as `HIDDEN_DUE_TO_SECURITY_REASONS`, omitted, or truncated XML.
+2. **`CreateStack`** (LOW) — Verify `requestParameters.capabilities` serialization and `templateBody` truncation threshold.
+
+### AWS gap-analysis candidates noted (Batch 4)
+
+- `iam:EnableMFADevice` (`T1098.005` — actually attaches the virtual/hardware MFA device to an IAM user).
+- `ebs:ListSnapshotBlocks` / `ebs:GetSnapshotBlock` (`T1530` — EBS Direct APIs exfiltration without mounting volumes).
+
+### Validation performed
+
+- Validated all 10 Batch 4 files with `validate_aws_audit.mjs` (0 errors) and `git diff --check`.
+- Progress: **AWS 40 / 144 audited** (Pass 2 total: **40 / 262**).
+
+---
+
+## 2026-11-27 — Full Audit Pass 2: AWS Batch 5 (41–50 of 144)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; part of AWS `/goal` run.
+- **Review level:** Full forensic audit against AWS primary docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples; no lab capture performed.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [DeactivateMFADevice](src/content/events/aws-deactivatemfadevice.md) | Retained `defense-impairment` + `T1556.006`; fixed `IAMUser`/`AKIA`; added `us-east-1` IAM note, `eventID`/`requestID`, and `CreateVirtualMFADevice` cross-link. |
+| [DeleteAccessKey](src/content/events/aws-deleteaccesskey.md) | Retained `impact` + `T1531`; normalized `AIDA` (21 chars) and `AKIA` key; clarified Hermione's MFA-authenticated `ASIA` + `sessionContext` scenario; added `userIdentity`, `errorCode`/`errorMessage`, and `us-east-1` IAM note. |
+| [DeleteAlarms](src/content/events/aws-deletealarms.md) | Retained `defense-impairment` + `T1685`; fixed `IAMUser`/`AKIA`; added `eventID`/`requestID` and `StopLogging` cross-link. |
+| [DeleteBucket](src/content/events/aws-deletebucket.md) | Retained `impact`, `defense-impairment` + `T1485`, `T1685.002`; fixed TLS 1.2 vs. TLS 1.3 `CipherSuite` contradiction; bracketed S3 `userAgent` (`[...]`); fixed `IAMUser`/`AKIA`; added `eventID`/`requestID` and `DeleteObject`/`PutBucketLifecycleConfiguration`/`DeleteTrail` links. |
+| [DeleteBucketPolicy](src/content/events/aws-deletebucketpolicy.md) | Retained `collection` + `T1530`; fixed TLS 1.2 vs. TLS 1.3 `CipherSuite` contradiction; bracketed S3 `userAgent` (`[...]`); added `"policy": ""` S3 query parameter in `requestParameters`; removed duplicate `recipientAccountId` row in Key Fields; fixed `IAMUser`/`AKIA`. |
+| [DeleteConfigRule](src/content/events/aws-deleteconfigrule.md) | Retained `defense-impairment` + `T1685`; fixed `IAMUser`/`AKIA`; added `eventID`/`requestID` and `StopConfigurationRecorder` cross-link. |
+| [DeleteConfigurationRecorder](src/content/events/aws-deleteconfigurationrecorder.md) | Retained `defense-impairment` + `T1685`; fixed `IAMUser`/`AKIA`; added `eventID`/`requestID` and `DeleteDeliveryChannel` cross-link. |
+| [DeleteDBCluster](src/content/events/aws-deletedbcluster.md) | Retained `impact` + `T1485`; fixed `IAMUser`/`AKIA`; qualified Key Fields (`requestParameters.*`, `responseElements.*`, `errorCode`/`errorMessage`); cross-linked `DeleteGlobalCluster`; added RDS CloudTrail doc. |
+| [DeleteDBInstance](src/content/events/aws-deletedbinstance.md) | Retained `impact` + `T1485`; fixed `IAMUser`/`AKIA`; qualified Key Fields; cross-linked `ModifyDBInstance`; added RDS CloudTrail doc. |
+| [DeleteDeliveryChannel](src/content/events/aws-deletedeliverychannel.md) | Retained `defense-impairment` + `T1685`; fixed `IAMUser`/`AKIA`; added `eventID`/`requestID` and `DeleteConfigurationRecorder` cross-link. |
+
+### Lab-capture verification requested (Batch 5)
+
+1. **`DeleteBucketPolicy`** (LOW) — Confirm `"policy": ""` subresource marker in `requestParameters` on modern S3 CloudTrail `1.09`+.
+2. **`DeleteDBCluster` / `DeleteDBInstance`** (LOW) — Confirm flat `responseElements` field casing (`dBClusterArn`, `dbClusterResourceId`, `dBInstanceStatus`).
+
+### Validation performed
+
+- Validated all 10 Batch 5 files with `validate_aws_audit.mjs` (0 errors) and `git diff --check`.
+- Progress: **AWS 50 / 144 audited** (Pass 2 total: **50 / 262**).
+
+---
+
+## 2026-11-27 — Full Audit Pass 2: AWS Batch 6 (51–60 of 144)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; part of AWS `/goal` run.
+- **Review level:** Full forensic audit against AWS primary docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples; no lab capture performed.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [DeleteDetector](src/content/events/aws-deletedetector.md) | Retained `defense-impairment` + `T1685`; fixed `IAMUser`/`AKIA`; added `eventID`/`requestID` and `DisassociateMembers` cross-link. |
+| [DeleteEventDataStore](src/content/events/aws-deleteeventdatastore.md) | Retained `defense-impairment` + `T1685.002`; fixed `IAMUser`/`AKIA`; added `eventID`/`requestID`, `UpdateEventDataStore` pivot, and `StopLogging` cross-link. |
+| [DeleteFileSystem](src/content/events/aws-deletefilesystem.md) | Retained `impact` + `T1485`; fixed `IAMUser`/`AKIA`; added EFS CloudTrail logging doc to Sources. |
+| [DeleteFlowLogs](src/content/events/aws-deleteflowlogs.md) | Retained `defense-impairment` + `T1685.002`; fixed `IAMUser`/`AKIA`; aligned Key Fields to `DeleteFlowLogsRequest`/`DeleteFlowLogsResponse` and `eventID`/`requestID`; cross-linked `DeleteLogGroup`; flagged EC2 Query wrapper for lab capture. |
+| [DeleteGlobalCluster](src/content/events/aws-deleteglobalcluster.md) | Retained `impact` + `T1485`; fixed `IAMUser`/`AKIA`; added `errorCode`/`errorMessage` and RDS CloudTrail doc; flagged `globalCluster` response wrapper for lab capture. |
+| [DeleteLogGroup](src/content/events/aws-deleteloggroup.md) | Retained `defense-impairment` + `T1685.002`; fixed `IAMUser`/`AKIA`; added `eventID`/`requestID` and `DeleteLogStream` cross-link. |
+| [DeleteLoginProfile](src/content/events/aws-deleteloginprofile.md) | Retained `impact` + `T1531`; fixed `IAMUser`/`AKIA`; added `us-east-1` IAM note, `eventID`/`requestID`, and `CreateLoginProfile`/`DeleteAccessKey` links. |
+| [DeleteLogStream](src/content/events/aws-deletelogstream.md) | Retained `defense-impairment` + `T1685.002`; fixed `IAMUser`/`AKIA`; added `eventID`/`requestID` and `StopLogging` link. |
+| [DeleteMembers](src/content/events/aws-deletemembers.md) | Retained `defense-impairment` + `T1685`; normalized 20-char `AROA` ID in `AssumedRole` `userIdentity` & `sessionIssuer` to 21 chars; upgraded CLI v1 → CLI v2 `userAgent`; added `eventID`/`requestID` and `DisassociateFromMasterAccount`/`StopMonitoringMembers` links. |
+| [DeleteNetworkAclEntry](src/content/events/aws-deletenetworkaclentry.md) | Retained `defense-impairment` + `T1686.001`; fixed `IAMUser`/`AKIA`; added `eventID`/`requestID` and `DeleteNetworkAcl` link. |
+
+### Lab-capture verification requested (Batch 6)
+
+1. **`DeleteFlowLogs`** (MEDIUM) — Verify EC2 Query-style `DeleteFlowLogsRequest.FlowLogId` (`tag`/`content`) and empty `unsuccessful` representation in `DeleteFlowLogsResponse`.
+2. **`DeleteGlobalCluster`** (LOW) — Verify whether `responseElements` wraps fields under `globalCluster` or emits flat fields.
+
+### Validation performed
+
+- Validated all 10 Batch 6 files with `validate_aws_audit.mjs` (0 errors) and `git diff --check`.
+- Progress: **AWS 60 / 144 audited** (Pass 2 total: **60 / 262**).
+
+
+---
+
+## 2026-11-27 — Full Audit Pass 2: AWS Batch 7 (61–70 of 144)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; part of AWS `/goal` run.
+- **Review level:** Full forensic audit against AWS primary docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples; no lab capture performed.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [DeleteNetworkAcl](src/content/events/aws-deletenetworkacl.md) | Retained `defense-impairment` + `T1686.001`; fixed 21-char `ASIA` + `sessionContext` → 20-char `AKIA` + CLI v2; added `requestID`/`eventID` to Key Fields. |
+| [DeleteObject](src/content/events/aws-deleteobject.md) | Retained `impact` + `T1485`; fixed TLS 1.2 (`ECDHE-RSA-AES128-GCM-SHA256`) vs. TLS 1.3 (`TLS_AES_128_GCM_SHA256`) `CipherSuite` contradiction; fixed `IAMUser`/`AKIA` + bracketed S3 CLI v2 `userAgent`; split comma-grouped Key Fields and added `userIdentity`, `resources`, `requestID`, `errorCode`/`errorMessage`. |
+| [DeleteObjects](src/content/events/aws-deleteobjects.md) | Retained `impact`, `defense-impairment` + `T1485`, `T1685.002`; fixed TLS 1.2 vs. TLS 1.3 `CipherSuite` contradiction; fixed `IAMUser`/`AKIA` + bracketed S3 CLI v2 `userAgent`; added `requestID`/`eventID` and `DeleteObject` link; flagged `requestParameters.delete` XML-body encoding and `resources` batch array for high-priority lab capture. |
+| [DeleteRolePermissionsBoundary](src/content/events/aws-deleterolepermissionsboundary.md) | Retained `privilege-escalation` + `T1548`; removed erroneous copy-paste "policy-document serialization" disclaimer (API carries no policy document); fixed `IAMUser`/`AKIA` + CLI v2; added `us-east-1` IAM global logging note. |
+| [DeleteRolePolicy](src/content/events/aws-deleterolepolicy.md) | Upgraded `T1098` → **`T1098.003`** (Additional Cloud Roles, aligned with IAM policy/role audit standard); fixed `IAMUser`/`AKIA` + CLI v2; added `us-east-1` IAM note, `requestID`/`eventID`, and `PutRolePolicy` cross-link. |
+| [DeleteRuleGroup](src/content/events/aws-deleterulegroup.md) | Retained `defense-impairment` + `T1686.001`; fixed `IAMUser`/`AKIA` + CLI v2; clarified `REGIONAL` vs. `CLOUDFRONT` (`us-east-1`) WAFv2 CloudTrail Regions; added `requestID`/`eventID`. |
+| [DeleteSnapshot](src/content/events/aws-deletesnapshot.md) | Retained `impact` + `T1485`, `T1490`; fixed `IAMUser`/`AKIA` + CLI v2; split `responseElements, errorCode` and added `errorMessage` in Key Fields; added EC2 CloudTrail logging doc to Sources. |
+| [DeleteTrail](src/content/events/aws-deletetrail.md) | Retained `defense-impairment` + `T1685.002`; fixed `IAMUser`/`AKIA` + CLI v2; updated Key Fields from `userIdentity.arn`/`sessionContext` to `userIdentity` (not assuming `sessionContext` on static keys) and added `requestID`/`eventID`. |
+| [DeleteUser](src/content/events/aws-deleteuser.md) | Retained `impact` + `T1531`; fixed `IAMUser`/`AKIA` + CLI v2; added missing `userIdentity` row and split `errorCode`/`errorMessage` in Key Fields; added `us-east-1` IAM global logging note. |
+| [DeleteUserPermissionsBoundary](src/content/events/aws-deleteuserpermissionsboundary.md) | Retained `privilege-escalation` + `T1548`; removed erroneous copy-paste "policy-document serialization" disclaimer; fixed `IAMUser`/`AKIA` + CLI v2; added `us-east-1` IAM global logging note. |
+
+### Lab-capture verification requested (Batch 7)
+
+1. **`DeleteObjects`** (HIGH) — Verify real S3 CloudTrail `1.09`+ serialization of `requestParameters.delete` (POST `/?delete` XML body vs. query string `""` vs. `{ "Object": [...] }`) and whether `resources` enumerates every deleted object ARN or only the bucket ARN for multi-key batches.
+
+### Validation performed
+
+- Validated all 10 Batch 7 files with `validate_aws_audit.mjs` (0 errors) and `git diff --check`.
+- Progress: **AWS 70 / 144 audited** (Pass 2 total: **70 / 262**).
+
+
+---
+
+## 2026-11-27 — Full Audit Pass 2: AWS Batch 8 (71–80 of 144)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; part of AWS `/goal` run.
+- **Review level:** Full forensic audit against AWS primary docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples; no lab capture performed.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [DeleteUserPolicy](src/content/events/aws-deleteuserpolicy.md) | Upgraded `T1098` → **`T1098.003`** (Additional Cloud Roles, consistent across IAM policy operations); fixed `IAMUser`/`AKIA` + CLI v2; added `us-east-1` IAM note, `requestID`/`eventID`, and `PutUserPolicy` cross-link. |
+| [DeleteVirtualMFADevice](src/content/events/aws-deletevirtualmfadevice.md) | Retained `persistence`, `defense-impairment` + `T1556.006`; fixed `IAMUser`/`AKIA` + CLI v2; added `us-east-1` IAM note, `requestID`/`eventID`, and `CreateVirtualMFADevice` link. |
+| [DeleteVolume](src/content/events/aws-deletevolume.md) | Retained `impact` + `T1485`; fixed broken Source URL (previously linked `ebs-deleting-snapshot.html` instead of `ebs-deleting-volume.html`) and added EC2 CloudTrail doc; fixed `IAMUser`/`AKIA` + CLI v2; split `responseElements`/`errorCode`/`errorMessage` in Key Fields and cross-linked `DeleteSnapshot`. |
+| [DeleteWebACL](src/content/events/aws-deletewebacl.md) | Retained `defense-impairment` + `T1686.001`; fixed `IAMUser`/`AKIA` + CLI v2; clarified `REGIONAL` vs. `CLOUDFRONT` (`us-east-1`) WAFv2 logging Regions; added `requestID`/`eventID`. |
+| [DetachRolePolicy](src/content/events/aws-detachrolepolicy.md) | Upgraded `T1098` → **`T1098.003`**; fixed `IAMUser`/`AKIA` + CLI v2; added `us-east-1` IAM note, `requestID`/`eventID`, and `AttachRolePolicy`/`DeleteRolePermissionsBoundary` links. |
+| [DetachUserPolicy](src/content/events/aws-detachuserpolicy.md) | Upgraded `T1098` → **`T1098.003`**; fixed `IAMUser`/`AKIA` + CLI v2; added `us-east-1` IAM note, `requestID`/`eventID`, and `AttachUserPolicy`/`DeleteUserPermissionsBoundary` links. |
+| [DisableKey](src/content/events/aws-disablekey.md) | Retained `impact` + `T1489`; verified against AWS KMS CloudTrail docs that `responseElements.keyId` (ARN) is logged post-Dec 2022 even though the raw HTTP response is empty; fixed `IAMUser`/`AKIA` + CLI v2; split comma-grouped Key Fields, removed duplicate `eventTime`, added `sourceIPAddress`/`userAgent`/`requestID`/`errorCode`/`errorMessage`, and added KMS CloudTrail doc. |
+| [DisassociateFromMasterAccount](src/content/events/aws-disassociatefrommasteraccount.md) | Retained `defense-impairment` + `T1685`; fixed `IAMUser`/`AKIA` + CLI v2; added `requestID`/`eventID` and explicit `DisassociateFromAdministratorAccount` detection-coverage note. |
+| [DisassociateMembers](src/content/events/aws-disassociatemembers.md) | Retained `defense-impairment` + `T1685`; fixed 19-char `AROA` (`AROA0RGACCESS0RG007` → 21-char `AROAORGACCESSORG00723`) and 21-char `ASIA` (`ASIADRAC0PIV0TSESS001` → 20-char `ASIADRACOPIVOTSES001`); upgraded CLI v1 → CLI v2; added `requestID`/`eventID`. |
+| [EnableRegion](src/content/events/aws-enableregion.md) | Retained `stealth` + `T1535`; fixed 20-char `AIDA` and 21-char `AKIA` (`AKIADRAC0MALF0YEXAMP5` → 20-char `AKIADRACOMALFOYEXMP5`); replaced generic comma-grouped Key Fields with spotlight-ready `requestParameters.regionName`, `requestParameters.accountId`, and full correlation fields; clarified `account.amazonaws.com` global logging in `us-east-1` and added Account Management CloudTrail doc. |
+
+### AWS gap-analysis candidates noted (Batch 8)
+
+- `guardduty:DisassociateFromAdministratorAccount` (`T1685` — current non-deprecated replacement for `DisassociateFromMasterAccount`).
+
+### Validation performed
+
+- Validated all 10 Batch 8 files with `validate_aws_audit.mjs` (0 errors) and `git diff --check`.
+- Progress: **AWS 80 / 144 audited** (Pass 2 total: **80 / 262**).
+
+
+---
+
+## 2026-11-27 — Full Audit Pass 2: AWS Batch 9 (81–90 of 144)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; part of AWS `/goal` run.
+- **Review level:** Full forensic audit against AWS primary docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples; no lab capture performed.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [EnableSerialConsoleAccess](src/content/events/aws-enableserialconsoleaccess.md) | Upgraded `T1021` → **`T1021.008`** (Direct Cloud VM Connections); fixed 20-char `AIDA` and 21-char `AKIA` + CLI v2; removed duplicate `recipientAccountId` in Key Fields and added `userIdentity`; flagged `EnableSerialConsoleAccessResponse` EC2 wrapper for lab capture. |
+| [GetAuthorizationToken](src/content/events/aws-getauthorizationtoken.md) | Retained `T1078.004`; fixed 20-char `AROA` (`AROAOCCAMYP1PEL1NE02` → 21-char `AROAOCCAMYPIPELIN0223`) and 21-char `ASIA` (`ASIAOCCAMY1MDS5SESS01` → 20-char `ASIAOCCAMYIMDSSESS01`) + CLI v2; fixed prose/JSON caller contradiction (prose said "Draco", JSON was EC2 IMDSv2 `OccamyPipelineRole`); added `readOnly: true` write-only trail blind-spot note, `ec2RoleDelivery` IMDS indicator, `errorCode`/`errorMessage`, and ECR CloudTrail doc. |
+| [GetFederationToken](src/content/events/aws-getfederationtoken.md) | Retained `T1078.004`; verified against AWS CloudTrail STS docs that `GetFederationToken` logs as **`readOnly: false`** with `responseElements.credentials` (unlike `AssumeRole*`); fixed 20-char `AIDA`, 21-char `AKIA`, and **22-char** response `ASIA` (`ASIADRAC0FED0SESS00666` → 20-char `ASIADRACOFEDSESS0666`) + CLI v2; split comma-grouped Key Fields and noted global vs. regional STS endpoints. |
+| [GetObject](src/content/events/aws-getobject.md) | Retained `collection` + `T1530`; fixed 22-char `ASIA` (`ASIADRAC0FED0SESS00666` → 20-char `ASIADRACOFEDSESS0666`) and 20-char `sessionIssuer` `AIDA` + bracketed S3 CLI v2 `userAgent`; highlighted `readOnly: true` S3 Data event requirement and `additionalEventData.bytesTransferredOut`; split Key Fields and added `resources`/`requestID`/`errorCode`/`errorMessage`. |
+| [GetParameters](src/content/events/aws-getparameters.md) | Retained `credential-access` + `T1555.006`; fixed 20-char `AROA` and 21-char `ASIA` + CLI v2; fixed prose/JSON caller contradiction ("Draco" vs. EC2 IMDSv2 `OccamyPipelineRole`); added `readOnly: true` write-only trail blind-spot note, `ec2RoleDelivery` IMDS indicator, `awsRegion`, and `errorCode`/`errorMessage`. |
+| [GetPasswordData](src/content/events/aws-getpassworddata.md) | Retained `credential-access` + `T1552`; fixed 20-char `AIDA` and 21-char `AKIA` + CLI v2; added `readOnly: true` write-only trail blind-spot note, `userIdentity`, `awsRegion`, and `errorCode`/`errorMessage`. |
+| [GetSecretValue](src/content/events/aws-getsecretvalue.md) | Retained `credential-access` + `T1555.006`; fixed 20-char `AIDA` and 21-char `AKIA` + CLI v2; added `readOnly: true` write-only trail blind-spot note, `awsRegion`, `errorCode`/`errorMessage`, and split comma-grouped Key Fields. |
+| [GetSessionToken](src/content/events/aws-getsessiontoken.md) | Retained `T1078.004`; **major CloudTrail correction** verified against AWS STS CloudTrail docs: changed `"readOnly": true` → **`"readOnly": false`** and replaced `"responseElements": null` with synthetic `responseElements.credentials` (`accessKeyId`, `expiration`, `sessionToken`, excluding `secretAccessKey`); normalized 20-char `AIDA` → 21-char `AIDAHERMIONE000ADMIN2`; split Key Fields and flagged exact `responseElements` serialization for lab capture. |
+| [GetSigninToken](src/content/events/aws-getsignintoken.md) | **Restored ATT&CK mapping** from empty `tactics: []`/`techniques: []` to contextual **`T1078.004`** (`initial-access`, `persistence`, `privilege-escalation`, `stealth`), aligning with `ConsoleLogin`/`GetFederationToken`/`AssumeRole` while preserving Pass-1 caveats against `T1528`/`T1550.001`; fixed **22-char** `AROA` (`AROAEXAMPLE00000000001` → 21-char `AROAEXAMPLE0000000001`) and **22-char** `ASIA` (`ASIADRAC0FED0SESS00666` → 20-char `ASIADRACOFEDSESS0666`); replaced generic Key Fields table with spotlight-ready `signin.amazonaws.com` fields. |
+| [ImportKeyPair](src/content/events/aws-importkeypair.md) | Retained `persistence`, `privilege-escalation` + `T1098.004`; fixed 20-char `AIDA` and 21-char `AKIA` + CLI v2; preserved validated ED25519 test-vector public key & SHA-256 fingerprint; split Key Fields and added `userIdentity`, `awsRegion`, `errorCode`/`errorMessage`, and `CreateKeyPair` cross-link. |
+
+### Lab-capture verification requested (Batch 9)
+
+1. **`GetSessionToken`** (MEDIUM) — Confirm `readOnly: false` and exact `responseElements.credentials` field presence/redaction (`sessionToken` length/masking and `expiration` timestamp format) on current CloudTrail `1.09`+.
+2. **`EnableSerialConsoleAccess`** (LOW) — Confirm `EnableSerialConsoleAccessResponse` EC2 Query wrapper nesting vs. flat fields.
+
+### AWS gap-analysis candidates noted (Batch 9)
+
+- `ssm:GetParameter` & `ssm:GetParametersByPath` (`T1555.006` — single-parameter and recursive path secret retrieval, very common in attacks alongside `GetParameters`).
+- `secretsmanager:ListSecrets` (`T1526` / `T1555.006` — reconnaissance preceding `GetSecretValue` bursts).
+
+### Validation performed
+
+- Validated all 10 Batch 9 files with `validate_aws_audit.mjs` (0 errors) and `git diff --check`.
+- Progress: **AWS 90 / 144 audited** (Pass 2 total: **90 / 262**).
+
+
+---
+
+## 2026-11-27 — Full Audit Pass 2: AWS Batch 10 (91–100 of 144)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; part of AWS `/goal` run.
+- **Review level:** Full forensic audit against AWS primary docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples; no lab capture performed.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [Invoke](src/content/events/aws-invoke.md) | Retained `execution` + `T1648`; fixed `IAMUser`/`AKIA` + CLI v2; qualified Key Fields (`requestParameters.*`), added `resources`/`sourceIPAddress`/`userAgent`/`requestID`/`errorCode`/`errorMessage`, and cross-linked `UpdateFunctionCode20150331v2` and `UpdateFunctionConfiguration20150331v2`. |
+| [LeaveOrganization](src/content/events/aws-leaveorganization.md) | Retained `defense-impairment` + `T1685`; fixed `IAMUser`/`AKIA` + CLI v2; clarified `organizations.amazonaws.com` global logging in `us-east-1`; removed duplicate `recipientAccountId` in Key Fields and added `requestID`/`eventID`. |
+| [ModifyDBInstance](src/content/events/aws-modifydbinstance.md) | Retained `defense-impairment` + `T1686.001`; fixed `IAMUser`/`AKIA` + CLI v2; split comma-grouped Key Fields and added `userIdentity`, `sourceIPAddress`, `userAgent`, `requestID`, `errorCode`/`errorMessage`, `AuthorizeSecurityGroupIngress` cross-link, and RDS CloudTrail doc. |
+| [ModifyDBSnapshotAttribute](src/content/events/aws-modifydbsnapshotattribute.md) | Retained `exfiltration` + `T1537`; fixed `IAMUser`/`AKIA` + CLI v2; split Key Fields, added `responseElements.dBSnapshotAttributes` and `errorCode`/`errorMessage`, cross-linked `CreateDBSnapshot`, and added RDS CloudTrail doc. |
+| [ModifyImageAttribute](src/content/events/aws-modifyimageattribute.md) | Retained `exfiltration` + `T1537`; fixed `IAMUser`/`AKIA` + CLI v2; added `requestID`/`eventID` and `CreateImage` cross-link. |
+| [ModifyInstanceAttribute](src/content/events/aws-modifyinstanceattribute.md) | Retained `defense-impairment`, `execution` + `T1578`, `T1059` (verified `T1578` parent fits per-instance modifications better than `T1578.005` quotas/tenant configs); fixed `IAMUser`/`AKIA` + CLI v2; added `requestID`/`eventID`; flagged `userData.value` redaction marker for lab capture. |
+| [ModifySnapshotAttribute](src/content/events/aws-modifysnapshotattribute.md) | Retained `exfiltration` + `T1537`; fixed `IAMUser`/`AKIA` + CLI v2; split Key Fields, added `errorCode`/`errorMessage`, cross-linked `CreateSnapshot`/`SharedSnapshotCopyInitiated`, added EC2 CloudTrail doc, and flagged `attributeType` casing for lab capture. |
+| [PassRole](src/content/events/aws-passrole.md) | Retained `privilege-escalation` + `T1548` and kept honest `RunInstances` host-service CloudTrail illustration (no standalone `PassRole` CloudTrail event); **removed duplicate URL in Sources** (`id_roles_use_passrole.html` listed twice); fixed 20-char `AIPA` ID (`AIPAGRAPH0RNINSTPR0F` → 21-char `AIPAGRAPHORNINSTPR023`); fixed `IAMUser`/`AKIA` + CLI v2; split Key Fields and added `userIdentity`/`errorCode`/`errorMessage`. |
+| [PasswordRecoveryRequested](src/content/events/aws-passwordrecoveryrequested.md) | **Restored ATT&CK mapping** from empty `tactics: []`/`techniques: []` to contextual **`T1098`** (`persistence`, `privilege-escalation`) while preserving explicit caveats that `T1078.004` does not apply and `userIdentity.type: Root` does not prove root authentication; removed empty `accessKeyId: ""` field; replaced generic Key Fields table with spotlight-ready `signin.amazonaws.com` fields; flagged full event schema as high-priority lab capture. |
+| [PutBucketAcl](src/content/events/aws-putbucketacl.md) | Retained `collection` + `T1530`; fixed `IAMUser`/`AKIA` + bracketed S3 CLI v2 `userAgent`; split Key Fields, added `userIdentity`/`resources`/`requestID`/`errorCode`/`errorMessage`, cross-linked `PutBucketPublicAccessBlock`/`PutBucketPolicy`, and flagged `x-amz-acl`/`acl` encoding for lab capture. |
+
+### Lab-capture verification requested (Batch 10)
+
+1. **`PasswordRecoveryRequested`** (HIGH) — Verify real AWS CloudTrail `signin.amazonaws.com` schema (`eventVersion`, `userIdentity` fields, `responseElements`, `additionalEventData`, and `requestID` presence) for root password-recovery initiation.
+2. **`ModifyInstanceAttribute`** (MEDIUM) — Verify exact CloudTrail redaction marker for `requestParameters.userData.value` (`<sensitiveDataRemoved>` vs. `HIDDEN_DUE_TO_SECURITY_REASONS` vs. base64 truncation).
+3. **`ModifySnapshotAttribute`** (LOW) — Verify `requestParameters.attributeType` casing (`CREATE_VOLUME_PERMISSION` vs. `createVolumePermission`).
+4. **`PutBucketAcl`** (LOW) — Verify `requestParameters.x-amz-acl` and `acl` array vs. string encoding on CloudTrail `1.09`+.
+
+### AWS gap-analysis candidates noted (Batch 10)
+
+- `signin:PasswordRecoveryCompleted` (`T1098` / `T1531` — confirms an actual root password reset following `PasswordRecoveryRequested`).
+
+### Validation performed
+
+- Validated all 10 Batch 10 files with `validate_aws_audit.mjs` (0 errors) and `git diff --check`.
+- Progress: **AWS 100 / 144 audited** (Pass 2 total: **100 / 262**).
+
+
+---
+
+## 2026-11-27 — Full Audit Pass 2: AWS Batch 11 (101–110 of 144)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; part of AWS `/goal` run.
+- **Review level:** Full forensic audit against AWS primary docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples; no lab capture performed.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [PutBucketLifecycleConfiguration](src/content/events/aws-putbucketlifecycleconfiguration.md) | Retained `impact`, `defense-impairment` + `T1485`, `T1685.002`; preserved CloudTrail `eventName: PutBucketLifecycle` nuance; fixed `IAMUser`/`AKIA` + bracketed S3 CLI v2; added `resources`/`requestID`/`eventID` and `PutBucketLifecycle` link; flagged XML-like `LifecycleConfiguration` nesting for lab capture. |
+| [PutBucketLifecycle](src/content/events/aws-putbucketlifecycle.md) | Retained `impact` + `T1485`, `T1490`; fixed `IAMUser`/`AKIA` + bracketed S3 CLI v2 (`s3api.put-bucket-lifecycle-configuration` reinforcing modern CLI emits `PutBucketLifecycle`); added `userIdentity`, `sourceIPAddress`, `userAgent`, `resources`, `requestID`, `errorCode`/`errorMessage`. |
+| [PutBucketPolicy](src/content/events/aws-putbucketpolicy.md) | Retained `exfiltration` + `T1537`; fixed `IAMUser`/`AKIA` + bracketed S3 CLI v2; split `requestParameters.bucketName, bucketPolicy` and added `userIdentity`/`sourceIPAddress`/`userAgent`/`requestID`/`errorCode`/`errorMessage`. |
+| [PutBucketPublicAccessBlock](src/content/events/aws-putbucketpublicaccessblock.md) | Retained `collection` + `T1530`; fixed `IAMUser`/`AKIA` + bracketed S3 CLI v2 (`s3api.put-public-access-block`); clarified `s3.amazonaws.com` bucket vs. `s3control.amazonaws.com` account-level Block Public Access; expanded Key Fields. |
+| [PutBucketReplication](src/content/events/aws-putbucketreplication.md) | Retained `exfiltration` + `T1537`; fixed `IAMUser`/`AKIA` + bracketed S3 CLI v2; added `requestParameters.bucketName`, `resources`, `userIdentity`, `sourceIPAddress`, `userAgent`, `requestID`, `errorCode`/`errorMessage`, and `CreateRole`/`PutRolePolicy` cross-links. |
+| [PutEventSelectors](src/content/events/aws-puteventselectors.md) | Retained `defense-impairment` + `T1685.002`; fixed `IAMUser`/`AKIA` + CLI v2; expanded Key Fields (`userIdentity`, `sourceIPAddress`, `userAgent`, `recipientAccountId`, `requestID`, `eventID`, `errorCode`/`errorMessage`). |
+| [PutGroupPolicy](src/content/events/aws-putgrouppolicy.md) | Upgraded `T1098` → **`T1098.003`** (Additional Cloud Roles); fixed `IAMUser`/`AKIA` + CLI v2; added `us-east-1` IAM global logging note, `awsRegion`, and `AddUserToGroup` link. |
+| [PutImage](src/content/events/aws-putimage.md) | Retained `persistence` + `T1525`; fixed `IAMUser`/`AKIA` + CLI v2; preserved computed manifest digest; split Key Fields, added `userIdentity`/`sourceIPAddress`/`userAgent`/`resources`/`requestID`/`errorCode`/`errorMessage`, and added ECR CloudTrail doc. |
+| [PutKeyPolicy](src/content/events/aws-putkeypolicy.md) | Added `persistence` alongside `privilege-escalation` for `T1098` (cross-account KMS key policy grants persist decryption access); fixed `IAMUser`/`AKIA` + CLI v2; split Key Fields, added `userIdentity`/`resources`/`requestID`/`errorCode`/`errorMessage`, cross-linked `ModifySnapshotAttribute`, and added KMS CloudTrail doc. |
+| [PutRolePermissionsBoundary](src/content/events/aws-putrolepermissionsboundary.md) | Retained `privilege-escalation` + `T1548`; removed erroneous copy-paste "policy-document serialization" disclaimer (API carries only boundary ARN); fixed 20-char `AIDA` (`AIDAHERM10NE000ADM1N` → 21-char `AIDAHERMIONE000ADMIN2`) and explicitly noted Hermione's MFA-authenticated `GetSessionToken` `ASIA` session; added `us-east-1` IAM note. |
+
+### Lab-capture verification requested (Batch 11)
+
+1. **`PutBucketLifecycle` / `PutBucketLifecycleConfiguration`** (MEDIUM) — Verify XML-decoded `requestParameters.LifecycleConfiguration` structure (especially `Filter` vs. legacy `Prefix` and `Rule` list vs. single-object representation when only one rule is submitted).
+
+### Validation performed
+
+- Validated all 10 Batch 11 files with `validate_aws_audit.mjs` (0 errors) and `git diff --check`.
+- Progress: **AWS 110 / 144 audited** (Pass 2 total: **110 / 262**).
+
+
+---
+
+## 2026-11-27 — Full Audit Pass 2: AWS Batch 12 (111–120 of 144)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; part of AWS `/goal` run.
+- **Review level:** Full forensic audit against AWS primary docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples; no lab capture performed.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [PutRolePolicy](src/content/events/aws-putrolepolicy.md) | Upgraded `T1098` → **`T1098.003`** (Additional Cloud Roles); fixed `IAMUser`/`AKIA` + CLI v2; added `us-east-1` IAM global logging note, `awsRegion`, and `DeleteRolePolicy`/`UpdateAssumeRolePolicy` links; noted JSON-escaped vs. URL-encoded `policyDocument` serialization. |
+| [PutRule](src/content/events/aws-putrule.md) | Retained `persistence` + `T1546`; fixed `IAMUser`/`AKIA` + CLI v2; qualified Key Fields (`requestParameters.*`, `responseElements.ruleArn`, `sourceIPAddress`, `userAgent`, `recipientAccountId`, `requestID`, `errorCode`/`errorMessage`); noted `us-east-1` requirement for IAM/global event patterns and added EventBridge CloudTrail doc. |
+| [PutTargets](src/content/events/aws-puttargets.md) | Retained `persistence` + `T1546`; fixed `IAMUser`/`AKIA` + CLI v2; qualified Key Fields (`requestParameters.*`, `responseElements.failedEntryCount`/`failedEntries`, correlation & error fields); cross-linked `PutRule` and `PassRole`; added EventBridge CloudTrail doc. |
+| [PutUserPermissionsBoundary](src/content/events/aws-putuserpermissionsboundary.md) | Retained `privilege-escalation` + `T1548`; removed erroneous copy-paste "policy-document serialization" disclaimer; fixed `IAMUser`/`AKIA` + CLI v2; added `us-east-1` IAM note and `awsRegion`. |
+| [PutUserPolicy](src/content/events/aws-putuserpolicy.md) | Upgraded `T1098` → **`T1098.003`**; fixed `IAMUser`/`AKIA` + CLI v2; added `us-east-1` IAM note, `awsRegion`, and `DeleteUserPolicy` link. |
+| [RemoveAccountFromOrganization](src/content/events/aws-removeaccountfromorganization.md) | Retained `defense-impairment` + `T1685`; fixed 19-char `AROA` (`AROA0RGACCESS0RG007` → 21-char `AROAORGACCESSORG00723`) in `AssumedRole` `userIdentity` and `sessionIssuer`; upgraded CLI v1 → CLI v2; clarified `organizations.amazonaws.com` global logging in `us-east-1`; added `requestID`/`eventID`. |
+| [RemoveUserFromGroup](src/content/events/aws-removeuserfromgroup.md) | Retained `impact` + `T1531`; removed erroneous copy-paste "policy-document serialization" disclaimer; qualified `requestParameters.userName` and `requestParameters.groupName` to prevent spotlight collision with `userIdentity.userName`; fixed `IAMUser`/`AKIA` + CLI v2; added `us-east-1` IAM note. |
+| [ReplaceIamInstanceProfileAssociation](src/content/events/aws-replaceiaminstanceprofileassociation.md) | Upgraded `T1098` → **`T1098.003`** and added `persistence` alongside `privilege-escalation` (aligned with `AddRoleToInstanceProfile` and `AssociateIamInstanceProfile`); fixed `IAMUser`/`AKIA` + CLI v2; expanded Key Fields; cross-linked `AssociateIamInstanceProfile`/`PassRole`; flagged EC2 Query wrapper for high-priority lab capture. |
+| [RestoreDBInstanceFromDBSnapshot](src/content/events/aws-restoredbinstancefromdbsnapshot.md) | Retained `collection` + `T1530`; fixed `IAMUser`/`AKIA` + CLI v2; split comma-grouped Key Fields, added `errorCode`/`errorMessage`, cross-linked `CreateDBSnapshot`/`ModifyDBInstance`, and added RDS CloudTrail doc. |
+| [ResumeSession](src/content/events/aws-resumesession.md) | Upgraded `T1021` → **`T1021.008`** (Direct Cloud VM Connections) alongside `T1651`; fixed `IAMUser`/`AKIA` + CLI v2; removed unqualified `StartSession`-only parameters from `ResumeSession` Key Fields and added `StartSession` cross-link and SSM CloudTrail doc. |
+
+### Lab-capture verification requested (Batch 12)
+
+1. **`ReplaceIamInstanceProfileAssociation`** (HIGH) — Verify EC2 Query-style `ReplaceIamInstanceProfileAssociationRequest`/`Response` wrapper nesting vs. flat fields on CloudTrail `1.09`+ (paired with `AssociateIamInstanceProfile`).
+2. **`ResumeSession` / `StartSession`** (LOW) — Confirm `HIDDEN_DUE_TO_SECURITY_REASONS` redaction strings on `responseElements.tokenValue` and `streamUrl`.
+
+### Validation performed
+
+- Validated all 10 Batch 12 files with `validate_aws_audit.mjs` (0 errors) and `git diff --check`.
+- Progress: **AWS 120 / 144 audited** (Pass 2 total: **120 / 262**).
+
+
+---
+
+## 2026-11-27 — Full Audit Pass 2: AWS Batch 13 (121–130 of 144)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; part of AWS `/goal` run.
+- **Review level:** Full forensic audit against AWS primary docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples; no lab capture performed.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [ScheduleKeyDeletion](src/content/events/aws-schedulekeydeletion.md) | Retained `impact`, `defense-impairment` + `T1485`, `T1685`; fixed `IAMUser`/`AKIA` + CLI v2; added `resources`/`requestID`/`eventID`, `DisableKey` link, and `excludeManagementEventSources` note; flagged `deletionDate` format for lab capture. |
+| [SendCommand](src/content/events/aws-sendcommand.md) | Retained `execution` + `T1651`, `T1059`; **critical CloudTrail correction** verified against AWS/DFIR docs: replaced fabricated plaintext shell commands in `requestParameters.parameters` with real CloudTrail redaction `"HIDDEN_DUE_TO_SECURITY_REASONS"` and documented `commandId` pivot (`ListCommandInvocations`/`GetCommandInvocation`, S3/CW output, host SSM Agent logs); fixed `IAMUser`/`AKIA` + CLI v2; qualified Key Fields and added SSM CloudTrail doc. |
+| [SendSerialConsoleSSHPublicKey](src/content/events/aws-sendserialconsolesshpublickey.md) | Added **`T1021.008`** (Direct Cloud VM Connections) alongside `T1021.004`; fixed copy-paste error in Key Fields (`serialPort` previously described as "guest login account"); fixed `IAMUser`/`AKIA` + CLI v2; added `userIdentity`/`awsRegion`/`errorCode`/`errorMessage` and EC2 Instance Connect CloudTrail doc. |
+| [SendSSHPublicKey](src/content/events/aws-sendsshpublickey.md) | Added **`T1021.008`** alongside `T1021.004`; fixed copy-paste error in Key Fields (`instanceOSUser` previously described as "Serial port"); fixed `IAMUser`/`AKIA` + CLI v2; added `availabilityZone`, `userIdentity`, `awsRegion`, `errorCode`/`errorMessage`, `OpenTunnel` pivot, and EC2 Instance Connect CloudTrail doc. |
+| [SetDefaultPolicyVersion](src/content/events/aws-setdefaultpolicyversion.md) | Upgraded `T1098` → **`T1098.003`** (Additional Cloud Roles); removed erroneous copy-paste "policy-document serialization" disclaimer; qualified `requestParameters.policyArn`/`versionId`; fixed `IAMUser`/`AKIA` + CLI v2; added `us-east-1` IAM note. |
+| [SharedSnapshotCopyInitiated](src/content/events/aws-sharedsnapshotcopyinitiated.md) | Retained `exfiltration` + `T1537`; **removed duplicate Source URL** (`ebs-modifying-snapshot-permissions.html` listed twice) and added EC2 CloudTrail doc; removed duplicate `recipientAccountId` in Key Fields; cross-linked `CreateSnapshot`/`SharedSnapshotVolumeCreated`; flagged `serviceEventDetails` schema as high-priority lab capture. |
+| [SharedSnapshotVolumeCreated](src/content/events/aws-sharedsnapshotvolumecreated.md) | Retained `exfiltration` + `T1537`; **removed duplicate Source URL** and fixed copy-paste prose ("no copy completion" → "no volume attachment, mount, or data read"); removed duplicate `recipientAccountId` in Key Fields; cross-linked `CreateSnapshot`/`SharedSnapshotCopyInitiated`; flagged `serviceEventDetails` schema as high-priority lab capture. |
+| [StartBuild](src/content/events/aws-startbuild.md) | Retained `execution` + `T1059`; fixed `IAMUser`/`AKIA` + CLI v2; qualified Key Fields (`requestParameters.*`, `responseElements.build`, correlation/error fields); cross-linked `PassRole`; added CodeBuild CloudTrail doc; flagged `buildspecOverride` CloudTrail logging/truncation for lab capture. |
+| [StartExportTask](src/content/events/aws-startexporttask.md) | Retained `exfiltration`, `collection` + `T1537`, `T1530`; fixed `IAMUser`/`AKIA` + CLI v2; split comma-grouped Key Fields, added `errorCode`/`errorMessage`, cross-linked `CreateDBSnapshot`/`CopyObject`, and added RDS CloudTrail doc. |
+| [StartSession](src/content/events/aws-startsession.md) | Upgraded `T1021` → **`T1021.008`** (Direct Cloud VM Connections) alongside `T1651`; fixed `IAMUser`/`AKIA` + CLI v2; qualified Key Fields (`requestParameters.*`, `responseElements.*`), cross-linked `ResumeSession`/`SendCommand`, and added SSM CloudTrail doc. |
+
+### Lab-capture verification requested (Batch 13)
+
+1. **`SharedSnapshotCopyInitiated` & `SharedSnapshotVolumeCreated`** (HIGH) — Verify full `serviceEventDetails` field set (`snapshotId`, `source`, `destination`, `volumeId` if any) and `userIdentity` structure in real owner-side EBS `AwsServiceEvent` captures.
+2. **`SendCommand`** (MEDIUM) — Confirm whether `responseElements.command` omits `parameters` completely or also includes `"HIDDEN_DUE_TO_SECURITY_REASONS"` on CloudTrail `1.09`+.
+3. **`StartBuild`** (MEDIUM) — Verify whether `requestParameters.buildspecOverride` and `environmentVariablesOverride` are logged verbatim, redacted, or truncated in CloudTrail.
+4. **`ScheduleKeyDeletion`** (LOW) — Confirm `responseElements.deletionDate` string vs. epoch timestamp formatting.
+
+### AWS gap-analysis candidates noted (Batch 13)
+
+- `ec2-instance-connect:OpenTunnel` (`T1021.008` / `T1572` — EC2 Instance Connect Endpoint TCP tunneling to private instances without public IPs).
+
+### Validation performed
+
+- Validated all 10 Batch 13 files with `validate_aws_audit.mjs` (0 errors) and `git diff --check`.
+- Progress: **AWS 130 / 144 audited** (Pass 2 total: **130 / 262**).
+
+
+---
+
+## 2026-11-27 — Full Audit Pass 2: AWS Batch 14 (131–140 of 144)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; part of AWS `/goal` run.
+- **Review level:** Full forensic audit against AWS primary docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples; no lab capture performed.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [StopConfigurationRecorder](src/content/events/aws-stopconfigurationrecorder.md) | Retained `defense-impairment` + `T1685`; fixed `IAMUser`/`AKIA` + CLI v2; updated Key Fields to `userIdentity` + `requestID`/`eventID` and cross-linked `DeleteDeliveryChannel`. |
+| [StopLogging](src/content/events/aws-stoplogging.md) | Retained `defense-impairment` + `T1685.002` (aligned with `aws-key-to-exfil` Attack Path); fixed `IAMUser`/`AKIA` + CLI v2; updated Key Fields to `userIdentity`, `recipientAccountId`, `requestID`, `eventID`; added `UpdateTrail` link and MITRE `T1685.002` source. |
+| [StopMonitoringMembers](src/content/events/aws-stopmonitoringmembers.md) | Retained `defense-impairment` + `T1685`; fixed 19-char `AROA` (`AROAERUMPENT1RR0006` → 21-char `AROAERUMPENTIRR000623`) in `AssumedRole` `userIdentity` & `sessionIssuer`; upgraded CLI v1 → CLI v2; added `requestID`/`eventID` and `DeleteMembers` link. |
+| [TerminateInstances](src/content/events/aws-terminateinstances.md) | Added `defense-impairment` + **`T1578.003`** (Delete Cloud Instance — anti-forensics removal of rogue/compromised EC2 instances) alongside `impact` + `T1485`; fixed `IAMUser`/`AKIA` + CLI v2; removed duplicate `awsRegion` in Key Fields, added `errorMessage`, cross-linked `DeleteSnapshot`, and added EC2 CloudTrail doc. |
+| [UpdateAccessKey](src/content/events/aws-updateaccesskey.md) | Retained `persistence`, `impact` + `T1098`, `T1531`; fixed **21-char** target `AKIA` (`AKIAEXAMPLE0000000001` → 20-char `AKIAHERMIONEEXAMPL01`); fixed `IAMUser`/`AKIA` + CLI v2; added `userIdentity`, `awsRegion`, `errorCode`/`errorMessage`, `DeleteAccessKey` link, and `us-east-1` IAM note. |
+| [UpdateAssumeRolePolicy](src/content/events/aws-updateassumerolepolicy.md) | Upgraded `T1098` → **`T1098.003`** alongside `T1484.002` (`persistence`, `privilege-escalation`, `defense-impairment`); qualified `requestParameters.roleName`/`policyDocument`; fixed `IAMUser`/`AKIA` + CLI v2; added `us-east-1` IAM note and federated AssumeRole cross-links. |
+| [UpdateDetector](src/content/events/aws-updatedetector.md) | Retained `defense-impairment` + `T1685`; fixed `IAMUser`/`AKIA` + CLI v2; added `requestID`/`eventID`. |
+| [UpdateDevEndpoint](src/content/events/aws-updatedevendpoint.md) | Upgraded `T1098` → **`T1098.004`** (SSH Authorized Keys) and added `persistence` alongside `privilege-escalation` (consistent with `CreateKeyPair`/`ImportKeyPair`); qualified Key Fields (`requestParameters.*`), fixed `IAMUser`/`AKIA` + CLI v2, and added Glue CloudTrail doc. |
+| [UpdateFindingsFeedback](src/content/events/aws-updatefindingsfeedback.md) | **Restored ATT&CK mapping** from empty `tactics: []`/`techniques: []` to contextual **`T1685`** (`defense-impairment`), while preserving explicit caveats that feedback alone does not archive/suppress findings and is routine during analyst triage; fixed `IAMUser`/`AKIA` + CLI v2; expanded Key Fields and added GuardDuty CloudTrail doc. |
+| [UpdateFunctionCode20150331v2](src/content/events/aws-updatefunctioncode20150331v2.md) | Retained `persistence` + `T1546`; fixed `IAMUser`/`AKIA` + CLI v2; qualified Key Fields (`requestParameters.*`, `responseElements.role`/`lastUpdateStatus`/`revisionId`) and cross-linked `Invoke`/`UpdateFunctionConfiguration20150331v2`. |
+
+### Validation performed
+
+- Validated all 10 Batch 14 files with `validate_aws_audit.mjs` (0 errors) and `git diff --check`.
+- Progress: **AWS 140 / 144 audited** (Pass 2 total: **140 / 262**).
+
+
+---
+
+## 2026-11-27 — Full Audit Pass 2: AWS Batch 15 (141–144 of 144)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; final AWS batch of `/goal` run.
+- **Review level:** Full forensic audit against AWS primary docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples; no lab capture performed.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [UpdateFunctionConfiguration20150331v2](src/content/events/aws-updatefunctionconfiguration20150331v2.md) | Upgraded `T1098` → **`T1098.003`** (Additional Cloud Roles); fixed `IAMUser`/`AKIA` + CLI v2; qualified Key Fields (`requestParameters.functionName`, `role`, `layers`, `responseElements.*`, correlation/error fields) and cross-linked `PassRole`/`UpdateFunctionCode20150331v2`/`Invoke`. |
+| [UpdateIPSet](src/content/events/aws-updateipset.md) | Retained `defense-impairment` + `T1685`; fixed `IAMUser`/`AKIA` + CLI v2; added `requestID`/`eventID`. |
+| [UpdateLoginProfile](src/content/events/aws-updateloginprofile.md) | Retained `persistence`, `impact` + `T1098`, `T1531`; removed erroneous copy-paste "policy-document serialization" disclaimer; qualified `requestParameters.userName`/`passwordResetRequired`/`password` to prevent spotlight collision with `userIdentity.userName`; fixed `IAMUser`/`AKIA` + CLI v2; added `us-east-1` IAM note and `CreateLoginProfile`/`ChangePassword` links; paired with `CreateLoginProfile` for password redaction lab capture. |
+| [UpdateTrail](src/content/events/aws-updatetrail.md) | Retained `defense-impairment` + `T1685.002`; fixed `IAMUser`/`AKIA` + CLI v2; updated Key Fields to `userIdentity`, `requestParameters.includeGlobalServiceEvents`, `sourceIPAddress`, `userAgent`, `recipientAccountId`, `requestID`, `eventID`. |
+
+### Final AWS validation performed
+
+- Ran `ASTRO_TELEMETRY_DISABLED=1 XDG_CONFIG_HOME=/tmp npm run build` — **398 static pages built** (Pagefind indexed 395 pages / 9,310 words). Note: `npm run build` validates content collection schemas, Astro builds, and route generation, but is **not** a full standalone TypeScript check.
+- Ran `validate_aws_audit.mjs --html` across **all 144 AWS events** — **0 errors, 0 warnings** (frontmatter schema, MITRE ATT&CK v19.1 tactic/technique alignment against `src/data/mitre.ts`, 7 required `###` sections, valid JSON, 5-tab Quick Hunt generation, AWS ID length & `AKIA`/`ASIA`↔`sessionContext` consistency, zero stale CLI v1 user agents, TLS cipher consistency, S3 Host/Region consistency, 32-hex GuardDuty IDs, valid internal `/events/` links, zero duplicate Source URLs, Pass-2 `reviewNote`, and rendered HTML `hunt-bar` + `reviewNote`).
+- Ran `git diff --check` — passed with zero whitespace errors.
+- Progress: **AWS 144 / 144 audited (100% complete)**; Pass 2 catalog total: **144 / 262** (GCP 39 and Azure 79 pending next phase after user review).
+
+---
+
+## 2026-11-27 — AWS Full Audit Pass 2 Summary, Master Lab-Capture List, and Gap-Analysis Report
+
+### 1. Executive Summary of Systemic Fixes Across All 144 AWS Events
+
+1. **Identity & Credential Realism (`userIdentity`):** Replaced systemic AI-generated invalid IDs across ~115+ AWS files — 21-char `ASIA` keys falsely paired with direct `IAMUser` + `sessionContext` + stale CLI v1 (`aws-cli/1.18.147`), 19–20-char `AIDA`/`AROA`/`AIPA` IDs, and 21–22-char `AKIA`/`ASIA` keys — with spec-valid 21-char `AIDA`/`AROA`/`AIPA` IDs, 20-char `AKIA` (without `sessionContext`) or `ASIA` (with `sessionContext` for `AssumedRole`, `FederatedUser`, and MFA `GetSessionToken` sessions), and modern AWS CLI v2 (`aws-cli/2.15.30`, bracketed `[...]` for S3).
+2. **High-Impact CloudTrail Behavioral Corrections:**
+   - **`SendCommand`:** Replaced fabricated plaintext shell commands in `requestParameters.parameters` with real CloudTrail redaction (`"HIDDEN_DUE_TO_SECURITY_REASONS"`) and added the `commandId` SSM/S3/host investigation pivot so defenders do not write broken CloudTrail substring rules.
+   - **`GetSessionToken`:** Corrected `"readOnly": true` + `"responseElements": null` → `"readOnly": false` + `responseElements.credentials` (`accessKeyId`, `expiration`, `sessionToken`, omitting `secretAccessKey`) per AWS STS CloudTrail documentation.
+   - **`DisableKey`:** Verified and preserved post-Dec 2022 `responseElements.keyId` (ARN) logging even though the raw KMS HTTP response is empty.
+   - **S3 TLS & Regional Consistency:** Fixed systemic TLS 1.2 (`ECDHE-RSA-AES128-GCM-SHA256`) vs. TLS 1.3 (`TLS_AES_128_GCM_SHA256`) `CipherSuite` contradictions and verified S3 `Host` vs. `awsRegion` alignment.
+   - **Global Service & Read-Only Blind Spots:** Explicitly documented `us-east-1` global CloudTrail recording for IAM, Organizations, Account Management, legacy STS, and `CLOUDFRONT`-scoped WAFv2, plus write-only trail blind spots for `readOnly: true` management events (`AssumeRole*`, `GetSecretValue`, `GetParameters`, `GetPasswordData`, `GetAuthorizationToken`) and Data-event selector requirements (`GetObject`, `CopyObject`, `DeleteObject`, `DeleteObjects`, `Invoke`).
+   - **Broken/Duplicate Links & Copy-Paste Artifacts:** Removed duplicate Source URLs (`PassRole`, `SharedSnapshotCopyInitiated`, `SharedSnapshotVolumeCreated`), fixed broken doc URL (`DeleteVolume` previously linked to EBS snapshot deletion), stripped bogus `"policy-document serialization"` boilerplate from non-policy IAM APIs (`CreateUser`, `DeleteRolePermissionsBoundary`, `DeleteUserPermissionsBoundary`, `PutRolePermissionsBoundary`, `PutUserPermissionsBoundary`, `RemoveUserFromGroup`, `SetDefaultPolicyVersion`, `UpdateLoginProfile`), fixed prose/JSON caller mismatches (`GetAuthorizationToken`, `GetParameters`), and qualified Key Fields (`requestParameters.*`) so click-to-spotlight highlighting works cleanly without colliding with `userIdentity.*`.
+3. **MITRE ATT&CK Enterprise v19.1 Alignment:**
+   - Upgraded AWS IAM policy/group/role assignment & manipulation events from parent `T1098` → **`T1098.003`** (Additional Cloud Roles, 21 events total) for cross-cloud Rosetta Stone parity with Azure/GCP.
+   - Upgraded EKS cluster RBAC (`CreateAccessEntry`) → **`T1098.006`** (Additional Container Cluster Roles).
+   - Upgraded compute/DB snapshotting (`CreateDBSnapshot`, `CreateImage`, `CreateSnapshot`) to include **`T1578.001`** (`defense-impairment`) and EC2 termination (`TerminateInstances`) to include **`T1578.003`** (`defense-impairment`).
+   - Upgraded EC2 Serial Console, EC2 Instance Connect, and SSM Session Manager events (`EnableSerialConsoleAccess`, `SendSerialConsoleSSHPublicKey`, `SendSSHPublicKey`, `StartSession`, `ResumeSession`) to **`T1021.008`** (Direct Cloud VM Connections).
+   - Upgraded Glue DevEndpoint SSH key injection (`UpdateDevEndpoint`) from `T1098` → **`T1098.004`** (SSH Authorized Keys).
+   - Restored contextual ATT&CK mappings on 3 AWS events previously left with empty `tactics: []`/`techniques: []` (`GetSigninToken` → `T1078.004`, `PasswordRecoveryRequested` → `T1098`, `UpdateFindingsFeedback` → `T1685`), so all 144 AWS events appear cleanly in the Matrix and Explore views.
+
+---
+
+### 2. Master Prioritized Lab-Capture Verification List (AWS Batches 1–15)
+
+All 144 AWS samples remain synthetic documentation-reviewed records (no live AWS lab captures were run during this pass). If you capture real CloudTrail JSON samples in a sandbox account, prioritize the following events in order:
+
+#### Priority 1 — HIGH (Exact CloudTrail field shape / wrapper / redaction materially affects detection rules)
+1. **`DeleteObjects` (`s3.amazonaws.com`)** — Confirm `requestParameters.delete` encoding on `POST /?delete` (query string `""` vs. XML-decoded `{ "Object": [...] }`) and whether `resources` lists every object ARN or only the bucket ARN.
+2. **`CopyObject` (`s3.amazonaws.com`)** — Confirm cross-account `recipientAccountId`, `resources` account attribution, `requestParameters.x-amz-copy-source`, and `additionalEventData.bytesTransferredOut` on source vs. destination trails.
+3. **`AssociateIamInstanceProfile` & `ReplaceIamInstanceProfileAssociation` (`ec2.amazonaws.com`)** — Confirm EC2 Query-style `*Request`/`*Response` wrapper nesting vs. flat keys in modern CloudTrail `1.09`+.
+4. **`CreateAssociation` (`ssm.amazonaws.com`)** — Confirm whether `requestParameters.parameters` is redacted (`HIDDEN_DUE_TO_SECURITY_REASONS`) or logged verbatim, and verify `responseElements.associationDescription` date formatting.
+5. **`CreateDBSnapshot` (`rds.amazonaws.com`)** — Confirm flat `responseElements` fields vs. nested `dBSnapshot` wrapper and exact `dBSnapshotIdentifier` vs. `dbSnapshotIdentifier` casing.
+6. **`PasswordRecoveryRequested` (`signin.amazonaws.com`)** — Confirm full real-world `signin.amazonaws.com` schema (`eventVersion`, `userIdentity`, `responseElements`, `additionalEventData`, `requestID` presence).
+7. **`SharedSnapshotCopyInitiated` & `SharedSnapshotVolumeCreated` (`ec2.amazonaws.com`)** — Confirm complete `serviceEventDetails` field set (`snapshotId`, `source`, `destination`, `volumeId`) and `userIdentity` structure in owner-side `AwsServiceEvent` records.
+
+#### Priority 2 — MEDIUM (Redaction markers, XML decoding, or timestamp/response details worth verifying)
+8. **`SendCommand` (`ssm.amazonaws.com`)** — Confirm whether `responseElements.command` omits `parameters` or also logs `"HIDDEN_DUE_TO_SECURITY_REASONS"`.
+9. **`GetSessionToken` (`sts.amazonaws.com`)** — Confirm `readOnly: false` and exact `responseElements.credentials` field presence/redaction (`sessionToken` masking and `expiration` format) on CloudTrail `1.09`+.
+10. **`AssumeRoleWithSAML` & `AssumeRoleWithWebIdentity` (`sts.amazonaws.com`)** — Confirm exact redaction of `sAMLAssertion` / `webIdentityToken` and `responseElements.subjectFromWebIdentityToken` / `issuer`.
+11. **`CreateLoginProfile` & `UpdateLoginProfile` (`iam.amazonaws.com`)** — Confirm whether `requestParameters.password` is completely omitted vs. logged as `HIDDEN_DUE_TO_SECURITY_REASONS`, and confirm `passwordResetRequired` default presence.
+12. **`CreateSAMLProvider` (`iam.amazonaws.com`)** — Confirm whether `requestParameters.sAMLMetadataDocument` is omitted, redacted, or logged verbatim/truncated.
+13. **`ModifyInstanceAttribute` (`ec2.amazonaws.com`)** — Confirm exact redaction string on `requestParameters.userData.value` (`<sensitiveDataRemoved>` vs. `HIDDEN_DUE_TO_SECURITY_REASONS`).
+14. **`StartBuild` (`codebuild.amazonaws.com`)** — Confirm whether `requestParameters.buildspecOverride` and `environmentVariablesOverride` are logged verbatim, redacted, or truncated.
+15. **`PutBucketLifecycle` / `PutBucketLifecycleConfiguration` (`s3.amazonaws.com`)** — Confirm XML-decoded `LifecycleConfiguration` structure (`Rule` array vs. single object, `Filter` vs. legacy `Prefix`).
+16. **`CreateAccessEntry` (`eks.amazonaws.com`)** — Confirm exact `requestParameters` / `responseElements` field casing and ARN formatting for modern EKS Access Entries.
+17. **`CreateInstanceExportTask` (`ec2.amazonaws.com`)** — Confirm `requestParameters.exportToS3` vs. `exportToS3Task` key naming.
+18. **`DeleteFlowLogs` (`ec2.amazonaws.com`)** — Confirm EC2 Query-style `DeleteFlowLogsRequest.FlowLogId` (`tag`/`content`) and empty `unsuccessful` encoding.
+
+#### Priority 3 — LOW (Minor field casing, query markers, or formatting variations)
+19. **`ArchiveFindings`, `CreateFilter`, `AddPermission20150331v2`, `CreateAccount`, `CreateStack`, `DeleteBucketPolicy`, `DeleteDBCluster`, `DeleteDBInstance`, `DeleteGlobalCluster`, `EnableSerialConsoleAccess`, `ModifySnapshotAttribute`, `PutBucketAcl`, `ResumeSession`/`StartSession`, `ScheduleKeyDeletion`** — Confirm minor field casing, S3 subresource query-parameter markers (`"policy": ""`, `x-amz-acl` string vs. array), or date string vs. epoch formats. *(Legacy N/A: `AuthorizeDBSecurityGroupIngress` — EC2-Classic retired.)*
+
+---
+
+### 3. AWS Catalog Gap-Analysis Report (Recommended CloudTrail Events to Add)
+
+#### Current AWS Coverage Snapshot (144 events across 26 services, 37 ATT&CK v19.1 techniques)
+- **Heavily covered tactics:** Defense Impairment (49), Persistence (47), Privilege Escalation (46), Impact (21).
+- **Under-covered / blind-spot tactics:** **Discovery (0)**, **Credential Access (3)**, **Execution (8)**, **Initial Access (8)**, **Lateral Movement (8)**, **Stealth (9)**, **Exfiltration (9)**, **Collection (11)**.
+- **Major service blind spots (0 events today):** AWS IAM Identity Center (SSO / Identity Store), Amazon ECS, AWS Backup, AWS Security Hub, IAM Access Analyzer, Amazon Macie, Amazon DynamoDB, Amazon Route 53, AWS Bedrock, EBS Direct APIs, S3 Control (account-level).
+
+#### Tier 1 — Critical Gaps (Highest Detection & Cross-Cloud Value)
+
+| Proposed Event (`eventSource`) | Primary ATT&CK v19.1 Mapping | Why It Should Be Added |
+| --- | --- | --- |
+| **`GetCallerIdentity`** (`sts.amazonaws.com`) | `discovery` (`T1087.004`) | First command executed in almost every cloud intrusion/key-validation check (`aws sts get-caller-identity`); anchors our currently empty AWS Discovery column. |
+| **`GetAccountAuthorizationDetails`** (`iam.amazonaws.com`) | `discovery` (`T1087.004`, `T1069.003`) | Single-call dump of all IAM users, groups, roles, and policies (used by Pacu, ScoutSuite, BloodHound/Cartography, and real threat actors). |
+| **`ListSecrets`** (`secretsmanager.amazonaws.com`) | `discovery` (`T1526`) | Primary reconnaissance precursor before `GetSecretValue` harvesting bursts. |
+| **`GetParameter` / `GetParametersByPath`** (`ssm.amazonaws.com`) | `credential-access` (`T1555.006`) | Single-parameter and recursive-path secrets retrieval; `GetParametersByPath` is frequently abused for bulk credential dumping alongside `GetParameters`. |
+| **`EnableMFADevice`** (`iam.amazonaws.com`) | `persistence`, `privilege-escalation` (`T1098.005`) | Completes the MFA lifecycle (`CreateVirtualMFADevice` only creates the unassigned resource; `EnableMFADevice` actually binds MFA to a user). |
+| **`AssumeRoot`** (`sts.amazonaws.com`) | `privilege-escalation` (`T1078.004`) | AWS Organizations centralized root-session API (`readOnly: false`) enabling task-scoped root privileges on member accounts. |
+| **`PasswordRecoveryCompleted`** (`signin.amazonaws.com`) | `persistence`, `impact` (`T1098`, `T1531`) | Confirms an actual root password reset following `PasswordRecoveryRequested`. |
+| **`RunInstances`** (`ec2.amazonaws.com`) | `defense-impairment`, `impact` (`T1578.002`, `T1496.001`) | Standalone EC2 launch event for cryptojacking, rogue jump hosts, and shadow compute (currently only shown indirectly inside `PassRole`). |
+| **`ModifyInstanceMetadataOptions`** (`ec2.amazonaws.com`) | `defense-impairment`, `credential-access` (`T1685`, `T1552.005`) | Downgrading an EC2 instance from IMDSv2 (`httpTokens: required`) to IMDSv1 (`optional`) or raising hop limit to enable SSRF/container credential theft. |
+| **`AssociateAccessPolicy`** (`eks.amazonaws.com`) | `persistence`, `privilege-escalation` (`T1098.006`) | Essential companion to `CreateAccessEntry` — actually binds `AmazonEKSClusterAdminPolicy` to an IAM principal in EKS. |
+| **`ExecuteCommand`** (`ecs.amazonaws.com`) | `execution`, `lateral-movement` (`T1609`, `T1021.008`) | ECS Exec interactive shell into running Fargate/EC2 containers (ECS equivalent of `ssm:StartSession`). |
+| **`RunTask` / `RegisterTaskDefinition`** (`ecs.amazonaws.com`) | `execution`, `privilege-escalation` (`T1610`, `T1548`) | Container deployment & `iam:PassRole` task-role abuse in ECS/Fargate. |
+| **`CreateFunction20150331` & `CreateFunctionUrlConfig`** (`lambda.amazonaws.com`) | `execution`, `persistence` (`T1648`, `T1546`) | New serverless deployment (`PassRole` escalation) and unauthenticated public HTTP Lambda backdoors (`AuthType: NONE`). |
+| **`CreateAccountAssignment` & `PutInlinePolicyToPermissionSet`** (`sso.amazonaws.com`) | `persistence`, `privilege-escalation` (`T1098.003`) | Core AWS IAM Identity Center (SSO) privilege escalation and cross-account admin assignment events — critical for modern multi-account AWS estates. |
+| **`DetachPolicy` / `UpdatePolicy`** (`organizations.amazonaws.com`) | `defense-impairment` (`T1685`) | Weakening or detaching Organization SCPs / RCPs across accounts or OUs. |
+| **`DeleteRecoveryPoint` / `DeleteBackupVault`** (`backup.amazonaws.com`) | `impact` (`T1490`, `T1485`) | Primary cloud-ransomware target to destroy immutable/centralized AWS Backup recovery points. |
+
+#### Tier 2 — High-Value Gaps (Exfiltration, Persistence & Security-Tool Parity)
+
+| Proposed Event (`eventSource`) | Primary ATT&CK v19.1 Mapping | Why It Should Be Added |
+| --- | --- | --- |
+| **`ListSnapshotBlocks` / `GetSnapshotBlock`** (`ebs.amazonaws.com`) | `collection` (`T1530`) | EBS Direct APIs data events enabling stealthy raw-block snapshot exfiltration without launching EC2 instances or volumes. |
+| **`CreateDBClusterSnapshot` & `ModifyDBClusterSnapshotAttribute`** (`rds.amazonaws.com`) | `collection`, `defense-impairment`, `exfiltration` (`T1530`, `T1578.001`, `T1537`) | Aurora cluster snapshot parity with our existing RDS DB-instance snapshot events. |
+| **`PutPublicAccessBlock`** (`s3control.amazonaws.com`) | `collection`, `defense-impairment` (`T1530`, `T1685`) | Disabling *account-level* S3 Block Public Access (high blast radius vs. bucket-level `PutBucketPublicAccessBlock`). |
+| **`CreateGrant`** (`kms.amazonaws.com`) | `persistence`, `privilege-escalation` (`T1098`) | Grants cryptographic access to another principal/account without editing the visible KMS key policy. |
+| **`GetConsoleOutput`** (`ec2.amazonaws.com`) | `credential-access` (`T1552`) | Serial boot log retrieval that frequently exposes bootstrap secrets, user-data output, or temporary credentials. |
+| **`GetFunction20150331v2`** (`lambda.amazonaws.com`) | `credential-access`, `collection` (`T1552`, `T1530`) | Returns a pre-signed code download URL and plaintext Lambda environment variables (common secret-harvesting vector). |
+| **`OpenTunnel`** (`ec2-instance-connect.amazonaws.com`) | `lateral-movement` (`T1021.008`) | EC2 Instance Connect Endpoint TCP tunneling into private-subnet instances without public IPs or bastion hosts. |
+| **`DisassociateFromAdministratorAccount`** (`guardduty.amazonaws.com`) | `defense-impairment` (`T1685`) | Current non-deprecated replacement for `DisassociateFromMasterAccount`. |
+| **`DisableSecurityHub` / `BatchUpdateFindings`** (`securityhub.amazonaws.com`) | `defense-impairment` (`T1685`) | Disabling AWS Security Hub or bulk-suppressing CSPM/GuardDuty alerts. |
+| **`UpdateClusterConfig`** (`eks.amazonaws.com`) | `defense-impairment` (`T1685.002`, `T1686.001`) | Opening EKS Kubernetes API publicly (`endpointPublicAccess: true`) or disabling control-plane audit logging. |
+| **`ListBuckets` / `DescribeInstances`** (`s3.amazonaws.com` / `ec2.amazonaws.com`) | `discovery` (`T1580`, `T1526`) | Core cloud infrastructure and storage enumeration signals (high-value when combined with anomalous callers). |
+
+#### Tier 3 — Emerging & Specialized Gaps
+
+- **S3 Object Lock / Governance Bypass:** `s3:DeleteObjectRetention`, `s3:PutObjectLegalHold` (`T1490` — tampering with ransomware-resilient Governance-mode WORM locks).
+- **DNS & Network Interception:** `route53:ChangeResourceRecordSets` (`T1584` / `T1498`), `ec2:CreateVpcPeeringConnection` / `ec2:CreateRoute` (`T1599`).
+- **DynamoDB Exfiltration/Impact:** `dynamodb:ExportTableToPointInTime` (`T1530`), `dynamodb:DeleteTable` / `dynamodb:DeleteBackup` (`T1485`, `T1490`).
+- **Generative AI / Bedrock Security:** `bedrock:DeleteModelInvocationLoggingConfiguration` (`T1685.002` — blinding LLM audit logs), `bedrock:InvokeModel` / `bedrock:CreateModelCustomizationJob` (`T1530` / model & training-data abuse).
+- **IAM Access Analyzer & Macie Impairment:** `access-analyzer:DeleteAnalyzer`, `macie2:DisableMacie` (`T1685`).

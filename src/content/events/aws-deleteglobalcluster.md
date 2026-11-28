@@ -8,66 +8,58 @@ techniques:
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; RDS responseElements wrapper shape awaits lab capture."
 ---
 
 ### Event
 
-Deletes the Aurora global database after its primary and secondary clusters have already been detached or destroyed. It does not itself delete all regional database clusters. Detached standalone clusters may still retain their data.
+Deletes an empty Aurora global-database container after all primary and secondary regional DB clusters have been detached or deleted. Deleting the global container does not itself erase detached regional clusters.
 
 ### Security Context
 
-The event may be the final step of an unauthorized destructive sequence (contextual T1485) or normal global-topology cleanup. Empty membership is not proof that the regional data was destroyed. Distinguish global-object removal from earlier member operations.
+Unauthorized deletion may cap a cross-Region data-destruction sequence (`T1485`), while routine topology cleanup produces the same event. Inspect each former member cluster separately to confirm whether it was detached or destroyed.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: rds.amazonaws.com` and `eventName: DeleteGlobalCluster`. Check errors and subsequent resource/task state; request acceptance is not always completion. A null response alone does not establish success or failure.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: rds.amazonaws.com` and `eventName: DeleteGlobalCluster`. Check `errorCode`/`errorMessage` and follow status past `deleting`.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.globalClusterIdentifier` | Global database identifier; reconstruct prior membership. |
-| `responseElements.globalCluster.globalClusterMembers` | Membership in the response, not evidence of how former members were removed. |
-| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller and supporting context; not proof of malicious intent. |
-| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, scope, and correlation identifiers. |
+| `requestParameters.globalClusterIdentifier` | Deleted Aurora global database identifier. |
+| `responseElements.globalCluster.globalClusterMembers` | Member list in the response (empty when prerequisites are met; verify flat vs. nested shape in captured logs). |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller and supporting context. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish blocked requests (non-empty members or deletion protection) from accepted deletions. |
 
 ### What to Investigate
 
-1. Confirm the operation outcome and compare caller, target, and timing with the approved workflow. Review failed attempts separately.
-2. Recover prior members and verify each detachment or deletion and the approved topology change.
-3. Inspect surviving regional clusters and their data/backup state. Do not infer cross-Region erasure from an empty list.
-4. Correlate [DeleteDBCluster](/events/aws-deletedbcluster/) and availability evidence to establish actual impact.
+1. Confirm the outcome and compare caller, global cluster, and timing with approved topology changes.
+2. Reconstruct former regional member clusters (`RemoveFromGlobalCluster` vs. [DeleteDBCluster](/events/aws-deletedbcluster/)).
+3. Inspect surviving standalone clusters and manual snapshots across all participating Regions.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco deletes thunderbird-global-aurora with no members in the illustrative response. Regional clusters may have been detached rather than destroyed; the sample cannot decide which.
-
-Exact CloudTrail field presence, response wrappers, and timestamp serialization remain unverified against captured records. Resource identifiers are fictional; neither names nor this illustrative record establish data contents or downstream actions.
+**Synthetic scenario.** An IAM user (`draco`) deletes `thunderbird-global-aurora` with no remaining members. Exact RDS `responseElements` nesting (`globalCluster` wrapper vs. flat) has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T19:02:11Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T21:22:55Z",
   "eventSource": "rds.amazonaws.com",
   "eventName": "DeleteGlobalCluster",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/rds.delete-global-cluster",
   "requestParameters": {
     "globalClusterIdentifier": "thunderbird-global-aurora"
   },
@@ -102,4 +94,5 @@ Exact CloudTrail field presence, response wrappers, and timestamp serialization 
 ### Sources
 
 - [DeleteGlobalCluster API](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_DeleteGlobalCluster.html)
+- [Logging Amazon RDS API calls with CloudTrail](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

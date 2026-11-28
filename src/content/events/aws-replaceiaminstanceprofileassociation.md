@@ -2,71 +2,66 @@
 title: ReplaceIamInstanceProfileAssociation
 description: "Replaces the instance profile associated with a running EC2 instance."
 tactics:
+  - persistence
   - privilege-escalation
 techniques:
-  - T1098
+  - T1098.003
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; EC2 Query wrapper nesting requires lab capture."
 ---
 
 ### Event
 
-Replaces the profile on a running instance without first disassociating the old profile. The request identifies the existing association, which must be resolved to an instance. The profile contains a role, which is distinct from the profile itself. iam:PassRole authorization applies to that role, not the profile ARN.
+Replaces the IAM instance profile on a running EC2 instance without first disassociating the old profile. The request identifies the existing association (`AssociationId`), which must be resolved to an instance. The profile contains an IAM role, which is distinct from the profile itself; `iam:PassRole` authorization applies to that role ARN, not the instance-profile ARN.
 
 ### Security Context
 
-An attacker with workload access could exploit an unauthorized assignment to use the role’s credentials. Approved application changes also use this API. Effective permissions, EC2 trust, metadata access, and actual credential use must be established; a profile name does not prove administrator access. T1098 is contextual to unauthorized permission changes.
+An attacker with workload access could exploit an unauthorized role swap to obtain higher-privileged temporary credentials via IMDS (contextual T1098.003). Approved application role updates also use this API. Effective permissions, EC2 trust, metadata access, and actual credential use must be established; a profile name alone does not prove administrator access.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: ReplaceIamInstanceProfileAssociation`. Check errorCode and errorMessage before treating an attempt as successful; responseElements: null alone does not indicate failure.
+AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: ReplaceIamInstanceProfileAssociation`. Check `errorCode` and `errorMessage` before treating an attempt as successful; `responseElements` reporting `state: associating` indicates acceptance rather than completed propagation.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters` | Target instance or association ID and requested profile; exact nesting is illustrated below. |
-| `responseElements` | Association ID, instance, profile, and state; associating is not completion. |
-| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+| `requestParameters.ReplaceIamInstanceProfileAssociationRequest` | Existing `AssociationId` and requested replacement instance profile ARN/name (EC2 Query wrapper nesting requires lab capture). |
+| `responseElements.ReplaceIamInstanceProfileAssociationResponse` | New `associationId`, resolved `instanceId`, profile ARN/ID, and `state` (`associating`). |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and supporting client context. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, EC2 Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish `UnauthorizedOperation` or `iam:PassRole` denials from accepted swaps. |
 
 ### What to Investigate
 
-1. Confirm the outcome and match the caller, target, and timing to an approved workflow. Review failed attempts separately.
-2. Resolve the instance and previous profile, and compare the new role’s trust and effective permissions with the approved workload definition.
-3. Confirm the association reaches the expected state. Check metadata configuration and host access separately; the API event does not show credential retrieval.
-4. Correlate [AddRoleToInstanceProfile](/events/aws-addroletoinstanceprofile/) with subsequent activity attributed to the instance role. Do not assume every process can access metadata or that existing credentials immediately stop working.
+1. Confirm the outcome and match the caller, target instance, and timing to an approved workflow. Review failed attempts separately.
+2. Resolve the instance and previous profile, and compare the new role's trust and effective permissions with the approved workload definition.
+3. Confirm the association reaches `associated`. Check IMDS configuration and host access separately; the API event does not show credential retrieval.
+4. Correlate [AssociateIamInstanceProfile](/events/aws-associateiaminstanceprofile/), [AddRoleToInstanceProfile](/events/aws-addroletoinstanceprofile/), [PassRole](/events/aws-passrole/), and subsequent `AssumedRole` activity by the new role with `sessionName` matching the `instanceId`.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests the Graphorn profile. The illustrative response is still associating; neither shell access nor successful use of elevated credentials is shown.
-
-Exact CloudTrail nesting, field presence, redaction, and timestamp formatting remain unverified against captured logs. Credential/token placeholders and metadata placeholders are illustrative, not usable credentials or complete provider metadata.
+**Synthetic scenario.** Draco replaces an existing instance profile association with `GraphornAdminRole` using a long-term IAM user access key. The illustrative response is still `associating`; neither shell access nor use of elevated credentials is shown. Exact CloudTrail EC2 Query wrapper nesting remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T19:48:33Z",
   "eventSource": "ec2.amazonaws.com",
   "eventName": "ReplaceIamInstanceProfileAssociation",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ec2.replace-iam-instance-profile-association",
   "requestParameters": {
     "ReplaceIamInstanceProfileAssociationRequest": {
       "AssociationId": "iip-assoc-0123456789abcdef0",
@@ -106,8 +101,8 @@ Exact CloudTrail nesting, field presence, redaction, and timestamp formatting re
 
 ### Sources
 
-- [Operation documentation](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_ReplaceIamInstanceProfileAssociation.html)
-- [CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/iam-roles-for-amazon-ec2.html)
-- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)
+- [ReplaceIamInstanceProfileAssociation API](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_ReplaceIamInstanceProfileAssociation.html)
+- [EC2 CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
+- [Granting permissions to pass a role](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html)
+- [IAM roles for Amazon EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/iam-roles-for-amazon-ec2.html)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

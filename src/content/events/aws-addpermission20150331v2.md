@@ -9,67 +9,60 @@ techniques:
 csp: AWS
 service: AWS - Lambda
 tags: ["AWS", "Lambda"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Adds a policy statement for a function, version, or alias; it does not replace the entire policy. The action determines the permission granted. Lambda does not support adding a policy to the $LATEST version qualifier.
+Adds a statement to a Lambda function, version, or alias resource-based policy; it does not replace the entire policy. The `action` parameter determines the permission granted (most commonly `lambda:InvokeFunction`). Lambda does not support adding a resource policy to the `$LATEST` version qualifier.
 
 ### Security Context
 
-Unauthorized permission changes can manipulate access (T1098). Invocation permission does not allow uploading arbitrary function code or directly acquiring its execution-role credentials. External-account invocation also requires authorization for the external identity. Service principals should be constrained with applicable source conditions.
+Unauthorized resource-policy grants can expose a Lambda function to cross-account, cross-service, or public (`*`) invocation to maintain access or invoke privileged logic (`T1098`). Granting invoke permission does not allow uploading function code or directly retrieving the function's execution-role credentials; cross-account callers must also be authorized in their own account. Service principals should be constrained with `sourceArn` and/or `sourceAccount` conditions to prevent confused-deputy abuse.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: lambda.amazonaws.com` and `eventName: AddPermission20150331v2`. The dated suffix is part of the CloudTrail event name; the API documentation uses the undated operation name. Inspect errorCode/errorMessage and follow-up state. A missing or null response body does not alone establish success or failure.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: lambda.amazonaws.com` and `eventName: AddPermission20150331v2`. The dated `20150331v2` suffix is part of the actual CloudTrail event name even though the API reference documents `AddPermission`. Check `errorCode` and `errorMessage` before assuming success; a missing or null `responseElements` field alone does not prove failure or success.
 
 ### Key Fields
 
-Fields below refer to requestParameters unless otherwise noted. Exact CloudTrail serialization should be checked against the original record.
-
 | Field | Investigation value |
 | --- | --- |
-| `functionName, qualifier` | Function and any version/alias scope. |
-| `statementId, action, principal, sourceArn, sourceAccount` | New grant and source restrictions; inspect the returned embedded statement. |
-| `userIdentity`, `eventTime`, `awsRegion`, `eventID` (top level) | Caller/session, timeline, Region, and correlation identifiers. |
+| `requestParameters.functionName`, `requestParameters.qualifier` | Target function and optional version or alias scope. |
+| `requestParameters.statementId`, `requestParameters.action` | Unique statement ID and granted Lambda action. |
+| `requestParameters.principal`, `requestParameters.sourceArn`, `requestParameters.sourceAccount` | Granted account, service, or `*` principal and confused-deputy source restrictions. |
+| `responseElements.statement` | JSON-serialized policy statement actually written by Lambda on success. |
+| `userIdentity`, `eventTime`, `awsRegion`, `eventID`, `requestID` | Caller/session context, timeline, Region, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejected attempts from applied policy changes. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
-2. Compare prior and resulting policy statements and resolve the intended principal.
-3. Check effective cross-account authorization or service source restrictions, including explicit denies.
-4. Correlate subsequent [Invoke](/events/aws-invoke/) activity and function outcome; a policy change is not a trigger or execution record.
+1. Confirm the recorded outcome and compare caller, target function, and timing with an approved deployment or trigger change.
+2. Parse `responseElements.statement`, compare prior and resulting function policies via `GetPolicy`, and resolve the granted principal.
+3. Flag wildcard (`*`) principals, unexpected external AWS account IDs, or service principals missing `sourceArn`/`sourceAccount` constraints.
+4. Correlate subsequent [Invoke](/events/aws-invoke/) activity and function execution logs; a policy change is not an invocation record.
 
 ### Sample Event
 
-**Synthetic scenario.** An account-principal statement allows lambda:InvokeFunction. It does not show which external identities can exercise the grant or any actual invocation.
-
-Exact CloudTrail field presence, response nesting, redaction, and timestamp formatting remain unverified against captured logs. Illustrative names do not establish intent or downstream behavior.
+**Synthetic scenario.** An IAM user (`draco`) grants external account `555666661337` permission to call `lambda:InvokeFunction` on `occamy-log-processor`. The record does not show which external identities can exercise the grant or any actual invocation. Exact CloudTrail field presence and `responseElements.statement` escaping have not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T19:42:11Z",
   "eventSource": "lambda.amazonaws.com",
   "eventName": "AddPermission20150331v2",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/lambda.add-permission",
   "requestParameters": {
     "functionName": "occamy-log-processor",
     "statementId": "occamy-cross-account-trigger",

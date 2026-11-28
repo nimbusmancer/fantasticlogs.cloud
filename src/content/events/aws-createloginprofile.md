@@ -9,74 +9,63 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; password field omission vs. masking awaits lab capture."
 ---
 
 ### Event
 
-Creates a console password for an existing IAM user. An existing login profile must be updated instead; this operation does not create the IAM user or API access keys.
+Creates a console password for an existing IAM user that does not yet have a login profile. Updating an existing password uses `UpdateLoginProfile`; this operation does not create the IAM user or API access keys.
 
 ### Security Context
 
-An unauthorized console credential can provide an additional access path, contextually matching T1098.001. Approved onboarding does the same. Neither operation grants permissions, removes MFA devices, or changes access keys. A password setting is not proof of a successful console sign-in.
+Adding an unauthorized console password to a programmatic-only IAM user creates a persistent interactive access path (`T1098.001`). Approved user onboarding produces the same event. This operation does not grant new permissions, remove MFA devices, or modify access keys, and creating a password does not by itself prove a console sign-in succeeded.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: CreateLoginProfile`. Include IAM global-service events in collection. Check `errorCode` and `errorMessage`; `responseElements: null` alone does not establish failure.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazonaws.com` and `eventName: CreateLoginProfile`. IAM is a global service logged in `us-east-1`; include IAM global-service events in collection. CloudTrail omits or masks the submitted password, and `errorCode`/`errorMessage` must be inspected for `EntityAlreadyExists` or `PasswordPolicyViolation`.
 
 ### Key Fields
 
-Request fields below are under `requestParameters` unless another path is shown.
-
 | Field | Investigation value |
 | --- | --- |
-| `userIdentity` | Caller and session context; distinguish the caller from the target. |
-| `userName` | Target IAM user, distinct from the calling identity. |
-| `passwordResetRequired` | Whether the user must change the password at next sign-in; false does not bypass MFA. |
-| `password` | Sensitive input; do not expect a readable password in CloudTrail or infer its value from a redaction. |
+| `userIdentity` | Caller and credential/session context; distinguish the caller from the target user. |
+| `requestParameters.userName` | Target IAM user receiving the console password; distinct from `userIdentity.userName`. |
+| `requestParameters.passwordResetRequired` | Whether a password reset is required at next sign-in (`false` does not bypass MFA). |
+| `responseElements.loginProfile.userName`, `responseElements.loginProfile.createDate` | Confirmed target user and profile creation timestamp on success. |
 | `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
 | `sourceIPAddress`, `userAgent` | Supporting context; neither proves malicious intent. |
 | `errorCode`, `errorMessage` | Distinguish failed attempts from completed changes. |
 
 ### What to Investigate
 
-1. Confirm the request outcome, calling identity, account, and approved change. A recorded attempt is not necessarily a completed change.
-2. Check the approved onboarding or reset record and confirm exactly which settings changed. Account password-policy requirements and operation errors matter.
-3. Inspect MFA configuration and existing permissions separately. Do not assume this event disables MFA, revokes API keys, or invalidates every existing session.
-4. Correlate [ConsoleLogin](/events/aws-consolelogin/) outcomes and subsequent user activity; investigate [DeactivateMFADevice](/events/aws-deactivatemfadevice/) only if separate evidence shows it occurred.
+1. Confirm the request outcome, calling identity, target user, and approved onboarding ticket. Review failed attempts separately.
+2. Check whether the target IAM user was intended to be programmatic-only (service/bot user) and whether `passwordResetRequired` was set to `false`.
+3. Inspect the target user's MFA configuration and effective permissions separately.
+4. Correlate subsequent [ConsoleLogin](/events/aws-consolelogin/) attempts and any [UpdateLoginProfile](/events/aws-updateloginprofile/) or [DeactivateMFADevice](/events/aws-deactivatemfadevice/) activity.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco creates a login profile for `luna`, with the password redacted and passwordResetRequired false. This provides no evidence of the user’s prior programmatic access or successful console use.
-
-This is an illustrative CloudTrail-shaped record. Exact field presence, timestamp formatting, and policy-document serialization have not been verified against a captured event. Preserve raw records before decoding any nested policy documents.
+**Synthetic scenario.** An IAM user (`draco`) creates a console login profile for `luna` with `passwordResetRequired: false`. The password value is omitted from `requestParameters` (exact omission vs. masking behavior in CloudTrail has not been verified against a lab capture).
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T23:33:25Z",
   "eventSource": "iam.amazonaws.com",
   "eventName": "CreateLoginProfile",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/iam.create-login-profile",
   "requestParameters": {
     "userName": "luna",
-    "password": "HIDDEN_DUE_TO_SECURITY_REASONS",
     "passwordResetRequired": false
   },
   "responseElements": {
@@ -104,6 +93,6 @@ This is an illustrative CloudTrail-shaped record. Exact field presence, timestam
 ### Sources
 
 - [CreateLoginProfile API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_CreateLoginProfile.html)
+- [Managing passwords for IAM users](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_passwords_admin-change-user.html)
 - [IAM CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
-- [Policy evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html)
 - [MITRE ATT&CK T1098.001](https://attack.mitre.org/techniques/T1098/001/)

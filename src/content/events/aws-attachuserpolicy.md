@@ -5,11 +5,11 @@ tactics:
   - persistence
   - privilege-escalation
 techniques:
-  - T1098
+  - T1098.003
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -18,19 +18,19 @@ Attaches a managed permissions policy to an IAM user. The attachment references 
 
 ### Security Context
 
-An adversary could use this change to expand access for the target identity or maintain an unauthorized permission assignment. Normal provisioning and approved access changes use the same API. T1098 applies when account manipulation supports adversarial access; the event alone does not establish intent or continued authentication capability.
+An adversary could use this change to expand access for the target IAM user or maintain an unauthorized permission assignment (`T1098.003`). Normal provisioning and approved access changes use the same API. The event alone does not establish intent or continued authentication capability.
 
-Effective access depends on the combined policy evaluation, including applicable boundaries, organization controls, session policies, and explicit denies. A broad Allow does not override these restrictions. Distinguish the calling identity from the target user. A policy change does not create credentials or prove that an attacker can still authenticate.
+Effective access depends on the combined policy evaluation, including applicable boundaries, organization controls, session policies, and explicit denies. A broad Allow does not override these restrictions. Distinguish the calling identity from the target user; a policy attachment does not create credentials or prove an attacker can still authenticate.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: AttachUserPolicy`. Include IAM global-service events in your collection. Check `errorCode` and `errorMessage`; a recorded attempt is not necessarily a completed change, and `responseElements: null` alone does not establish failure.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazonaws.com` and `eventName: AttachUserPolicy`. IAM is a global service logged in `us-east-1`; include IAM global-service events in your collection. Check `errorCode` and `errorMessage`; a recorded attempt is not necessarily a completed change, and `responseElements: null` is normal on success.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `userIdentity` | Caller and session context; compare with the target and approved automation. |
+| `userIdentity` | Caller and credential/session context; compare with the target and approved automation. |
 | `requestParameters.userName` | Target IAM user, interpreted with the account identity. |
 | `requestParameters.policyArn` | Managed policy attached; retrieve its default version and event-time history. |
 | `eventTime`, `recipientAccountId`, `requestID`, `eventID` | Timeline, account, and correlation identifiers. |
@@ -41,38 +41,30 @@ AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `event
 
 1. Confirm the outcome and match the caller, target, and timing to an approved change. Review failed attempts separately.
 2. Retrieve the managed policy document and the default version effective at the time. Check earlier attachments and subsequent policy-version changes.
-3. Distinguish the calling identity from the target user. A policy change does not create credentials or prove that an attacker can still authenticate. Evaluate the resulting access with other applicable policies; confirm whether any sensitive permission actually became usable.
-4. Correlate [other policy changes](/events/aws-putuserpolicy/) with subsequent API use by the affected identities. Separate persistence of the permission assignment from persistence of usable attacker credentials.
+3. Distinguish the calling identity from the target user and evaluate effective access against boundaries, SCPs, and explicit denies.
+4. Correlate [PutUserPolicy](/events/aws-putuserpolicy/) and [AddUserToGroup](/events/aws-addusertogroup/) with subsequent API activity by the target user.
 
 ### Sample Event
 
-**Synthetic suspicious scenario.** Draco attaches `AdministratorAccess` to `draco`. This merits review, but the sample does not establish approval status, prior permissions, or successful use of expanded access.
-
-This is an illustrative CloudTrail-shaped record. Exact field presence and policy-document serialization have not been verified against a captured event.
+**Synthetic suspicious scenario.** An IAM user (`draco`) attaches `AdministratorAccess` to `draco`. The sample does not establish approval status, prior permissions, or successful use of expanded access. Exact CloudTrail field presence has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T19:14:48Z",
   "eventSource": "iam.amazonaws.com",
   "eventName": "AttachUserPolicy",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/iam.attach-user-policy",
   "requestParameters": {
     "userName": "draco",
     "policyArn": "arn:aws:iam::aws:policy/AdministratorAccess"
@@ -99,4 +91,4 @@ This is an illustrative CloudTrail-shaped record. Exact field presence and polic
 - [Policy evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html)
 - [Permissions boundaries](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html)
 - [CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
-- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

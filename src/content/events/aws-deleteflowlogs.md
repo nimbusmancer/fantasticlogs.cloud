@@ -8,73 +8,58 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; EC2 Query-style wrapper nesting awaits lab capture."
 ---
 
 ### Event
 
-`DeleteFlowLogs` requests deletion of one or more flow-log configurations. Inspect the response's unsuccessful items: a request can include flow logs that could not be deleted. A dry-run permission check is not a deletion. [AWS API reference](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_DeleteFlowLogs.html).
+`DeleteFlowLogs` deletes one or more VPC Flow Log configurations without deleting previously delivered log data in S3 or CloudWatch Logs. Inspect `responseElements` for partial (`unsuccessful`) failures, and separate `DryRunOperation` checks from actual deletions.
 
 ### Security Context
 
-Unexpected removal can reduce network evidence for the resources covered by those configurations. Recover the resource scope and destination for each flow-log ID before judging the impact.
-
-**Legitimate uses:** retiring a resource or replacing a flow log to change its configuration or record format. Look for the approved replacement and compare its coverage. [Flow-log limitations](https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-limitations.html).
-
-**Mapping rationale:** malicious removal of network-log collection fits [Disable or Modify Cloud Log](https://attack.mitre.org/techniques/T1685/002/). Deletion alone does not show that subsequent network activity was malicious.
+Unauthorized flow-log deletion reduces network traffic visibility (`T1685.002`), while resource retirement or format changes use the same API. Note that VPC Flow Logs already exclude IMDS (`169.254.169.254`) traffic and take several minutes to stop after deletion.
 
 ### Log Source
 
-Search CloudTrail management events for `eventSource: ec2.amazonaws.com` and `eventName: DeleteFlowLogs`. The CloudTrail API record and the traffic records produced by VPC Flow Logs are different evidence sources; retain write management events to investigate the configuration change.
-
-**Collection boundary:** deletion does not remove existing destination data or the destination resource, and collection can take several minutes to stop. [Deletion behavior](https://docs.aws.amazon.com/vpc/latest/userguide/working-with-flow-logs.html).
-
-VPC Flow Logs already exclude traffic to and from the instance metadata address `169.254.169.254`. Do not claim that deleting a flow log newly hides metadata requests, or that it removes every possible network evidence source. [Traffic exclusions](https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs-limitations.html).
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazonaws.com` and `eventName: DeleteFlowLogs`.
 
 ### Key Fields
 
-| Field | Investigation use |
+| Field | Investigation value |
 | --- | --- |
-| `requestParameters` | Extract every requested flow-log ID; verify the nesting in your collected records rather than assuming one universal serialization. |
-| `responseElements` | Inspect unsuccessful items and reconcile the outcome for each requested ID. |
-| `errorCode` and `errorMessage` | Separate denied requests and dry-run results from actual deletion. |
-| `userIdentity.arn` and `userIdentity.sessionContext` | Identify the actor and any role session. |
-| `eventTime`, `awsRegion`, and `recipientAccountId` | Establish where and when to recover configuration and traffic evidence. |
+| `requestParameters.DeleteFlowLogsRequest` | Requested `fl-*` flow-log IDs (verify exact EC2 wrapper nesting in captured records). |
+| `responseElements.DeleteFlowLogsResponse` | Inspect `unsuccessful` items to confirm each requested ID succeeded. |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller and credential/session context. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Separate denied or dry-run requests from completed deletions. |
 
 ### What to Investigate
 
-1. Resolve the flow-log IDs to their VPC, subnet, or network-interface scope using prior inventory or deployment records. The deletion request alone does not identify all affected traffic.
-2. Check each result and the current inventory. Compare any replacement configuration's resource scope, traffic selection, format, and destination.
-3. Preserve existing destination records and determine when delivery actually stopped. Check overlapping flow-log configurations and independent network telemetry before estimating a gap.
-4. Trace the caller and correlate other visibility changes, such as [StopLogging](/events/aws-stoplogging/) or [UpdateTrail](/events/aws-updatetrail/). Investigate relevant resource activity during the gap without claiming absent telemetry proves no activity occurred.
+1. Resolve each deleted `fl-*` ID to its VPC, subnet, or ENI scope and S3/CloudWatch destination via IaC or AWS Config.
+2. Check `unsuccessful` items and verify whether a replacement flow log was created.
+3. Preserve existing destination logs and correlate with [StopLogging](/events/aws-stoplogging/), [UpdateTrail](/events/aws-updatetrail/), or [DeleteLogGroup](/events/aws-deleteloggroup/).
 
 ### Sample Event
 
-**Synthetic scenario — removed network collection.** Draco requests deletion of `fl-0123456789abcdef0`. The resource scope and destination must be resolved separately. This example retains an illustrative EC2 Query-style request/response wrapper; exact CloudTrail nesting and the representation of an empty unsuccessful result require validation against a captured event.
+**Synthetic scenario — removed network collection.** An IAM user (`draco`) deletes `fl-0123456789abcdef0`. This sample retains the EC2 Query-style `DeleteFlowLogsRequest` / `DeleteFlowLogsResponse` wrapper; exact `FlowLogId` / `unsuccessful` serialization remains unverified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T19:02:11Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T19:09:51Z",
   "eventSource": "ec2.amazonaws.com",
   "eventName": "DeleteFlowLogs",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ec2.delete-flow-logs",
   "requestParameters": {
     "DeleteFlowLogsRequest": {
       "FlowLogId": {

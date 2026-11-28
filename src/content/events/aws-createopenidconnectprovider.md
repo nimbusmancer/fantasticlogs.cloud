@@ -11,66 +11,60 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Registers an OIDC issuer URL and configured audiences with IAM. A supplied certificate thumbprint must be a 40-character hexadecimal SHA-1 value; thumbprints are optional, and AWS can use its trusted CA library for TLS verification. Registration alone creates neither an IAM user nor a role session. A role must trust the provider and the presented token or assertion must satisfy validation and trust conditions.
+Registers an OpenID Connect (OIDC) identity provider issuer URL and allowed audience (`clientIDList`) values in IAM. A supplied TLS certificate thumbprint must be a 40-character SHA-1 hex string; thumbprints are optional where AWS uses its trusted root CA store. Registration alone creates neither an IAM user nor a role session—an IAM role must also trust the provider and validate token claims.
 
 ### Security Context
 
-Unauthorized federation configuration can prepare an alternative access path, contextually matching T1556 and T1484.002. Approved identity-provider onboarding is normal. Establish control of the provider and usable role trust before claiming persistence or elevated access.
+Unauthorized OIDC provider registration can establish a backdoor federation trust path (`T1556`, `T1484.002`). Legitimate CI/CD (GitHub Actions, GitLab) and EKS IRSA onboarding uses the same API routinely. Confirm role trust policies and actual `AssumeRoleWithWebIdentity` usage before asserting compromise.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: CreateOpenIDConnectProvider`. Check errorCode and errorMessage before treating an attempt as successful; responseElements: null alone does not indicate failure. Include IAM global-service events in collection.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazonaws.com` and `eventName: CreateOpenIDConnectProvider`. IAM is a global service logged in `us-east-1`; include IAM global-service events in collection. Inspect `errorCode` and `errorMessage`.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.url, clientIDList` | Issuer and configured audience/client identifiers. |
-| `requestParameters.thumbprintList` | Optional TLS certificate thumbprints; distinguish TLS validation from token signing keys. |
-| `responseElements.openIDConnectProviderArn` | Provider ARN for correlation with role trust. |
+| `userIdentity` | Caller and credential context; compare against approved identity/IaC teams. |
+| `requestParameters.url`, `requestParameters.clientIDList` | OIDC issuer URL and allowed `aud` client IDs. |
+| `requestParameters.thumbprintList` | Optional TLS certificate SHA-1 thumbprints (distinct from token signing keys). |
+| `responseElements.openIDConnectProviderArn` | Created provider ARN for correlating IAM role trust policies. |
 | `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejected attempts from registered providers. |
 
 ### What to Investigate
 
-1. Confirm the outcome and match the caller, target, and timing to an approved workflow. Review failed attempts separately.
-2. Verify the issuer, audiences, discovery configuration, and signing-key ownership against the approved provider.
-3. Find roles trusting the provider, including [UpdateAssumeRolePolicy](/events/aws-updateassumerolepolicy/) changes. Review audience, subject, and other applicable conditions.
-4. Correlate [AssumeRoleWithWebIdentity](/events/aws-assumerolewithwebidentity/) and subsequent role activity. Provider creation is not evidence of successful federation.
+1. Confirm the outcome and match the caller, issuer URL, and timing to an approved identity/CI onboarding ticket.
+2. Verify issuer domain ownership, configured audiences, and OIDC discovery metadata.
+3. Search IAM roles trusting the provider ARN and check [UpdateAssumeRolePolicy](/events/aws-updateassumerolepolicy/) or [CreateRole](/events/aws-createrole/) for overly broad `sub`/`aud` conditions.
+4. Correlate [AssumeRoleWithWebIdentity](/events/aws-assumerolewithwebidentity/) and subsequent role activity.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco registers a fictional issuer, audience, and syntactically valid placeholder thumbprint. The reserved example domain is not a working identity provider; successful validation and token issuance are not demonstrated.
-
-Exact CloudTrail nesting, field presence, redaction, and timestamp formatting remain unverified against captured logs. Credential/token placeholders and metadata placeholders are illustrative, not usable credentials or complete provider metadata.
+**Synthetic scenario.** An IAM user (`draco`) registers a fictional OIDC issuer (`https://draco-idp-666.example`) with a placeholder 40-char SHA-1 thumbprint. No trusting IAM role or token exchange is shown. Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T23:58:02Z",
   "eventSource": "iam.amazonaws.com",
   "eventName": "CreateOpenIDConnectProvider",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/iam.create-open-id-connect-provider",
   "requestParameters": {
     "url": "https://draco-idp-666.example",
     "clientIDList": [

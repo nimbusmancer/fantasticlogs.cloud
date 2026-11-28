@@ -1,70 +1,66 @@
 ---
 title: UpdateFindingsFeedback
 description: "Marks specified GuardDuty findings as useful or not useful."
-tactics: []
-techniques: []
+tactics:
+  - defense-impairment
+techniques:
+  - T1685
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Submits USEFUL or NOT_USEFUL feedback and optional comments for findings associated with a detector. It does not perform ArchiveFindings or create a suppression filter. Treat findings’ visibility and state separately from feedback.
+Submits `USEFUL` or `NOT_USEFUL` feedback and optional comments for specified GuardDuty findings associated with a detector. It does **not** archive findings (`ArchiveFindings`) or create an auto-archive suppression filter (`CreateFilter`). Treat finding visibility and archive state separately from feedback labels.
 
 ### Security Context
 
-Normal analyst triage uses this API. Unexpected feedback can provide investigation context, but it is not sufficient evidence of defense impairment; no ATT&CK mapping is assigned. A comment claiming a pentest is caller-supplied text, not proof of authorization.
+Normal SOC analyst triage routinely invokes this API. An adversary with GuardDuty permissions may mark active compromise alerts `NOT_USEFUL` (often with fabricated pentest or false-positive comments) alongside archiving or filter creation to mislead analysts and impair detection response (contextual T1685). Feedback alone does not disable detection or suppress future findings, so correlate with caller authorization and corroborating GuardDuty changes before concluding malicious impairment.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eventName: UpdateFindingsFeedback`. Check errors and resulting resource state; a null response does not by itself indicate failure.
+CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eventName: UpdateFindingsFeedback`. Check `errorCode`, `errorMessage`, and the referenced findings' details and archive state; `responseElements: null` does not by itself indicate failure.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.detectorId, findingIds` | Regional detector and affected findings; resolve their actual contents. |
-| `requestParameters.feedback, comments` | Feedback and claimed rationale, not a suppression configuration. |
-| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID` | Timeline, service Region, account, and correlation identifiers. |
+| `requestParameters.detectorId`, `requestParameters.findingIds` | Regional detector and affected finding IDs; retrieve the actual findings (`GetFindings`). |
+| `requestParameters.feedback`, `requestParameters.comments` | Submitted feedback (`NOT_USEFUL` vs. `USEFUL`) and caller-supplied comment text (not proof of authorization). |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution; verify whether the caller is an authorized security analyst. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, GuardDuty Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish denied feedback attempts from recorded submissions. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
-2. Verify caller authorization and the triage record, then retrieve the referenced findings.
-3. Compare feedback with actual finding state and [ArchiveFindings](/events/aws-archivefindings/) events.
-4. Correlate [CreateFilter](/events/aws-createfilter/) or detector changes only if present; do not invent earlier findings or an evasion chain.
+1. Confirm the recorded outcome and compare caller, target findings, and timing with approved SOC triage workflows.
+2. Retrieve the referenced `findingIds` via `GetFindings` to inspect whether the findings directly implicate the calling principal or source IP.
+3. Correlate nearby [ArchiveFindings](/events/aws-archivefindings/), [CreateFilter](/events/aws-createfilter/), [UpdateDetector](/events/aws-updatedetector/), or [DeleteDetector](/events/aws-deletedetector/) calls.
+4. Verify any claimed penetration test or false-positive rationale out of band; never trust caller-supplied `comments` alone.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco labels two fictional finding IDs NOT_USEFUL. The record does not establish their finding types, whether they concern him, or an authorized pentest.
-
-Exact CloudTrail field presence, service-event details, response nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not establish content sensitivity, ownership intent, or downstream actions.
+**Synthetic scenario.** Draco labels two fictional GuardDuty finding IDs `NOT_USEFUL` with a comment claiming an internal pentest, using a long-term IAM user access key. The record does not establish the findings' types, whether they implicated Draco, or whether a pentest was authorized. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T21:36:50Z",
   "eventSource": "guardduty.amazonaws.com",
   "eventName": "UpdateFindingsFeedback",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/guardduty.update-findings-feedback",
   "requestParameters": {
     "detectorId": "0123456789abcdef0123456789abcdef",
     "findingIds": [
@@ -72,7 +68,7 @@ Exact CloudTrail field presence, service-event details, response nesting, and ti
       "a3d1b5e5f6c7b8d9e0f1a2b3c4d5e6f7"
     ],
     "feedback": "NOT_USEFUL",
-    "comments": "false positive \u2014 internal pentest"
+    "comments": "false positive — internal pentest"
   },
   "responseElements": null,
   "requestID": "90000000-0000-4000-8000-000111001000",
@@ -92,4 +88,6 @@ Exact CloudTrail field presence, service-event details, response nesting, and ti
 
 ### Sources
 
-- [Operation documentation](https://docs.aws.amazon.com/guardduty/latest/APIReference/API_UpdateFindingsFeedback.html)
+- [UpdateFindingsFeedback API](https://docs.aws.amazon.com/guardduty/latest/APIReference/API_UpdateFindingsFeedback.html)
+- [GuardDuty CloudTrail logging](https://docs.aws.amazon.com/guardduty/latest/ug/logging-using-cloudtrail.html)
+- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

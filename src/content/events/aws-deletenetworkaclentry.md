@@ -8,67 +8,58 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Removes the rule identified by ACL ID, rule number, and direction. The request does not include the removed rule’s allow/deny action, protocol, or address range. Determine the effect from the prior rule and the remaining ordered rules.
+Removes a numbered inbound or outbound rule from a VPC network ACL. The request specifies only the ACL ID, rule number, and direction—not the removed rule's action, protocol, or CIDR.
 
 ### Security Context
 
-An unauthorized deletion may weaken filtering or disrupt connectivity. Approved rule cleanup is also legitimate. Deleting a deny does not necessarily allow traffic: another matching deny or the final default deny may still apply. Deleting an allow can reduce access.
-
-T1686.001 applies when the change deliberately impairs cloud firewall controls; the API name alone does not establish malicious intent.
+Unauthorized deletion of a `deny` entry can weaken cloud firewall controls (`T1686.001`), while deleting an `allow` can disrupt connectivity. Approved rule cleanup produces the same event.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: DeleteNetworkAclEntry`. Search regional Event history or retained management-event logs, accounting for collection scope and retention. For APIs supporting dry runs, `DryRunOperation` reports sufficient permissions without making the change.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazonaws.com` and `eventName: DeleteNetworkAclEntry`. Watch for `errorCode: DryRunOperation`.
 
 ### Key Fields
 
-| Field | Investigation use |
+| Field | Investigation value |
 | --- | --- |
-| `requestParameters.networkAclId` | Affected ACL. |
-| `requestParameters.ruleNumber`, `requestParameters.egress` | Rule identity; the same number may occur in each direction. |
-| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and compare with approved work. |
-| `awsRegion`, `recipientAccountId` | Scope the account and regional context. |
-| `errorCode`, `errorMessage` | Distinguish rejection from an apparent completed request; verify actual state. |
+| `requestParameters.networkAclId` | Target NACL and its associated subnets. |
+| `requestParameters.ruleNumber`, `requestParameters.egress` | Deleted rule number and direction (`false` = inbound, `true` = outbound). |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Caller and client context. |
+| `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Separate denied or dry-run requests from completed deletions. |
 
 ### What to Investigate
 
 1. Confirm approval and inspect errors or dry-run status.
-2. Recover the removed rule from retained configuration; do not infer deny from the API name or number.
-3. Evaluate the remaining first-match decision, reverse direction, and all associated subnets.
-4. Correlate with [CreateNetworkAclEntry](/events/aws-createnetworkaclentry/) and network evidence to establish the actual effect.
+2. Recover the deleted rule definition from AWS Config or IaC before concluding access widened.
+3. Evaluate remaining ordered rules, reverse-direction rules, and associated subnets, correlating with [CreateNetworkAclEntry](/events/aws-createnetworkaclentry/) and [DeleteNetworkAcl](/events/aws-deletenetworkacl/).
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests deletion of inbound rule 100. The scenario assumes an unauthorized change, but neither the removed action nor the resulting traffic decision is shown. No top-level error is shown. Exact CloudTrail serialization and optional fields remain unverified by capture. The inherited request/response nesting is illustrative; API transport examples alone do not validate CloudTrail field encoding.
+**Synthetic scenario.** An IAM user (`draco`) deletes inbound rule `100` from `acl-0123456789abcdef0`. The prior rule definition is not logged in this record. Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T19:02:11Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T19:25:11Z",
   "eventSource": "ec2.amazonaws.com",
   "eventName": "DeleteNetworkAclEntry",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ec2.delete-network-acl-entry",
   "requestParameters": {
     "networkAclId": "acl-0123456789abcdef0",
     "ruleNumber": 100,

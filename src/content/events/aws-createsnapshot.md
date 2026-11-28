@@ -3,71 +3,66 @@ title: CreateSnapshot
 description: "Starts creation of a point-in-time EBS volume snapshot."
 tactics:
   - collection
+  - defense-impairment
 techniques:
   - T1530
+  - T1578.001
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Creates an EBS snapshot asynchronously. It captures blocks written to the volume, not unflushed application or OS buffers. Encrypted source volumes produce encrypted snapshots. A pending result is not a completed recovery point.
+Starts asynchronous creation of a point-in-time EBS volume snapshot. Encrypted volumes produce encrypted snapshots under the same KMS key. A `pending` status indicates snapshot creation has begun, not completed.
 
 ### Security Context
 
-Unauthorized backup creation can stage collection of sensitive data (contextual T1530). Approved backups, troubleshooting, and migrations are common. Creation alone does not transfer data to another account; identify subsequent access and handling before claiming exfiltration.
+Unauthorized EBS snapshots can stage collection of sensitive disk contents (`T1530`) or allow an attacker to mount and inspect a volume copy offline without touching the running host or triggering host EDR (`T1578.001`). Scheduled backups and migrations use the same API routinely. Creation alone does not transfer data to another account.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: CreateSnapshot`. Check errors and subsequent resource/task state; request acceptance is not always completion. A null response alone does not establish success or failure.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazonaws.com` and `eventName: CreateSnapshot`. Check `errorCode`/`errorMessage` (and `DryRunOperation`) and track the returned `snapshotId` through subsequent sharing, copy, or volume-creation events.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.volumeId, description` | Source and requested backup/image settings; exact paths are shown in the sample. |
-| `responseElements` | Returned resource ID and initial state, where present; track to completion. |
+| `requestParameters.volumeId`, `requestParameters.description` | Source EBS volume and caller-supplied description. |
+| `responseElements.snapshotId`, `responseElements.encrypted`, `responseElements.kmsKeyId` | Created `snap-*` ID, encryption flag, and KMS key ARN. |
 | `userIdentity`, `sourceIPAddress`, `userAgent` | Caller and supporting context; not proof of malicious intent. |
-| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, scope, and correlation identifiers. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejected or dry-run calls from started snapshots. |
 
 ### What to Investigate
 
-1. Confirm the operation outcome and compare caller, target, and timing with the approved workflow. Review failed attempts separately.
-2. Resolve the source’s owner, sensitivity, encryption, and expected backup or imaging schedule.
-3. Follow creation to completion and inspect the resulting resource and included storage. Do not infer contents from names.
-4. Correlate [ModifySnapshotAttribute](/events/aws-modifysnapshotattribute/) and actual recipient use; sharing and KMS permissions are separate evidence.
+1. Confirm the operation outcome and compare caller, target volume, and timing with approved backup automation (e.g., AWS Backup / DLM).
+2. Resolve the EC2 instance attached to `requestParameters.volumeId`, its data sensitivity, and its KMS encryption key.
+3. Correlate [ModifySnapshotAttribute](/events/aws-modifysnapshotattribute/), [SharedSnapshotCopyInitiated](/events/aws-sharedsnapshotcopyinitiated/), [SharedSnapshotVolumeCreated](/events/aws-sharedsnapshotvolumecreated/), and KMS `PutKeyPolicy` / `CreateGrant` events for external sharing.
+4. Check for EBS Direct APIs (`ebs:ListSnapshotBlocks` / `ebs:GetSnapshotBlock`) if investigating direct block-level exfiltration without mounting a volume.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests a snapshot and the response is pending. The volume’s alleged PII contents and a later external share are not shown.
-
-Exact CloudTrail field presence, response wrappers, and timestamp serialization remain unverified against captured records. Resource identifiers are fictional; neither names nor this illustrative record establish data contents or downstream actions.
+**Synthetic scenario.** An IAM user (`draco`) initiates a snapshot (`snap-0123456789abcdef0`) of encrypted volume `vol-0123456789abcdef0` (`status: "pending"`). No external sharing or volume mount is shown here. Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-16T01:05:09Z",
   "eventSource": "ec2.amazonaws.com",
   "eventName": "CreateSnapshot",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ec2.create-snapshot",
   "requestParameters": {
     "volumeId": "vol-0123456789abcdef0",
     "description": "Daily Backup"
@@ -103,4 +98,6 @@ Exact CloudTrail field presence, response wrappers, and timestamp serialization 
 ### Sources
 
 - [CreateSnapshot API](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_CreateSnapshot.html)
+- [Logging Amazon EC2 API calls with CloudTrail](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
 - [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)
+- [MITRE ATT&CK T1578.001](https://attack.mitre.org/techniques/T1578/001/)

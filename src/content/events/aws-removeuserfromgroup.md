@@ -8,70 +8,60 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Removes the specified IAM user from the specified IAM group. The group’s managed and inline policies affect the user through membership. The operation does not create credentials or edit those policy documents.
+Removes the specified IAM user from the specified IAM group. The group's managed and inline policies affect the user through membership. The operation does not create credentials or edit those policy documents.
 
 ### Security Context
 
-Removing a responder’s needed permissions can hinder access (T1531), but other grants may preserve it. Removing a group containing an explicit Deny can instead increase effective access; assess the actual policy change. Onboarding, role changes, and offboarding are common legitimate reasons. Evaluate Allow and Deny statements together with the user’s other policies, boundary, and applicable organization controls.
+Removing a responder's or administrator's needed group permissions can hinder access (T1531), though other direct or role-based grants may preserve it. Removing a user from a group containing an explicit `Deny` can instead increase effective access; assess the actual policy change. Onboarding, role changes, and offboarding are common legitimate reasons. Evaluate `Allow` and `Deny` statements together with the user's other policies, boundary, and applicable organization controls.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: RemoveUserFromGroup`. Include IAM global-service events in collection. Check `errorCode` and `errorMessage`; `responseElements: null` alone does not establish failure.
+AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: RemoveUserFromGroup`. IAM is a global service logged with `awsRegion: us-east-1`; include global-service events in collection rather than searching only a workload's Region. Check `errorCode` and `errorMessage`; `responseElements: null` alone does not establish failure.
 
 ### Key Fields
 
-Request fields below are under `requestParameters` unless another path is shown.
-
 | Field | Investigation value |
 | --- | --- |
-| `userIdentity` | Caller and session context; distinguish the caller from the target. |
-| `userName` | Target user; distinguish this from userIdentity, the caller. |
-| `groupName` | Affected group; inspect actual policies rather than trusting a name such as Administrators. |
-| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+| `userIdentity` | Caller and session context; distinguish the caller from the target user. |
+| `requestParameters.userName` | Target user being removed from the group; distinguish from `userIdentity.userName`. |
+| `requestParameters.groupName` | Affected group; inspect actual policies rather than trusting a name such as `Administrators`. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, global IAM recording Region (`us-east-1`), account, and correlation identifiers. |
 | `sourceIPAddress`, `userAgent` | Supporting context; neither proves malicious intent. |
 | `errorCode`, `errorMessage` | Distinguish failed attempts from completed changes. |
 
 ### What to Investigate
 
 1. Confirm the request outcome, calling identity, account, and approved change. A recorded attempt is not necessarily a completed change.
-2. Recover group membership and the group’s managed and inline policy documents at the event time.
-3. Compare effective access before and after the membership change, including remaining grants and removed or added denies. Verify approval and the target’s operational role.
+2. Recover group membership and the group's managed and inline policy documents at the event time.
+3. Compare effective access before and after the membership change, including remaining grants and removed or added denies. Verify approval and the target's operational role.
 4. Correlate [AddUserToGroup](/events/aws-addusertogroup/) and subsequent user activity. Establish whether sensitive access became available or needed access actually failed.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco removes `hermione` from `Administrators`. The event does not establish her on-call status, an active incident, or the loss of all administrative access.
-
-This is an illustrative CloudTrail-shaped record. Exact field presence, timestamp formatting, and policy-document serialization have not been verified against a captured event. Preserve raw records before decoding any nested policy documents.
+**Synthetic scenario.** Draco removes `hermione` from `Administrators` using a long-term IAM user access key. The event does not establish her on-call status, an active incident, or the loss of all administrative access. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T22:41:07Z",
   "eventSource": "iam.amazonaws.com",
   "eventName": "RemoveUserFromGroup",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/iam.remove-user-from-group",
   "requestParameters": {
     "groupName": "Administrators",
     "userName": "hermione"

@@ -8,67 +8,59 @@ techniques:
 csp: AWS
 service: AWS - CloudFormation
 tags: ["AWS", "CloudFormation"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Begins asynchronous resource provisioning from a template. CAPABILITY_NAMED_IAM acknowledges named IAM resources; it does not grant IAM permissions. With RoleARN, CloudFormation uses the specified service role; otherwise it uses a temporary session derived from the caller’s credentials. A returned stack ID is not CREATE_COMPLETE.
+Starts asynchronous provisioning of an AWS CloudFormation stack from a template (`templateURL` or inline `templateBody`). `CAPABILITY_NAMED_IAM` acknowledges creation of named IAM resources rather than granting permissions. When `roleARN` is supplied (`iam:PassRole`), CloudFormation executes under that service role; otherwise it acts using the caller's credentials. A returned `stackId` indicates creation started, not `CREATE_COMPLETE`.
 
 ### Security Context
 
-Unauthorized orchestration can abuse deployment tooling (contextual T1072). The template must be inspected before asserting creation of a backdoor, account, or executable payload. Routine infrastructure deployment generates the same event.
+Unauthorized CloudFormation deployment can abuse infrastructure-as-code orchestration to deploy backdoors, IAM roles, or compute workloads under a privileged CloudFormation service role (`T1072`). Legitimate CI/CD deployments generate the same event routinely; inspect the actual template before drawing conclusions.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: cloudformation.amazonaws.com` and `eventName: CreateStack`. Inspect errorCode/errorMessage and follow-up state. A missing or null response body does not alone establish success or failure.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: cloudformation.amazonaws.com` and `eventName: CreateStack`. Large `templateBody` payloads may be omitted or truncated in CloudTrail (`templateURL` points to an S3 object that should be preserved separately). Inspect `errorCode`/`errorMessage` and downstream resource-creation events invoked by CloudFormation.
 
 ### Key Fields
 
-Fields below refer to requestParameters unless otherwise noted. Exact CloudTrail serialization should be checked against the original record.
-
 | Field | Investigation value |
 | --- | --- |
-| `stackName, templateURL, templateBody` | Stack and template reference/content; identify the exact submitted artifact. |
-| `roleARN, capabilities, onFailure` | Execution authorization, acknowledgements, and failure handling. |
-| `userIdentity`, `eventTime`, `awsRegion`, `eventID` (top level) | Caller/session, timeline, Region, and correlation identifiers. |
+| `requestParameters.stackName`, `requestParameters.templateURL`, `requestParameters.templateBody` | Stack name and template location or inline body. |
+| `requestParameters.roleARN`, `requestParameters.capabilities`, `requestParameters.onFailure` | Passed CloudFormation service role, IAM capability flags, and failure handling (`DO_NOTHING` retains partial resources). |
+| `responseElements.stackId` | Stack ARN for correlating `DescribeStackEvents` and `GetTemplate`. |
+| `userIdentity`, `eventTime`, `awsRegion`, `eventID`, `requestID` | Caller/credential context, timeline, Region, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejected attempts from started stack deployments. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
-2. Recover the submitted template and parameter values through approved records; a bucket/key name does not establish resource contents.
-3. Check caller or service-role permissions and the resulting stack events and resource inventory.
-4. Verify completion/failure, rollback behavior, and residual resources. DO_NOTHING can leave resources from a failed deployment.
+1. Confirm the recorded outcome and compare caller, stack name, and timing with approved IaC pipelines.
+2. Retrieve the template via `GetTemplate` (or S3 object version at `templateURL`) and review all declared resources, especially IAM roles/policies and Lambda/EC2 resources.
+3. Inspect `requestParameters.roleARN` (see [PassRole](/events/aws-passrole/)) and trace child CloudTrail events made by `cloudformation.amazonaws.com` (`invokedBy`).
+4. Verify final stack status (`CREATE_COMPLETE` vs. `CREATE_FAILED` with `DO_NOTHING` leaving orphaned resources).
 
 ### Sample Event
 
-**Synthetic scenario.** The request references a fictional S3 template and acknowledges named IAM resources. Neither template contents nor successful provisioning are shown.
-
-Exact CloudTrail field presence, response nesting, redaction, and timestamp formatting remain unverified against captured logs. Illustrative names do not establish intent or downstream behavior.
+**Synthetic scenario.** An IAM user (`draco`) calls `CreateStack` referencing an external S3 template with `CAPABILITY_NAMED_IAM` and `onFailure: "DO_NOTHING"`. Template contents and final provisioning status are not shown here. Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-16T01:18:42Z",
   "eventSource": "cloudformation.amazonaws.com",
   "eventName": "CreateStack",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/cloudformation.create-stack",
   "requestParameters": {
     "stackName": "OccamyMonitoringEnhancement",
     "templateURL": "https://s3.amazonaws.com/draco-exfil-bucket-666/templates/monitoring-666.yaml",
@@ -97,5 +89,6 @@ Exact CloudTrail field presence, response nesting, redaction, and timestamp form
 
 ### Sources
 
-- [Operation documentation](https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_CreateStack.html)
+- [CreateStack API](https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_CreateStack.html)
+- [Logging AWS CloudFormation API calls with CloudTrail](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1072](https://attack.mitre.org/techniques/T1072/)

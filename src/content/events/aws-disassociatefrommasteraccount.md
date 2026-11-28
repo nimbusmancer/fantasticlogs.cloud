@@ -8,12 +8,12 @@ techniques:
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-This deprecated API disassociates the calling GuardDuty member account from its administrator. The current API is DisassociateFromAdministratorAccount. Preserve the legacy event name when searching historical logs and include the current name in detection coverage.
+This deprecated API disassociates the calling GuardDuty member account from its administrator. The current replacement API is `DisassociateFromAdministratorAccount`. Preserve the legacy event name when searching historical logs and include both names in detection coverage.
 
 ### Security Context
 
@@ -29,11 +29,11 @@ CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eve
 
 | Field | Investigation use |
 | --- | --- |
-| `requestParameters.detectorId` | The calling member’s detector. |
-| `eventName` | Distinguish the legacy and current operation names. |
+| `requestParameters.detectorId` | The calling member's detector. |
+| `eventName` | Distinguish the legacy (`DisassociateFromMasterAccount`) and current (`DisassociateFromAdministratorAccount`) operation names. |
 | `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and correlate with approved work. |
-| `awsRegion`, `recipientAccountId` | Scope the affected environment. |
-| `errorCode`, `errorMessage` | Check rejection before inferring a completed change; null responseElements alone is not proof of success. |
+| `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Scope the affected account, Region, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Check rejection before inferring a completed change; `null` `responseElements` alone is not proof of success. |
 
 ### What to Investigate
 
@@ -44,31 +44,25 @@ CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eve
 
 ### Sample Event
 
-**Synthetic impairment scenario.** Draco invokes the legacy API from an assumed invitation-managed member account. The administrator’s identity and successful relationship change require separate evidence; the sample does not establish an Organizations departure. No top-level error is shown. Exact CloudTrail serialization and optional fields have not been validated by capture.
+**Synthetic scenario.** Draco invokes the legacy API from an assumed invitation-managed member account using a long-term IAM user access key. The administrator's identity and successful relationship change require separate evidence; the sample does not establish an Organizations departure. No top-level error is shown; exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T20:02:11Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T20:38:55Z",
   "eventSource": "guardduty.amazonaws.com",
   "eventName": "DisassociateFromMasterAccount",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/guardduty.disassociate-from-master-account",
   "requestParameters": {
     "detectorId": "0123456789abcdef0123456789abcdef"
   },
@@ -90,8 +84,8 @@ CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eve
 
 ### Sources
 
-- [Legacy API](https://docs.aws.amazon.com/guardduty/latest/APIReference/API_DisassociateFromMasterAccount.html)
-- [Current API](https://docs.aws.amazon.com/guardduty/latest/APIReference/API_DisassociateFromAdministratorAccount.html)
-- [Administrator/member permissions](https://docs.aws.amazon.com/guardduty/latest/ug/administrator_member_relationships.html)
-- [CloudTrail logging](https://docs.aws.amazon.com/guardduty/latest/ug/logging-using-cloudtrail.html)
+- [DisassociateFromMasterAccount API (Legacy)](https://docs.aws.amazon.com/guardduty/latest/APIReference/API_DisassociateFromMasterAccount.html)
+- [DisassociateFromAdministratorAccount API (Current)](https://docs.aws.amazon.com/guardduty/latest/APIReference/API_DisassociateFromAdministratorAccount.html)
+- [GuardDuty administrator/member relationships](https://docs.aws.amazon.com/guardduty/latest/ug/administrator_member_relationships.html)
+- [GuardDuty CloudTrail logging](https://docs.aws.amazon.com/guardduty/latest/ug/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

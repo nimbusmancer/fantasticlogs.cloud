@@ -8,67 +8,59 @@ techniques:
 csp: AWS
 service: AWS - Glue
 tags: ["AWS", "Glue"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Legacy Glue 0.9/1.0 API; sample is synthetic, not lab-captured."
 ---
 
 ### Event
 
-Provisions a development environment with an execution role and optional SSH public key/network settings. Development endpoints support Glue 0.9 and 1.0, not Glue 2.0 or later. They remain an API/CLI workflow after removal from the console; interactive sessions are a separate workflow. The legacy version in this sample is illustrative, not a recommendation.
+Provisions a legacy AWS Glue development endpoint with an IAM execution role (`iam:PassRole`) and optional SSH public key and VPC network settings. Development endpoints support only Glue 0.9 and 1.0 (not Glue 2.0+) and remain an API/CLI workflow after removal from the AWS console; modern interactive sessions use a separate workflow.
 
 ### Security Context
 
-Unauthorized creation may establish access under a more privileged role (contextual T1098). Effective access depends on iam:PassRole, Glue role trust and permissions, endpoint readiness, network reachability, and possession of a matching private key. Creation does not grant unrestricted access to a VPC.
+Unauthorized creation with `iam:PassRole` on a privileged Glue execution role and an attacker-supplied SSH `publicKey` is a classic cloud privilege-escalation path (`T1098`). Effective impact depends on `iam:PassRole`, the target role's trust and permissions, endpoint readiness, network reachability, and possession of the matching private key.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: glue.amazonaws.com` and `eventName: CreateDevEndpoint`. Inspect errorCode/errorMessage and follow-up state. A missing or null response body does not alone establish success or failure.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: glue.amazonaws.com` and `eventName: CreateDevEndpoint`. Inspect `errorCode`/`errorMessage` and follow subsequent endpoint provisioning state and role-session activity.
 
 ### Key Fields
 
-Fields below refer to requestParameters unless otherwise noted. Exact CloudTrail serialization should be checked against the original record.
-
 | Field | Investigation value |
 | --- | --- |
-| `endpointName, roleArn, glueVersion` | Endpoint, execution role, and legacy runtime. |
-| `publicKey, subnetId, securityGroupIds` | Requested SSH authentication and network settings where supplied. |
-| `userIdentity`, `eventTime`, `awsRegion`, `eventID` (top level) | Caller/session, timeline, Region, and correlation identifiers. |
+| `requestParameters.endpointName`, `requestParameters.roleArn`, `requestParameters.glueVersion` | Endpoint name, passed IAM execution role, and legacy Glue runtime. |
+| `requestParameters.publicKey`, `requestParameters.subnetId`, `requestParameters.securityGroupIds` | Supplied SSH public key and VPC network placement where specified. |
+| `responseElements.status`, `responseElements.createdTimestamp` | Initial provisioning status (`PROVISIONING`) and timestamp. |
+| `userIdentity`, `eventTime`, `awsRegion`, `eventID`, `requestID` | Caller/credential context, timeline, Region, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejected attempts (`AccessDenied` on `PassRole` or unsupported Glue version) from created endpoints. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
-2. Verify the role delegation and approved development workflow.
-3. Check final endpoint status, effective role access, subnet/security-group configuration, and actual reachability.
-4. Correlate endpoint connections and data operations before claiming role use or exfiltration.
+1. Confirm the recorded outcome and compare caller, `roleArn`, and timing with approved data-engineering work.
+2. Inspect the passed role's trust policy and permissions (see [PassRole](/events/aws-passrole/)).
+3. Check final endpoint status, public address/VPC reachability, and whether the supplied SSH public key belongs to an authorized user.
+4. Correlate [UpdateDevEndpoint](/events/aws-updatedevendpoint/) and downstream CloudTrail calls made as `AssumedRole` sessions of `requestParameters.roleArn`.
 
 ### Sample Event
 
-**Synthetic scenario.** A Glue 1.0 endpoint is requested and remains PROVISIONING. The example public key was generated locally solely for illustration; its private key was discarded.
-
-Exact CloudTrail field presence, response nesting, redaction, and timestamp formatting remain unverified against captured logs. Illustrative names do not establish intent or downstream behavior.
+**Synthetic scenario.** An IAM user (`draco`) requests a legacy Glue 1.0 dev endpoint with `DemiguiseInferenceRole` and a synthetic RSA public key (its private key was discarded). Exact CloudTrail serialization of `publicKey` and `createdTimestamp` has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T22:18:42Z",
   "eventSource": "glue.amazonaws.com",
   "eventName": "CreateDevEndpoint",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/glue.create-dev-endpoint",
   "requestParameters": {
     "endpointName": "demiguise-debug-666",
     "roleArn": "arn:aws:iam::555123456789:role/DemiguiseInferenceRole",

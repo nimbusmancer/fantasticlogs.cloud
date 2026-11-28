@@ -8,66 +8,60 @@ techniques:
 csp: AWS
 service: AWS - ECR
 tags: ["AWS", "ECR"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Creates or updates image-manifest and tag metadata. Layer blobs are uploaded separately or must already exist; PutImage is not the layer-upload operation. Tag mutability settings can prevent overwriting an existing tag. Image digests identify manifest content independently of mutable tags.
+Creates or updates ECR image-manifest and tag metadata. Layer blobs are uploaded separately (`InitiateLayerUpload`, `UploadLayerPart`, `CompleteLayerUpload`) or must already exist; `PutImage` is not the layer-upload operation. Tag mutability settings (`IMMUTABLE` vs. `MUTABLE`) can prevent overwriting an existing tag. Image digests identify manifest content independently of mutable tags.
 
 ### Security Context
 
-An attacker could implant an internal image (T1525), but ordinary CI pushes use this operation. A latest tag does not force running workloads to update. Establish malicious content, an accepted tag/digest change, and consumer pull/deployment behavior before claiming compromise.
+An attacker could implant an internal container image (T1525), while ordinary CI/CD pushes routinely invoke this operation. Overwriting a `latest` tag does not force running workloads to update. Establish malicious content, an accepted tag/digest change, and consumer pull/deployment behavior before claiming compromise.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: ecr.amazonaws.com` and `eventName: PutImage`. Check errors and resulting resource state; a null response does not by itself indicate failure.
+CloudTrail management event with `eventSource: ecr.amazonaws.com` and `eventName: PutImage`. Check `errorCode`, `errorMessage`, and resulting repository tag/digest state.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.registryId, repositoryName, imageTag` | Destination and requested tag. |
-| `requestParameters.imageManifest` | Manifest descriptors; hashes alone do not establish payload behavior. |
-| `responseElements.image.imageId` | Returned digest/tag for correlation with consumers. |
-| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID` | Timeline, service Region, account, and correlation identifiers. |
+| `requestParameters.registryId`, `requestParameters.repositoryName`, `requestParameters.imageTag` | Destination registry, repository, and requested tag. |
+| `requestParameters.imageManifest` | Manifest descriptors; digests alone do not establish payload behavior. |
+| `responseElements.image.imageId`, `resources` | Returned image digest/tag and repository ARN for correlation with workload pulls. |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and CI/CD vs. interactive client context. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, ECR Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish `ImageTagAlreadyExistsException` or permission denials from successful pushes. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
-2. Verify caller, build provenance, repository ownership, and tag mutability.
-3. Compare old/new digests and inspect referenced content, signatures, and scan evidence. Confirm required layers existed and the registration succeeded.
-4. Correlate image pulls and deployments to the exact digest; [GetAuthorizationToken](/events/aws-getauthorizationtoken/) is not proof of an earlier stolen-token chain.
+1. Confirm the recorded outcome and compare caller, target repository, and timing with approved CI/CD build workflows.
+2. Verify caller identity, build provenance, repository ownership, and tag mutability settings.
+3. Compare old and new digests and inspect referenced layer contents, signatures, and vulnerability scan results.
+4. Correlate image pulls (`BatchGetImage`) and ECS/EKS deployments to the exact digest; [GetAuthorizationToken](/events/aws-getauthorizationtoken/) alone does not prove an earlier stolen-token chain.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco registers a synthetic manifest under latest. Its placeholder layer digests and sizes do not represent a tested image or prove a backdoor; the response digest is computed from the illustrative manifest.
-
-Exact CloudTrail field presence, service-event details, response nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not establish content sensitivity, ownership intent, or downstream actions.
+**Synthetic scenario.** Draco registers a synthetic manifest under tag `latest` in `occamy-pipeline-base` using a long-term IAM user access key. Its placeholder layer digests and sizes do not represent a tested image or prove a backdoor; the response digest is computed from the illustrative manifest. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T21:42:08Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-16T00:02:48Z",
   "eventSource": "ecr.amazonaws.com",
   "eventName": "PutImage",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ecr.put-image",
   "requestParameters": {
     "repositoryName": "occamy-pipeline-base",
     "imageTag": "latest",
@@ -108,6 +102,7 @@ Exact CloudTrail field presence, service-event details, response nesting, and ti
 
 ### Sources
 
-- [Operation documentation](https://docs.aws.amazon.com/AmazonECR/latest/APIReference/API_PutImage.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-tag-mutability.html)
+- [PutImage API](https://docs.aws.amazon.com/AmazonECR/latest/APIReference/API_PutImage.html)
+- [Image tag mutability in Amazon ECR](https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-tag-mutability.html)
+- [ECR CloudTrail logging](https://docs.aws.amazon.com/AmazonECR/latest/userguide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1525](https://attack.mitre.org/techniques/T1525/)

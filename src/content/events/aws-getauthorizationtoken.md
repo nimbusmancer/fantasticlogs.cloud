@@ -11,12 +11,12 @@ techniques:
 csp: AWS
 service: AWS - ECR
 tags: ["AWS", "ECR"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Returns a base64-encoded registry authorization token valid for 12 hours. Its permissions follow the requesting IAM principal’s ECR access; it does not grant arbitrary pull or push rights. The registryIds parameter is deprecated. Token issuance is separate from registry authentication and image operations.
+Returns a base64-encoded registry authorization token valid for 12 hours. Its permissions follow the requesting IAM principal's ECR access; it does not grant arbitrary pull or push rights. The `registryIds` parameter is deprecated. Token issuance is separate from registry authentication and image operations.
 
 ### Security Context
 
@@ -24,44 +24,43 @@ Normal image builds and deployments request these tokens. Account abuse can use 
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: ecr.amazonaws.com` and `eventName: GetAuthorizationToken`. Check `errorCode` and `errorMessage`; a null response alone does not establish success or failure.
+AWS CloudTrail read-only (`readOnly: true`) management event with `eventSource: ecr.amazonaws.com` and `eventName: GetAuthorizationToken`. Write-only CloudTrail trails do not capture read-only management events; ensure Read or All management events are enabled on your trail or event data store. Check `errorCode` and `errorMessage`; `responseElements: null` is expected because CloudTrail omits sensitive token values.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `userIdentity` | Caller and credential provenance; the API does not retrieve instance metadata. |
-| `awsRegion, recipientAccountId` | Regional/account context; not a list of repositories the token can access. |
-| `responseElements` | May be null in CloudTrail; do not expect a usable registry password in the event. |
-| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline and correlation identifiers. |
-| `sourceIPAddress`, `userAgent` | Supporting context, not a definitive attacker fingerprint. |
+| `userIdentity`, `userIdentity.sessionContext.ec2RoleDelivery` | Caller, role session provenance, and EC2 IMDS version (`2.0` vs. `1.0`) when applicable. |
+| `awsRegion`, `recipientAccountId` | Regional and account context; not a list of repositories the token can access. |
+| `responseElements` | Expected `null` in CloudTrail; the registry authorization token is not logged. |
+| `eventTime`, `requestID`, `eventID` | Timeline and correlation identifiers. |
+| `sourceIPAddress`, `userAgent` | Supporting client context, useful for spotting IMDS credential use outside EC2. |
+| `errorCode`, `errorMessage` | Distinguish denied token requests from issued tokens. |
 
 ### What to Investigate
 
-1. Confirm the outcome and compare the caller, target, and timing with an approved workflow. Review failed attempts separately.
-2. Match issuance to a known build, deploy, or operator workflow and validate the caller’s origin.
+1. Confirm the outcome and compare the caller, source IP, and timing with an approved build, deploy, or operator workflow. Review failed attempts separately.
+2. When an EC2 instance role (`AssumedRole` with `ec2RoleDelivery`) invokes this API from an external IP address, investigate potential instance-credential theft via SSRF or host compromise.
 3. Review identity and repository policies and correlate subsequent image-read or upload API activity. Token issuance alone shows neither pull nor push.
 4. Correlate [PutImage](/events/aws-putimage/) and changes to image digests where relevant; confirm consumer impact before claiming a backdoored deployment.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests a registry token. The sample does not demonstrate a compromised container, stolen metadata credentials, arbitrary registry access, or image modification.
-
-Exact CloudTrail field presence, redaction, response nesting, and timestamp formatting have not been verified against a captured event. Sensitive values are omitted; examples do not prove authentication or downstream actions.
+**Synthetic scenario.** An EC2 instance role session (`OccamyPipelineRole` on `i-0123456789abcdef0`, delivered via IMDSv2) requests an ECR registry token from an external IP (`203.0.113.66`). The sample does not independently prove a compromised container, arbitrary registry access, or image modification. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "AssumedRole",
-    "principalId": "AROAOCCAMYP1PEL1NE02:i-0123456789abcdef0",
+    "principalId": "AROAOCCAMYPIPELIN0223:i-0123456789abcdef0",
     "arn": "arn:aws:sts::555123456789:assumed-role/OccamyPipelineRole/i-0123456789abcdef0",
     "accountId": "555123456789",
-    "accessKeyId": "ASIAOCCAMY1MDS5SESS01",
+    "accessKeyId": "ASIAOCCAMYIMDSSESS01",
     "sessionContext": {
       "sessionIssuer": {
         "type": "Role",
-        "principalId": "AROAOCCAMYP1PEL1NE02",
+        "principalId": "AROAOCCAMYPIPELIN0223",
         "arn": "arn:aws:iam::555123456789:role/OccamyPipelineRole",
         "accountId": "555123456789",
         "userName": "OccamyPipelineRole"
@@ -78,7 +77,7 @@ Exact CloudTrail field presence, redaction, response nesting, and timestamp form
   "eventName": "GetAuthorizationToken",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ecr.get-authorization-token",
   "requestParameters": null,
   "responseElements": null,
   "requestID": "90000000-0000-4000-8000-000100111010",
@@ -99,5 +98,6 @@ Exact CloudTrail field presence, redaction, response nesting, and timestamp form
 ### Sources
 
 - [GetAuthorizationToken API](https://docs.aws.amazon.com/AmazonECR/latest/APIReference/API_GetAuthorizationToken.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/AmazonECR/latest/userguide/registry_auth.html)
+- [Private registry authentication in Amazon ECR](https://docs.aws.amazon.com/AmazonECR/latest/userguide/registry_auth.html)
+- [ECR CloudTrail logging](https://docs.aws.amazon.com/AmazonECR/latest/userguide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1078.004](https://attack.mitre.org/techniques/T1078/004/)

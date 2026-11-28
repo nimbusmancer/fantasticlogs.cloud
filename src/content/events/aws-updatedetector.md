@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -35,7 +35,7 @@ CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eve
 | `requestParameters.dataSources` | Older, deprecated configuration parameter that may occur in historical requests. |
 | `requestParameters.findingPublishingFrequency` | Publishing setting; not the detector's scanning interval. |
 | `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute and correlate the change. |
-| `errorCode`, `errorMessage` | Identify rejected requests before assessing coverage impact. |
+| `requestID`, `eventID`, `errorCode`, `errorMessage` | Correlation identifiers and rejected-request details. |
 
 ### What to Investigate
 
@@ -46,31 +46,25 @@ CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eve
 
 ### Sample Event
 
-**Synthetic impairment scenario.** Draco requests disabling `S3_DATA_EVENTS` and `RUNTIME_MONITORING` while keeping the detector enabled. The scenario assumes these features were previously enabled; the request alone cannot prove that change. `SIX_HOURS` is a publishing setting, not evidence of a six-hour detection delay. No error fields are shown, and exact CloudTrail serialization has not been validated by capture.
+**Synthetic scenario.** Draco disables `S3_DATA_EVENTS` and `RUNTIME_MONITORING` while keeping the detector enabled, using a long-term IAM user access key. The scenario assumes these features were previously enabled; `SIX_HOURS` is a publishing setting, not evidence of a six-hour detection delay. No error fields are shown; exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T21:27:43Z",
   "eventSource": "guardduty.amazonaws.com",
   "eventName": "UpdateDetector",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/guardduty.update-detector",
   "requestParameters": {
     "detectorId": "0123456789abcdef0123456789abcdef",
     "enable": true,

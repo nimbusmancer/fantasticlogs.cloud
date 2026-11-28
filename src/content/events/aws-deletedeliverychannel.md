@@ -8,66 +8,57 @@ techniques:
 csp: AWS
 service: AWS - Config
 tags: ["AWS", "Config"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Deletes the named Config delivery channel. The customer-managed configuration recorder must be stopped first; a running recorder causes LastDeliveryChannelDeleteFailedException. The channel controls delivery of configuration history and snapshots to S3 and notifications to SNS.
+Deletes the named AWS Config delivery channel (controlling S3 snapshot/history delivery and SNS notifications). Customer-managed recording must be stopped first or AWS returns `LastDeliveryChannelDeleteFailedException`.
 
 ### Security Context
 
-Unauthorized deletion can disrupt downstream evidence delivery. Approved destination migration or Config retirement is also possible. Do not interpret the API as deleting the S3 bucket, SNS topic, or copies already delivered there.
-
-The T1685 mapping applies to deliberate defensive impairment; the API name alone does not establish malicious intent.
+Unauthorized deletion severs AWS Config evidence forwarding (`T1685`), though it does not delete the destination S3 bucket, SNS topic, or previously delivered snapshots. Approved sink migration uses the same API.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: config.amazonaws.com` and `eventName: DeleteDeliveryChannel`. Search regional Event history or your retained management-event collection; collection scope and retention determine the available evidence.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: config.amazonaws.com` and `eventName: DeleteDeliveryChannel`. Search regional Event history or retained management-event logs.
 
 ### Key Fields
 
-| Field | Investigation use |
+| Field | Investigation value |
 | --- | --- |
-| `requestParameters.deliveryChannelName` | Channel whose prior destinations must be recovered. |
+| `requestParameters.deliveryChannelName` | Deleted channel name; recover prior S3/SNS targets from IaC. |
 | `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and correlate with approved work. |
-| `awsRegion`, `recipientAccountId` | Scope the affected environment. |
-| `errorCode`, `errorMessage` | Check rejection before inferring a completed change; null responseElements alone is not proof of success. |
+| `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Scope the Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Check `LastDeliveryChannelDeleteFailedException` or `AccessDenied` (`responseElements: null` is normal on success). |
 
 ### What to Investigate
 
-1. Confirm authorization and outcome, including the running-recorder error.
-2. Correlate the timeline with [StopConfigurationRecorder](/events/aws-stopconfigurationrecorder/) or recorder deletion.
-3. Recover prior S3/SNS destinations and preserve delivered evidence; assess the specific consumers that lost updates.
-4. Verify the replacement channel, delivery status, and recorder state separately after approved restoration.
+1. Confirm authorization and outcome (including running-recorder failures).
+2. Correlate with [StopConfigurationRecorder](/events/aws-stopconfigurationrecorder/) and [DeleteConfigurationRecorder](/events/aws-deleteconfigurationrecorder/).
+3. Preserve previously delivered snapshots in the destination S3 bucket and verify replacement delivery after remediation.
 
 ### Sample Event
 
-**Synthetic impairment scenario.** Draco requests deletion of the default channel. The scenario assumes customer-managed recording was already stopped; that prerequisite is not demonstrated by this single event. No top-level error is shown. Exact CloudTrail serialization and optional fields have not been validated by capture.
+**Synthetic impairment scenario.** An IAM user (`draco`) deletes the `default` Config delivery channel in `us-east-1` after recording was stopped. Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T19:02:11Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T19:44:21Z",
   "eventSource": "config.amazonaws.com",
   "eventName": "DeleteDeliveryChannel",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/configservice.delete-delivery-channel",
   "requestParameters": {
     "deliveryChannelName": "default"
   },

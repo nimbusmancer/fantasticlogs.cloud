@@ -9,67 +9,59 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Creates a regional EC2 key pair. The private key is returned at creation to the API caller and must be saved then; do not expect to retrieve it later from EC2. Neither operation installs a key into existing guest authorized_keys files. Launch configuration or a separate host change is needed. EC2 key pairs can support Linux SSH or Windows password decryption, depending on key type and platform.
+Creates a regional EC2 key pair and returns the generated private key (`keyMaterial`) once to the API caller. Creating a key pair does **not** install the key into existing EC2 instances' `authorized_keys` files; it only applies to newly launched instances referencing `keyName` (or Windows Administrator password decryption for RSA keys).
 
 ### Security Context
 
-Unauthorized key preparation can support persistence when a key is actually installed for host authentication. T1098.004 is contextual to that later use; registering a key alone is not SSH lateral movement. Routine provisioning is common, and host/network access still matters.
+Unauthorized key-pair creation can prepare SSH persistence for newly launched or cloned instances (`T1098.004`). Routine infrastructure provisioning uses the same API, and registering a key pair alone does not prove host access or SSH lateral movement.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: CreateKeyPair`. Check `errorCode` and `errorMessage`; a null response alone does not establish success or failure.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazonaws.com` and `eventName: CreateKeyPair`. CloudTrail logs `keyPairId` and `keyFingerprint` in `responseElements` while omitting the private `keyMaterial`. Check `errorCode` and `errorMessage` (and `DryRunOperation`).
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.keyName` | Regional key-pair name; not proof of deployment to a host. |
-| `requestParameters.keyType, keyFormat` | Requested key algorithm and private-key output format. |
-| `responseElements.keyPairId, keyFingerprint` | Correlation identifiers; the CloudTrail response is not a private-key backup. |
-| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline and correlation identifiers. |
+| `userIdentity` | Calling principal and credential context. |
+| `requestParameters.keyName`, `requestParameters.keyType`, `requestParameters.keyFormat` | Regional key-pair name, algorithm (`rsa` / `ed25519`), and private-key format. |
+| `responseElements.keyPairId`, `responseElements.keyFingerprint` | Created key-pair ID and fingerprint (CloudTrail omits `keyMaterial`). |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, Region, account, and correlation identifiers. |
 | `sourceIPAddress`, `userAgent` | Supporting context, not a definitive attacker fingerprint. |
+| `errorCode`, `errorMessage` | Distinguish failed or dry-run calls from created key pairs. |
 
 ### What to Investigate
 
-1. Confirm the outcome and compare the caller, target, and timing with an approved workflow. Review failed attempts separately.
-2. Match the caller and key ownership to approved provisioning. Determine whether the intended platform supports the key type.
-3. Find launches referencing this key and separate evidence of changes to existing hosts; creating/importing a key does not update those hosts automatically.
-4. Correlate actual SSH authentication and [SendSSHPublicKey](/events/aws-sendsshpublickey/) where relevant. Passing an IAM role is a separate requirement only when a role is assigned.
+1. Confirm the outcome and match the caller, key name, and timing to approved provisioning.
+2. Search subsequent `RunInstances` events referencing `requestParameters.keyName` to identify newly launched hosts using this key.
+3. Correlate [ImportKeyPair](/events/aws-importkeypair/) and [SendSSHPublicKey](/events/aws-sendsshpublickey/) if investigating existing-host SSH access, plus host SSH authentication logs.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco creates draco-backup-666. The sample does not show a launch or installation on an existing host.
-
-Exact CloudTrail field presence, redaction, response nesting, and timestamp formatting have not been verified against a captured event. Sensitive values are omitted; examples do not prove authentication or downstream actions.
+**Synthetic scenario.** An IAM user (`draco`) creates RSA key pair `draco-backup-666`. CloudTrail omits `keyMaterial`, and this record does not show any EC2 launch or host login. Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T23:21:08Z",
   "eventSource": "ec2.amazonaws.com",
   "eventName": "CreateKeyPair",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ec2.create-key-pair",
   "requestParameters": {
     "keyName": "draco-backup-666",
     "keyType": "rsa",

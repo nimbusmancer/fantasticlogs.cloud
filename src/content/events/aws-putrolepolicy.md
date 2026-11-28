@@ -5,11 +5,11 @@ tactics:
   - persistence
   - privilege-escalation
 techniques:
-  - T1098
+  - T1098.003
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -18,62 +18,54 @@ Adds or replaces a named inline permissions policy on an IAM role. Updating an e
 
 ### Security Context
 
-An adversary could use this change to expand access for the target identity or maintain an unauthorized permission assignment. Normal provisioning and approved access changes use the same API. T1098 applies when account manipulation supports adversarial access; the event alone does not establish intent or continued authentication capability.
+An adversary could use this change to expand access for the target role or maintain an unauthorized permission assignment (contextual T1098.003). Normal provisioning and approved access changes use the same API; the event alone does not establish intent or continued authentication capability.
 
-Effective access depends on the combined policy evaluation, including applicable boundaries, organization controls, session policies, and explicit denies. A broad Allow does not override these restrictions. Inspect the role trust policy and actual role sessions. This operation does not change who can assume the role or issue credentials.
+Effective access depends on the combined policy evaluation, including applicable boundaries, organization controls, session policies, and explicit denies. A broad `Allow` does not override these restrictions. Inspect the role trust policy and actual role sessions; this operation does not change who can assume the role or issue credentials.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: PutRolePolicy`. Include IAM global-service events in your collection. Check `errorCode` and `errorMessage`; a recorded attempt is not necessarily a completed change, and `responseElements: null` alone does not establish failure.
+AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: PutRolePolicy`. IAM is a global service logged with `awsRegion: us-east-1`; include global-service events in your collection rather than searching only a workload's Region. Check `errorCode` and `errorMessage`; a recorded attempt is not necessarily a completed change, and `responseElements: null` alone does not establish failure.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `userIdentity` | Caller and session context; compare with the target and approved automation. |
+| `userIdentity` | Caller and session context; compare with the target role and approved automation. |
 | `requestParameters.roleName` | Target IAM role, interpreted with the account identity. |
-| `requestParameters.policyName` | Name scoped to this target; compare the previous inline document. |
-| `requestParameters.policyDocument` | Submitted permissions; retain raw data and decode an encoded representation before comparing statements. |
-| `eventTime`, `recipientAccountId`, `requestID`, `eventID` | Timeline, account, and correlation identifiers. |
+| `requestParameters.policyName` | Inline policy name scoped to this role; compare the previous inline document. |
+| `requestParameters.policyDocument` | Submitted permissions (JSON-escaped or URL-encoded depending on caller/serialization); decode before comparing statements. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, global IAM recording Region (`us-east-1`), account, and correlation identifiers. |
 | `sourceIPAddress`, `userAgent` | Supporting context, not proof of identity or malicious intent. |
 | `errorCode`, `errorMessage` | Failed requests must be distinguished from successful changes. |
 
 ### What to Investigate
 
-1. Confirm the outcome and match the caller, target, and timing to an approved change. Review failed attempts separately.
-2. Compare the submitted inline document with the prior document, including Allow, Deny, conditions, actions, and resources. An update can remove a restriction as well as add a grant.
-3. Inspect the role trust policy and actual role sessions. This operation does not change who can assume the role or issue credentials. Evaluate the resulting access with other applicable policies; confirm whether any sensitive permission actually became usable.
-4. Correlate [other policy changes](/events/aws-attachrolepolicy/) with subsequent API use by the affected identities. Separate persistence of the permission assignment from persistence of usable attacker credentials.
+1. Confirm the outcome and match the caller, target role, and timing to an approved change. Review failed attempts separately.
+2. Compare the submitted inline document with the prior document, including `Allow`, `Deny`, conditions, actions, and resources. An update can remove a restriction as well as add a grant.
+3. Inspect the role trust policy ([UpdateAssumeRolePolicy](/events/aws-updateassumerolepolicy/)) and actual role sessions. Evaluate the resulting access with other applicable policies.
+4. Correlate [AttachRolePolicy](/events/aws-attachrolepolicy/), [DeleteRolePolicy](/events/aws-deleterolepolicy/), and subsequent API use by the role's sessions.
 
 ### Sample Event
 
-**Synthetic suspicious scenario.** Draco submits an inline wildcard Allow to `OccamyPipelineRole`. This merits review, but the sample does not establish approval status, prior permissions, or successful use of expanded access.
-
-This is an illustrative CloudTrail-shaped record. Exact field presence and policy-document serialization have not been verified against a captured event.
+**Synthetic scenario.** Draco submits an inline wildcard `Allow` policy to `OccamyPipelineRole` using a long-term IAM user access key. The policy document is shown URL-encoded (CLI/SDK requests may also log JSON-escaped text). The sample does not establish approval status, prior permissions, or successful use of expanded access. Exact CloudTrail field presence and policy-document encoding remain unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T19:21:33Z",
   "eventSource": "iam.amazonaws.com",
   "eventName": "PutRolePolicy",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/iam.put-role-policy",
   "requestParameters": {
     "roleName": "OccamyPipelineRole",
     "policyName": "draco-backdoor-policy",
@@ -100,5 +92,5 @@ This is an illustrative CloudTrail-shaped record. Exact field presence and polic
 - [PutRolePolicy API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_PutRolePolicy.html)
 - [Policy evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html)
 - [Permissions boundaries](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html)
-- [CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
-- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)
+- [IAM CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

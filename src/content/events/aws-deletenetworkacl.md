@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -31,43 +31,37 @@ CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName
 | --- | --- |
 | `requestParameters.networkAclId` | Deleted ACL; recover its former rules and associations. |
 | `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and compare with approved work. |
-| `awsRegion`, `recipientAccountId` | Scope the account and regional context. |
+| `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Scope the account, regional context, and correlation identifiers. |
 | `errorCode`, `errorMessage` | Distinguish rejection from an apparent completed request; verify actual state. |
 
 ### What to Investigate
 
 1. Confirm approval and inspect errors or dry-run results; verify whether the ACL existed and was nondefault.
-2. Recover previous subnet associations and look for ReplaceNetworkAclAssociation calls.
+2. Recover previous subnet associations and look for `ReplaceNetworkAclAssociation` calls.
 3. Compare the replacement ACL rules with the prior rules; determine when active protection actually changed.
 4. Correlate with [DeleteNetworkAclEntry](/events/aws-deletenetworkaclentry/) and verify current subnet protection.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests deletion of a fictional custom ACL assumed to be unassociated. This sample cannot show removal of a subnet’s last ACL or prove traffic became allowed. No top-level error is shown. Exact CloudTrail serialization and optional fields remain unverified by capture. The inherited request/response nesting is illustrative; API transport examples alone do not validate CloudTrail field encoding.
+**Synthetic scenario.** Draco deletes a fictional custom network ACL assumed to be unassociated using a long-term IAM user access key. This sample cannot show removal of a subnet's last ACL or prove traffic became allowed. No top-level error is shown; exact CloudTrail field presence and response nesting remain unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T19:02:11Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T19:27:48Z",
   "eventSource": "ec2.amazonaws.com",
   "eventName": "DeleteNetworkAcl",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ec2.delete-network-acl",
   "requestParameters": {
     "networkAclId": "acl-0abcdef0123456789"
   },
@@ -94,5 +88,5 @@ CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName
 
 - [DeleteNetworkAcl API](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_DeleteNetworkAcl.html)
 - [Network ACL behavior](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html)
-- [CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
+- [EC2 CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
 - [MITRE ATT&CK T1686.001](https://attack.mitre.org/techniques/T1686/001/)

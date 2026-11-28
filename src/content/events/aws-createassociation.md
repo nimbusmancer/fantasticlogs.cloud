@@ -10,67 +10,59 @@ techniques:
 csp: AWS
 service: AWS - SSM
 tags: ["AWS", "SSM"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; SSM parameter redaction and response shape await lab capture."
 ---
 
 ### Event
 
-Associates an SSM document with selected managed nodes and optional scheduling. Associations ordinarily run upon creation; applyOnlyAtCronInterval changes supported cron behavior and is not supported with rate expressions. Target tags can include additional matching nodes over time, subject to management prerequisites.
+Creates an AWS Systems Manager State Manager association linking an SSM document with selected managed nodes and an optional schedule. Associations ordinarily run immediately upon creation; `applyOnlyAtCronInterval` modifies cron behavior and is not supported with `rate(...)` expressions. Tag-based targets can automatically include newly launched matching nodes over time.
 
 ### Security Context
 
-Unauthorized associations can schedule repeated execution (T1053/T1651). Approved configuration management is common. Creation does not guarantee execution on every matching host or persistence across arbitrary redeployment.
+Unauthorized associations can establish recurring remote command execution across tagged EC2 or hybrid fleets (`T1053`, `T1651`). Approved configuration management and patching use the same API routinely. Creating an association does not guarantee execution on every matching host if SSM Agent connectivity or instance permissions are absent.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: ssm.amazonaws.com` and `eventName: CreateAssociation`. Inspect errorCode/errorMessage and follow-up state. A missing or null response body does not alone establish success or failure.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: ssm.amazonaws.com` and `eventName: CreateAssociation`. Inspect `errorCode`/`errorMessage` and note that SSM may redact or omit sensitive `requestParameters.parameters` values in CloudTrail—query `DescribeAssociation` and State Manager execution history to recover full command payloads and per-node outcomes.
 
 ### Key Fields
 
-Fields below refer to requestParameters unless otherwise noted. Exact CloudTrail serialization should be checked against the original record.
-
 | Field | Investigation value |
 | --- | --- |
-| `name, documentVersion, parameters` | Document version and requested inputs. |
-| `targets, scheduleExpression` | Target selection and recurrence. |
-| `userIdentity`, `eventTime`, `awsRegion`, `eventID` (top level) | Caller/session, timeline, Region, and correlation identifiers. |
+| `requestParameters.name`, `requestParameters.documentVersion`, `requestParameters.parameters` | SSM document, version, and requested inputs (may be redacted in CloudTrail; verify with `DescribeAssociation`). |
+| `requestParameters.targets`, `requestParameters.scheduleExpression` | Dynamic tag/instance target scope and recurring schedule. |
+| `responseElements.associationDescription.associationId` | Created association ID for pivoting to `DescribeAssociationExecutions`. |
+| `userIdentity`, `eventTime`, `awsRegion`, `eventID`, `requestID` | Caller/credential context, timeline, Region, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejected attempts from created associations. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
-2. Resolve the document and actual tag-matched nodes, including later target changes.
-3. Check SSM Agent availability, node permissions, platform compatibility, and connectivity.
-4. Review association execution history and per-node results. Pending/Creating is not completed command execution.
+1. Confirm the recorded outcome and compare caller, SSM document, targets, and timing with approved configuration management.
+2. Call `DescribeAssociation` to recover unredacted parameters and resolve all tag-matched managed nodes (including instances launched afterward).
+3. Review State Manager execution history (`DescribeAssociationExecutions` / `DescribeAssociationExecutionTargets`) to confirm whether commands actually executed on hosts.
+4. Correlate ad-hoc [SendCommand](/events/aws-sendcommand/) and [StartSession](/events/aws-startsession/) activity by the same caller or against the same instances.
 
 ### Sample Event
 
-**Synthetic scenario.** A rate-based association submits a shell command to tag-selected nodes. The TEST-NET destination is illustrative; the response only shows pending association setup.
-
-Exact CloudTrail field presence, response nesting, redaction, and timestamp formatting remain unverified against captured logs. Illustrative names do not establish intent or downstream behavior.
+**Synthetic scenario.** An IAM user (`draco`) creates a recurring `AWS-RunShellScript` State Manager association targeting nodes tagged `fantasticlogs/component=occamy-pipeline`. The TEST-NET URL is synthetic and the response only shows pending setup; exact SSM CloudTrail redaction of `requestParameters.parameters` has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T21:48:33Z",
   "eventSource": "ssm.amazonaws.com",
   "eventName": "CreateAssociation",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ssm.create-association",
   "requestParameters": {
     "name": "AWS-RunShellScript",
     "associationName": "occamy-health-check",

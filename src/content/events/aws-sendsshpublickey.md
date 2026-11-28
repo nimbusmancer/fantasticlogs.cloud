@@ -5,71 +5,65 @@ tactics:
   - lateral-movement
 techniques:
   - T1021.004
+  - T1021.008
 csp: AWS
 service: AWS - EC2InstanceConnect
 tags: ["AWS", "EC2InstanceConnect"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Publishes a public key for the specified instance and OS user for 60 seconds. The guest must support and be configured for EC2 Instance Connect, and the client needs network reachability to its SSH service. The 60-second window is for establishing authentication, not a promise that an established session ends after 60 seconds. API success does not prove a connection or guest login.
+Publishes an ephemeral SSH public key for the specified EC2 instance and OS user for 60 seconds via EC2 Instance Connect. The guest must have the EC2 Instance Connect package installed and configured, and the client requires network reachability to SSH (directly or via an EC2 Instance Connect Endpoint). The 60-second window governs authentication establishment, not session duration. API success does not prove an SSH login occurred.
 
 ### Security Context
 
-The caller’s AWS authorization, the intended OS user, guest SSH configuration, and network controls all matter. Publishing a temporary key is not proof of a persistent authorized_keys modification. T1021.004 is contextual to unauthorized SSH use; routine troubleshooting generates this event.
+The caller's IAM authorization, target OS user (`instanceOSUser`), guest SSH configuration, and VPC network controls all govern whether login succeeds. Publishing a temporary key is not proof of a persistent `authorized_keys` modification. T1021.004 and T1021.008 apply contextually to unauthorized SSH/cloud-native VM access; routine administration generates this event.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: ec2-instance-connect.amazonaws.com` and `eventName: SendSSHPublicKey`. Check `errorCode` and `errorMessage`; a null response alone does not establish success or failure.
+AWS CloudTrail management event with `eventSource: ec2-instance-connect.amazonaws.com` and `eventName: SendSSHPublicKey`. Check `errorCode`, `errorMessage`, and `responseElements.success`.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.instanceId` | Target instance; confirm platform and support. |
-| `requestParameters.instanceOSUser` | Serial port or guest login account being targeted. |
-| `requestParameters.sSHPublicKey` | Published public key; correlate its fingerprint with client and host evidence. |
-| `responseElements.success` | Key publication result, not proof of established access. |
-| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline and correlation identifiers. |
-| `sourceIPAddress`, `userAgent` | Supporting context, not a definitive attacker fingerprint. |
+| `requestParameters.instanceId`, `requestParameters.availabilityZone` | Target EC2 instance and Availability Zone. |
+| `requestParameters.instanceOSUser` | Target Linux OS user account (for example, `ec2-user` or `ubuntu`). |
+| `requestParameters.sSHPublicKey` | Published ephemeral public key; correlate its fingerprint with guest `sshd` logs. |
+| `responseElements.success` | Key publication result, not proof of an authenticated SSH session. |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and supporting client context. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejected key-push attempts from accepted publications. |
 
 ### What to Investigate
 
-1. Confirm the outcome and compare the caller, target, and timing with an approved workflow. Review failed attempts separately.
-2. Confirm authorization and the relevant instance, account, Region, and guest prerequisites.
-3. Correlate the short publication window with client and host logs. Check SSH routing, security groups, and guest authentication logs.
-4. Investigate subsequent host activity and any persistent changes separately. Compare [ImportKeyPair](/events/aws-importkeypair/) activity without assuming the two mechanisms are equivalent.
+1. Confirm the outcome and compare the caller, target instance, `instanceOSUser`, and timing with an approved workflow. Review failed attempts separately.
+2. Correlate the 60-second publication window with VPC Flow Logs, security groups, and guest SSH authentication logs (`/var/log/secure` or `/var/log/auth.log`).
+3. Check whether an EC2 Instance Connect Endpoint (`OpenTunnel`) was also used to bypass public-IP requirements.
+4. Investigate subsequent host activity and compare [ImportKeyPair](/events/aws-importkeypair/) or [CreateKeyPair](/events/aws-createkeypair/) activity without assuming temporary key pushes modify `authorized_keys`.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco publishes an illustrative public test key and the API reports success. No established connection, guest login, or persistent host modification is shown.
-
-Exact CloudTrail field presence, redaction, response nesting, and timestamp formatting have not been verified against a captured event. Sensitive values are omitted; examples do not prove authentication or downstream actions.
+**Synthetic scenario.** Draco publishes an illustrative ED25519 public test key for `ec2-user` on `i-0123456789abcdef0` using a long-term IAM user access key, and the API reports `success: true`. No established SSH connection, guest login, or persistent host modification is shown. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T20:24:13Z",
   "eventSource": "ec2-instance-connect.amazonaws.com",
   "eventName": "SendSSHPublicKey",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ec2-instance-connect.send-ssh-public-key",
   "requestParameters": {
     "instanceId": "i-0123456789abcdef0",
     "instanceOSUser": "ec2-user",
@@ -98,5 +92,7 @@ Exact CloudTrail field presence, redaction, response nesting, and timestamp form
 ### Sources
 
 - [SendSSHPublicKey API](https://docs.aws.amazon.com/ec2-instance-connect/latest/APIReference/API_SendSSHPublicKey.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-connect-methods.html)
+- [Connect to your Linux instance using EC2 Instance Connect](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-connect-methods.html)
+- [EC2 Instance Connect CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-connect-cloudtrail.html)
 - [MITRE ATT&CK T1021.004](https://attack.mitre.org/techniques/T1021/004/)
+- [MITRE ATT&CK T1021.008](https://attack.mitre.org/techniques/T1021/008/)

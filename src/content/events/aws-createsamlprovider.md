@@ -11,66 +11,60 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; SAML metadata redaction awaits lab capture."
 ---
 
 ### Event
 
-Creates a SAML provider from metadata containing issuer and signing-certificate information. Registration alone creates neither an IAM user nor a role session. A role must trust the provider and the presented token or assertion must satisfy validation and trust conditions.
+Registers a SAML 2.0 identity provider in IAM from an XML metadata document containing issuer and signing-certificate data. Registration alone creates neither an IAM user nor a role session—an IAM role must also trust the provider ARN and validate incoming assertions.
 
 ### Security Context
 
-Unauthorized federation configuration can prepare an alternative access path, contextually matching T1556 and T1484.002. Approved identity-provider onboarding is normal. Establish control of the provider and usable role trust before claiming persistence or elevated access.
+Unauthorized SAML provider registration allows an attacker who controls the signing certificate to forge arbitrary SAML assertions for any role trusting that provider (`T1556`, `T1484.002`). Legitimate enterprise SSO onboarding uses the same API routinely.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: CreateSAMLProvider`. Check errorCode and errorMessage before treating an attempt as successful; responseElements: null alone does not indicate failure. Include IAM global-service events in collection.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazonaws.com` and `eventName: CreateSAMLProvider`. IAM is a global service logged in `us-east-1`; include IAM global-service events in collection. Inspect `errorCode`/`errorMessage` and call `GetSAMLProvider` to retrieve the stored metadata XML.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.name` | Provider name; not proof of ownership or malicious intent. |
-| `requestParameters.sAMLMetadataDocument` | Metadata may not be available in the record; inspect secured configuration history. |
-| `responseElements.sAMLProviderArn` | Provider ARN for role-trust correlation. |
+| `userIdentity` | Caller and credential context; compare with approved enterprise IAM onboarding. |
+| `requestParameters.name` | Registered provider name. |
+| `requestParameters.sAMLMetadataDocument` | May be redacted or omitted in CloudTrail; inspect stored XML via `GetSAMLProvider`. |
+| `responseElements.sAMLProviderArn` | Provider ARN for correlating IAM role trust policies. |
 | `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejected attempts from registered SAML providers. |
 
 ### What to Investigate
 
-1. Confirm the outcome and match the caller, target, and timing to an approved workflow. Review failed attempts separately.
-2. Recover the approved metadata securely and compare issuer, signing certificates, endpoints, and validity periods.
-3. Find roles trusting the provider, including [UpdateAssumeRolePolicy](/events/aws-updateassumerolepolicy/) changes. Review audience, subject, and other applicable conditions.
-4. Correlate [AssumeRoleWithSAML](/events/aws-assumerolewithsaml/) and subsequent role activity. Provider creation is not evidence of successful federation.
+1. Confirm the outcome and match the caller, provider name, and timing to an approved SSO change.
+2. Call `GetSAMLProvider` to inspect the XML issuer entityID, signing certificate, and endpoints against corporate IdP metadata.
+3. Find roles trusting `responseElements.sAMLProviderArn` via [CreateRole](/events/aws-createrole/) or [UpdateAssumeRolePolicy](/events/aws-updateassumerolepolicy/).
+4. Correlate [AssumeRoleWithSAML](/events/aws-assumerolewithsaml/) and subsequent role-session activity.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco registers DracoExternalIdP with a placeholder for metadata. The sample does not show the metadata, software used to generate it, role trust, or any successful assertion exchange.
-
-Exact CloudTrail nesting, field presence, redaction, and timestamp formatting remain unverified against captured logs. Credential/token placeholders and metadata placeholders are illustrative, not usable credentials or complete provider metadata.
+**Synthetic scenario.** An IAM user (`draco`) registers `DracoExternalIdP` with `sAMLMetadataDocument` redacted. Exact CloudTrail redaction vs. omission of `sAMLMetadataDocument` has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-16T00:51:42Z",
   "eventSource": "iam.amazonaws.com",
   "eventName": "CreateSAMLProvider",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/iam.create-saml-provider",
   "requestParameters": {
     "name": "DracoExternalIdP",
     "sAMLMetadataDocument": "HIDDEN_DUE_TO_SECURITY_REASONS"

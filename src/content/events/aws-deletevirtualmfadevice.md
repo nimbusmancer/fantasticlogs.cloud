@@ -9,7 +9,7 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -24,51 +24,45 @@ The mapping describes a possible adversarial use, not a verdict on every occurre
 
 ### Log Source
 
-CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: DeleteVirtualMFADevice`. Review IAM global-service event collection and retention, rather than searching only the workload’s Region. This audit record describes the request, not every downstream access outcome.
+CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: DeleteVirtualMFADevice`. IAM is a global service logged with `awsRegion: us-east-1`; review global-service event collection and retention rather than searching only a workload's Region. This audit record describes the request, not every downstream access outcome.
 
 ### Key Fields
 
 | Field | Investigation use |
 | --- | --- |
 | `requestParameters.serialNumber` | Device ARN; it does not independently establish the previously associated user. |
-| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute and correlate the caller’s activity. |
-| `recipientAccountId`, `awsRegion` | Account and recording Region; IAM resources are not regional. |
-| `errorCode`, `errorMessage` | Check failures; a null response alone does not prove success. |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute and correlate the caller's activity. |
+| `recipientAccountId`, `awsRegion`, `requestID`, `eventID` | Account, global IAM recording Region (`us-east-1`), and correlation identifiers. |
+| `errorCode`, `errorMessage` | Check failures; a `null` response alone does not prove success. |
 
 ### What to Investigate
 
-1. Confirm approval and inspect errors, including DeleteConflict.
+1. Confirm approval and inspect errors, including `DeleteConflict`.
 2. Recover the prior device association and locate [DeactivateMFADevice](/events/aws-deactivatemfadevice/) for the same serial number.
-3. Check remaining devices and subsequent enrollment; distinguish legitimate replacement from unauthorized control.
+3. Check remaining devices and subsequent [CreateVirtualMFADevice](/events/aws-createvirtualmfadevice/) or `EnableMFADevice` enrollment; distinguish legitimate replacement from unauthorized control.
 4. Review sign-in and API activity around the actual deactivation interval, not only the later deletion.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests deletion of the fictional draco-totp device, assumed already deactivated. No replacement enrollment or loss of all MFA protection is demonstrated. No error fields are shown. Exact CloudTrail serialization and optional identity/session fields have not been validated by capture.
+**Synthetic scenario.** Draco requests deletion of the fictional `draco-totp` virtual MFA device, assumed already deactivated, using a long-term IAM user access key. No replacement enrollment or loss of all MFA protection is demonstrated. No error fields are shown; exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T19:02:11Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T19:13:21Z",
   "eventSource": "iam.amazonaws.com",
   "eventName": "DeleteVirtualMFADevice",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/iam.delete-virtual-mfa-device",
   "requestParameters": {
     "serialNumber": "arn:aws:iam::555123456789:mfa/draco-totp"
   },

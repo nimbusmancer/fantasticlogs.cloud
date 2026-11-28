@@ -8,67 +8,60 @@ techniques:
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Restores a snapshot into a new DB instance rather than overwriting the source. The restored state reflects the snapshot time, not necessarily current production data. A shared encrypted snapshot requires a copy before restoration. PubliclyAccessible does not independently supply routing, permissive security groups, database credentials, or unrestricted access.
+Restores a DB snapshot into a new RDS DB instance rather than overwriting the source database. The restored state reflects the snapshot creation time, not necessarily current production data. A shared encrypted snapshot requires a local copy before restoration. Setting `publiclyAccessible: true` does not independently supply internet routing, permissive security groups, or database credentials.
 
 ### Security Context
 
-An unauthorized restore can stage collection (contextual T1530). Disaster recovery and testing commonly restore snapshots. A creating response is not an available database, and a different subnet-group name does not establish a different VPC or bypassed controls.
+An unauthorized restore can stage Data from Cloud Storage (contextual T1530) — for example, restoring a production snapshot into a sandbox subnet with weaker network rules or resetting the master password afterward. Disaster recovery and testing commonly restore snapshots. A `creating` response is not an available database, and a different subnet-group name does not establish a different VPC or bypassed controls.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: rds.amazonaws.com` and `eventName: RestoreDBInstanceFromDBSnapshot`. Check errors and subsequent resource/task state; request acceptance is not always completion. A null response alone does not establish success or failure.
+AWS CloudTrail management event with `eventSource: rds.amazonaws.com` and `eventName: RestoreDBInstanceFromDBSnapshot`. Check `errorCode`, `errorMessage`, and subsequent DB instance state; request acceptance (`creating`) is not completion.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.dBSnapshotIdentifier, dBInstanceIdentifier` | Source snapshot and new destination identity. |
-| `requestParameters.publiclyAccessible, vpcSecurityGroupIds, dBSubnetGroupName` | Requested network context; inspect actual group rules and subnets. |
-| `responseElements` | Initial status and encryption; verify final configuration. |
+| `requestParameters.dBSnapshotIdentifier`, `requestParameters.dBInstanceIdentifier` | Source DB snapshot and new destination DB instance identifier. |
+| `requestParameters.publiclyAccessible`, `requestParameters.vpcSecurityGroupIds`, `requestParameters.dBSubnetGroupName` | Requested network exposure and placement; inspect actual security-group rules and subnet routes. |
+| `responseElements` | Initial status (`creating`), encryption settings, and `dbInstanceArn`; verify final configuration. |
 | `userIdentity`, `sourceIPAddress`, `userAgent` | Caller and supporting context; not proof of malicious intent. |
-| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, scope, and correlation identifiers. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, RDS Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejected restore attempts from initiated restores. |
 
 ### What to Investigate
 
-1. Confirm the operation outcome and compare caller, target, and timing with the approved workflow. Review failed attempts separately.
-2. Verify source ownership, snapshot time, encryption, KMS access, and restore authorization.
-3. Follow the instance to availability and inspect its real VPC, routes, security groups, and database authentication.
-4. Correlate connections and queries before claiming extraction. Review [ModifyDBSnapshotAttribute](/events/aws-modifydbsnapshotattribute/) only where it relates to this source.
+1. Confirm the operation outcome and compare caller, source snapshot, and timing with the approved workflow. Review failed attempts separately.
+2. Verify snapshot ownership, creation time, encryption/KMS access, and restore authorization.
+3. Follow the restored instance to `available` and inspect its actual VPC, routes, security groups, and any subsequent [ModifyDBInstance](/events/aws-modifydbinstance/) master-password reset.
+4. Correlate database connections/queries and preceding [CreateDBSnapshot](/events/aws-createdbsnapshot/) or [ModifyDBSnapshotAttribute](/events/aws-modifydbsnapshotattribute/) activity before claiming extraction.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests a public-addressable restore in default-sandbox. The response is creating; neither the subnet group’s VPC nor the security group’s rules or a successful login are shown.
-
-Exact CloudTrail field presence, response wrappers, and timestamp serialization remain unverified against captured records. Resource identifiers are fictional; neither names nor this illustrative record establish data contents or downstream actions.
+**Synthetic scenario.** Draco initiates a restore of `phoenix-prod-db-snapshot-2026-04-12` with `publiclyAccessible: true` in `default-sandbox` using a long-term IAM user access key. The response is `creating`; neither the subnet group's VPC nor the security group's rules or a successful login are shown. Exact CloudTrail field presence and RDS response casing remain unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T19:53:14Z",
   "eventSource": "rds.amazonaws.com",
   "eventName": "RestoreDBInstanceFromDBSnapshot",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/rds.restore-db-instance-from-db-snapshot",
   "requestParameters": {
     "dBInstanceIdentifier": "phoenix-prod-db-restored-temp",
     "dBSnapshotIdentifier": "phoenix-prod-db-snapshot-2026-04-12",
@@ -118,5 +111,6 @@ Exact CloudTrail field presence, response wrappers, and timestamp serialization 
 ### Sources
 
 - [RestoreDBInstanceFromDBSnapshot API](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_RestoreDBInstanceFromDBSnapshot.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ShareSnapshot.html)
+- [Sharing a DB snapshot](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ShareSnapshot.html)
+- [RDS CloudTrail logging](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)

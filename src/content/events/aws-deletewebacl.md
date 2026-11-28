@@ -8,12 +8,12 @@ techniques:
 csp: AWS
 service: AWS - WAFV2
 tags: ["AWS", "WAFV2"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Deletes a web ACL after it is disassociated from resources. This API requires ManagedByFirewallManager to be false. Check previous disassociation or CloudFront distribution updates to find when protection actually changed.
+Deletes a web ACL after it is disassociated from resources. This API requires `ManagedByFirewallManager` to be `false`. Check previous disassociation or CloudFront distribution updates to find when protection actually changed.
 
 ### Security Context
 
@@ -23,53 +23,47 @@ T1686.001 applies when the change deliberately impairs cloud firewall controls; 
 
 ### Log Source
 
-CloudTrail management event with `eventSource: wafv2.amazonaws.com` and `eventName: DeleteWebACL`. Search regional Event history or retained management-event logs, accounting for collection scope and retention.
+CloudTrail management event with `eventSource: wafv2.amazonaws.com` and `eventName: DeleteWebACL`. `REGIONAL`-scoped calls log in the resource's Region, whereas `CLOUDFRONT`-scoped calls log in `us-east-1`. Search regional Event history or retained management-event logs, accounting for collection scope and retention.
 
 ### Key Fields
 
 | Field | Investigation use |
 | --- | --- |
 | `requestParameters.name`, `requestParameters.id` | Web ACL identity. |
-| `requestParameters.scope` | REGIONAL or CLOUDFRONT; account for the us-east-1 endpoint for CloudFront. |
+| `requestParameters.scope` | `REGIONAL` or `CLOUDFRONT`; account for the `us-east-1` endpoint for CloudFront. |
 | `requestParameters.lockToken` | Optimistic-lock token; stale tokens reject the change. |
 | `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and compare with approved work. |
-| `awsRegion`, `recipientAccountId` | Scope the account and regional context. |
+| `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Scope the account, regional context, and correlation identifiers. |
 | `errorCode`, `errorMessage` | Distinguish rejection from an apparent completed request; verify actual state. |
 
 ### What to Investigate
 
 1. Confirm approval and inspect association, Firewall Manager, and concurrency-related failures.
-2. Recover historical associations and locate DisassociateWebACL or CloudFront UpdateDistribution operations.
+2. Recover historical associations and locate `DisassociateWebACL` or CloudFront `UpdateDistribution` operations.
 3. Verify any replacement ACL, resource associations, and effective rules rather than relying on the deleted name.
 4. Correlate with [DeleteRuleGroup](/events/aws-deleterulegroup/) and application/request evidence to establish the protection gap.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests deletion of a regional fictional ACL assumed already disassociated and not managed by Firewall Manager. This single event does not establish an ALB’s current protection. No top-level error is shown. Exact CloudTrail serialization and optional fields remain unverified by capture.
+**Synthetic scenario.** Draco requests deletion of a regional fictional web ACL assumed already disassociated and not managed by Firewall Manager, using a long-term IAM user access key. This single event does not establish an ALB's current protection. No top-level error is shown; exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T19:02:11Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T20:11:55Z",
   "eventSource": "wafv2.amazonaws.com",
   "eventName": "DeleteWebACL",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/wafv2.delete-web-acl",
   "requestParameters": {
     "name": "billywig-public-webacl",
     "scope": "REGIONAL",
@@ -95,5 +89,5 @@ CloudTrail management event with `eventSource: wafv2.amazonaws.com` and `eventNa
 ### Sources
 
 - [DeleteWebACL API](https://docs.aws.amazon.com/waf/latest/APIReference/API_DeleteWebACL.html)
-- [CloudTrail logging](https://docs.aws.amazon.com/waf/latest/developerguide/logging-using-cloudtrail.html)
+- [WAFv2 CloudTrail logging](https://docs.aws.amazon.com/waf/latest/developerguide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1686.001](https://attack.mitre.org/techniques/T1686/001/)

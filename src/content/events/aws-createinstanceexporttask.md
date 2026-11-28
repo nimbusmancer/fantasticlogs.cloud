@@ -8,67 +8,60 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; EC2 exportToS3 nesting awaits lab capture."
 ---
 
 ### Event
 
-Starts an asynchronous VM export for an eligible instance. The destination bucket must belong to the exporting account and be in the export Region. This export path requires the documented bucket ACL setup and does not support Bucket owner enforced Object Ownership. Instance-export restrictions include encrypted EBS snapshots, instance-store mappings, and more than one virtual disk; it is not a universal multi-disk backup.
+Starts an asynchronous VM export of an eligible EC2 instance to an S3 bucket. The destination bucket must belong to the exporting account and be in the export Region, with the documented VM Import/Export ACL configuration (Bucket owner enforced Object Ownership is not supported). Encrypted EBS volumes, instance-store mappings, and multi-disk configurations are ineligible.
 
 ### Security Context
 
-Unauthorized export can stage collection (T1530). Export to a same-account bucket is not by itself transfer to another account. Legitimate migrations use this API, and an active task does not establish a completed object or subsequent access.
+Unauthorized VM export can stage a full disk image into S3 for offline collection (`T1530`). Because export targets a same-account bucket, this event alone is not cross-account transfer; legitimate migrations use the same API.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: CreateInstanceExportTask`. Check errors and subsequent resource/task state; request acceptance is not always completion. A null response alone does not establish success or failure.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazonaws.com` and `eventName: CreateInstanceExportTask`. Check `errorCode`/`errorMessage` and follow the returned `exportTaskId` via `DescribeExportTasks`; `state: active` is not a finished export.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.instanceId, targetEnvironment` | Instance and virtualization target; validate eligibility. |
-| `requestParameters.exportToS3` | Bucket, prefix, disk format, and container format. |
-| `responseElements.exportTask` | Task ID and state to follow through completion. |
+| `requestParameters.instanceId`, `requestParameters.targetEnvironment` | Target EC2 instance and virtualization format (`vmware`, `citrix`, `microsoft`). |
+| `requestParameters.exportToS3` | Same-account S3 bucket, prefix, disk format, and container format. |
+| `responseElements.exportTask` | Export task ID (`export-i-*`), status (`active`), and output S3 key. |
 | `userIdentity`, `sourceIPAddress`, `userAgent` | Caller and supporting context; not proof of malicious intent. |
-| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, scope, and correlation identifiers. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejected/ineligible export attempts from started tasks. |
 
 ### What to Investigate
 
-1. Confirm the operation outcome and compare caller, target, and timing with the approved workflow. Review failed attempts separately.
-2. Verify source eligibility, requested formats, and the approved migration purpose.
-3. Confirm destination bucket ownership, Region, ACL/Object Ownership configuration, and task outcome. A service-principal policy alone does not establish export eligibility.
-4. Correlate output objects and [GetObject](/events/aws-getobject/) or [CopyObject](/events/aws-copyobject/) activity before claiming data left the account.
+1. Confirm the operation outcome and compare caller, target instance, and timing with approved migration work. Review failed attempts separately.
+2. Verify instance eligibility, requested disk/container format, and business justification.
+3. Confirm destination bucket ownership, Region, ACL configuration, and final `DescribeExportTasks` outcome.
+4. Correlate S3 [GetObject](/events/aws-getobject/) or [CopyObject](/events/aws-copyobject/) activity on the exported `.ova`/image object before claiming data left the account.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests an export to a fictional bucket assumed to be in the exporting account. The active response does not show a finished OVA, multiple data disks, or a cross-account destination.
-
-Exact CloudTrail field presence, response wrappers, and timestamp serialization remain unverified against captured records. Resource identifiers are fictional; neither names nor this illustrative record establish data contents or downstream actions.
+**Synthetic scenario.** An IAM user (`draco`) initiates a VMware OVA export of `i-0123456789abcdef0` to same-account bucket `occamy-vm-exports-staging`. The `active` response does not prove a finished export or subsequent download. Exact EC2 `exportToS3` / `exportToS3Task` nesting has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T22:55:43Z",
   "eventSource": "ec2.amazonaws.com",
   "eventName": "CreateInstanceExportTask",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ec2.create-instance-export-task",
   "requestParameters": {
     "description": "Maintenance export",
     "instanceId": "i-0123456789abcdef0",
@@ -76,7 +69,7 @@ Exact CloudTrail field presence, response wrappers, and timestamp serialization 
     "exportToS3": {
       "diskImageFormat": "VMDK",
       "containerFormat": "ova",
-      "s3Bucket": "draco-exfil-bucket-666",
+      "s3Bucket": "occamy-vm-exports-staging",
       "s3Prefix": "exports/"
     }
   },
@@ -94,7 +87,7 @@ Exact CloudTrail field presence, response wrappers, and timestamp serialization 
       "exportToS3": {
         "diskImageFormat": "VMDK",
         "containerFormat": "ova",
-        "s3Bucket": "draco-exfil-bucket-666",
+        "s3Bucket": "occamy-vm-exports-staging",
         "s3Key": "exports/export-i-0123456789abcdef0.ova"
       }
     }
@@ -117,6 +110,7 @@ Exact CloudTrail field presence, response wrappers, and timestamp serialization 
 ### Sources
 
 - [CreateInstanceExportTask API](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_CreateInstanceExportTask.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/vm-import/latest/userguide/vmexport-prerequisites.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/vm-import/latest/userguide/vmexport-limits.html)
+- [Logging Amazon EC2 API calls with CloudTrail](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
+- [VM Export prerequisites](https://docs.aws.amazon.com/vm-import/latest/userguide/vmexport-prerequisites.html)
+- [VM Export limitations](https://docs.aws.amazon.com/vm-import/latest/userguide/vmexport-limits.html)
 - [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)

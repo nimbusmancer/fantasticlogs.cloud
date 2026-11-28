@@ -8,73 +8,66 @@ techniques:
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Removes the bucket’s resource-based policy. Other applicable authorization controls remain. Deleting explicit denies can broaden access where another valid grant exists, while deleting allow statements can remove access. It does not automatically make a bucket public or grant cross-account reads.
+Removes an S3 bucket’s resource-based policy without altering IAM identity policies, Block Public Access, ACLs, or KMS policies. Deleting explicit `Deny` statements (such as VPC-endpoint or TLS-only restrictions) can broaden access where another Allow exists, while deleting `Allow` statements can break cross-account or service delivery.
 
 ### Security Context
 
-Unauthorized policy removal can precede access to stored data; approved policy replacement is also common. The T1530 collection mapping is contextual to a sequence with actual object access, not a claim that this operation collected data. Recover the prior policy and evaluate the full authorization path.
+Unauthorized bucket-policy removal can strip protective `Deny` guardrails prior to data collection (`T1530`); approved policy replacement uses the same API. Recover the prior policy from AWS Config or IaC before concluding access widened.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: s3.amazonaws.com` and `eventName: DeleteBucketPolicy`. Search regional Event history or retained management-event logs, accounting for collection scope and retention.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: s3.amazonaws.com` and `eventName: DeleteBucketPolicy`. Search the bucket's Region in Event history or retained management-event logs.
 
 ### Key Fields
 
-| Field | Investigation use |
+| Field | Investigation value |
 | --- | --- |
-| `requestParameters.bucketName`, `resources` | Affected bucket. |
-| `userIdentity.accountId`, `recipientAccountId` | Caller and resource-account context; do not infer a later cross-account grant. |
-| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and compare with approved work. |
-| `awsRegion`, `recipientAccountId` | Scope the account and regional context. |
-| `errorCode`, `errorMessage` | Distinguish rejection from an apparent completed request; verify actual state. |
+| `requestParameters.bucketName`, `resources` | Target bucket whose policy was removed. |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Caller and client context; compare against approved changes. |
+| `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Bucket Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejected attempts from completed policy removal (`responseElements: null` is normal on success). |
 
 ### What to Investigate
 
-1. Confirm approval and inspect errors. Recover the previous policy from retained configuration or change records.
-2. Separate removed allows from denies and evaluate applicable IAM, Organizations, endpoint, access-point, public-access, ACL, and encryption controls.
-3. Verify current policy state and any immediate replacement; do not interpret policy absence as public access.
-4. Correlate with [PutBucketPolicy](/events/aws-putbucketpolicy/) and object-access evidence. CloudTrail GetObject data events require appropriate data-event collection and are not established by this management event.
+1. Confirm approval and inspect errors. Recover the prior bucket policy from AWS Config or IaC history.
+2. Separate removed `Allow` statements from removed `Deny` guardrails (such as `aws:SourceVpce`, `aws:SecureTransport`, or IP restrictions).
+3. Correlate with [PutBucketPolicy](/events/aws-putbucketpolicy/), [PutBucketPublicAccessBlock](/events/aws-putbucketpublicaccessblock/), and S3 data-event [GetObject](/events/aws-getobject/) / [CopyObject](/events/aws-copyobject/) activity.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests deletion of a fictional bucket policy. The policy statements are absent, so this record cannot establish whether access broadened or narrowed, or whether subsequent cross-account GetObject calls succeeded. No top-level error is shown. Exact CloudTrail serialization and optional fields remain unverified by capture.
+**Synthetic scenario.** An IAM user (`draco`) removes the bucket policy on `fantasticlogs-niffler-archive`. The deleted policy statements are not logged in this event and must be recovered separately. Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T19:02:11Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T20:14:02Z",
   "eventSource": "s3.amazonaws.com",
   "eventName": "DeleteBucketPolicy",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "[aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/s3api.delete-bucket-policy]",
   "requestParameters": {
     "bucketName": "fantasticlogs-niffler-archive",
-    "Host": "fantasticlogs-niffler-archive.s3.us-east-1.amazonaws.com"
+    "Host": "fantasticlogs-niffler-archive.s3.us-east-1.amazonaws.com",
+    "policy": ""
   },
   "responseElements": null,
   "additionalEventData": {
     "SignatureVersion": "SigV4",
-    "CipherSuite": "ECDHE-RSA-AES128-GCM-SHA256",
+    "CipherSuite": "TLS_AES_128_GCM_SHA256",
     "bytesTransferredIn": 0,
     "AuthenticationMethod": "AuthHeader",
     "bytesTransferredOut": 0

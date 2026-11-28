@@ -8,56 +8,56 @@ techniques:
 csp: AWS
 service: AWS - Organizations
 tags: ["AWS", "Organizations"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-The management account removes the specified member account. This is not account closure and cannot be used to remove the management account. Standalone-account requirements and delegated-administrator status can prevent completion.
+The management account removes the specified member account from the AWS organization. This is not account closure and cannot be used to remove the management account. Standalone-account prerequisites and delegated-administrator status can prevent completion.
 
 ### Security Context
 
-Unauthorized departure can remove organization policy constraints and disrupt centralized oversight (T1685). Approved divestiture or account migration is also legitimate. Loss of SCP constraints does not grant permissions by itself: IAM and other applicable controls still matter. Verify each security service’s post-departure state instead of assuming all monitoring stopped.
+Unauthorized departure can remove organization policy constraints and disrupt centralized oversight (T1685). Approved divestiture or account migration is also legitimate. Loss of SCP constraints does not grant permissions by itself: IAM and other applicable controls still matter. Verify each security service's post-departure state instead of assuming all monitoring stopped.
 
 The mapping describes a possible adversarial sequence, not a verdict on every occurrence.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: organizations.amazonaws.com` and `eventName: RemoveAccountFromOrganization`. Check collection scope and retention before interpreting absent records. Search the account that made the API call. Correlate the separate AccountDepartedOrganization membership event in management-account Event history; LEFT and REMOVED distinguish departure methods.
+CloudTrail management event with `eventSource: organizations.amazonaws.com` and `eventName: RemoveAccountFromOrganization`. AWS Organizations is a global service logged with `awsRegion: us-east-1`; search global-service event collection in the management account. Also correlate the separate `AccountDepartedOrganization` service event in management-account Event history (`LEFT` vs. `REMOVED` distinguishes self-departure from management removal).
 
 ### Key Fields
 
 | Field | Investigation use |
 | --- | --- |
-| `requestParameters.accountId` | Member being removed; distinct from the management-account caller. |
-| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the caller and correlate with approved work. |
-| `recipientAccountId`, `awsRegion` | Account and recording Region; distinguish caller, target, and resource scope. |
-| `errorCode`, `errorMessage` | Check request failures and confirm resulting state; null response alone is not proof of success. |
+| `requestParameters.accountId` | Member account being removed; distinct from the management-account caller. |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the management-account caller and correlate with approved work. |
+| `recipientAccountId`, `awsRegion`, `requestID`, `eventID` | Management account, global Organizations recording Region (`us-east-1`), and correlation identifiers. |
+| `errorCode`, `errorMessage` | Check request failures and confirm resulting membership state; `null` response alone is not proof of success. |
 
 ### What to Investigate
 
 1. Confirm approved ownership changes and inspect errors, including standalone-account and delegated-administrator restrictions.
-2. Verify membership state and correlate the management-account AccountDepartedOrganization record with the API request.
-3. Recover prior organization policies and assess effective permissions, independent trails, and security-service relationships separately.
+2. Verify membership state and correlate the management-account `AccountDepartedOrganization` record with the API request.
+3. Recover prior organization policies (SCPs, RCPs) and assess effective permissions, independent trails, and security-service relationships separately.
 4. Correlate with [LeaveOrganization](/events/aws-leaveorganization/) and subsequent account activity; verify approved governance and monitoring are restored.
 
 ### Sample Event
 
-**Synthetic scenario.** A role in management account 555700070007 requests removal of member 555123456789. The assumed-role record does not prove the preceding compromise path or unrestricted subsequent access. No top-level error is shown. Exact CloudTrail serialization and optional identity/session fields remain unverified by capture.
+**Synthetic scenario.** An assumed role in management account `555700070007` requests removal of member account `555123456789`. The assumed-role record does not prove the preceding compromise path or unrestricted subsequent access. No top-level error is shown; exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "AssumedRole",
-    "principalId": "AROA0RGACCESS0RG007:draco-org-session",
+    "principalId": "AROAORGACCESSORG00723:draco-org-session",
     "arn": "arn:aws:sts::555700070007:assumed-role/OrgAccessRole/draco-org-session",
     "accountId": "555700070007",
-    "accessKeyId": "ASIA0RGACCESSEXAMPLE",
+    "accessKeyId": "ASIAORGACCESSEXAMPL1",
     "sessionContext": {
       "sessionIssuer": {
         "type": "Role",
-        "principalId": "AROA0RGACCESS0RG007",
+        "principalId": "AROAORGACCESSORG00723",
         "arn": "arn:aws:iam::555700070007:role/OrgAccessRole",
         "accountId": "555700070007",
         "userName": "OrgAccessRole"
@@ -73,7 +73,7 @@ CloudTrail management event with `eventSource: organizations.amazonaws.com` and 
   "eventName": "RemoveAccountFromOrganization",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/organizations.remove-account-from-organization",
   "requestParameters": {
     "accountId": "555123456789"
   },
@@ -97,6 +97,6 @@ CloudTrail management event with `eventSource: organizations.amazonaws.com` and 
 
 - [RemoveAccountFromOrganization API](https://docs.aws.amazon.com/organizations/latest/APIReference/API_RemoveAccountFromOrganization.html)
 - [Account removal considerations](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_accounts_remove.html)
-- [SCP behavior](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html)
-- [CloudTrail logging](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_cloudtrail-integration.html)
+- [Service control policies (SCPs)](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html)
+- [Organizations CloudTrail logging](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_cloudtrail-integration.html)
 - [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

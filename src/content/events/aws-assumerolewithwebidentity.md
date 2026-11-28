@@ -12,43 +12,42 @@ techniques:
 csp: AWS
 service: AWS - STS
 tags: ["AWS", "STS"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact OIDC response fields await lab capture."
 ---
 
 ### Event
 
-Uses a supported web-identity token, commonly an OIDC token, to obtain a role session without existing AWS credentials. Trust conditions, token validation, and role settings constrain the exchange. The default API session duration is one hour; requested durations range from 15 minutes to the role maximum, up to 12 hours. Optional session policies restrict role-policy permissions rather than adding grants.
+Uses a supported web-identity token—commonly an OIDC JWT from CI/CD (GitHub Actions, GitLab), Kubernetes IRSA, or an external IdP—to obtain an IAM role session without existing AWS credentials. Trust conditions, token signature verification, and role settings constrain the exchange. The default API session duration is 1 hour (configurable from 15 minutes to the role maximum, up to 12 hours). Optional session policies restrict role permissions rather than adding grants.
 
 ### Security Context
 
-Normal SSO or workload federation generates this event. T1078.004 applies contextually to abuse of cloud identities; T1550.001 requires evidence of unauthorized use of authentication material. A successful exchange does not itself establish token theft, cross-account lateral movement, or the privileges implied by a role name.
+Normal CI/CD pipelines, EKS workloads, and federated apps generate this event routinely. `T1078.004` applies contextually to abuse of federated cloud identities; `T1550.001` applies when an adversary steals or abuses a web-identity token (or exploits an overly permissive OIDC trust condition, such as an unconstrained `sub` claim) to assume an IAM role.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: sts.amazonaws.com` and `eventName: AssumeRoleWithWebIdentity`. Check errorCode and errorMessage before treating an attempt as successful; responseElements: null alone does not indicate failure. CloudTrail logs federation requests, but some malformed unauthenticated requests may not be recorded. Do not equate absence with absence of attempted abuse.
+CloudTrail records this STS operation as a **read management event** (`readOnly: true`), even though it issues credentials; a write-only trail misses it. Search for `eventSource: sts.amazonaws.com` and `eventName: AssumeRoleWithWebIdentity`. Calls to the global STS endpoint log in `us-east-1`; regional endpoints log in their respective Region. CloudTrail omits the raw `WebIdentityToken` from `requestParameters` and `secretAccessKey` from `responseElements.credentials`. Check `errorCode` and `errorMessage`; some malformed unauthenticated requests may not be logged at all.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `userIdentity` | Federated identity and provider context; corroborate with identity-provider records. |
-| `requestParameters.roleArn` | Target role; inspect its event-time trust and permissions. |
-| `responseElements.assumedRoleUser, credentials.accessKeyId` | Role-session and temporary-key correlation identifiers, not proof of subsequent use. |
-| `responseElements` | Subject, audience, issuer/provider, and expiration when present; field availability varies. |
-| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+| `userIdentity` | Federated `WebIdentityUser` subject and OIDC provider context; corroborate with CI/CD or IdP logs. |
+| `requestParameters.roleArn`, `requestParameters.roleSessionName` | Target role and caller-supplied session name. |
+| `responseElements.assumedRoleUser.arn`, `responseElements.credentials.accessKeyId` | Resulting role session ARN and temporary `ASIA` key for pivoting to subsequent API calls. |
+| `responseElements.subjectFromWebIdentityToken`, `responseElements.provider`, `responseElements.audience` | Verified OIDC `sub` claim, provider ARN/ID, and `aud` claim; verify against trust-policy conditions. |
+| `eventTime`, `awsRegion`, `sourceIPAddress`, `eventID`, `requestID` | Timeline, endpoint Region, caller IP, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejected token exchanges from issued sessions. |
 
 ### What to Investigate
 
-1. Confirm the outcome and match the caller, target, and timing to an approved workflow. Review failed attempts separately.
-2. Correlate issuer, audience, and subject with the workload run. A subject naming a branch does not prove the trust policy was restricted to that branch.
-3. Review role trust at the event time, session policies, tags, and effective permissions. Compare requested duration with the actual expiration.
-4. Track downstream role-session API activity and recent [trust-policy changes](/events/aws-updateassumerolepolicy/). Verify authorization and token provenance before labeling routine federation malicious.
+1. Confirm the outcome and match the caller IP, `subjectFromWebIdentityToken`, target role, and timing to an approved pipeline or workload run. Review failed attempts separately.
+2. Inspect the target role's trust policy `Condition` block (`sub`, `aud`): a `main`-branch subject in this record does not prove the trust policy actually rejects pull requests or other repositories.
+3. Check for recent [OIDC provider creation](/events/aws-createopenidconnectprovider/) or [trust-policy changes](/events/aws-updateassumerolepolicy/) that broadened federation trust.
+4. Pivot on `responseElements.credentials.accessKeyId` and `responseElements.assumedRoleUser.arn` to trace downstream role-session API activity.
 
 ### Sample Event
 
-**Synthetic scenario.** An illustrative GitHub Actions exchange returns an OccamyPipelineRole session for a main-branch subject. The trust policy, triggering commit, and workflow authorization require separate evidence.
-
-Exact CloudTrail nesting, field presence, redaction, and timestamp formatting remain unverified against captured logs. Credential/token placeholders and metadata placeholders are illustrative, not usable credentials or complete provider metadata.
+**Synthetic scenario.** A GitHub Actions workflow exchanges an OIDC token for an `OccamyPipelineRole` session on `refs/heads/main`. The trust policy, triggering commit, and workflow approval require separate evidence. Exact CloudTrail field presence (`provider` vs. `providerId`, `additionalEventData`, and `sessionToken`) remains unverified against a lab capture.
 
 ```json
 {
@@ -72,13 +71,13 @@ Exact CloudTrail nesting, field presence, redaction, and timestamp formatting re
   },
   "responseElements": {
     "credentials": {
-      "accessKeyId": "ASIA0CCAMYP1PESESS01N",
+      "accessKeyId": "ASIAOCCAMYPIPESESS23",
       "sessionToken": "<encoded session token blob>",
       "expiration": "Apr 15, 2026, 4:18:42 PM"
     },
     "subjectFromWebIdentityToken": "repo:fantasticlogs/occamy:ref:refs/heads/main",
     "assumedRoleUser": {
-      "assumedRoleId": "AROAOCCAMYP1PEL1NE02:GitHubActions-occamy-deploy-12345",
+      "assumedRoleId": "AROAOCCAMYPIPELINE023:GitHubActions-occamy-deploy-12345",
       "arn": "arn:aws:sts::555123456789:assumed-role/OccamyPipelineRole/GitHubActions-occamy-deploy-12345"
     },
     "provider": "arn:aws:iam::555123456789:oidc-provider/token.actions.githubusercontent.com",
@@ -111,8 +110,8 @@ Exact CloudTrail nesting, field presence, redaction, and timestamp formatting re
 
 ### Sources
 
-- [Operation documentation](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRoleWithWebIdentity.html)
-- [CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [AssumeRoleWithWebIdentity API](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRoleWithWebIdentity.html)
+- [Logging IAM and STS calls with CloudTrail](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [OIDC identity providers in IAM](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_oidc.html)
 - [MITRE ATT&CK T1078.004](https://attack.mitre.org/techniques/T1078/004/)
 - [MITRE ATT&CK T1550.001](https://attack.mitre.org/techniques/T1550/001/)

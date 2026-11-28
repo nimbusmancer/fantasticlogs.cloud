@@ -1,47 +1,49 @@
 ---
 title: PasswordRecoveryRequested
 description: "Records initiation of an AWS root-user password recovery request."
-tactics: []
-techniques: []
+tactics:
+  - persistence
+  - privilege-escalation
+techniques:
+  - T1098
 csp: AWS
 service: AWS - SignIn
 tags: ["AWS", "SignIn"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact PasswordRecoveryRequested field serialization requires lab capture."
 ---
 
 ### Event
 
-AWS documents PasswordRecoveryRequested as an event to investigate unexpected root password-reset emails. A request does not prove access to the email inbox, a completed password change, MFA bypass, or a successful root sign-in. Centralized root-access management can prevent recovery for member accounts without root credentials.
+AWS documents `PasswordRecoveryRequested` as a sign-in event emitted when someone initiates the **"Forgot your password?"** flow for the AWS account **root user** (standard IAM users cannot trigger this web recovery flow). Triggering a recovery email does not prove access to the root email inbox, a completed password reset (`PasswordRecoveryCompleted`), MFA bypass, or a successful root sign-in. AWS Organizations centralized root-access management can remove root credentials on member accounts and prevent recovery.
 
 ### Security Context
 
-An unexpected request may be account targeting or a mistaken request; legitimate recovery also generates it. No Valid Accounts technique is assigned because this event does not establish authenticated use. A Root identity label in the record is not evidence that the requester authenticated as root.
+An unexpected root password-recovery request can signal an attempted root account takeover or credential manipulation (contextual T1098) — for example, by an adversary who has compromised the root email inbox — though mistaken or authorized account recovery also generates it. Valid Accounts (T1078.004) is not mapped here because this event does not establish authenticated sign-in, and a `userIdentity.type: Root` label in the record is **not** evidence that the requester authenticated as root.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: signin.amazonaws.com` and `eventName: PasswordRecoveryRequested`. Verify collection across the relevant accounts and Regions. Inspect response and error fields; the event does not by itself prove downstream use. Sign-in event fields and Region placement can differ from ordinary API calls; do not rely on one assumed Region or identity wrapper. AWS confirms the event name in its root-password recovery guidance; the full example schema here still requires captured-log validation.
+AWS CloudTrail management event with `eventSource: signin.amazonaws.com`, `eventName: PasswordRecoveryRequested`, and `eventType: AwsConsoleSignIn`, typically recorded in `us-east-1`. Ensure `us-east-1` management events are collected across all accounts. AWS confirms the event name in its root-password recovery guidance; exact `userIdentity`, `responseElements`, and `additionalEventData` serialization require captured-log validation.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `userIdentity, sourceIPAddress` | Recorded identity/client context, not proof of malicious intent. |
-| `eventName, eventSource, awsRegion` | Operation and collection context; distinguish requested target Region when applicable. |
-| `requestParameters, responseElements` | Request scope and outcome, where present. |
-| `eventID, eventTime, errorCode, errorMessage` | Timing, correlation, and errors; inspect related completion/sign-in records. |
+| `userIdentity` | Recorded as `Root` for the targeted account; does **not** prove the caller authenticated as root. |
+| `responseElements.PasswordRecoveryRequested` | Status of the recovery-email initiation (`Success`), not completion of a password reset. |
+| `sourceIPAddress`, `userAgent` | Client IP and browser context of the unauthenticated requester; compare with expected account owners. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID` | Timeline, recording Region (`us-east-1`), targeted account, and correlation ID. |
+| `errorCode`, `errorMessage` | Inspect rejected or rate-limited recovery attempts. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify the request with the account owner through an established channel and inspect relevant email notifications.
-3. Check centralized root-access configuration and correlate password changes, MFA changes, and successful or failed root ConsoleLogin events.
-4. Determine actual credential/email compromise before selecting containment; the source address alone is not actor attribution.
+1. Confirm the request with the root-account owner through an out-of-band channel and inspect the root email inbox for password-reset notifications or signs of inbox compromise.
+2. Search `us-east-1` CloudTrail immediately after `eventTime` for `PasswordRecoveryCompleted`, MFA changes, and successful or failed root [ConsoleLogin](/events/aws-consolelogin/) events.
+3. Verify whether root MFA is enforced and whether AWS Organizations centralized root-access management should be enabled for member accounts.
+4. Pivot on `sourceIPAddress` across all accounts for probing or credential-stuffing activity; do not treat the IP alone as actor attribution.
 
 ### Sample Event
 
-**Synthetic scenario.** The illustrative record reports a recovery request against the root account. Exact PasswordRecoveryRequested field serialization remains unverified against a captured AWS event.
-
-Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
+**Synthetic scenario.** An unauthenticated browser request initiates root password recovery for account `555123456789`. The `Root` identity block identifies the targeted account, not an authenticated root session. Exact `PasswordRecoveryRequested` field presence, `eventVersion`, and `additionalEventData` structure remain unverified against a captured AWS event.
 
 ```json
 {
@@ -50,8 +52,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
     "type": "Root",
     "principalId": "555123456789",
     "arn": "arn:aws:iam::555123456789:root",
-    "accountId": "555123456789",
-    "accessKeyId": ""
+    "accountId": "555123456789"
   },
   "eventTime": "2026-04-15T23:11:08Z",
   "eventSource": "signin.amazonaws.com",
@@ -83,5 +84,6 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [AWS documentation](https://repost.aws/knowledge-center/reset-root-user-password-aws-account)
-- [AWS documentation](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-aws-console-sign-in-events.html)
+- [Reset a lost or forgotten AWS account root user password](https://repost.aws/knowledge-center/reset-root-user-password-aws-account)
+- [AWS Management Console sign-in events in CloudTrail](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-aws-console-sign-in-events.html)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

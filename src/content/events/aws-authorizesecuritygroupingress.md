@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -19,22 +19,22 @@ Adds inbound security-group rules. A broad source range permits matching traffic
 
 Unauthorized exposure of administrative ports can weaken defenses. Approved access changes also use this API. Inspect resource attachments, routing, network ACLs, and host authentication. A generic AWS CLI user agent does not establish use of a specific offensive tool.
 
-T1686.001 applies when the change deliberately impairs cloud firewall controls; the API name alone does not establish malicious intent.
+`T1686.001` applies when the change deliberately impairs cloud firewall controls; the API name alone does not establish malicious intent.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: AuthorizeSecurityGroupIngress`. Search regional Event history or retained management-event logs, accounting for collection scope and retention. For APIs supporting dry runs, `DryRunOperation` reports sufficient permissions without making the change.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazonaws.com` and `eventName: AuthorizeSecurityGroupIngress`. Search regional Event history or retained management-event logs, accounting for collection scope and retention. For APIs supporting dry runs, `errorCode: DryRunOperation` reports sufficient permissions without making the change.
 
 ### Key Fields
 
-| Field | Investigation use |
+| Field | Investigation value |
 | --- | --- |
-| `requestParameters.groupId` | Changed security group. |
-| `requestParameters.ipPermissions` | Sources, protocol, and port scope. |
-| `responseElements.securityGroupRuleSet` | New rule IDs and values, when recorded. |
+| `requestParameters.groupId` | Changed security group ID. |
+| `requestParameters.ipPermissions` | Source CIDRs or groups, protocol, and port scope. |
+| `responseElements.securityGroupRuleSet` | New rule IDs (`sgr-*`) and values, when recorded. |
 | `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and compare with approved work. |
-| `awsRegion`, `recipientAccountId` | Scope the account and regional context. |
-| `errorCode`, `errorMessage` | Distinguish rejection from an apparent completed request; verify actual state. |
+| `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Scope the account, Region, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish rejection or dry-run checks from a completed change. |
 
 ### What to Investigate
 
@@ -45,31 +45,25 @@ CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests TCP 22 from 0.0.0.0/0 on a fictional group. No successful SSH session, installed key, public route, or offensive-tool identity is demonstrated. No top-level error is shown. Exact CloudTrail serialization and optional fields remain unverified by capture. The inherited request/response nesting is illustrative; API transport examples alone do not validate CloudTrail field encoding.
+**Synthetic scenario.** An IAM user (`draco`) adds inbound TCP 22 from `0.0.0.0/0` on `sg-0123456789abcdef0`. No SSH session, installed key, or public route is demonstrated by this record alone. Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T21:21:53Z",
   "eventSource": "ec2.amazonaws.com",
   "eventName": "AuthorizeSecurityGroupIngress",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ec2.authorize-security-group-ingress",
   "requestParameters": {
     "groupId": "sg-0123456789abcdef0",
     "ipPermissions": {

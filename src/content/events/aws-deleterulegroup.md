@@ -8,12 +8,12 @@ techniques:
 csp: AWS
 service: AWS - WAFV2
 tags: ["AWS", "WAFV2"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Deletes a WAFv2 rule group. Check web ACL references first: an in-use resource can produce WAFAssociatedItemException. A stale lock token can produce WAFOptimisticLockException. The request does not contain the deleted rules.
+Deletes a WAFv2 rule group. Check web ACL references first: an in-use resource can produce `WAFAssociatedItemException`. A stale lock token can produce `WAFOptimisticLockException`. The request does not contain the deleted rules.
 
 ### Security Context
 
@@ -23,53 +23,47 @@ T1686.001 applies when the change deliberately impairs cloud firewall controls; 
 
 ### Log Source
 
-CloudTrail management event with `eventSource: wafv2.amazonaws.com` and `eventName: DeleteRuleGroup`. Search regional Event history or retained management-event logs, accounting for collection scope and retention.
+CloudTrail management event with `eventSource: wafv2.amazonaws.com` and `eventName: DeleteRuleGroup`. `REGIONAL`-scoped calls log in the resource's Region, whereas `CLOUDFRONT`-scoped calls log in `us-east-1`. Search regional Event history or retained management-event logs, accounting for collection scope and retention.
 
 ### Key Fields
 
 | Field | Investigation use |
 | --- | --- |
 | `requestParameters.name`, `requestParameters.id` | Rule-group identity. |
-| `requestParameters.scope` | REGIONAL or CLOUDFRONT; CloudFront scope uses us-east-1. |
+| `requestParameters.scope` | `REGIONAL` or `CLOUDFRONT`; CloudFront scope uses `us-east-1`. |
 | `requestParameters.lockToken` | Concurrency token, not proof that deletion succeeded. |
 | `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and compare with approved work. |
-| `awsRegion`, `recipientAccountId` | Scope the account and regional context. |
+| `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Scope the account, regional context, and correlation identifiers. |
 | `errorCode`, `errorMessage` | Distinguish rejection from an apparent completed request; verify actual state. |
 
 ### What to Investigate
 
 1. Confirm approval and inspect association, lock-token, and other errors.
-2. Recover prior rules and web ACL references; inspect preceding UpdateWebACL changes.
+2. Recover prior rules and web ACL references; inspect preceding `UpdateWebACL` changes.
 3. Check scope and protected resource associations, including replacement controls.
 4. Correlate with [DeleteWebACL](/events/aws-deletewebacl/) and request logs to assess actual impact; do not assume a specific attack would have been blocked.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests deletion of a regional fictional rule group assumed no longer referenced. The event does not establish its contents or the time web filtering changed. No top-level error is shown. Exact CloudTrail serialization and optional fields remain unverified by capture.
+**Synthetic scenario.** Draco requests deletion of a regional fictional rule group assumed no longer referenced using a long-term IAM user access key. The event does not establish its contents or the time web filtering changed. No top-level error is shown; exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T19:02:11Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T20:08:42Z",
   "eventSource": "wafv2.amazonaws.com",
   "eventName": "DeleteRuleGroup",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/wafv2.delete-rule-group",
   "requestParameters": {
     "name": "billywig-public-ingress-rg",
     "scope": "REGIONAL",
@@ -96,5 +90,5 @@ CloudTrail management event with `eventSource: wafv2.amazonaws.com` and `eventNa
 
 - [DeleteRuleGroup API](https://docs.aws.amazon.com/waf/latest/APIReference/API_DeleteRuleGroup.html)
 - [Deleting referenced rule groups](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-group-deleting.html)
-- [CloudTrail logging](https://docs.aws.amazon.com/waf/latest/developerguide/logging-using-cloudtrail.html)
+- [WAFv2 CloudTrail logging](https://docs.aws.amazon.com/waf/latest/developerguide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1686.001](https://attack.mitre.org/techniques/T1686/001/)

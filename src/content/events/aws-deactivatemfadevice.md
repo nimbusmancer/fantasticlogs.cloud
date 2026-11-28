@@ -8,67 +8,59 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Deactivates the specified MFA device and disassociates it from the target user. Removing one device does not establish that all MFA devices or policy-enforced MFA requirements are gone.
+Deactivates the specified MFA device and disassociates it from the target IAM user. Removing one device does not establish that all MFA devices (IAM supports multiple devices per user) or policy-enforced MFA requirements are gone.
 
 ### Security Context
 
-Unauthorized deactivation can weaken authentication and fits T1556.006. Device replacement, recovery, and user offboarding are legitimate uses. A caller changing their own device is not inherently malicious, and possession of credentials alone does not establish permission to deactivate it.
-
-The mapping describes a possible adversarial use, not a verdict on every occurrence.
+Unauthorized MFA deactivation weakens authentication controls (`T1556.006`). Device replacement, loss recovery, and offboarding are routine legitimate uses. A caller modifying their own device is not inherently malicious.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: DeactivateMFADevice`. Review IAM global-service event collection and retention, rather than searching only the workload’s Region. This audit record describes the request, not every downstream access outcome.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazonaws.com` and `eventName: DeactivateMFADevice`. IAM is a global service logged in `us-east-1`; ensure IAM global-service events are collected. Check `errorCode` and `errorMessage` (`responseElements: null` is normal on success).
 
 ### Key Fields
 
-| Field | Investigation use |
+| Field | Investigation value |
 | --- | --- |
-| `requestParameters.userName` | Target user, distinct from the caller; inspect principal context if omitted. |
-| `requestParameters.serialNumber` | The specific device; a virtual device uses an ARN. |
+| `requestParameters.userName` | Target IAM user (distinct from `userIdentity.userName`). |
+| `requestParameters.serialNumber` | Specific MFA device serial number or virtual MFA ARN. |
 | `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute and correlate the caller’s activity. |
-| `recipientAccountId`, `awsRegion` | Account and recording Region; IAM resources are not regional. |
-| `errorCode`, `errorMessage` | Check failures; a null response alone does not prove success. |
+| `recipientAccountId`, `awsRegion`, `eventID`, `requestID` | Account, recording Region (`us-east-1`), and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish failed attempts from completed deactivation. |
 
 ### What to Investigate
 
-1. Confirm the approved recovery or offboarding request and inspect errors before inferring successful deactivation.
-2. Check the target’s remaining devices with ListMFADevices and evaluate applicable MFA policies.
-3. Correlate with [DeleteVirtualMFADevice](/events/aws-deletevirtualmfadevice/) and subsequent enrollment; confirm who controls any replacement.
-4. Review [ConsoleLogin](/events/aws-consolelogin/) and subsequent API activity. Interpret session MFA metadata in its credential context, not as proof of every authentication path.
+1. Confirm the approved recovery or offboarding ticket and inspect errors before inferring successful deactivation.
+2. Check the target’s remaining MFA devices via `ListMFADevices` and review IAM policies enforcing `aws:MultiFactorAuthPresent`.
+3. Correlate with [DeleteVirtualMFADevice](/events/aws-deletevirtualmfadevice/) and [CreateVirtualMFADevice](/events/aws-createvirtualmfadevice/) to verify who controls any replacement.
+4. Review [ConsoleLogin](/events/aws-consolelogin/) (`MFAUsed`) and subsequent API activity.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests deactivation of the virtual device draco-totp on his own user. This does not show all devices removed or later password-only access. The CLI user agent does not identify a specific offensive tool. No error fields are shown. Exact CloudTrail serialization and optional identity/session fields have not been validated by capture.
+**Synthetic scenario.** An IAM user (`draco`) deactivates virtual MFA device `draco-totp` on his own account. Remaining MFA devices and later sign-in attempts are not shown. Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T19:02:11Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T19:11:34Z",
   "eventSource": "iam.amazonaws.com",
   "eventName": "DeactivateMFADevice",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/iam.deactivate-mfa-device",
   "requestParameters": {
     "userName": "draco",
     "serialNumber": "arn:aws:iam::555123456789:mfa/draco-totp"

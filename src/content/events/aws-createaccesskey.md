@@ -10,56 +10,56 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Documentation reviewed: September 28, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-`CreateAccessKey` creates a long-term programmatic credential for an IAM user. The API can also create a root access key when called in the corresponding context without a user name; inspect the identity rather than assuming every request targets an IAM user. [AWS API reference](https://docs.aws.amazon.com/IAM/latest/APIReference/API_CreateAccessKey.html).
+`CreateAccessKey` creates a long-term programmatic credential (`AKIA*`) for an IAM user. When called without a `userName` parameter, it targets the calling user—including the AWS account root user if called with root credentials—so inspect `userIdentity` and `responseElements.accessKey.userName` rather than assuming `requestParameters.userName` is always populated.
 
 ### Security Context
 
-An attacker who can create a key for another identity may gain durable access through that identity. The impact depends on the target's permissions; creating a key does not itself add privileges to the target user.
+An attacker who can create an access key for another identity may gain durable programmatic access through that identity (`T1098.001`). The impact depends on the target's permissions; creating a key does not itself add privileges to the target user.
 
-**Legitimate uses:** a documented key rotation or provisioning for a workload that still uses IAM user credentials. Cross-user creation can be approved administration, so compare the actor, target, and change record.
+**Legitimate uses:** documented key rotation or provisioning for a workload that still uses IAM user credentials. Cross-user creation can be approved administration, so compare the actor, target, and change record.
 
-**Mapping rationale:** adding a credential to an existing account supports the Additional Cloud Credentials mapping when used to retain or extend access. A successful creation is not, by itself, evidence that the new key was used.
+**Mapping rationale:** adding a credential to an existing account supports Additional Cloud Credentials (`T1098.001`) when used to retain or extend access. A successful creation is not, by itself, evidence that the new key was used.
 
 ### Log Source
 
-Search CloudTrail management events for `eventSource: iam.amazonaws.com` and `eventName: CreateAccessKey`. Include write management events and global-service activity in the trail collection strategy. [IAM logging guidance](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html).
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazonaws.com` and `eventName: CreateAccessKey`. IAM is a global service logged in `us-east-1`; include write management events and global-service activity in your trail. On success, CloudTrail logs `responseElements.accessKey.accessKeyId` and omits `secretAccessKey`.
 
 ### Key Fields
 
-| Field | Investigation use |
+| Field | Investigation value |
 | --- | --- |
-| `userIdentity.arn` | Identify who requested the new credential. |
-| `requestParameters.userName` | Identify the requested target when present; omission does not mean the request had no target. |
-| `responseElements.accessKey.userName` | Confirm the resulting key owner when included. |
-| `responseElements.accessKey.accessKeyId` | Pivot to use of the new key; do not confuse it with the caller's key. |
-| `userIdentity.accessKeyId` | Identify the credential used to perform the creation. |
-| `errorCode` and `errorMessage` | Separate unsuccessful attempts from completed creation. |
+| `userIdentity.arn`, `userIdentity.accessKeyId` | Identify who requested the new credential and which key/session they used. |
+| `requestParameters.userName` | Identify the requested target when present; omission targets the calling identity (including root). |
+| `responseElements.accessKey.userName` | Confirm the resulting key owner on success. |
+| `responseElements.accessKey.accessKeyId` | Pivot to subsequent API use of the newly minted `AKIA` key; do not confuse it with the caller's key. |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Separate unsuccessful attempts (e.g., 2-key limit or `AccessDenied`) from completed creation. |
 
 ### What to Investigate
 
-1. Confirm the target user and compare its access with the creator's. Explain any cross-user creation using the approved workflow, not just the display names.
-2. Search later events for the **new** access key ID. Check its first observed origin, services accessed, and whether the activity matches the expected workload.
+1. Confirm the target user and compare its access with the creator's. Explain any cross-user creation using the approved workflow, not just display names.
+2. Search later events for the **new** `AKIA` key ID (`userIdentity.accessKeyId`). Check its first observed origin, services accessed, and whether activity matches the expected workload.
 3. Review nearby [AttachUserPolicy](/events/aws-attachuserpolicy/) and [PutUserPolicy](/events/aws-putuserpolicy/) calls for changes to the target's permissions.
 4. For an expected rotation, look for [UpdateAccessKey](/events/aws-updateaccesskey/) or [DeleteAccessKey](/events/aws-deleteaccesskey/) affecting the old key. Creation alone does not prove rotation finished.
 
 ### Sample Event
 
-**Synthetic scenario — approved provisioning.** Hermione creates a key for Ron for a planned migration. The different caller and target warrant context, not an automatic malicious verdict. The response key ID is the investigation pivot; the sample contains no secret access key.
+**Synthetic scenario — approved provisioning.** An IAM user (`hermione`), authenticated via an MFA-verified temporary IAM user session (`ASIA` key with `sessionContext`), creates an `AKIA` key for `ron`. The returned `responseElements.accessKey.accessKeyId` is the pivot into later activity; CloudTrail omits `secretAccessKey`.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDAHERM10NE000ADM1N",
+    "principalId": "AIDAHERMIONE000ADMIN2",
     "arn": "arn:aws:iam::555123456789:user/hermione",
     "accountId": "555123456789",
-    "accessKeyId": "ASIAHERM10NEEXAMPLE1",
+    "accessKeyId": "ASIAHERMIONEEXAMPL23",
     "userName": "hermione",
     "sessionContext": {
       "attributes": {
@@ -73,16 +73,16 @@ Search CloudTrail management events for `eventSource: iam.amazonaws.com` and `ev
   "eventName": "CreateAccessKey",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "198.51.100.42",
-  "userAgent": "aws-cli/2.15.30 Python/3.11.6 Linux/5.15.0-1052-aws exe/x86_64.ubuntu.22 prompt/off command/iam.create-access-key",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/iam.create-access-key",
   "requestParameters": {
     "userName": "ron"
   },
   "responseElements": {
     "accessKey": {
       "userName": "ron",
-      "accessKeyId": "AKIAR0NWEA5LEYEXAMP2",
+      "accessKeyId": "AKIARONWEASLEYEXMP23",
       "status": "Active",
-      "createDate": "Apr 15, 2026 2:07:33 PM"
+      "createDate": "Apr 15, 2026, 2:07:33 PM"
     }
   },
   "requestID": "90000000-0000-4000-8000-000000000001",
@@ -105,3 +105,4 @@ Search CloudTrail management events for `eventSource: iam.amazonaws.com` and `ev
 - [CreateAccessKey API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_CreateAccessKey.html)
 - [Logging IAM and STS calls](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
 - [CloudTrail record fields](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-record-contents.html)
+- [MITRE ATT&CK T1098.001](https://attack.mitre.org/techniques/T1098/001/)

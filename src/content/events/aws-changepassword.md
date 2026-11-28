@@ -10,66 +10,58 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Changes the IAM caller’s own password, requiring the old and new passwords and compliance with the account password policy. It does not change the root password. An administrator uses UpdateLoginProfile to change another IAM user’s password.
+Changes the calling IAM user’s own console password, requiring both the old and new passwords and compliance with the account password policy. It does not change the root password. An administrator uses `UpdateLoginProfile` to change another IAM user’s password.
 
 ### Security Context
 
-An unauthorized change may impede the legitimate user’s password login (T1531) or support account manipulation (T1098). Routine password maintenance produces the same event. This does not remove MFA devices, rotate access keys, or establish that every existing session was revoked.
+An unauthorized password change may lock out the legitimate user (`T1531`) or support account manipulation (`T1098`). Routine self-service password rotation produces the same event. Changing the password does not remove MFA devices, rotate access keys, or revoke all existing sessions.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: ChangePassword`. Check `errorCode` and `errorMessage`; a null response alone does not establish success or failure. Include IAM global-service events in collection.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazonaws.com` and `eventName: ChangePassword`. IAM is a global service logged in `us-east-1`; include IAM global-service events in collection. CloudTrail omits sensitive password arguments (`requestParameters: null`), and `responseElements: null` is normal on success—always inspect `errorCode` and `errorMessage`.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `userIdentity` | Identifies the user whose password is changing; there is no target userName parameter. |
-| `requestParameters` | Sensitive password arguments may be omitted; never expect readable passwords. |
-| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline and correlation identifiers. |
+| `userIdentity` | Identifies the IAM user whose password is changing; there is no separate target `userName` parameter. |
+| `requestParameters` | Recorded as `null` because CloudTrail omits `OldPassword` and `NewPassword`. |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
 | `sourceIPAddress`, `userAgent` | Supporting context, not a definitive attacker fingerprint. |
+| `errorCode`, `errorMessage` | Distinguish failed attempts (policy violation or wrong current password) from completed changes. |
 
 ### What to Investigate
 
-1. Confirm the outcome and compare the caller, target, and timing with an approved workflow. Review failed attempts separately.
-2. Verify the user’s authorization and expected password-maintenance workflow; inspect error details before claiming the password changed.
-3. Correlate [ConsoleLogin](/events/aws-consolelogin/) and [UpdateLoginProfile](/events/aws-updateloginprofile/) activity to distinguish self-service from administrator resets.
-4. Assess actual access disruption and credential changes separately; a password event does not prove a complete account takeover.
+1. Confirm the outcome and compare the caller, IP, and timing with expected user activity. Review failed attempts separately.
+2. Correlate [ConsoleLogin](/events/aws-consolelogin/) and [UpdateLoginProfile](/events/aws-updateloginprofile/) activity to distinguish self-service rotation from administrator resets.
+3. Check for accompanying credential or MFA changes ([CreateAccessKey](/events/aws-createaccesskey/), [DeactivateMFADevice](/events/aws-deactivatemfadevice/)) and assess actual user impact separately.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco calls ChangePassword. The sample omits password arguments and shows no outcome of later sign-in attempts; it does not establish that a legitimate owner was locked out.
-
-Exact CloudTrail field presence, redaction, response nesting, and timestamp formatting have not been verified against a captured event. Sensitive values are omitted; examples do not prove authentication or downstream actions.
+**Synthetic scenario.** An IAM user (`draco`) calls `ChangePassword` via CLI. Password parameters are omitted (`requestParameters: null`), and this record does not establish whether the legitimate owner lost access. Exact CloudTrail field presence has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T19:21:07Z",
   "eventSource": "iam.amazonaws.com",
   "eventName": "ChangePassword",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/iam.change-password",
   "requestParameters": null,
   "responseElements": null,
   "requestID": "90000000-0000-4000-8000-000000000111",

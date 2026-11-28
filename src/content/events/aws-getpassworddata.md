@@ -8,12 +8,12 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Retrieves encrypted administrator-password data generated for a Windows instance. Decryption requires the private key corresponding to the launch key pair. Generation can take several minutes; the API may return an empty passwordData value while unavailable. Retrieval does not reset or reveal the current password in plaintext.
+Retrieves encrypted administrator-password data generated for a Windows EC2 instance. Decryption requires the private key corresponding to the launch key pair. Generation can take several minutes after launch; the API may return an empty `passwordData` value while unavailable or if password generation was disabled. Retrieval does not reset or reveal the current password in plaintext.
 
 ### Security Context
 
@@ -21,17 +21,18 @@ Unexpected reads can be part of credential access (contextual T1552), but routin
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: GetPasswordData`. Check `errorCode` and `errorMessage`; a null response alone does not establish success or failure.
+AWS CloudTrail read-only (`readOnly: true`) management event with `eventSource: ec2.amazonaws.com` and `eventName: GetPasswordData`. Write-only CloudTrail trails do not capture read-only management events; ensure Read or All management events are enabled on your trail or event data store. Check `errorCode` and `errorMessage`; `responseElements: null` is expected because CloudTrail omits password data.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.instanceId` | Target Windows instance; resolve launch key and provisioning history. |
+| `requestParameters.instanceId` | Target Windows instance; resolve launch key pair and provisioning history. |
 | `requestParameters.dryRun` | When present, a permission probe rather than retrieval. |
-| `responseElements` | A null log response does not prove a nonempty password blob was returned. |
-| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline and correlation identifiers. |
-| `sourceIPAddress`, `userAgent` | Supporting context, not a definitive attacker fingerprint. |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and supporting client context. |
+| `responseElements` | Expected `null` in CloudTrail; does not prove a nonempty password blob was returned. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, EC2 Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish denied requests from completed queries. |
 
 ### What to Investigate
 
@@ -42,19 +43,17 @@ AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `event
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests password data for a fictional Windows instance. The sample shows neither decryption nor the alleged prior theft of a launch key.
-
-Exact CloudTrail field presence, redaction, response nesting, and timestamp formatting have not been verified against a captured event. Sensitive values are omitted; examples do not prove authentication or downstream actions.
+**Synthetic scenario.** Draco requests Windows password data for a fictional EC2 instance using a long-term IAM user access key. The sample shows neither decryption nor possession of the launch private key. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "AKIADRAC0MALF0YEXAMP5",
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
     "userName": "draco"
   },
   "eventTime": "2026-04-15T21:48:31Z",
@@ -62,7 +61,7 @@ Exact CloudTrail field presence, redaction, response nesting, and timestamp form
   "eventName": "GetPasswordData",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ec2.get-password-data",
   "requestParameters": {
     "instanceId": "i-0fedcba9876543210"
   },
@@ -85,5 +84,5 @@ Exact CloudTrail field presence, redaction, response nesting, and timestamp form
 ### Sources
 
 - [GetPasswordData API](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_GetPasswordData.html)
-- [CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
+- [EC2 CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
 - [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)

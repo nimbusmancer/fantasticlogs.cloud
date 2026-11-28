@@ -1,75 +1,68 @@
 ---
 title: UpdateFunctionConfiguration20150331v2
-description: "Updates a Lambda function\u2019s unpublished configuration."
+description: "Updates a Lambda function's unpublished configuration, including execution role, layers, or environment."
 tactics:
   - persistence
   - privilege-escalation
 techniques:
-  - T1098
+  - T1098.003
 csp: AWS
 service: AWS - Lambda
 tags: ["AWS", "Lambda"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Changes configuration such as the execution role, layers, runtime settings, and environment. Updates apply to the unpublished version; existing published versions retain their configuration. AWS omits Environment from CloudTrail request and response records, so this event cannot reveal its variable values.
+Changes AWS Lambda function configuration such as execution `role`, `layers`, runtime settings, VPC configuration, and `environment`. Updates apply to the unpublished `$LATEST` version; existing published versions retain their prior configuration. AWS omits `environment` variable maps from CloudTrail request and response records to avoid exposing secrets, so this event cannot reveal environment values.
 
 ### Security Context
 
-An unauthorized execution-role change may manipulate access (T1098). Passing a role requires appropriate iam:PassRole permission and the role must trust Lambda; actual access remains bounded by effective policies. A layer must be accessible and compatible, and its presence does not prove its code ran.
+An unauthorized execution-role change (`requestParameters.role`) or external layer attachment (`requestParameters.layers`) can manipulate cloud role permissions and backdoor serverless workloads (contextual T1098.003). Changing `role` requires `iam:PassRole` on the new role and compatible Lambda trust; effective access remains bounded by the role's policies. Attaching a layer does not prove its code ran until the updated function version is invoked.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: lambda.amazonaws.com` and `eventName: UpdateFunctionConfiguration20150331v2`. The dated suffix is part of the CloudTrail event name; the API documentation uses the undated operation name. Inspect errorCode/errorMessage and follow-up state. A missing or null response body does not alone establish success or failure.
+CloudTrail management event with `eventSource: lambda.amazonaws.com` and `eventName: UpdateFunctionConfiguration20150331v2`. The `20150331v2` dated API suffix appears in CloudTrail `eventName`, whereas AWS API docs use `UpdateFunctionConfiguration`. Inspect `errorCode`, `errorMessage`, and final `lastUpdateStatus`.
 
 ### Key Fields
 
-Fields below refer to requestParameters unless otherwise noted. Exact CloudTrail serialization should be checked against the original record.
-
 | Field | Investigation value |
 | --- | --- |
-| `functionName, role` | Function and requested execution role. |
-| `layers` | Requested layer versions; names alone do not establish behavior. |
-| `userIdentity`, `eventTime`, `awsRegion`, `eventID` (top level) | Caller/session, timeline, Region, and correlation identifiers. |
+| `requestParameters.functionName`, `requestParameters.role` | Target Lambda function and requested execution role (`iam:PassRole` required). |
+| `requestParameters.layers`, `responseElements.layers` | Requested Lambda layer ARNs (watch for external AWS account IDs in layer ARNs). |
+| `responseElements.lastUpdateStatus`, `responseElements.revisionId` | Configuration update state (`InProgress`) and revision correlation ID. |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and CI/CD vs. manual CLI context. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, Lambda Region, account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Distinguish `AccessDeniedException` (including `iam:PassRole` failures) from accepted updates. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
-2. Compare prior configuration and deployment approval, including role trust and effective permissions.
-3. Inspect accessible layer artifacts and trusted configuration history. Do not expect environment values in CloudTrail or copy secrets into investigation notes.
-4. Confirm final update status and which invoked version uses the changed configuration.
+1. Confirm the recorded outcome and compare caller, target function, and timing with approved deployment workflows.
+2. Compare the previous and newly assigned execution `role` (correlate [PassRole](/events/aws-passrole/)) and inspect all `layers` ARNs for untrusted external accounts.
+3. Inspect accessible layer artifacts (`GetLayerVersion`) and function configuration via `GetFunctionConfiguration` without copying secrets from environment variables into tickets.
+4. Correlate nearby [UpdateFunctionCode20150331v2](/events/aws-updatefunctioncode20150331v2/), [Invoke](/events/aws-invoke/), and subsequent CloudTrail calls made by the newly assigned execution role.
 
 ### Sample Event
 
-**Synthetic scenario.** The request selects another execution role and an external layer. Environment fields are intentionally absent; the update remains InProgress.
-
-Exact CloudTrail field presence, response nesting, redaction, and timestamp formatting remain unverified against captured logs. Illustrative names do not establish intent or downstream behavior.
+**Synthetic scenario.** Draco updates `occamy-log-processor` to use `GraphornAdminRole` and attaches an external-account layer (`555666661337`), using a long-term IAM user access key. Environment fields are omitted as in real CloudTrail, and the update status is `InProgress`. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T21:45:31Z",
   "eventSource": "lambda.amazonaws.com",
   "eventName": "UpdateFunctionConfiguration20150331v2",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/lambda.update-function-configuration",
   "requestParameters": {
     "functionName": "occamy-log-processor",
     "role": "arn:aws:iam::555123456789:role/GraphornAdminRole",
@@ -115,6 +108,6 @@ Exact CloudTrail field presence, response nesting, redaction, and timestamp form
 
 ### Sources
 
-- [Operation documentation](https://docs.aws.amazon.com/lambda/latest/api/API_UpdateFunctionConfiguration.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/lambda/latest/dg/logging-using-cloudtrail.html)
-- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)
+- [UpdateFunctionConfiguration API](https://docs.aws.amazon.com/lambda/latest/api/API_UpdateFunctionConfiguration.html)
+- [Lambda CloudTrail logging](https://docs.aws.amazon.com/lambda/latest/dg/logging-using-cloudtrail.html)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

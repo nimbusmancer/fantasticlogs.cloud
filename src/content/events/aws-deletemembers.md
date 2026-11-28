@@ -8,58 +8,55 @@ techniques:
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Deletes the specified GuardDuty member records. Associated members must first be disassociated. This is not deletion of the AWS accounts or their detectors, and should not be treated as the moment active monitoring necessarily stopped.
+Deletes specified GuardDuty member account records from an administrator's regional detector. Members must be disassociated first; this operation removes the membership record without deleting the member AWS accounts or their detectors.
 
 ### Security Context
 
-Unauthorized removal can obscure the administrator’s membership inventory; approved cleanup after disassociation is also routine. Reconstruct the preceding relationship changes to identify when central access or monitoring was affected.
-
-The T1685 mapping applies to deliberate defensive impairment; the API name alone does not establish malicious intent.
+Unauthorized member removal obscures central GuardDuty inventory and follows disassociation (`T1685`), while routine account offboarding uses the same API.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eventName: DeleteMembers`. Search regional Event history or your retained management-event collection; collection scope and retention determine the available evidence.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: guardduty.amazonaws.com` and `eventName: DeleteMembers` in the GuardDuty administrator account and Region.
 
 ### Key Fields
 
-| Field | Investigation use |
+| Field | Investigation value |
 | --- | --- |
-| `requestParameters.detectorId` | Administrator detector. |
-| `requestParameters.accountIds` | Requested member records. |
-| `responseElements.unprocessedAccounts` | Per-member processing failures, when recorded. |
-| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and correlate with approved work. |
-| `awsRegion`, `recipientAccountId` | Scope the affected environment. |
-| `errorCode`, `errorMessage` | Check rejection before inferring a completed change; null responseElements alone is not proof of success. |
+| `requestParameters.detectorId` | GuardDuty administrator detector ID. |
+| `requestParameters.accountIds` | Member account IDs removed from central inventory. |
+| `responseElements.unprocessedAccounts` | Per-account failures when partially unsuccessful. |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Caller and assumed-role session context. |
+| `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Region, administrator account, and correlation identifiers. |
+| `errorCode`, `errorMessage` | Top-level request errors. |
 
 ### What to Investigate
 
-1. Check authorization, top-level errors, and unprocessedAccounts for partial failure.
-2. Find earlier [DisassociateMembers](/events/aws-disassociatemembers/) or member-initiated departure events.
-3. Compare the administrator inventory with member detector status; do not infer that the AWS accounts or detectors were deleted.
-4. Review existing central evidence and independently retained findings. Restore the approved membership through the appropriate onboarding process.
+1. Check authorization, top-level errors, and `responseElements.unprocessedAccounts`.
+2. Correlate preceding [DisassociateMembers](/events/aws-disassociatemembers/), [DisassociateFromMasterAccount](/events/aws-disassociatefrommasteraccount/), and [StopMonitoringMembers](/events/aws-stopmonitoringmembers/) events.
+3. Verify GuardDuty status inside each removed member account independently.
 
 ### Sample Event
 
-**Synthetic impairment scenario.** An administrator-account role requests removal of two fictional member records, assumed already disassociated. The request alone cannot identify when central visibility was lost. No top-level error is shown. Exact CloudTrail serialization and optional fields have not been validated by capture.
+**Synthetic impairment scenario.** An assumed role (`GraphornAdminRole`) in the GuardDuty administrator account (`555424242424`) removes two already-disassociated member account records. Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "AssumedRole",
-    "principalId": "AROAGRAPH0RNADM1NR01:draco-session",
+    "principalId": "AROAGRAPHORNADMINRO23:draco-session",
     "arn": "arn:aws:sts::555424242424:assumed-role/GraphornAdminRole/draco-session",
     "accountId": "555424242424",
-    "accessKeyId": "ASIAGRAPH0RNSESS1ON1",
+    "accessKeyId": "ASIAGRAPHORNSESSON23",
     "sessionContext": {
       "sessionIssuer": {
         "type": "Role",
-        "principalId": "AROAGRAPH0RNADM1NR01",
+        "principalId": "AROAGRAPHORNADMINRO23",
         "arn": "arn:aws:iam::555424242424:role/GraphornAdminRole",
         "accountId": "555424242424",
         "userName": "GraphornAdminRole"
@@ -75,7 +72,7 @@ CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eve
   "eventName": "DeleteMembers",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/guardduty.delete-members",
   "requestParameters": {
     "detectorId": "0123456789abcdef0123456789abcdef",
     "accountIds": [

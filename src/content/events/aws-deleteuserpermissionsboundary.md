@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -19,11 +19,11 @@ Removes the boundary association from the specified IAM user; it does not delete
 
 An unauthorized boundary change can enable privilege escalation when it removes restrictions on permissions granted elsewhere. Boundaries do not grant permissions themselves; other applicable controls and explicit denies still matter. Approved boundary maintenance is also normal. The T1548 mapping is contextual to abuse of this elevation control, not proof from the API name alone.
 
-Evaluate resource-based grants separately: within the same account, direct grants to an IAM user ARN or role-session ARN can escape a boundary’s implicit deny. Explicit denies still apply. Do not treat the boundary as an absolute limit on every grant path.
+Evaluate resource-based grants separately: within the same account, direct grants to an IAM user ARN or role-session ARN can escape a boundary's implicit deny. Explicit denies still apply. Do not treat the boundary as an absolute limit on every grant path.
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: DeleteUserPermissionsBoundary`. Include IAM global-service events in your collection. Check `errorCode` and `errorMessage`; a recorded attempt is not necessarily a completed change, and `responseElements: null` alone does not establish failure.
+AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: DeleteUserPermissionsBoundary`. IAM is a global service logged with `awsRegion: us-east-1`; include global-service events in your collection rather than searching only a workload's Region. Check `errorCode` and `errorMessage`; a recorded attempt is not necessarily a completed change, and `responseElements: null` alone does not establish failure.
 
 ### Key Fields
 
@@ -40,38 +40,30 @@ AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `event
 
 1. Confirm the outcome and match the caller, target, and timing to an approved change. Review failed attempts separately.
 2. Recover the previous boundary and its policy document at the event time. Confirm that the association was removed; the underlying managed policy can remain attached elsewhere.
-3. Compare effective access before and after the change using the target’s grants, applicable SCPs, session policies, resource policies, and denies. Identify concrete newly allowed actions rather than assuming administrator access.
-4. Correlate [the companion boundary operation](/events/aws-putuserpermissionsboundary/) and subsequent target activity. Distinguish the calling identity from the target user. A policy change does not create credentials or prove that an attacker can still authenticate.
+3. Compare effective access before and after the change using the target's grants, applicable SCPs, session policies, resource policies, and denies. Identify concrete newly allowed actions rather than assuming administrator access.
+4. Correlate [PutUserPermissionsBoundary](/events/aws-putuserpermissionsboundary/) and subsequent target activity. Distinguish the calling identity from the target user. A policy change does not create credentials or prove that an attacker can still authenticate.
 
 ### Sample Event
 
-**Synthetic suspicious scenario.** Draco removes the boundary from `draco`. The record contains neither the previous boundary nor the target’s remaining grants; privilege escalation requires those additional facts.
-
-This is an illustrative CloudTrail-shaped record. Exact field presence and policy-document serialization have not been verified against a captured event.
+**Synthetic scenario.** Draco removes the permissions boundary from `draco` using a long-term IAM user access key. The record contains neither the previous boundary nor the target's remaining grants; privilege escalation requires those additional facts. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "IAMUser",
-    "principalId": "AIDADRAC0MALF0YBADGY",
+    "principalId": "AIDADRACOMALFOYBADGY2",
     "arn": "arn:aws:iam::555123456789:user/draco",
     "accountId": "555123456789",
-    "accessKeyId": "ASIADRAC0MALF0YEXAMP5",
-    "userName": "draco",
-    "sessionContext": {
-      "attributes": {
-        "creationDate": "2026-04-15T19:02:11Z",
-        "mfaAuthenticated": "false"
-      }
-    }
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
   },
   "eventTime": "2026-04-15T19:39:55Z",
   "eventSource": "iam.amazonaws.com",
   "eventName": "DeleteUserPermissionsBoundary",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/iam.delete-user-permissions-boundary",
   "requestParameters": {
     "userName": "draco"
   },
@@ -96,5 +88,5 @@ This is an illustrative CloudTrail-shaped record. Exact field presence and polic
 - [DeleteUserPermissionsBoundary API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_DeleteUserPermissionsBoundary.html)
 - [Policy evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html)
 - [Permissions boundaries](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html)
-- [CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [IAM CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
 - [MITRE ATT&CK T1548](https://attack.mitre.org/techniques/T1548/)
