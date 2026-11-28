@@ -1,7 +1,6 @@
 ---
 title: Microsoft.Security/pricings/write
-description: Changes the pricing tier (plan) for Microsoft Defender for Cloud on a subscription
-  or specific resource type.
+description: "Changes a Microsoft Defender for Cloud plan configuration at a supported scope."
 tactics:
   - defense-impairment
 techniques:
@@ -9,24 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Defender for Cloud
 tags: ["Azure", "Microsoft Defender for Cloud"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Changes the pricing tier (plan) for Microsoft Defender for Cloud on a subscription or specific resource type.
+Updates a plan’s pricingTier and, where applicable, subPlan or extension settings. Free and Standard indicate basic versus paid plan capabilities. Scope, inheritance, resource overrides, and individual feature configuration determine effective coverage; one plan change is not a blanket shutdown of every security product.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Tampering with cloud security services blinds defenders to threats and may indicate an adversary is preparing for further malicious activity.
+Unauthorized downgrade can impair defenses (T1685). Approved subscription or licensing changes are common. A write of Free does not prove the previous tier was Standard, immediate sensor removal, or that separately licensed endpoint protection stopped.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Security/pricings/write`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
+| `resourceId, correlationId` | Exact target and related operations. |
+| `status, subStatus` | Outcome, including acceptance versus final completion. |
+| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Compare the complete prior/new plan, scope, subplan, and extension settings with approval.
+3. Inspect resource-level effective pricing, inheritance/enforcement, and actual feature coverage.
+4. Correlate endpoint state and detection/assessment changes before claiming a specific protection stopped.
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` downgrades Defender for Servers from `Standard` (paid plan with EDR/agentless scanning/etc.) to `Free` on the production subscription. This silently disables Defender for Servers protections, EDR alerts on VMs, and the agentless vulnerability assessment.
+**Synthetic scenario.** The sample writes pricingTier Free for VirtualMachines at subscription scope. No prior tier, resource override, sensor state, or actual alert loss is shown.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -60,7 +77,6 @@ Adversarial. `draco@fantasticlogs.cloud` downgrades Defender for Servers from `S
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T17:32:18.5028104Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/providers/Microsoft.Security/pricings/VirtualMachines/events/90000000-0000-4000-8000-000100101011/ticks/638798198185028104",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100101100",
   "operationName": {
@@ -100,3 +116,8 @@ Adversarial. `draco@fantasticlogs.cloud` downgrades Defender for Servers from `S
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/defenderforcloud/pricings/update?view=rest-defenderforcloud-2024-01-01)
+- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

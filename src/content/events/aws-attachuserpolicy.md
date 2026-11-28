@@ -1,7 +1,6 @@
 ---
 title: AttachUserPolicy
-description: Attaches a managed IAM policy directly to an IAM user, granting them the permissions
-  defined in that policy.
+description: "Attaches a managed permissions policy to an IAM user."
 tactics:
   - persistence
   - privilege-escalation
@@ -10,23 +9,46 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Attaches a managed IAM policy directly to an IAM user, granting them the permissions defined in that policy.
+Attaches a managed permissions policy to an IAM user. The attachment references an existing managed policy; its effective default version determines the policy content.
 
 ### Security Context
 
-- Adversaries attach overly permissive policies to maintain persistent, elevated access even after initial credentials are rotated.
+An adversary could use this change to expand access for the target identity or maintain an unauthorized permission assignment. Normal provisioning and approved access changes use the same API. T1098 applies when account manipulation supports adversarial access; the event alone does not establish intent or continued authentication capability.
+
+Effective access depends on the combined policy evaluation, including applicable boundaries, organization controls, session policies, and explicit denies. A broad Allow does not override these restrictions. Distinguish the calling identity from the target user. A policy change does not create credentials or prove that an attacker can still authenticate.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: AttachUserPolicy`. Include IAM global-service events in your collection. Check `errorCode` and `errorMessage`; a recorded attempt is not necessarily a completed change, and `responseElements: null` alone does not establish failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `userIdentity` | Caller and session context; compare with the target and approved automation. |
+| `requestParameters.userName` | Target IAM user, interpreted with the account identity. |
+| `requestParameters.policyArn` | Managed policy attached; retrieve its default version and event-time history. |
+| `eventTime`, `recipientAccountId`, `requestID`, `eventID` | Timeline, account, and correlation identifiers. |
+| `sourceIPAddress`, `userAgent` | Supporting context, not proof of identity or malicious intent. |
+| `errorCode`, `errorMessage` | Failed requests must be distinguished from successful changes. |
+
+### What to Investigate
+
+1. Confirm the outcome and match the caller, target, and timing to an approved change. Review failed attempts separately.
+2. Retrieve the managed policy document and the default version effective at the time. Check earlier attachments and subsequent policy-version changes.
+3. Distinguish the calling identity from the target user. A policy change does not create credentials or prove that an attacker can still authenticate. Evaluate the resulting access with other applicable policies; confirm whether any sensitive permission actually became usable.
+4. Correlate [other policy changes](/events/aws-putuserpolicy/) with subsequent API use by the affected identities. Separate persistence of the permission assignment from persistence of usable attacker credentials.
 
 ### Sample Event
 
-Draco — having compromised a session via leaked credentials — abuses `iam:AttachUserPolicy` to attach `AdministratorAccess` directly to his own IAM user, giving himself persistent admin even after the original credential is rotated. Same-user privesc (`userIdentity.userName == requestParameters.userName`) is the cleanest demo of T1098.
+**Synthetic suspicious scenario.** Draco attaches `AdministratorAccess` to `draco`. This merits review, but the sample does not establish approval status, prior permissions, or successful use of expanded access.
+
+This is an illustrative CloudTrail-shaped record. Exact field presence and policy-document serialization have not been verified against a captured event.
 
 ```json
 {
@@ -70,3 +92,11 @@ Draco — having compromised a session via leaked credentials — abuses `iam:At
   }
 }
 ```
+
+### Sources
+
+- [AttachUserPolicy API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_AttachUserPolicy.html)
+- [Policy evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html)
+- [Permissions boundaries](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

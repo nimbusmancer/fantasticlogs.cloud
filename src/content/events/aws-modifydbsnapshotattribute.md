@@ -1,33 +1,49 @@
 ---
 title: ModifyDBSnapshotAttribute
-description: Modifies the attributes of an RDS DB snapshot, such as sharing it with other AWS accounts.
+description: "Changes sharing attributes of a manual RDS DB snapshot."
 tactics:
   - exfiltration
-  - collection
 techniques:
   - T1537
-  - T1530
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Modifies the attributes of an RDS DB snapshot, such as sharing it with other AWS accounts.
+Modifies attributes of a manual DB snapshot. The restore attribute adds or removes authorized accounts; all makes an eligible unencrypted snapshot public. Encrypted snapshots cannot be public and require compatible customer-managed-key access. A shared encrypted snapshot must be copied before restoration; it cannot be restored directly.
 
 ### Security Context
 
-- Accessing cloud storage objects can expose sensitive data including backups, configuration files, application data, and customer information.
-- Transferring data to external cloud accounts or regions can bypass network-based data loss prevention controls and exfiltrate large volumes of data.
+Unauthorized sharing can support transfer to another cloud account (T1537). Approved sharing is common; changing permissions does not prove the recipient copied or read data. Snapshot contents and ownership require evidence beyond names.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: rds.amazonaws.com` and `eventName: ModifyDBSnapshotAttribute`. Check errors and subsequent resource/task state; request acceptance is not always completion. A null response alone does not establish success or failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.dBSnapshotIdentifier` | Manual snapshot whose access changes. |
+| `requestParameters.attributeName, valuesToAdd, valuesToRemove` | Direction and scope of sharing. |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller and supporting context; not proof of malicious intent. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, scope, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the operation outcome and compare caller, target, and timing with the approved workflow. Review failed attempts separately.
+2. Recover previous attributes and verify added recipients or public access against approval.
+3. Check encryption and KMS policies. Snapshots using the default AWS managed RDS key are not shareable; encrypted cross-account use requires the documented copy path.
+4. Correlate copy and [RestoreDBInstanceFromDBSnapshot](/events/aws-restoredbinstancefromdbsnapshot/) activity and subsequent database access.
 
 ### Sample Event
 
-**Adversarial — exfiltration.** Draco creates a fresh DB snapshot from `bowtruckle-prod-db` (the production Postgres DB containing customer data), then calls `ModifyDBSnapshotAttribute` with `attributeName: "restore"` and `valuesToAdd: ["555666661337"]` — sharing the snapshot with the adversary-controlled external account. From `555666661337` he can `RestoreDBInstanceFromDBSnapshot` and exfil at his leisure. T1537 + T1530.
+**Synthetic scenario.** Draco adds an external account to restore permissions. This does not show a completed copy or restore, and the snapshot’s encryption is not supplied.
+
+Exact CloudTrail field presence, response wrappers, and timestamp serialization remain unverified against captured records. Resource identifiers are fictional; neither names nor this illustrative record establish data contents or downstream actions.
 
 ```json
 {
@@ -84,3 +100,9 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [ModifyDBSnapshotAttribute API](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_ModifyDBSnapshotAttribute.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ShareSnapshot.html)
+- [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)

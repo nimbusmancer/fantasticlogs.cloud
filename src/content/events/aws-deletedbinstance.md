@@ -1,7 +1,6 @@
 ---
 title: DeleteDBInstance
-description: Permanently deletes an RDS database instance, with an option to take a final snapshot
-  before deletion.
+description: "Deletes an RDS DB instance with configurable final-snapshot and backup handling."
 tactics:
   - impact
 techniques:
@@ -9,23 +8,43 @@ techniques:
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Permanently deletes an RDS database instance, with an option to take a final snapshot before deletion.
+Deletes a DB instance. Deleting an Aurora member instance is not equivalent to deleting its cluster storage; identify the deployment type first. Deletion protection and state prerequisites can block the request. skipFinalSnapshot true omits a new final snapshot; otherwise a final snapshot identifier is required. deleteAutomatedBackups governs automated-backup handling, with service/deployment and AWS Backup policy considerations. Existing manual snapshots are separate.
 
 ### Security Context
 
-- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+Unauthorized deletion can destroy availability or data (T1485). Routine decommissioning also uses these flags. Skipping a final snapshot does not prove all earlier backups are gone, and a deleting response is not confirmation that deletion has completed.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: rds.amazonaws.com` and `eventName: DeleteDBInstance`. Check errors and subsequent resource/task state; request acceptance is not always completion. A null response alone does not establish success or failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.dBInstanceIdentifier` | Target and deployment type. |
+| `requestParameters.skipFinalSnapshot, finalDBSnapshotIdentifier, deleteAutomatedBackups` | Requested recovery handling; examine actual retained backups. |
+| `responseElements` | Initial deletion state and protection settings where logged. |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller and supporting context; not proof of malicious intent. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, scope, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the operation outcome and compare caller, target, and timing with the approved workflow. Review failed attempts separately.
+2. Confirm approval, target dependencies, deployment type, and deletion-protection history.
+3. Follow the operation to its final state and inspect manual snapshots, automated backups, AWS Backup recovery points, and copies in other Regions/accounts.
+4. Assess workload disruption and recoverability. Correlate [DeleteDBCluster](/events/aws-deletedbcluster/) without treating the APIs as interchangeable.
 
 ### Sample Event
 
-**Adversarial.** Draco deletes the standalone OCCAMY metadata RDS instance with `skipFinalSnapshot: true` and `deleteAutomatedBackups: true`. Both flags set together is a recovery-denial signal — the operator is consciously skipping the safety nets. T1485.
+**Synthetic scenario.** Draco requests deletion with skipFinalSnapshot and deleteAutomatedBackups true. The response is deleting; prior manual snapshots and independent backups are not shown.
+
+Exact CloudTrail field presence, response wrappers, and timestamp serialization remain unverified against captured records. Resource identifiers are fictional; neither names nor this illustrative record establish data contents or downstream actions.
 
 ```json
 {
@@ -82,3 +101,9 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [DeleteDBInstance API](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_DeleteDBInstance.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/AmazonRDS/UserGuide/USER_DeleteInstance.html)
+- [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

@@ -10,23 +10,48 @@ techniques:
 csp: Azure
 service: Azure - Authorization
 tags: ["Azure", "Authorization"]
+reviewNote: "Documentation reviewed: September 28, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates or updates an Azure RBAC role assignment, granting a principal specific permissions on a resource or scope.
+`Microsoft.Authorization/roleAssignments/write` records an Azure RBAC role-assignment write. Interpret the assigned role, receiving principal, and scope together to understand the access granted. Azure resource roles are distinct from Microsoft Entra directory roles. [Role assignment concepts](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-assignments).
 
 ### Security Context
 
-- Account manipulation is a primary persistence technique, allowing adversaries to maintain access through modified permissions or credentials.
+A new role assignment can extend access or preserve it through a different principal. A broad scope and a privileged role increase the potential impact, but the actual access also depends on applicable conditions and restrictions.
+
+**Legitimate uses:** application deployment, onboarding, and an approved access change. Confirm both the change requester and the identity receiving access; these are different entities.
+
+**Mapping rationale:** an unauthorized additional cloud role can support persistence or privilege escalation. A role-assignment request must succeed before treating the requested grant as completed.
 
 ### Log Source
 
-Azure Activity Log
+Use the **Administrative** category of the Azure Activity Log. Subscription activity is collected automatically and retained for 90 days. For central querying or longer retention, export that category through a subscription diagnostic setting; Log Analytics stores it in `AzureActivity`. [Collection and retention](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log).
+
+The sample below uses the Activity Log JSON shape. Exported records and Log Analytics columns differ. A write can have multiple lifecycle records; correlate them and inspect the final status. Optional `properties` content varies, so request and response bodies are not guaranteed. [Event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema).
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `caller` and identity claims | Identify who performed the write. |
+| `operationName.value` and `status.value` | Match the operation and distinguish success from a start or failure. |
+| `resourceId` | Identify the role-assignment resource; it is not the receiving principal's ID. |
+| `correlationId` and `operationId` | Join related records and operation lifecycle events. |
+| `properties.requestbody` / `properties.responseBody` | If present, parse the JSON strings for `principalId`, `roleDefinitionId`, and scope. Otherwise retrieve the assignment. |
+| `httpRequest.clientIpAddress` and `eventTimestamp` | Establish origin and timing when available. |
+
+### What to Investigate
+
+1. Confirm a successful outcome, then resolve the role definition and receiving principal. Avoid attributing the grant to the caller as though they were necessarily the recipient.
+2. Determine the assignment scope and inherited reach. Check whether the intended access was subscription-wide, resource-group-wide, or limited to one resource.
+3. Validate the grant against the deployment or approval record. For a service principal, establish who controls its credentials and whether it subsequently used the access.
+4. Correlate later resource operations and any [role-assignment deletion](/events/azure-microsoft-authorization-roleassignments-delete/). A later removal limits duration but does not establish that no activity occurred while the grant existed.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` assigns the `Owner` role to the `BoggartImpersonator` service principal at the production subscription scope. Owner is the most powerful subscription-level role and grants full read/write/delete on every resource in the sub plus the ability to manage role assignments (i.e. self-perpetuating). This persists Draco's access via the SP even if his user account is later disabled.
+**Synthetic scenario — suspicious privilege grant.** A compromised Draco identity assigns Owner at the production subscription scope to a service principal. The fictional investigation identifies that principal as `BoggartImpersonator`; the log itself provides its object ID. This scenario assumes the attacker also controls that principal. The illustrative request and response bodies may be absent in real records.
 
 ```json
 {
@@ -59,7 +84,7 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` assigns the `Owner` ro
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T20:48:42.5172938Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/providers/Microsoft.Authorization/roleAssignments/60000000-0000-4000-8000-000010000000/events/90000000-0000-4000-8000-000010000001/ticks/638798215225172938",
+  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/providers/Microsoft.Authorization/roleAssignments/60000000-0000-4000-8000-000010000000/events/90000000-0000-4000-8000-000010000001/ticks/639118829225172938",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000010000010",
   "operationName": {
@@ -107,3 +132,9 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` assigns the `Owner` ro
   "identity": null
 }
 ```
+
+### Sources
+
+- [Azure RBAC role assignments](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-assignments)
+- [Azure Activity Log collection and retention](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log)
+- [Azure Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)

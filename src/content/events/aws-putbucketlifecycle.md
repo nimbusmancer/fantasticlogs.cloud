@@ -1,7 +1,6 @@
 ---
 title: PutBucketLifecycle
-description: Sets lifecycle configuration on an S3 bucket to automate object transitions or expiration
-  over time.
+description: "Creates or replaces S3 lifecycle rules for expiration and storage management."
 tactics:
   - impact
 techniques:
@@ -10,24 +9,41 @@ techniques:
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Sets lifecycle configuration on an S3 bucket to automate object transitions or expiration over time.
+Replaces the bucket lifecycle configuration. The legacy PutBucketLifecycle API is deprecated in favor of PutBucketLifecycleConfiguration, but the CloudTrail event name PutBucketLifecycle does not prove use of legacy client tooling. Rules apply to matching existing and new objects. Expiration is age-based and asynchronous; current-version expiration may create delete markers, while noncurrent-version expiration is separate.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+Unauthorized expiration can destroy data or inhibit recovery (T1485/T1490). Approved retention and cost management are common. A one-day rule on a prefix does not erase the entire bucket exactly 24 hours after this request.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: s3.amazonaws.com` and `eventName: PutBucketLifecycle`. Check errors and resulting resource state; a null response does not by itself indicate failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.bucketName` | Target bucket and versioning/retention context. |
+| `requestParameters.LifecycleConfiguration` | Full replacement rules, filters, status, and version-expiration actions. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID` | Timeline, service Region, account, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
+2. Compare the entire previous and submitted configuration; check both added rules and omitted existing rules.
+3. Resolve matching prefixes, object ages, versions, and retention protections. Establish which objects become eligible rather than assuming all data is deleted.
+4. Correlate resulting lifecycle actions and surviving versions; see [PutBucketLifecycleConfiguration](/events/aws-putbucketlifecycleconfiguration/) for the related API-oriented entry.
 
 ### Sample Event
 
-**Adversarial — impact / data destruction.** Ron's old build pipeline tooling (still using the deprecated `PutBucketLifecycle` API) is the cover Draco uses to slip in a destructive lifecycle rule against the **PHOENIX backup snapshots bucket** (`fantasticlogs-phoenix-backups`). The 1-day expiration deletes all backup data, severely impacting recovery options before destructive follow-on actions. T1485 + T1685.
+**Synthetic scenario.** Draco submits an enabled one-day rule for snapshots/. The sample proves neither deprecated-tool use nor expiration of every backup.
+
+Exact CloudTrail field presence, service-event details, response nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not establish content sensitivity, ownership intent, or downstream actions.
 
 ```json
 {
@@ -94,3 +110,12 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutBucketLifecycle.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-expire-general-considerations.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/securityhub/latest/userguide/cloudwatch-controls.html)
+- [S3 CloudTrail logging](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html)
+- [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)
+- [MITRE ATT&CK T1490](https://attack.mitre.org/techniques/T1490/)

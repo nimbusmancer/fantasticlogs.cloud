@@ -1,6 +1,6 @@
 ---
 title: Disable Strong Authentication
-description: Disables multi-factor authentication for a user account, weakening authentication security.
+description: "Records removal of a user’s per-user MFA requirement."
 tactics:
   - persistence
 techniques:
@@ -8,24 +8,40 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
+reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Disables multi-factor authentication for a user account, weakening authentication security.
+This legacy-named audit activity concerns per-user strong-authentication requirements. A disabled per-user MFA state does not disable MFA required by Conditional Access or security defaults. Inspect effective policies and authentication results rather than treating this as a universal MFA-off switch.
 
 ### Security Context
 
-- Disabling MFA removes the second authentication factor, making the account vulnerable to password-only attacks and enabling persistent access with stolen credentials alone.
-- Adversaries disable MFA on compromised accounts to ensure continued access even if the password is changed, and to avoid triggering MFA challenges during automated operations.
+Unauthorized MFA changes may weaken authentication (T1556.006). Policy migration can legitimately disable per-user MFA while enforcing it elsewhere. This change does not make an old password work after a password reset or prove all future logins need only a password.
 
 ### Log Source
 
-Entra ID Audit Logs
+Microsoft Entra directory audit logs. The sample uses `activityDisplayName: Disable Strong Authentication`. Match target IDs and result, not a display name alone; Microsoft Graph-style JSON and Azure Monitor exports use different wrappers/casing.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `targetResources[].modifiedProperties` | Recorded StrongAuthenticationRequirement change. |
+| `initiatedBy, additionalDetails` | Caller and client hints; user-agent text does not establish a specific legacy API/module. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Verify the change was approved and the caller had appropriate Entra authority.
+3. Check Conditional Access, security defaults, per-user settings, and the user’s actual authentication methods.
+4. Review subsequent sign-in authentication details. Do not infer Entra authority from an Azure elevateAccess event.
 
 ### Sample Event
 
-Compromised user `draco@fantasticlogs.cloud` (already privileged from an earlier elevateAccess call) hits the legacy per-user MFA endpoint to disable Strong Authentication on his own account, ensuring stolen credentials alone are sufficient for future logins (T1556). The PowerShell user-agent reflects the legacy MSOnline path most red-team playbooks still use.
+**Synthetic scenario.** The sample removes a per-user requirement. It does not establish the effective MFA outcome or that MSOnline was used.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -76,3 +92,9 @@ Compromised user `draco@fantasticlogs.cloud` (already privileged from an earlier
   ]
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/authentication/howto-mfa-userstates)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [MITRE ATT&CK T1556.006](https://attack.mitre.org/techniques/T1556/006/)

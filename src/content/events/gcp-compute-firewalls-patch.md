@@ -1,6 +1,6 @@
 ---
 title: compute.firewalls.patch
-description: Modifies an existing firewall rule in a GCP VPC network.
+description: "Patches an existing VPC firewall rule."
 tactics:
   - defense-impairment
 techniques:
@@ -8,23 +8,44 @@ techniques:
 csp: GCP
 service: GCP - Compute Engine
 tags: ["GCP", "Compute Engine"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Modifies an existing firewall rule in a GCP VPC network.
+Updates selected properties of an existing VPC firewall rule. A request allowing TCP ports 22 and 443 from 0.0.0.0/0 warrants review, but the previous configuration and effective targets are needed to establish a widening of access.
 
 ### Security Context
 
-- Modifying network security controls can open unauthorized access paths while removing evidence of the original restrictive configuration.
+Unauthorized weakening of a firewall can support T1686.001. Omitted PATCH properties are not evidence that target restrictions were removed. Other applicable policies, priorities, network paths, and workload listeners affect reachability. The API method does not establish attacker intent or lower detection likelihood.
 
 ### Log Source
 
-Cloud Audit Logs
+Google Cloud Audit Logs, Admin Activity, for `compute.googleapis.com` and `v1.compute.firewalls.patch`. Check logging scope, access, routing, and retention. Correlate long-running operation records by operation ID. This first record with a RUNNING response is not completion evidence; a last record or DONE status must still be checked for errors and the resulting resource state.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `protoPayload.authenticationInfo, requestMetadata` | Principal, delegation where present, caller context, and request timing. |
+| `protoPayload.methodName, resourceName` | Exact service method and target resource. |
+| `protoPayload.authorizationInfo` | Recorded permission checks; granted does not establish operation completion. |
+| `protoPayload.request, response, metadata` | Requested settings and available operation/delta details; presence and serialization vary. |
+| `operation.id, first, last; protoPayload.status` | Correlate start/completion records and inspect errors. |
+| `protoPayload.response.status, error` | RUNNING is incomplete; DONE must still be checked for operation errors. |
+
+### What to Investigate
+
+1. Confirm the actor, target, timing, and outcome against the approved change.
+2. Compare submitted properties with the prior and resulting rule, including target selectors, network, priority, disabled state, and direction.
+3. Determine affected workloads and effective firewall-policy evaluation; verify routing, external paths, and listening services.
+4. Inspect final operation status/errors and connection evidence. Establish unauthorized use separately from a configuration request.
 
 ### Sample Event
 
-Adversarial. Draco modifies the existing `billywig-public-ingress` firewall rule on the production VPC to widen its `sourceRanges` from `198.51.100.0/24` (corporate egress range) to `0.0.0.0/0`, exposing the BILLYWIG edge fleet's port 22 (SSH) to the entire internet. This both opens an inbound persistence path and weakens the security posture broadly. The adversary picked `patch` over `delete` because it's lower-noise — a `delete` would create an immediate "rule disappeared" alert, while a quiet broaden-to-0.0.0.0/0 often slips past detection that doesn't inspect `sourceRanges`. Compute LROs emit a paired `last` entry on completion; this is the `first` entry.
+**Synthetic scenario.** The sample requests an ingress allow configuration for TCP 22/443 from all IPv4 addresses. It contains no old source range or proof of reachable SSH. The request is normalized to REST property names, including allowed; this does not establish native audit-log serialization.
+
+Exact field presence, protobuf wrappers, and request/response serialization require captured-log validation. Numeric IDs and timing are illustrative; these examples are not parser fixtures.
 
 ```json
 {
@@ -66,9 +87,13 @@ Adversarial. Draco modifies the existing `billywig-public-ingress` firewall rule
     ],
     "resourceName": "projects/fantasticlogs-prod/global/firewalls/billywig-public-ingress",
     "request": {
-      "@type": "type.googleapis.com/compute.firewalls.patch",
       "name": "billywig-public-ingress",
-      "alloweds": [
+      "sourceRanges": [
+        "0.0.0.0/0"
+      ],
+      "direction": "INGRESS",
+      "priority": 1000,
+      "allowed": [
         {
           "IPProtocol": "tcp",
           "ports": [
@@ -76,25 +101,19 @@ Adversarial. Draco modifies the existing `billywig-public-ingress` firewall rule
             "443"
           ]
         }
-      ],
-      "sourceRanges": [
-        "0.0.0.0/0"
-      ],
-      "direction": "INGRESS",
-      "priority": 1000
+      ]
     },
     "response": {
       "@type": "type.googleapis.com/operation",
-      "id": "8200000000000001111101011",
+      "id": "8200000000000000021",
       "name": "operation-1776265869000-62fa224b3a201-ab001011-cd001011",
       "operationType": "patch",
-      "targetId": "6100000000000001111101011",
+      "targetId": "6100000000000000010",
       "targetLink": "https://www.googleapis.com/compute/v1/projects/fantasticlogs-prod/global/firewalls/billywig-public-ingress",
       "selfLink": "https://www.googleapis.com/compute/v1/projects/fantasticlogs-prod/global/operations/operation-1776265869000-62fa224b3a201-ab001011-cd001011",
-      "selfLinkWithId": "https://www.googleapis.com/compute/v1/projects/fantasticlogs-prod/global/operations/8200000000000001111101011",
       "user": "draco@fantasticlogs.cloud",
       "status": "RUNNING",
-      "progress": "0",
+      "progress": 0,
       "insertTime": "2026-04-15T07:11:09.301-07:00",
       "startTime": "2026-04-15T07:11:09.318-07:00"
     },
@@ -109,10 +128,10 @@ Adversarial. Draco modifies the existing `billywig-public-ingress` firewall rule
     "type": "gce_firewall_rule",
     "labels": {
       "project_id": "fantasticlogs-prod",
-      "firewall_rule_id": "6100000000000001111101011"
+      "firewall_rule_id": "6100000000000000010"
     }
   },
-  "timestamp": "2026-04-15T14:11:09.123456789Z",
+  "timestamp": "2026-04-15T14:11:09.550000000Z",
   "severity": "NOTICE",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Factivity",
   "operation": {
@@ -123,3 +142,11 @@ Adversarial. Draco modifies the existing `billywig-public-ingress` firewall rule
   "receiveTimestamp": "2026-04-15T14:11:09.567890123Z"
 }
 ```
+
+### Sources
+
+- [Google Cloud: patch](https://docs.cloud.google.com/compute/docs/reference/rest/v1/firewalls/patch)
+- [Google Cloud: firewalls](https://docs.cloud.google.com/firewall/docs/firewalls)
+- [Google Cloud: audit-logging](https://docs.cloud.google.com/compute/docs/logging/audit-logging)
+- [Google Cloud: api-requests-responses](https://docs.cloud.google.com/compute/docs/api/how-tos/api-requests-responses)
+- [MITRE ATT&CK T1686.001](https://attack.mitre.org/techniques/T1686/001/)

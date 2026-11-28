@@ -1,34 +1,50 @@
 ---
 title: compute.projects.setCommonInstanceMetadata
-description: Sets project-wide Compute Engine metadata, applied to all instances and commonly used
-  to manage SSH keys.
+description: "Replaces project-wide Compute Engine metadata."
 tactics:
   - persistence
-  - lateral-movement
 techniques:
   - T1098.004
-  - T1021.004
 csp: GCP
 service: GCP - Compute Engine
 tags: ["GCP", "Compute Engine"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Sets project-wide Compute Engine metadata, applied to all instances and commonly used to manage SSH keys.
+Sets the project metadata collection using a fingerprint for concurrency control. Project SSH keys can apply across eligible VMs, but instance settings and the guest environment determine their effect.
 
 ### Security Context
 
-- Injecting SSH keys provides direct interactive access to compute instances, bypassing IAM authentication and most monitoring tools.
-- SSH-based lateral movement provides adversaries with interactive command-line access to other compute instances in the environment.
+Unauthorized authorized-key changes can support persistence (T1098.004). OS Login and block-project-ssh-keys can prevent project metadata keys from authorizing SSH. Reachability, a working guest agent, key validity, and guest authentication still matter; this event does not prove lateral movement.
 
 ### Log Source
 
-Cloud Audit Logs
+Cloud Audit Logs: `compute.googleapis.com`, method `v1.compute.projects.setCommonInstanceMetadata`. Admin Activity. This operation.first/RUNNING record does not prove completion; correlate final status/errors.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
+| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
+| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
+| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
+| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+
+### What to Investigate
+
+1. Confirm the actor, target, outcome, and timing against the approved workflow.
+2. Compare the complete metadata before and after the change, preserving entries that should remain.
+3. Identify VMs accepting project SSH keys; check effective OS Login, block-project-ssh-keys, guest configuration, and network access.
+4. Follow the operation to completion, inspect errors, and correlate guest key changes and SSH logins.
 
 ### Sample Event
 
-Adversarial. Draco — having accumulated `compute.projects.setCommonInstanceMetadata` via a permissive custom role earlier in the kill chain — appends an attacker-controlled SSH public key to the **project-wide** `ssh-keys` metadata. Because project-wide metadata is inherited by every VM in the project (unless `block-project-ssh-keys=true` is set per-instance), this single call gives Draco SSH access as the user `draco-malfoy` on every VM in `fantasticlogs-prod` that runs Linux and isn't using OS Login. Project-wide metadata is the highest-blast-radius variant of the SSH-key persistence technique. Note: Google redacts the request body for this method to avoid logging SSH key material — defenders pivot on `metadata.commonInstanceMetadataDelta.addedMetadataKeys`. Compute LROs emit a paired `last` entry on completion; this is the `first` entry.
+**Synthetic scenario.** The example starts a project metadata update and illustrates ssh-keys as an added metadata property. No key value, appended key entry, prior custom-role grant, or successful login is shown. The metadata delta wrapper is unverified; universal request redaction is not assumed.
+
+Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
 
 ```json
 {
@@ -65,16 +81,15 @@ Adversarial. Draco — having accumulated `compute.projects.setCommonInstanceMet
     },
     "response": {
       "@type": "type.googleapis.com/operation",
-      "id": "8200000000000001111101110",
+      "id": "8200000000000000030",
       "name": "operation-1776269691000-62fa30c92e201-ab001110-cd001110",
       "operationType": "setMetadata",
       "targetId": "555123456789",
       "targetLink": "https://www.googleapis.com/compute/v1/projects/fantasticlogs-prod",
       "selfLink": "https://www.googleapis.com/compute/v1/projects/fantasticlogs-prod/global/operations/operation-1776269691000-62fa30c92e201-ab001110-cd001110",
-      "selfLinkWithId": "https://www.googleapis.com/compute/v1/projects/fantasticlogs-prod/global/operations/8200000000000001111101110",
       "user": "draco@fantasticlogs.cloud",
       "status": "RUNNING",
-      "progress": "0",
+      "progress": 0,
       "insertTime": "2026-04-15T08:14:51.301-07:00",
       "startTime": "2026-04-15T08:14:51.318-07:00"
     },
@@ -99,7 +114,7 @@ Adversarial. Draco — having accumulated `compute.projects.setCommonInstanceMet
       "project_id": "fantasticlogs-prod"
     }
   },
-  "timestamp": "2026-04-15T15:14:51.123456789Z",
+  "timestamp": "2026-04-15T15:14:51.421987Z",
   "severity": "NOTICE",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Factivity",
   "operation": {
@@ -107,6 +122,15 @@ Adversarial. Draco — having accumulated `compute.projects.setCommonInstanceMet
     "producer": "compute.googleapis.com",
     "first": true
   },
-  "receiveTimestamp": "2026-04-15T15:14:51.567890123Z"
+  "receiveTimestamp": "2026-04-15T15:14:51.821987Z"
 }
 ```
+
+### Sources
+
+- [Google Cloud: setting-custom-metadata](https://docs.cloud.google.com/compute/docs/metadata/setting-custom-metadata)
+- [Google Cloud: restrict-ssh-keys](https://docs.cloud.google.com/compute/docs/connect/restrict-ssh-keys)
+- [Google Cloud: set-up-oslogin](https://docs.cloud.google.com/compute/docs/oslogin/set-up-oslogin)
+- [Google Cloud: audit-logging](https://docs.cloud.google.com/compute/docs/logging/audit-logging)
+- [Google Cloud: api-requests-responses](https://docs.cloud.google.com/compute/docs/api/how-tos/api-requests-responses)
+- [MITRE ATT&CK T1098.004](https://attack.mitre.org/techniques/T1098/004/)

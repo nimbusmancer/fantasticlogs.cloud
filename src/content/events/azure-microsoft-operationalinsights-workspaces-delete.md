@@ -1,6 +1,6 @@
 ---
 title: Microsoft.OperationalInsights/workspaces/delete
-description: Permanently deletes a Log Analytics workspace and its stored data.
+description: "Deletes an Azure Log Analytics workspace, with optional permanent deletion."
 tactics:
   - defense-impairment
   - impact
@@ -10,24 +10,42 @@ techniques:
 csp: Azure
 service: Azure - Log Analytics
 tags: ["Azure", "Log Analytics"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Permanently deletes a Log Analytics workspace and its stored data.
+Normal deletion offers a 14-day soft-delete recovery period for the workspace and data. The force=true query option bypasses that recovery path. Recovering a soft-deleted workspace does not automatically restore removed solutions and linked services; verify and reconfigure them separately.
 
 ### Security Context
 
-- Deleting or modifying audit logs destroys forensic evidence and prevents security teams from reconstructing the attack timeline.
-- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+Malicious deletion can impair logging (T1685.002) and cause data loss (T1485). Actual Sentinel/detection impact depends on the workspace’s integrations. Other exported copies and other workspaces are separate; a workspace name alone does not establish its role.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.OperationalInsights/workspaces/delete`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
+| `resourceId, correlationId` | Exact target and related operations. |
+| `status, subStatus` | Outcome, including acceptance versus final completion. |
+| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Inspect the actual deletion URL or client evidence for force=true and confirm the final deletion state.
+3. Inventory affected agents, solutions, Sentinel configuration, and retained external copies.
+4. Determine recoverability and observed monitoring gaps; coordinate recovery with the owner if a soft-delete window remains.
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` permanently deletes the security Log Analytics workspace `law-fantasticlogs-security` (which is the destination workspace used by Microsoft Sentinel for the tenant) using `force=true`, bypassing the 14-day soft-delete recovery. This is a maximum-impact defense-impairment + impact event: it destroys ingested logs and makes Sentinel detections inoperative.
+**Synthetic scenario.** The illustrative DELETE URL explicitly includes force=true. The query parameter is not part of the resource identity. No Sentinel integration or independently retained copies are shown.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -61,7 +79,6 @@ Adversarial. `draco@fantasticlogs.cloud` permanently deletes the security Log An
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T18:42:08.7218304Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000010/resourceGroups/rg-security/providers/Microsoft.OperationalInsights/workspaces/law-fantasticlogs-security/events/90000000-0000-4000-8000-000100011100/ticks/638798259287218304",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100011101",
   "operationName": {
@@ -93,10 +110,20 @@ Adversarial. `draco@fantasticlogs.cloud` permanently deletes the security Log An
     "statusCode": "OK",
     "serviceRequestId": null,
     "eventCategory": "Administrative",
-    "entity": "/subscriptions/20000000-0000-4000-8000-000000000010/resourceGroups/rg-security/providers/Microsoft.OperationalInsights/workspaces/law-fantasticlogs-security?force=true",
+    "entity": "/subscriptions/20000000-0000-4000-8000-000000000010/resourceGroups/rg-security/providers/Microsoft.OperationalInsights/workspaces/law-fantasticlogs-security",
     "message": "Microsoft.OperationalInsights/workspaces/delete",
     "hierarchy": "10000000-0000-4000-8000-000000000001/20000000-0000-4000-8000-000000000010"
   },
-  "relatedEvents": []
+  "relatedEvents": [],
+  "httpRequest": {
+    "method": "DELETE",
+    "url": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000010/resourceGroups/rg-security/providers/Microsoft.OperationalInsights/workspaces/law-fantasticlogs-security?api-version=2025-07-01&force=true"
+  }
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/delete-workspace)
+- [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)
+- [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

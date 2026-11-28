@@ -1,7 +1,6 @@
 ---
 title: PutRule
-description: Creates an EventBridge rule that triggers on specific events, used for persistent execution
-  of Lambda or other targets.
+description: "Creates or updates an EventBridge rule."
 tactics:
   - persistence
 techniques:
@@ -9,24 +8,43 @@ techniques:
 csp: AWS
 service: AWS - EventBridge
 tags: ["AWS", "EventBridge"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates an EventBridge rule that triggers on specific events, used for persistent execution of Lambda or other targets.
+Defines an event pattern, schedule, or both and sets rule state. Updating a rule replaces supplied properties and can reset omitted properties to null. Targets are configured separately. An enabled rule needs matching delivered events and usable targets/permissions to cause downstream activity.
 
 ### Security Context
 
-- EventBridge rules provide event-driven persistence by automatically invoking targets like Lambda functions, Step Functions, or SNS topics whenever matching events occur in the account.
-- Adversaries create rules that trigger on common API calls to maintain execution hooks that are difficult to detect and survive standard incident response actions like credential rotation.
+Unauthorized event-triggered automation can support persistence (T1546). Normal automation uses identical APIs. CloudTrail-based event patterns require the relevant event collection/delivery; a rule ARN does not prove any match or target execution.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: events.amazonaws.com` and `eventName: PutRule`. Inspect errorCode/errorMessage and follow-up state. A missing or null response body does not alone establish success or failure.
+
+### Key Fields
+
+Fields below refer to requestParameters unless otherwise noted. Exact CloudTrail serialization should be checked against the original record.
+
+| Field | Investigation value |
+| --- | --- |
+| `name, eventBusName, state` | Rule identity, bus, and enabled state. |
+| `eventPattern, scheduleExpression` | Matching logic or schedule; parse embedded pattern JSON. |
+| `userIdentity`, `eventTime`, `awsRegion`, `eventID` (top level) | Caller/session, timeline, Region, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
+2. Compare the complete prior and new rule, including omitted properties and approved purpose.
+3. Inspect [PutTargets](/events/aws-puttargets/) history, current targets, authorization, and input transformations.
+4. Check source-event availability and rule/target metrics plus downstream logs before asserting execution.
 
 ### Sample Event
 
-**Adversarial.** Draco creates an EventBridge rule `phoenix-restore-watch` that fires every time `iam:CreateUser` succeeds. Naming it after PHOENIX (backups) is camouflage — defenders glancing at rule names see something that looks operational. The companion `PutTargets` event (next draft, paired) wires this rule to an attacker-controlled Lambda that re-issues access keys for any newly created user — keeping a foothold across credential rotations. T1546 (event-triggered execution). The account-manipulation persistence is carried by the paired `PutTargets` call that wires the rule to the key-reissuing Lambda, not by the rule itself.
+**Synthetic scenario.** An enabled rule matches CloudTrail CreateUser events. No targets, matched event, or invocation are shown.
+
+Exact CloudTrail field presence, response nesting, redaction, and timestamp formatting remain unverified against captured logs. Illustrative names do not establish intent or downstream behavior.
 
 ```json
 {
@@ -75,3 +93,8 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_PutRule.html)
+- [MITRE ATT&CK T1546](https://attack.mitre.org/techniques/T1546/)

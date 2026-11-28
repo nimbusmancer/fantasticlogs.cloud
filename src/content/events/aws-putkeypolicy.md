@@ -1,6 +1,6 @@
 ---
 title: PutKeyPolicy
-description: Modifies a KMS key policy to grant cross-account access or expand key usage permissions.
+description: "Replaces the policy on a KMS key."
 tactics:
   - privilege-escalation
 techniques:
@@ -8,24 +8,42 @@ techniques:
 csp: AWS
 service: AWS - KMS
 tags: ["AWS", "KMS"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Modifies a KMS key policy to grant cross-account access or expand key usage permissions.
+Replaces the named key policy, normally default. It can broaden or restrict access. Cross-account use requires key-policy authorization and external IAM authorization and is supported only for designated KMS operations; kms:* does not enable every administrative operation across accounts. The lockout safety check addresses future policy administration, not whether a policy is least privilege.
 
 ### Security Context
 
-- KMS key policies are resource-based policies that can grant any AWS principal full cryptographic operations, enabling an attacker to decrypt sensitive data or grant cross-account access to encryption keys.
-- Modifying a key policy to add an external account effectively exfiltrates the ability to decrypt data without needing to move the encrypted data itself.
+Unauthorized policy changes can manipulate access (T1098), but approved key administration is routine. Account-principal delegation does not give everyone in that account automatic decryption rights. KMS authorization does not itself supply ciphertext, access to storage, or satisfy encryption-context conditions.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: kms.amazonaws.com` and `eventName: PutKeyPolicy`. Check errors and resulting resource state; a null response does not by itself indicate failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.keyId, policyName` | Target KMS key and policy. |
+| `requestParameters.policy` | Full replacement document; parse the embedded JSON. |
+| `requestParameters.bypassPolicyLockoutSafetyCheck` | Whether the policy-administration safety check was bypassed. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID` | Timeline, service Region, account, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
+2. Compare prior/new statements, including removed administrators, conditions, and denies.
+3. Check external identities’ IAM authorization, supported operations, grants, key state, and access to relevant encrypted data.
+4. Correlate actual cryptographic use and [GetObject](/events/aws-getobject/) where appropriate. A policy update alone is not data extraction.
 
 ### Sample Event
 
-**Adversarial — privilege escalation.** Draco modifies the key policy on the production data KMS key (`60000000-0000-4000-8000-000000000001`) to add a statement allowing the adversary-controlled external account `555666661337` full `kms:*` permissions. With this, anyone in `555666661337` can decrypt any data encrypted under the prod data key — without needing any IAM identity in `555123456789`. T1098.
+**Synthetic scenario.** Draco submits a policy delegating kms:* to an external account while retaining the owner-account statement. It does not show external IAM delegation, ciphertext access, or successful decryption.
+
+Exact CloudTrail field presence, service-event details, response nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not establish content sensitivity, ownership intent, or downstream actions.
 
 ```json
 {
@@ -78,3 +96,9 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/kms/latest/APIReference/API_PutKeyPolicy.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

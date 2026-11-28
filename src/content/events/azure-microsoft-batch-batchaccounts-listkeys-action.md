@@ -1,7 +1,6 @@
 ---
 title: Microsoft.Batch/batchAccounts/listKeys/action
-description: Lists the access keys for an Azure Batch account, exposing credentials used to authenticate
-  Batch API calls.
+description: "Retrieves shared keys for an Azure Batch account."
 tactics:
   - credential-access
 techniques:
@@ -9,24 +8,40 @@ techniques:
 csp: Azure
 service: Azure - Batch
 tags: ["Azure", "Batch"]
+reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Lists the access keys for an Azure Batch account, exposing credentials used to authenticate Batch API calls.
+The Batch management Get Keys API uses the listKeys endpoint and returns primary and secondary account keys. Current documentation requires SharedKey in allowedAuthenticationModes; getting keys fails when it is not allowed. Subsequent service access also depends on network and account configuration.
 
 ### Security Context
 
-- Enumerating cloud resources helps adversaries map the environment to identify high-value targets, security controls, and potential pivot points.
-- Accessing stored credentials or secrets can provide adversaries with keys to additional systems, enabling lateral movement and privilege escalation.
+Unauthorized retrieval may expose credentials (T1552). Legitimate provisioning also uses it. These keys are distinct from the initiating identity’s credentials, but their usefulness can be curtailed by rotation or authentication-mode changes. The event is not proof of submitted jobs or accessed packages.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Batch/batchAccounts/listKeys/action`. Inspect status/subStatus and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `resourceId, caller` | Batch account and requesting principal. |
+| `status, subStatus` | Outcome; key values are intentionally absent. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Verify approved key use and effective management-plane authorization.
+3. Check allowedAuthenticationModes, network restrictions, and relevant key-rotation history.
+4. Correlate Batch jobs/tasks and service telemetry rather than assuming downstream access from the list operation.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` calls `listKeys` on the production Batch account `batchoccamy` to harvest the primary and secondary shared-key credentials. Once exfiltrated, these grant Draco data-plane access to the Batch account (submit jobs, read pool credentials, inspect application packages) without needing further Azure auth — durable until rotation.
+**Synthetic scenario.** The sample records a successful listKeys operation with no returned secret material or subsequent job activity.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -58,7 +73,6 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` calls `listKeys` on th
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T21:31:18.5172938Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Batch/batchAccounts/batchoccamy/events/90000000-0000-4000-8000-000010011001/ticks/638798240785172938",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000010011010",
   "operationName": {
@@ -104,3 +118,9 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` calls `listKeys` on th
   "identity": null
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/batchmanagement/batch-account/get-keys?view=rest-batchmanagement-2025-06-01)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/batch/security-best-practices)
+- [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)

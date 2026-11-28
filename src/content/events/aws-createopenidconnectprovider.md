@@ -1,34 +1,52 @@
 ---
 title: CreateOpenIDConnectProvider
-description: Registers an OIDC identity provider with IAM, enabling federated access from external
-  identity systems like GitHub Actions.
+description: "Registers an OIDC identity provider in IAM."
 tactics:
   - persistence
   - privilege-escalation
+  - defense-impairment
 techniques:
   - T1556
   - T1484.002
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Registers an OIDC identity provider with IAM, enabling federated access from external identity systems like GitHub Actions.
+Registers an OIDC issuer URL and configured audiences with IAM. A supplied certificate thumbprint must be a 40-character hexadecimal SHA-1 value; thumbprints are optional, and AWS can use its trusted CA library for TLS verification. Registration alone creates neither an IAM user nor a role session. A role must trust the provider and the presented token or assertion must satisfy validation and trust conditions.
 
 ### Security Context
 
-- Creating cloud accounts provides a durable backdoor that persists independently of any compromised user's credentials.
-- Escalating privileges enables adversaries to access sensitive resources and perform administrative actions beyond their initial access level.
+Unauthorized federation configuration can prepare an alternative access path, contextually matching T1556 and T1484.002. Approved identity-provider onboarding is normal. Establish control of the provider and usable role trust before claiming persistence or elevated access.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: CreateOpenIDConnectProvider`. Check errorCode and errorMessage before treating an attempt as successful; responseElements: null alone does not indicate failure. Include IAM global-service events in collection.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.url, clientIDList` | Issuer and configured audience/client identifiers. |
+| `requestParameters.thumbprintList` | Optional TLS certificate thumbprints; distinguish TLS validation from token signing keys. |
+| `responseElements.openIDConnectProviderArn` | Provider ARN for correlation with role trust. |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the outcome and match the caller, target, and timing to an approved workflow. Review failed attempts separately.
+2. Verify the issuer, audiences, discovery configuration, and signing-key ownership against the approved provider.
+3. Find roles trusting the provider, including [UpdateAssumeRolePolicy](/events/aws-updateassumerolepolicy/) changes. Review audience, subject, and other applicable conditions.
+4. Correlate [AssumeRoleWithWebIdentity](/events/aws-assumerolewithwebidentity/) and subsequent role activity. Provider creation is not evidence of successful federation.
 
 ### Sample Event
 
-**Adversarial.** Draco registers an attacker-controlled OIDC IdP (`https://draco-idp-666.example`) as a trust anchor in the production account. After this, any role with a trust policy that allows the new OIDC provider can be assumed by tokens minted from the attacker's IdP — giving Draco a federation-based persistence path that survives credential rotation. The provider is added with a single client ID and a synthetic 40-char thumbprint, mirroring AWS docs.
+**Synthetic scenario.** Draco registers a fictional issuer, audience, and syntactically valid placeholder thumbprint. The reserved example domain is not a working identity provider; successful validation and token issuance are not demonstrated.
+
+Exact CloudTrail nesting, field presence, redaction, and timestamp formatting remain unverified against captured logs. Credential/token placeholders and metadata placeholders are illustrative, not usable credentials or complete provider metadata.
 
 ```json
 {
@@ -59,7 +77,7 @@ CloudTrail
       "draco-attacker-app"
     ],
     "thumbprintList": [
-      "c3768084dfb3d2b68b7897bf5f565da8eEXAMPLE"
+      "0123456789abcdef0123456789abcdef01234567"
     ]
   },
   "responseElements": {
@@ -79,3 +97,11 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/IAM/latest/APIReference/API_CreateOpenIDConnectProvider.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_create_oidc_verify-thumbprint.html)
+- [MITRE ATT&CK T1556](https://attack.mitre.org/techniques/T1556/)
+- [MITRE ATT&CK T1484.002](https://attack.mitre.org/techniques/T1484/002/)

@@ -1,7 +1,6 @@
 ---
 title: CreateFilter
-description: Creates a GuardDuty finding filter that automatically suppresses or highlights findings
-  matching specified criteria.
+description: Creates a GuardDuty finding filter, optionally with an automatic archive action.
 tactics:
   - defense-impairment
 techniques:
@@ -9,24 +8,44 @@ techniques:
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates a GuardDuty finding filter that automatically suppresses or highlights findings matching specified criteria.
+`CreateFilter` creates a filter for a regional GuardDuty detector. The `action` defaults to `NOOP`; `ARCHIVE` creates a suppression rule that automatically archives new matching findings. Creating a saved filter does not by itself establish suppression.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Tampering with cloud security services blinds defenders to threats and may indicate an adversary is preparing for further malicious activity.
+An unauthorized archive rule can impair alert handling. Approved tuning for known benign activity is also common. T1685 applies when the filter is used to weaken defensive workflows; inspect its action and criteria before making that assessment.
+
+Suppression rules still allow matching findings to be generated and retained as archived findings for 90 days. Those suppressed findings are not sent to Security Hub CSPM, S3, Detective, or EventBridge. They are also excluded as signals for Extended Threat Detection attack sequences. This differs from manually archiving findings.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eventName: CreateFilter`. Review management-event collection for the affected account and Region, independently of the finding-delivery integrations the rule may affect.
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `requestParameters.detectorId`, `awsRegion` | Scope the filter. |
+| `requestParameters.name`, `responseElements.name` | Identify the created filter, when returned. |
+| `requestParameters.action` | Distinguish `ARCHIVE` from `NOOP`. |
+| `requestParameters.findingCriteria` | Determine exactly which finding fields and values match. |
+| `userIdentity`, `eventTime`, `sourceIPAddress` | Attribute and correlate creation. |
+| `errorCode`, `errorMessage` | Check whether the request was rejected. |
+
+### What to Investigate
+
+1. Confirm approval and inspect errors. Retrieve the stored filter with `GetFilter` to verify its current action and criteria.
+2. Compare the rule with real finding schemas. An AWS API caller-IP criterion does not match every finding that mentions the same IP in another field.
+3. Review matching archived findings and downstream gaps. In multi-account environments, check the administrator's suppression rules and affected member findings.
+4. Correlate with [ArchiveFindings](/events/aws-archivefindings/) and [UpdateDetector](/events/aws-updatedetector/). Review later filter changes or deletion and handle any suppressed incidents through the response process.
 
 ### Sample Event
 
-**Adversarial.** Draco — having either compromised a security-team role or a privileged session that can call `guardduty:CreateFilter` — creates a filter whose criterion is `service.action.awsApiCallAction.remoteIpDetails.ipAddressV4 = 203.0.113.66` and whose action is `ARCHIVE`. From this point on, every GuardDuty finding tied to the adversary's primary IP is auto-archived before a human or a SOAR playbook sees it. This is more durable than a one-shot `ArchiveFindings` call because future findings are also suppressed.
+**Synthetic impairment scenario.** Draco requests an `ARCHIVE` filter matching the AWS API caller-IP field `service.action.awsApiCallAction.remoteIpDetails.ipAddressV4`. The example IP represents a fictional source. The rule does not match all possible uses of that IP across finding types. The returned name illustrates creation; exact CloudTrail serialization has not been validated by capture.
 
 ```json
 {
@@ -60,7 +79,9 @@ CloudTrail
     "findingCriteria": {
       "criterion": {
         "service.action.awsApiCallAction.remoteIpDetails.ipAddressV4": {
-          "equals": ["203.0.113.66"]
+          "equals": [
+            "203.0.113.66"
+          ]
         }
       }
     }
@@ -82,3 +103,12 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [CreateFilter API](https://docs.aws.amazon.com/guardduty/latest/APIReference/API_CreateFilter.html)
+- [Suppression rules](https://docs.aws.amazon.com/guardduty/latest/ug/findings_suppression-rule.html)
+- [Creating suppression rules](https://docs.aws.amazon.com/guardduty/latest/ug/create-suppression-rules-guardduty.html)
+- [EventBridge delivery behavior](https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_findings_eventbridge.html)
+- [GuardDuty CloudTrail logging](https://docs.aws.amazon.com/guardduty/latest/ug/logging-using-cloudtrail.html)
+- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

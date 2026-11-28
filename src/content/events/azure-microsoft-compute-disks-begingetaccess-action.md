@@ -1,34 +1,47 @@
 ---
 title: Microsoft.Compute/disks/beginGetAccess/action
-description: Generates a time-limited SAS URL to access or download the data of an Azure managed
-  disk.
+description: "Requests temporary access to an Azure managed disk."
 tactics:
   - collection
-  - exfiltration
 techniques:
   - T1530
-  - T1537
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]
+reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Generates a time-limited SAS URL to access or download the data of an Azure managed disk.
+Requests time-limited SAS access to a managed disk. Inspect access mode and duration; the illustrative request asks for Read. A 202 response can represent asynchronous acceptance and must be followed to final status. Availability and use depend on resource state and configured export/network controls.
 
 ### Security Context
 
-- Accessing cloud storage objects can expose sensitive data including backups, configuration files, application data, and customer information.
-- Transferring data to external cloud accounts or regions can bypass network-based data loss prevention controls and exfiltrate large volumes of data.
+Unauthorized export access can prepare cloud-data collection (contextual T1530). Backup and migration are common. Issuing a SAS does not prove bytes were downloaded or transferred to a different cloud account, so T1537 is not assigned to this event alone.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Compute/disks/beginGetAccess/action`. Inspect status/subStatus and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `resourceId, properties.requestbody` | Target, access mode, duration, and optional guest-state request. |
+| `status, subStatus, correlationId` | Request and asynchronous outcome; no live SAS belongs in investigation notes. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Verify export approval, resource ownership, disk/snapshot state, and applicable network/authentication restrictions.
+3. Confirm final access-grant outcome, expiration/revocation, and any resulting transfer evidence.
+4. Identify actual destination and bytes accessed before claiming exfiltration. An unrelated [CopyBlob](/events/azure-copyblob/) example is not corroborating evidence.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` calls `beginGetAccess` on the production OS disk `vm-demiguise-infer-001-osdisk` with `access: "Read"` and `durationInSeconds: 3600`. Azure mints a temporary SAS URL pointing at the disk's underlying blob in a Microsoft-managed storage account; Draco downloads the raw VHD outside Azure for offline credential extraction. Maps to T1530 (Data from Cloud Storage) + T1537 (Transfer Data to Cloud Account).
+**Synthetic scenario.** The sample requests one hour of read access. It does not show a returned SAS, completed VHD download, or a linked copy operation.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -60,7 +73,6 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` calls `beginGetAccess`
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T21:42:18.7382194Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/disks/vm-demiguise-infer-001-osdisk/events/90000000-0000-4000-8000-000010011101/ticks/638798247387382194",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000010011110",
   "operationName": {
@@ -107,3 +119,9 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` calls `beginGetAccess`
   "identity": null
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/compute/disks/grant-access?tabs=HTTP&view=rest-compute-2024-03-01)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/virtual-machines/disks-enable-private-links-for-import-export-portal)
+- [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)

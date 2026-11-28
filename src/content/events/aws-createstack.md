@@ -1,34 +1,50 @@
 ---
 title: CreateStack
-description: Creates a CloudFormation stack by provisioning AWS resources defined in a specified
-  template.
+description: "Requests provisioning of a CloudFormation stack from a template."
 tactics:
   - execution
-  - persistence
 techniques:
   - T1072
-  - T1059
-  - T1098
 csp: AWS
 service: AWS - CloudFormation
 tags: ["AWS", "CloudFormation"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates a CloudFormation stack by provisioning AWS resources defined in a specified template.
+Begins asynchronous resource provisioning from a template. CAPABILITY_NAMED_IAM acknowledges named IAM resources; it does not grant IAM permissions. With RoleARN, CloudFormation uses the specified service role; otherwise it uses a temporary session derived from the caller’s credentials. A returned stack ID is not CREATE_COMPLETE.
 
 ### Security Context
 
-- Infrastructure-as-code deployments can be abused to provision malicious resources or modify existing configurations at scale.
+Unauthorized orchestration can abuse deployment tooling (contextual T1072). The template must be inspected before asserting creation of a backdoor, account, or executable payload. Routine infrastructure deployment generates the same event.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: cloudformation.amazonaws.com` and `eventName: CreateStack`. Inspect errorCode/errorMessage and follow-up state. A missing or null response body does not alone establish success or failure.
+
+### Key Fields
+
+Fields below refer to requestParameters unless otherwise noted. Exact CloudTrail serialization should be checked against the original record.
+
+| Field | Investigation value |
+| --- | --- |
+| `stackName, templateURL, templateBody` | Stack and template reference/content; identify the exact submitted artifact. |
+| `roleARN, capabilities, onFailure` | Execution authorization, acknowledgements, and failure handling. |
+| `userIdentity`, `eventTime`, `awsRegion`, `eventID` (top level) | Caller/session, timeline, Region, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
+2. Recover the submitted template and parameter values through approved records; a bucket/key name does not establish resource contents.
+3. Check caller or service-role permissions and the resulting stack events and resource inventory.
+4. Verify completion/failure, rollback behavior, and residual resources. DO_NOTHING can leave resources from a failed deployment.
 
 ### Sample Event
 
-**Adversarial.** Draco creates a CloudFormation stack named `OccamyMonitoringEnhancement` from a TemplateURL pointing at the adversary-controlled S3 bucket. The template provisions: (1) an IAM user with admin permissions, (2) a Lambda function with the OCCAMY pipeline role, (3) a stable VPC endpoint to attacker infrastructure. Because the stack is created with `CAPABILITY_NAMED_IAM`, all of the IAM resources land at once with consistent provenance. CloudFormation still emits the individual `CreateRole` / `CreateUser` / `AttachUserPolicy` events for the resources it provisions (invoked by the `cloudformation.amazonaws.com` service principal rather than by Draco directly), so the sub-resource creation is not hidden — but attributing it back to the operator requires correlating those events to this `CreateStack` call.
+**Synthetic scenario.** The request references a fictional S3 template and acknowledges named IAM resources. Neither template contents nor successful provisioning are shown.
+
+Exact CloudTrail field presence, response nesting, redaction, and timestamp formatting remain unverified against captured logs. Illustrative names do not establish intent or downstream behavior.
 
 ```json
 {
@@ -78,3 +94,8 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_CreateStack.html)
+- [MITRE ATT&CK T1072](https://attack.mitre.org/techniques/T1072/)

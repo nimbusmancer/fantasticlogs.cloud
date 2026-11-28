@@ -1,7 +1,6 @@
 ---
 title: SecretManagerService.DestroySecretVersion
-description: Permanently destroys a specific version of a secret in GCP Secret Manager, making
-  its data irrecoverable.
+description: "Destroys or schedules destruction of a Secret Manager secret version."
 tactics:
   - impact
 techniques:
@@ -9,24 +8,43 @@ techniques:
 csp: GCP
 service: GCP - Secret Manager
 tags: ["GCP", "Secret Manager"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Permanently destroys a specific version of a secret in GCP Secret Manager, making its data irrecoverable.
+DestroySecretVersion targets one version. Without a configured delay, its payload is permanently destroyed. With delayed destruction, it is disabled and scheduled for later destruction, with a recovery opportunity before the deadline.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+Unauthorized destruction can support T1485. The parent secret and version metadata are distinct from its payload; destroying a version does not erase earlier access logs or prove that other versions remain usable.
 
 ### Log Source
 
-Cloud Audit Logs
+Cloud Audit Logs: `secretmanager.googleapis.com`, method `google.cloud.secretmanager.v1.SecretManagerService.DestroySecretVersion`. Admin Activity. Inspect status and resulting state; a granted permission alone does not establish success.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `protoPayload.authenticationInfo, requestMetadata` | Effective caller, delegation where present, and request context. |
+| `protoPayload.methodName, resourceName` | Operation and exact target; distinguish versions/generations and resource scope. |
+| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
+| `protoPayload.request, response, serviceData` | Settings, returned state, or policy deltas where present; compare old state separately. |
+| `timestamp, logName` | Timing, owning resource, and audit stream. |
+
+### What to Investigate
+
+1. Confirm the observed change and compare it with the approved workflow.
+2. Verify version number, actor, etag, approval, and the secret’s destruction-delay setting at the time.
+3. Inspect state and destroy/scheduled-destroy times; determine whether cancellation/recovery is still available.
+4. Assess client dependencies, independent copies, and actual failures; preserve earlier access evidence rather than assuming anti-forensic erasure.
 
 ### Sample Event
 
-Adversarial. Draco — instead of deleting the entire `bowtruckle-prod-db-master-pass` secret (which would generate a "secret deleted" alert), surgically destroys **a specific version** (`versions/2`). Version 2 was the version that was active when Draco first accessed it via `AccessSecretVersion` — destroying it removes the link between the in-flight credential rotation and Draco's read. The secret itself still exists with versions 1 and 3 intact; defenders looking at "secret count" don't see a change. This is the lower-noise, more targeted anti-forensics variant.
+**Synthetic scenario.** The example shows version 2 in DESTROYED state, assuming no destruction delay. It does not show a prior read of that version or the state of versions 1 and 3.
+
+Exact optional fields, payload disclosure, and protobuf serialization remain unverified against captured logs. These synthetic examples do not establish an attack chain and are not parser fixtures.
 
 ```json
 {
@@ -62,15 +80,15 @@ Adversarial. Draco — instead of deleting the entire `bowtruckle-prod-db-master
     "request": {
       "@type": "type.googleapis.com/google.cloud.secretmanager.v1.DestroySecretVersionRequest",
       "name": "projects/fantasticlogs-prod/secrets/bowtruckle-prod-db-master-pass/versions/2",
-      "etag": "BwSAMPLEetag10010="
+      "etag": "synthetic-before"
     },
     "response": {
       "@type": "type.googleapis.com/google.cloud.secretmanager.v1.SecretVersion",
       "name": "projects/555123456789/secrets/bowtruckle-prod-db-master-pass/versions/2",
       "state": "DESTROYED",
       "createTime": "2026-03-12T09:14:32.123456789Z",
-      "destroyTime": "2026-04-15T17:36:42.187654321Z",
-      "etag": "BwSAMPLEetag10011="
+      "destroyTime": "2026-04-15T17:36:42.321987Z",
+      "etag": "synthetic-after"
     }
   },
   "insertId": "evt010000000011",
@@ -82,9 +100,16 @@ Adversarial. Draco — instead of deleting the entire `bowtruckle-prod-db-master
       "service": "secretmanager.googleapis.com"
     }
   },
-  "timestamp": "2026-04-15T17:36:42.123456789Z",
+  "timestamp": "2026-04-15T17:36:42.421987Z",
   "severity": "NOTICE",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Factivity",
-  "receiveTimestamp": "2026-04-15T17:36:42.567890123Z"
+  "receiveTimestamp": "2026-04-15T17:36:42.821987Z"
 }
 ```
+
+### Sources
+
+- [Google Cloud: destroy-secret-version](https://docs.cloud.google.com/secret-manager/docs/destroy-secret-version)
+- [Google Cloud: delay-destruction-of-secret-versions](https://docs.cloud.google.com/secret-manager/docs/delay-destruction-of-secret-versions)
+- [Google Cloud: audit-logging](https://docs.cloud.google.com/secret-manager/docs/audit-logging)
+- [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

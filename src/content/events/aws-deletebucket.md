@@ -1,33 +1,51 @@
 ---
 title: DeleteBucket
-description: Permanently deletes an S3 bucket; the bucket must be empty before deletion can succeed.
+description: Deletes an empty S3 bucket, after all object versions and delete markers are removed.
 tactics:
   - impact
   - defense-impairment
 techniques:
   - T1485
-  - T1685
+  - T1685.002
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Permanently deletes an S3 bucket; the bucket must be empty before deletion can succeed.
+Deletes a bucket only after it is empty, including object versions and delete markers. This operation does not empty the bucket. Establish earlier object deletion or expiration separately.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+Unauthorized removal can disrupt a logging destination (T1685.002) and accompany a data-destruction sequence (T1485). Approved retirement is also routine. The bucket name alone does not prove its contents, and deletion does not erase independent copies or itself stop a CloudTrail trail.
+
+The mapping describes a possible adversarial sequence, not a verdict on every occurrence.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: s3.amazonaws.com` and `eventName: DeleteBucket`. Check collection scope and retention before interpreting absent records.
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `requestParameters.bucketName`, `resources` | Target bucket; recover its previous purpose and configuration. |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the caller and correlate with approved work. |
+| `recipientAccountId`, `awsRegion` | Account and recording Region; distinguish caller, target, and resource scope. |
+| `errorCode`, `errorMessage` | Check request failures and confirm resulting state; null response alone is not proof of success. |
+
+### What to Investigate
+
+1. Confirm approval and inspect failures such as BucketNotEmpty. Verify the actual outcome.
+2. Reconstruct earlier [DeleteObjects](/events/aws-deleteobjects/) or lifecycle changes and version history.
+3. Determine dependent producers and retained copies outside the bucket; separate destination failure from trail status.
+4. Correlate with [StopLogging](/events/aws-stoplogging/) and verify restored delivery and evidence coverage through the approved recovery process.
 
 ### Sample Event
 
-**Adversarial.** Draco deletes the production S3 bucket that holds CloudTrail logs (`fantasticlogs-cloudtrail`) after he's already disabled the trail (`StopLogging` / `DeleteTrail` would precede). This is the T1485 destructive deletion pattern, paired with T1685 defense impairment. The bucket has to be empty to delete — assume he's run `DeleteObjects` first or that lifecycle rules already drained it.
+**Synthetic scenario.** Draco requests deletion of a fictional log bucket assumed already empty. Prior log deletion and trail changes are not shown; this request alone is not proof of data destruction. No top-level error is shown. Exact CloudTrail serialization and optional identity/session fields remain unverified by capture.
 
 ```json
 {
@@ -85,3 +103,10 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [DeleteBucket API](https://docs.aws.amazon.com/AmazonS3/latest/API/API_DeleteBucket.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html)
+- [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)
+- [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

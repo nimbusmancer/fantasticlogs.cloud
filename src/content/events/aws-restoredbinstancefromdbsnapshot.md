@@ -1,34 +1,50 @@
 ---
 title: RestoreDBInstanceFromDBSnapshot
-description: Restores an RDS instance from a snapshot, enabling an attacker to access database contents
-  by spinning up a copy.
+description: "Creates a new RDS DB instance from a snapshot."
 tactics:
-  - exfiltration
   - collection
 techniques:
   - T1530
-  - T1537
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Restores an RDS instance from a snapshot, enabling an attacker to access database contents by spinning up a copy.
+Restores a snapshot into a new DB instance rather than overwriting the source. The restored state reflects the snapshot time, not necessarily current production data. A shared encrypted snapshot requires a copy before restoration. PubliclyAccessible does not independently supply routing, permissive security groups, database credentials, or unrestricted access.
 
 ### Security Context
 
-- Restoring a database from a snapshot creates a fully accessible copy of the data at the time of the snapshot, allowing an attacker to exfiltrate sensitive data without touching the production database.
-- This technique is commonly used to bypass network restrictions on production databases — the restored instance can be placed in a different VPC or made publicly accessible for direct data extraction.
+An unauthorized restore can stage collection (contextual T1530). Disaster recovery and testing commonly restore snapshots. A creating response is not an available database, and a different subnet-group name does not establish a different VPC or bypassed controls.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: rds.amazonaws.com` and `eventName: RestoreDBInstanceFromDBSnapshot`. Check errors and subsequent resource/task state; request acceptance is not always completion. A null response alone does not establish success or failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.dBSnapshotIdentifier, dBInstanceIdentifier` | Source snapshot and new destination identity. |
+| `requestParameters.publiclyAccessible, vpcSecurityGroupIds, dBSubnetGroupName` | Requested network context; inspect actual group rules and subnets. |
+| `responseElements` | Initial status and encryption; verify final configuration. |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller and supporting context; not proof of malicious intent. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, scope, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the operation outcome and compare caller, target, and timing with the approved workflow. Review failed attempts separately.
+2. Verify source ownership, snapshot time, encryption, KMS access, and restore authorization.
+3. Follow the instance to availability and inspect its real VPC, routes, security groups, and database authentication.
+4. Correlate connections and queries before claiming extraction. Review [ModifyDBSnapshotAttribute](/events/aws-modifydbsnapshotattribute/) only where it relates to this source.
 
 ### Sample Event
 
-**Adversarial.** Draco restores `phoenix-prod-db-snapshot-2026-04-12` (a snapshot of the production OCCAMY metrics DB taken by the PHOENIX backup role) into a new instance `phoenix-prod-db-restored-temp` in a non-prod VPC. To enable direct extraction, he sets `PubliclyAccessible: true` and attaches a permissive security group `sg-0graph0rnsg0001`. The restored instance contains the same data as production but lives in a different network context, bypassing the production VPC's egress controls. Maps cleanly to T1530 (Data from Cloud Storage) — production data accessed via a side door.
+**Synthetic scenario.** Draco requests a public-addressable restore in default-sandbox. The response is creating; neither the subnet group’s VPC nor the security group’s rules or a successful login are shown.
+
+Exact CloudTrail field presence, response wrappers, and timestamp serialization remain unverified against captured records. Resource identifiers are fictional; neither names nor this illustrative record establish data contents or downstream actions.
 
 ```json
 {
@@ -58,7 +74,9 @@ CloudTrail
     "dBSnapshotIdentifier": "phoenix-prod-db-snapshot-2026-04-12",
     "dBInstanceClass": "db.r6g.large",
     "publiclyAccessible": true,
-    "vpcSecurityGroupIds": ["sg-0graph0rnsg0001"],
+    "vpcSecurityGroupIds": [
+      "sg-0123456789abcdef0"
+    ],
     "dBSubnetGroupName": "default-sandbox"
   },
   "responseElements": {
@@ -72,7 +90,7 @@ CloudTrail
     "backupRetentionPeriod": 0,
     "vpcSecurityGroups": [
       {
-        "vpcSecurityGroupId": "sg-0graph0rnsg0001",
+        "vpcSecurityGroupId": "sg-0123456789abcdef0",
         "status": "active"
       }
     ],
@@ -96,3 +114,9 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [RestoreDBInstanceFromDBSnapshot API](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_RestoreDBInstanceFromDBSnapshot.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ShareSnapshot.html)
+- [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)

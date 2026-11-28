@@ -1,6 +1,6 @@
 ---
 title: DeleteNetworkAcl
-description: Deletes a Network ACL from a VPC; the default NACL cannot be deleted.
+description: Deletes a nondefault VPC network ACL that has no subnet associations.
 tactics:
   - defense-impairment
 techniques:
@@ -8,23 +8,42 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Deletes a Network ACL from a VPC; the default NACL cannot be deleted.
+Deletes a custom network ACL only when it is not associated with any subnets. The default ACL cannot be deleted. This operation does not leave a subnet without an ACL; examine earlier association changes to determine any change in active filtering.
 
 ### Security Context
 
-- Modifying network security controls can open unauthorized access paths while removing evidence of the original restrictive configuration.
+An attacker may delete an unused former ACL after changing subnet protection, but routine cleanup is also common. Deletion of an unassociated ACL alone does not establish weaker filtering. The cloud-firewall mapping is contextual to the broader impairment sequence.
+
+T1686.001 applies when the change deliberately impairs cloud firewall controls; the API name alone does not establish malicious intent.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: DeleteNetworkAcl`. Search regional Event history or retained management-event logs, accounting for collection scope and retention. For APIs supporting dry runs, `DryRunOperation` reports sufficient permissions without making the change.
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `requestParameters.networkAclId` | Deleted ACL; recover its former rules and associations. |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and compare with approved work. |
+| `awsRegion`, `recipientAccountId` | Scope the account and regional context. |
+| `errorCode`, `errorMessage` | Distinguish rejection from an apparent completed request; verify actual state. |
+
+### What to Investigate
+
+1. Confirm approval and inspect errors or dry-run results; verify whether the ACL existed and was nondefault.
+2. Recover previous subnet associations and look for ReplaceNetworkAclAssociation calls.
+3. Compare the replacement ACL rules with the prior rules; determine when active protection actually changed.
+4. Correlate with [DeleteNetworkAclEntry](/events/aws-deletenetworkaclentry/) and verify current subnet protection.
 
 ### Sample Event
 
-**Adversarial.** Draco deletes a custom NACL `acl-0graph0rnsg0001` that was filtering traffic to the GRAPHORN management subnet, leaving subnets with only their security-group filtering. T1686.001.
+**Synthetic scenario.** Draco requests deletion of a fictional custom ACL assumed to be unassociated. This sample cannot show removal of a subnet’s last ACL or prove traffic became allowed. No top-level error is shown. Exact CloudTrail serialization and optional fields remain unverified by capture. The inherited request/response nesting is illustrative; API transport examples alone do not validate CloudTrail field encoding.
 
 ```json
 {
@@ -50,7 +69,7 @@ CloudTrail
   "sourceIPAddress": "203.0.113.66",
   "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
   "requestParameters": {
-    "networkAclId": "acl-0graph0rnsg0001"
+    "networkAclId": "acl-0abcdef0123456789"
   },
   "responseElements": {
     "requestId": "90000000-0000-4000-8000-000011110000",
@@ -70,3 +89,10 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [DeleteNetworkAcl API](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_DeleteNetworkAcl.html)
+- [Network ACL behavior](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
+- [MITRE ATT&CK T1686.001](https://attack.mitre.org/techniques/T1686/001/)

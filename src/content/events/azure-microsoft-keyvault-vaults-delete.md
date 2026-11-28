@@ -1,7 +1,6 @@
 ---
 title: Microsoft.KeyVault/vaults/delete
-description: Permanently deletes an Azure Key Vault; without soft-delete, all secrets, keys, and
-  certificates are unrecoverable.
+description: "Deletes an Azure Key Vault resource, subject to recovery and purge controls."
 tactics:
   - impact
 techniques:
@@ -9,24 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Key Vault
 tags: ["Azure", "Key Vault"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Permanently deletes an Azure Key Vault; without soft-delete, all secrets, keys, and certificates are unrecoverable.
+Deletion makes the vault unavailable for normal use. Soft-delete is enabled by default for new vaults and cannot be disabled once enabled; inspect the target’s settings. Recovery retention is 7–90 days, defaulting to 90. Purge is separate, and purge protection prevents early purge during retention.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+Malicious deletion can disrupt workloads or destroy data (contextual T1485), but a delete event alone does not establish permanent loss. Application impact depends on caching, redundancy, and dependencies.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.KeyVault/vaults/delete`. Inspect status/subStatus and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Initiating identity and recorded authorization context; corroborate effective permissions. |
+| `resourceId, correlationId` | Target and related operation records. |
+| `status, subStatus` | Outcome and asynchronous acceptance versus completion. |
+| `properties.requestbody, httpRequest` | Configuration or command and endpoint when present; these fields are not guaranteed. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Verify final vault state, soft-delete retention, purge protection, and recovery authority.
+3. Inspect dependent application failures and retained/cached credentials rather than assuming an immediate universal outage.
+4. Plan recovery with the resource owner; recovered vaults require associated RBAC assignments and Event Grid subscriptions to be recreated.
 
 ### Sample Event
 
-Adversarial. As an impact action after exfiltrating the secrets/certs, `draco@fantasticlogs.cloud` deletes the entire `kv-bowtruckle-prod` Key Vault. With soft-delete enabled (the default), the vault enters the soft-deleted state and can be recovered for the retention period (typically 90 days), but immediate operational impact is total — every secret, key, and certificate is unavailable to legitimate consumers.
+**Synthetic scenario.** The sample records vault deletion without retention settings, purge activity, prior secret theft, or workload failure evidence.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -62,7 +79,6 @@ Adversarial. As an impact action after exfiltrating the secrets/certs, `draco@fa
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T18:11:09.2418857Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-bowtruckle-vault/providers/Microsoft.KeyVault/vaults/kv-bowtruckle-prod/events/90000000-0000-4000-8000-000100000101/ticks/638798239892418857",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100000110",
   "operationName": {
@@ -101,3 +117,8 @@ Adversarial. As an impact action after exfiltrating the secrets/certs, `draco@fa
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/key-vault/general/soft-delete-overview)
+- [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

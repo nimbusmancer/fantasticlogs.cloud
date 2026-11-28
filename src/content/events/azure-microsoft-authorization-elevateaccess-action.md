@@ -1,33 +1,47 @@
 ---
 title: Microsoft.Authorization/elevateAccess/action
-description: Global Admin elevates to User Access Administrator at root scope, granting control over
-  all Azure subscriptions.
+description: "Grants an Entra Global Administrator Azure User Access Administrator at root scope."
 tactics:
   - privilege-escalation
-  - stealth
 techniques:
-  - T1078.004
+  - T1098.003
 csp: Azure
 service: Azure - Authorization
 tags: ["Azure", "Authorization"]
+reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Global Admin elevates to User Access Administrator at root scope, granting control over all Azure subscriptions.
+Allows a Global Administrator to obtain User Access Administrator at Azure root scope (/), covering associated subscriptions and management groups. Root scope is not the tenant root management-group resource. The role permits access management; it is not itself Owner or unrestricted data-plane access.
 
 ### Security Context
 
-- The elevateAccess API is a built-in Azure mechanism that grants a Global Admin the User Access Administrator role at the tenant root management group, providing full RBAC control over every subscription in the tenant.
-- This is one of the most powerful privilege escalation actions in Azure — it bridges the gap between Entra ID (directory) and Azure Resource Manager (subscription) permissions, granting complete control over all Azure resources.
+Unauthorized elevation can add cloud-role privileges (T1098.003). Recovery administration is a legitimate use. It starts with Entra Global Administrator authority; it does not grant that directory role. Additional assignments may provide broader resource access.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Authorization/elevateAccess/action`. Inspect status/subStatus and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent. This is tenant-level Directory Activity, not necessarily part of a subscription-only export. Microsoft also documents Entra elevated-access audit records; verify collection in the tenant.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, tenantId` | Requesting identity and tenant context. |
+| `authorization.scope, subscriptionId` | Tenant-level operation; an empty subscriptionId is expected in the illustrative record. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Verify Global Administrator status/activation and the approved reason for elevation.
+3. Inspect the resulting User Access Administrator assignment at / and subsequent role grants.
+4. Verify elevated access was removed when no longer needed; deactivating PIM Global Administrator does not itself remove this separate root assignment.
 
 ### Sample Event
 
-Compromised Global Administrator `draco@fantasticlogs.cloud` calls `Microsoft.Authorization/elevateAccess/action`, granting himself the User Access Administrator role at root scope (`/`) — the bridge from Entra directory privilege to full Azure Resource Manager control across every subscription in the tenant. `subscriptionId` is empty and `claims.wids` carries the real Global Administrator templateId.
+**Synthetic scenario.** The sample records an elevation request by a Global Administrator. It does not show subsequent Owner assignment or resource manipulation.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -40,9 +54,6 @@ Compromised Global Administrator `draco@fantasticlogs.cloud` calls `Microsoft.Au
   "claims": {
     "aud": "https://management.core.windows.net/",
     "iss": "https://sts.windows.net/10000000-0000-4000-8000-000000000001/",
-    "iat": "1776506400",
-    "nbf": "1776506400",
-    "exp": "1776595200",
     "http://schemas.microsoft.com/claims/authnclassreference": "1",
     "http://schemas.microsoft.com/claims/authnmethodsreferences": "pwd",
     "appid": "00001111-aaaa-2222-bbbb-3333cccc4444",
@@ -73,7 +84,6 @@ Compromised Global Administrator `draco@fantasticlogs.cloud` calls `Microsoft.Au
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T17:23:08.4715290Z",
-  "id": "/providers/Microsoft.Authorization/events/90000000-0000-4000-8000-001010011011/ticks/638798112184715290",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-001010011100",
   "operationName": {
@@ -111,3 +121,8 @@ Compromised Global Administrator `draco@fantasticlogs.cloud` calls `Microsoft.Au
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/role-based-access-control/elevate-access-global-admin)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

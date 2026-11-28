@@ -1,6 +1,6 @@
 ---
 title: Microsoft.Storage/storageAccounts/delete
-description: Permanently deletes an Azure Storage account and all of its data.
+description: "Deletes an Azure Storage account and makes its services unavailable."
 tactics:
   - impact
 techniques:
@@ -8,24 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Azure Storage
 tags: ["Azure", "Azure Storage"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Permanently deletes an Azure Storage account and all of its data.
+Account deletion removes access to its storage services. Container/blob soft-delete does not protect against account deletion. Microsoft provides a best-effort account recovery path for eligible ARM accounts deleted within 14 days, subject to conditions including no reuse of the name; recovery is not guaranteed.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+Unauthorized deletion can cause outage and data loss (T1485). Do not conclude either certain recoverability or certain permanent loss from the event alone. Approved decommissioning and independent copies must also be considered.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Storage/storageAccounts/delete`. Inspect outcome and final state; request bodies and HTTP details are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Recorded actor/authorization context; verify effective authority. |
+| `resourceId, correlationId` | Exact target and related management operations. |
+| `status, subStatus` | Outcome and any asynchronous follow-up. |
+| `properties.requestbody` | Submitted configuration where present; returned secrets are intentionally absent. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Confirm the exact account, final deletion, approval, and dependent workloads.
+3. Check recovery eligibility promptly, including name reuse, resource group availability, and customer-managed encryption-key dependencies.
+4. Inventory external backups and restore dependencies; linked private endpoints are not automatically recreated during recovery.
 
 ### Sample Event
 
-Adversarial. After deleting the customer container, `draco@fantasticlogs.cloud` deletes the entire production storage account `flcoccamy001`, eliminating any other containers (logs, exports, configs) that lived alongside `customers`. Storage account deletion is permanent — there is no soft-delete at the account level (only at the container/blob level).
+**Synthetic scenario.** The sample deletes flcoccamy001. It does not establish a prior container deletion, the complete data inventory, or permanent loss of every copy.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -59,7 +77,6 @@ Adversarial. After deleting the customer container, `draco@fantasticlogs.cloud` 
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T18:54:08.7421101Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Storage/storageAccounts/flcoccamy001/events/90000000-0000-4000-8000-000100010100/ticks/638798266487421101",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100110111",
   "operationName": {
@@ -98,3 +115,9 @@ Adversarial. After deleting the customer container, `draco@fantasticlogs.cloud` 
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/storage/common/storage-account-recover)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/storage/blobs/soft-delete-container-overview)
+- [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

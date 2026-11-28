@@ -1,7 +1,6 @@
 ---
 title: EnableRegion
-description: Enables a previously disabled AWS region for the account, making its services available
-  for use.
+description: "Requests activation of an opt-in AWS Region for an account."
 tactics:
   - stealth
 techniques:
@@ -9,23 +8,42 @@ techniques:
 csp: AWS
 service: AWS - Account Management
 tags: ["AWS", "Account Management"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Enables a previously disabled AWS region for the account, making its services available for use.
+EnableRegion starts account preparation in an opt-in Region. The Region cannot be used until preparation completes, which can take minutes to hours. The API’s recorded awsRegion is distinct from requestParameters.regionName, the Region being enabled.
 
 ### Security Context
 
-- Detective controls (GuardDuty, CloudWatch, Config, CloudTrail event rules) are typically deployed per-region, so enabling an opt-in region the organization does not monitor gives an adversary a blind spot to operate resources in without tripping regional alarms.
+Unexpected use of previously unused Regions can support T1535, but enabling a Region does not guarantee a monitoring blind spot. Multi-Region CloudTrail trails extend to newly enabled Regions, subject to propagation and delivery delays; other regional controls require individual verification.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: account.amazonaws.com` and `eventName: EnableRegion`. Verify collection across the relevant accounts and Regions. Inspect response and error fields; the event does not by itself prove downstream use.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `userIdentity, sourceIPAddress` | Recorded identity/client context, not proof of malicious intent. |
+| `eventName, eventSource, awsRegion` | Operation and collection context; distinguish requested target Region when applicable. |
+| `requestParameters, responseElements` | Request scope and outcome, where present. |
+| `eventID, eventTime, errorCode, errorMessage` | Timing, correlation, and errors; inspect related completion/sign-in records. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Confirm the target account and requested Region against approved geographic requirements and account policies.
+3. Check the resulting Region status and subsequent resource creation, rather than assuming immediate usability.
+4. Verify actual CloudTrail delivery and regional security-service coverage; use regional Event History when investigating propagation delays.
 
 ### Sample Event
 
-**Adversarial.** Draco enables `ap-east-1` (Hong Kong) — an opt-in region the org has never used and has no detective controls in. Once enabled, he can spin up EC2 / Lambda infrastructure there knowing the SOC's CloudWatch/GuardDuty footprint is `us-east-1` / `us-west-2` / `eu-west-1` only. T1535 (Unused/Unsupported Cloud Regions).
+**Synthetic scenario.** Draco requests activation of ap-east-1. The sample does not show completed activation, security-control configuration, or resources deployed there.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -43,7 +61,7 @@ CloudTrail
   "eventName": "EnableRegion",
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
-  "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.6 Linux/5.15.0-1052-aws exe/x86_64.ubuntu.22 prompt/off command/account.enable-region",
   "requestParameters": {
     "regionName": "ap-east-1"
   },
@@ -62,3 +80,9 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [AWS documentation](https://docs.aws.amazon.com/accounts/latest/APIReference/API_EnableRegion.html)
+- [AWS documentation](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-multi-region-trails.html)
+- [MITRE ATT&CK T1535](https://attack.mitre.org/techniques/T1535/)

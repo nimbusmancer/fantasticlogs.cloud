@@ -1,35 +1,52 @@
 ---
 title: StartSession
-description: Starts an interactive Systems Manager Session Manager session with a managed EC2 instance
-  or on-premises server.
+description: "Starts an SSM Session Manager session."
 tactics:
   - lateral-movement
   - execution
 techniques:
   - T1651
-  - T1059
   - T1021
 csp: AWS
 service: AWS - SSM
 tags: ["AWS", "SSM"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Starts an interactive Systems Manager Session Manager session with a managed EC2 instance or on-premises server.
+Starts a session with a managed node. The selected document determines whether it provides a shell, SSH, or port forwarding; session creation alone is not a command transcript.
 
 ### Security Context
 
-- Remote command execution services provide adversaries with direct OS-level access to managed instances, often without requiring SSH or RDP.
-- Using remote services for lateral movement allows adversaries to pivot between systems while leveraging legitimate access mechanisms.
+Unauthorized remote administration can support cloud-tool execution or lateral movement (T1651/T1021). Ordinary support uses the same API. Do not infer shell commands solely from session lifecycle events.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: ssm.amazonaws.com` and `eventName: StartSession`. Inspect errorCode/errorMessage and follow-up state. A missing or null response body does not alone establish success or failure.
+
+### Key Fields
+
+Fields below refer to requestParameters unless otherwise noted. Exact CloudTrail serialization should be checked against the original record.
+
+| Field | Investigation value |
+| --- | --- |
+| `target, documentName, parameters` | For StartSession, node and session mode; recover these from the originating event when resuming. |
+| `sessionId` | Correlate the session lifecycle without parsing a node ID out of the session identifier. |
+| `userIdentity`, `eventTime`, `awsRegion`, `eventID` (top level) | Caller/session, timeline, Region, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
+2. Verify caller permissions, original session owner, target, selected document, and maintenance approval.
+3. Correlate start, resume, and termination records with managed-node evidence.
+4. Review configured S3/CloudWatch session logs where available. SSH and port-forwarding session content logging is unsupported; CloudTrail lifecycle records are not transcripts.
 
 ### Sample Event
 
-**Adversarial.** Draco starts an interactive SSM session on `i-0occamy0000000001` — the OCCAMY pipeline host. From here he can shell-out to OS-level activity, read environment variables (which often contain secrets in CI/CD hosts), and pivot. T1021 + T1059. This is the prequel event to the `ResumeSession` draft (event 10 of 34).
+**Synthetic scenario.** The record illustrates session creation. It provides no command history or proof of subsequent host activity.
+
+Exact CloudTrail field presence, response nesting, redaction, and timestamp formatting remain unverified against captured logs. Illustrative names do not establish intent or downstream behavior.
 
 ```json
 {
@@ -55,10 +72,10 @@ CloudTrail
   "sourceIPAddress": "203.0.113.66",
   "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
   "requestParameters": {
-    "target": "i-0occamy0000000001"
+    "target": "i-0123456789abcdef0"
   },
   "responseElements": {
-    "sessionId": "draco-0occamy0000000001-01jt7bsx6q9wt8h2k3v8m4dr1n",
+    "sessionId": "draco-0123456789abcdef0",
     "tokenValue": "HIDDEN_DUE_TO_SECURITY_REASONS",
     "streamUrl": "HIDDEN_DUE_TO_SECURITY_REASONS"
   },
@@ -76,3 +93,10 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_StartSession.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-logging.html)
+- [MITRE ATT&CK T1651](https://attack.mitre.org/techniques/T1651/)
+- [MITRE ATT&CK T1021](https://attack.mitre.org/techniques/T1021/)

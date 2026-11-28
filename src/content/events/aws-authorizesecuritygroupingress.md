@@ -1,7 +1,6 @@
 ---
 title: AuthorizeSecurityGroupIngress
-description: Adds inbound rules to a VPC security group, permitting traffic from specified IP ranges
-  or security groups to reach instances.
+description: Adds inbound allow rules to an EC2 security group.
 tactics:
   - defense-impairment
 techniques:
@@ -9,23 +8,44 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Adds inbound rules to a VPC security group, permitting traffic from specified IP ranges or security groups to reach instances.
+Adds inbound security-group rules. A broad source range permits matching traffic at the security-group layer; it does not by itself make the resource internet-reachable or authorize an application login.
 
 ### Security Context
 
-- Modifying network security controls can open unauthorized access paths while removing evidence of the original restrictive configuration.
+Unauthorized exposure of administrative ports can weaken defenses. Approved access changes also use this API. Inspect resource attachments, routing, network ACLs, and host authentication. A generic AWS CLI user agent does not establish use of a specific offensive tool.
+
+T1686.001 applies when the change deliberately impairs cloud firewall controls; the API name alone does not establish malicious intent.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: AuthorizeSecurityGroupIngress`. Search regional Event history or retained management-event logs, accounting for collection scope and retention. For APIs supporting dry runs, `DryRunOperation` reports sufficient permissions without making the change.
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `requestParameters.groupId` | Changed security group. |
+| `requestParameters.ipPermissions` | Sources, protocol, and port scope. |
+| `responseElements.securityGroupRuleSet` | New rule IDs and values, when recorded. |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and compare with approved work. |
+| `awsRegion`, `recipientAccountId` | Scope the account and regional context. |
+| `errorCode`, `errorMessage` | Distinguish rejection from an apparent completed request; verify actual state. |
+
+### What to Investigate
+
+1. Confirm approval and request outcome, including dry-run and duplicate-rule errors.
+2. Identify attached network interfaces and compare the complete effective rule set before and after the change.
+3. Verify routes, public addressing, network ACLs, listening services, and authentication requirements.
+4. Correlate with [CreateNetworkAclEntry](/events/aws-createnetworkaclentry/) and host login evidence. A key-pair creation event alone does not establish an installed SSH key on an existing instance.
 
 ### Sample Event
 
-**Adversarial.** Draco opens SSH (TCP port 22) from anywhere on the internet to a security group attached to OCCAMY pipeline EC2 instances (`sg-0occamy00000010`). Combined with a previously-injected SSH key (see `CreateKeyPair` event), this gives him a backup path to those instances independent of session-manager / SSO. The `203.0.113.66` source IP plus the older Pacu-fingerprint user agent makes this event a textbook detection target.
+**Synthetic scenario.** Draco requests TCP 22 from 0.0.0.0/0 on a fictional group. No successful SSH session, installed key, public route, or offensive-tool identity is demonstrated. No top-level error is shown. Exact CloudTrail serialization and optional fields remain unverified by capture. The inherited request/response nesting is illustrative; API transport examples alone do not validate CloudTrail field encoding.
 
 ```json
 {
@@ -51,7 +71,7 @@ CloudTrail
   "sourceIPAddress": "203.0.113.66",
   "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
   "requestParameters": {
-    "groupId": "sg-0occamy00000010",
+    "groupId": "sg-0123456789abcdef0",
     "ipPermissions": {
       "items": [
         {
@@ -78,9 +98,9 @@ CloudTrail
     "securityGroupRuleSet": {
       "items": [
         {
-          "securityGroupRuleId": "sgr-0666ssh66666666666",
+          "securityGroupRuleId": "sgr-0abcdef0123456789",
           "groupOwnerId": "555123456789",
-          "groupId": "sg-0occamy00000010",
+          "groupId": "sg-0123456789abcdef0",
           "isEgress": false,
           "ipProtocol": "tcp",
           "fromPort": 22,
@@ -104,3 +124,11 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [AuthorizeSecurityGroupIngress API](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_AuthorizeSecurityGroupIngress.html)
+- [Security group rules](https://docs.aws.amazon.com/vpc/latest/userguide/security-group-rules.html)
+- [Network ACL behavior](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
+- [MITRE ATT&CK T1686.001](https://attack.mitre.org/techniques/T1686/001/)

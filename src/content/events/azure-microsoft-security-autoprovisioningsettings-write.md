@@ -1,7 +1,6 @@
 ---
 title: Microsoft.Security/autoProvisioningSettings/write
-description: Modifies auto-provisioning settings, potentially disabling automatic deployment of security
-  monitoring agents.
+description: "Updates the legacy Defender for Cloud agent auto-provisioning setting."
 tactics:
   - defense-impairment
 techniques:
@@ -9,24 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Defender for Cloud
 tags: ["Azure", "Microsoft Defender for Cloud"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Modifies auto-provisioning settings, potentially disabling automatic deployment of security monitoring agents.
+The legacy API exposes autoProvision On/Off for automatic security-agent installation. Microsoft retired Log Analytics agent (MMA) auto-provisioning in 2024. This setting must not be treated as a current universal switch for Azure Monitor Agent, Defender for Endpoint, agentless scanning, or all Defender resource inventory.
 
 ### Security Context
 
-- Auto-provisioning automatically installs security monitoring agents on new and existing resources; disabling it creates a blind spot where new workloads deploy without security monitoring.
-- Adversaries disable auto-provisioning to ensure that newly created resources used in their attack are not instrumented with monitoring agents that would detect malicious activity.
+Historically, disabling a functioning provisioning path could impair monitoring (contextual T1685). A present-day Off write can be obsolete configuration or cleanup and does not prove new machines lack protection. Existing agents are not shown being uninstalled by this event.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Security/autoProvisioningSettings/write`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
+| `resourceId, correlationId` | Exact target and related operations. |
+| `status, subStatus` | Outcome, including acceptance versus final completion. |
+| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Establish the event date, prior setting, and whether any provisioning path still depends on this legacy setting.
+3. Inspect actual AMA policy/DCR assignments, Defender plan extensions, MDE onboarding, and agentless coverage separately.
+4. Compare newly deployed machines and real telemetry with approved changes before asserting a monitoring gap.
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` flips the subscription's auto-provisioning setting to `Off`, ensuring that any new VMs (including ones he intends to spin up to host C2) will NOT auto-deploy the Log Analytics agent / AMA — so they won't appear in Defender for Cloud or send security telemetry to the workspace.
+**Synthetic scenario.** The sample writes Off to the legacy default setting in 2026, after MMA auto-provisioning retirement. It does not establish disabling AMA or creating an unmonitored C2 host.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -60,7 +77,6 @@ Adversarial. `draco@fantasticlogs.cloud` flips the subscription's auto-provision
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T17:35:42.0218107Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/providers/Microsoft.Security/autoProvisioningSettings/default/events/90000000-0000-4000-8000-000100101000/ticks/638798200200218107",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100101001",
   "operationName": {
@@ -100,3 +116,9 @@ Adversarial. `draco@fantasticlogs.cloud` flips the subscription's auto-provision
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/defenderforcloud/auto-provisioning-settings/create?view=rest-defenderforcloud-2017-08-01-preview)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/defender-for-cloud/prepare-deprecation-log-analytics-mma-agent)
+- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

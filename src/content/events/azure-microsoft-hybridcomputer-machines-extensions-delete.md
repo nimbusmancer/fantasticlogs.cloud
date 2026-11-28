@@ -1,6 +1,6 @@
 ---
 title: Microsoft.HybridCompute/machines/extensions/delete
-description: Removes an extension from an Azure Arc-enabled server.
+description: "Requests removal of an extension from an Azure Arc-enabled server."
 tactics:
   - defense-impairment
 techniques:
@@ -8,23 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Azure Arc
 tags: ["Azure", "Azure Arc"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Removes an extension from an Azure Arc-enabled server.
+Removes the specified Arc extension resource through its handler lifecycle. The effect on installed software depends on the extension and host state. An MDE.Linux resource name is not enough to prove sensor uninstall, offboarding, or lost telemetry.
 
 ### Security Context
 
-- Disabling security monitoring tools eliminates visibility into adversary activity, allowing subsequent attack stages to proceed undetected.
+Unauthorized removal of a security extension can impair defenses (contextual T1685). Agent repair and planned retirement also use this operation. HTTP 202 acceptance does not establish completed removal or the endpoint’s protection state.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.HybridCompute/machines/extensions/delete`. Inspect status/subStatus and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Initiating identity and recorded authorization context; corroborate effective permissions. |
+| `resourceId, correlationId` | Target and related operation records. |
+| `status, subStatus` | Outcome and asynchronous acceptance versus completion. |
+| `properties.requestbody, httpRequest` | Configuration or command and endpoint when present; these fields are not guaranteed. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Recover extension publisher, type, version, and configuration and compare with approved maintenance.
+3. Follow removal to completion and inspect handler logs, host services, and Defender onboarding/protection state.
+4. Check actual telemetry continuity and any policy-driven reinstallation; distinguish offboarding from uninstall.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the `MDE.Linux` (Microsoft Defender for Endpoint Linux agent) extension from the Arc-enabled on-prem server `arc-onprem-pipeline-01`. Removing the extension stops the host's Defender telemetry — Draco can then run further actions on that host without endpoint detection. Maps to T1685 (Disable or Modify Tools).
+**Synthetic scenario.** The sample records an accepted deletion request for an extension named MDE.Linux. No host-side result or telemetry gap is shown.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -56,7 +75,6 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the `MDE.Linux
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T23:18:08.7172938Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.HybridCompute/machines/arc-onprem-pipeline-01/extensions/MDE.Linux/events/90000000-0000-4000-8000-000011010101/ticks/638798312487172938",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000011010110",
   "operationName": {
@@ -102,3 +120,9 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the `MDE.Linux
   "identity": null
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-arc/servers/manage-vm-extensions)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/defender-endpoint/linux-off-board-endpoints)
+- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

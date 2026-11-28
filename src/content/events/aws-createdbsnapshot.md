@@ -1,34 +1,49 @@
 ---
 title: CreateDBSnapshot
-description: Creates a manual point-in-time snapshot of an RDS database instance for backup or
-  recovery purposes.
+description: "Starts creation of a manual RDS DB instance snapshot."
 tactics:
   - collection
-  - exfiltration
 techniques:
   - T1530
-  - T1537
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates a manual point-in-time snapshot of an RDS database instance for backup or recovery purposes.
+Creates a manual snapshot of a DB instance, distinct from a DB cluster snapshot. Creation is asynchronous; confirm availability and encryption before treating it as usable. A manual snapshot is a normal backup mechanism, not inherently malicious.
 
 ### Security Context
 
-- Accessing cloud storage objects can expose sensitive data including backups, configuration files, application data, and customer information.
-- Transferring data to external cloud accounts or regions can bypass network-based data loss prevention controls and exfiltrate large volumes of data.
+Unauthorized backup creation can stage collection of sensitive data (contextual T1530). Approved backups, troubleshooting, and migrations are common. Creation alone does not transfer data to another account; identify subsequent access and handling before claiming exfiltration.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: rds.amazonaws.com` and `eventName: CreateDBSnapshot`. Check errors and subsequent resource/task state; request acceptance is not always completion. A null response alone does not establish success or failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.dBInstanceIdentifier, dBSnapshotIdentifier` | Source and requested backup/image settings; exact paths are shown in the sample. |
+| `responseElements` | Returned resource ID and initial state, where present; track to completion. |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller and supporting context; not proof of malicious intent. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, scope, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the operation outcome and compare caller, target, and timing with the approved workflow. Review failed attempts separately.
+2. Resolve the source’s owner, sensitivity, encryption, and expected backup or imaging schedule.
+3. Follow creation to completion and inspect the resulting resource and included storage. Do not infer contents from names.
+4. Correlate [ModifyDBSnapshotAttribute](/events/aws-modifydbsnapshotattribute/) and actual recipient use; sharing and KMS permissions are separate evidence.
 
 ### Sample Event
 
-**Adversarial.** Draco creates a manual snapshot of the production OCCAMY metadata RDS instance (`occamy-prod-metadata`). This is stage 1 of a two-step exfil: this `CreateDBSnapshot` is followed by `ModifyDBSnapshotAttribute` to grant the adversary account `555666661337` `restore` permission on the snapshot. Snapshot creation alone is suspicious because it's manual (`SnapshotType: manual`) and was issued from an external IP using the adversary's user agent.
+**Synthetic scenario.** Draco requests a manual snapshot and the response is creating. No sharing operation, recipient access, or data extraction is shown.
+
+Exact CloudTrail field presence, response wrappers, and timestamp serialization remain unverified against captured records. Resource identifiers are fictional; neither names nor this illustrative record establish data contents or downstream actions.
 
 ```json
 {
@@ -91,3 +106,8 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [CreateDBSnapshot API](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_CreateDBSnapshot.html)
+- [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)

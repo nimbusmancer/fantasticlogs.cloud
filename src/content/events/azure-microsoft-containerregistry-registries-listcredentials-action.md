@@ -1,7 +1,6 @@
 ---
 title: Microsoft.ContainerRegistry/registries/listCredentials/action
-description: Lists the admin credentials for an Azure Container Registry, exposing the username
-  and password for registry access.
+description: "Retrieves the shared admin credentials of an Azure Container Registry."
 tactics:
   - credential-access
 techniques:
@@ -9,24 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Container Registry
 tags: ["Azure", "Container Registry"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Lists the admin credentials for an Azure Container Registry, exposing the username and password for registry access.
+The registry admin account must be enabled. Its username and two independently renewable passwords provide shared registry push/pull access. ARM permission to retrieve credentials and subsequent registry authentication are separate; network restrictions still apply.
 
 ### Security Context
 
-- Enumerating cloud resources helps adversaries map the environment to identify high-value targets, security controls, and potential pivot points.
-- Accessing stored credentials or secrets can provide adversaries with keys to additional systems, enabling lateral movement and privilege escalation.
+Unauthorized credential retrieval can support T1552. Approved provisioning also uses this operation. A successful request does not prove image download, modification, or deployment to an AKS workload.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.ContainerRegistry/registries/listCredentials/action`. Inspect status/subStatus and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Initiating identity and recorded authorization context; corroborate effective permissions. |
+| `resourceId, correlationId` | Target and related operation records. |
+| `status, subStatus` | Outcome and asynchronous acceptance versus completion. |
+| `properties.requestbody, httpRequest` | Configuration or command and endpoint when present; these fields are not guaranteed. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Check adminUserEnabled, caller authorization, and the approved need for shared credentials.
+3. Inspect registry network restrictions and password rotation history; handle any returned passwords as secrets.
+4. Correlate actual registry push/pull and deployment evidence before claiming workload compromise.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` calls `listCredentials` on the production registry `acroccamy.azurecr.io` to harvest the admin account's password. With the credentials, Draco can push a backdoored image (e.g., `occamy-pipeline:latest`) into the registry; the next time AKS pulls that tag, the backdoor lands in the cluster. Maps to T1552 + supply-chain implications.
+**Synthetic scenario.** The sample records successful credential retrieval. Returned passwords and downstream registry activity are absent.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -58,7 +75,6 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` calls `listCredentials
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T22:42:18.7172938Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.ContainerRegistry/registries/acroccamy/events/90000000-0000-4000-8000-000010111001/ticks/638798283387172938",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000010111010",
   "operationName": {
@@ -104,3 +120,8 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` calls `listCredentials
   "identity": null
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/container-registry/container-registry-authentication)
+- [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)

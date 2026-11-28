@@ -1,6 +1,6 @@
 ---
 title: PutRolePolicy
-description: Creates or updates an inline policy embedded directly in an IAM role.
+description: "Adds or replaces a named inline permissions policy on an IAM role."
 tactics:
   - persistence
   - privilege-escalation
@@ -9,23 +9,47 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates or updates an inline policy embedded directly in an IAM role.
+Adds or replaces a named inline permissions policy on an IAM role. Updating an existing policy name replaces its document. It does not create a managed policy or edit a permissions boundary. Role trust is separate and is changed through `UpdateAssumeRolePolicy`.
 
 ### Security Context
 
-- Adversaries attach overly permissive policies to maintain persistent, elevated access even after initial credentials are rotated.
+An adversary could use this change to expand access for the target identity or maintain an unauthorized permission assignment. Normal provisioning and approved access changes use the same API. T1098 applies when account manipulation supports adversarial access; the event alone does not establish intent or continued authentication capability.
+
+Effective access depends on the combined policy evaluation, including applicable boundaries, organization controls, session policies, and explicit denies. A broad Allow does not override these restrictions. Inspect the role trust policy and actual role sessions. This operation does not change who can assume the role or issue credentials.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: PutRolePolicy`. Include IAM global-service events in your collection. Check `errorCode` and `errorMessage`; a recorded attempt is not necessarily a completed change, and `responseElements: null` alone does not establish failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `userIdentity` | Caller and session context; compare with the target and approved automation. |
+| `requestParameters.roleName` | Target IAM role, interpreted with the account identity. |
+| `requestParameters.policyName` | Name scoped to this target; compare the previous inline document. |
+| `requestParameters.policyDocument` | Submitted permissions; retain raw data and decode an encoded representation before comparing statements. |
+| `eventTime`, `recipientAccountId`, `requestID`, `eventID` | Timeline, account, and correlation identifiers. |
+| `sourceIPAddress`, `userAgent` | Supporting context, not proof of identity or malicious intent. |
+| `errorCode`, `errorMessage` | Failed requests must be distinguished from successful changes. |
+
+### What to Investigate
+
+1. Confirm the outcome and match the caller, target, and timing to an approved change. Review failed attempts separately.
+2. Compare the submitted inline document with the prior document, including Allow, Deny, conditions, actions, and resources. An update can remove a restriction as well as add a grant.
+3. Inspect the role trust policy and actual role sessions. This operation does not change who can assume the role or issue credentials. Evaluate the resulting access with other applicable policies; confirm whether any sensitive permission actually became usable.
+4. Correlate [other policy changes](/events/aws-attachrolepolicy/) with subsequent API use by the affected identities. Separate persistence of the permission assignment from persistence of usable attacker credentials.
 
 ### Sample Event
 
-**Adversarial.** Draco — using a session credential issued via a chained STS call from his earlier privesc — backdoors `OccamyPipelineRole` by attaching an inline policy `draco-backdoor-policy` granting `Action: "*"` on `Resource: "*"`. This survives even if his own user `draco` is later disabled, because the policy lives on a service role that data pipelines need to keep running. Classic T1098 IAM persistence.
+**Synthetic suspicious scenario.** Draco submits an inline wildcard Allow to `OccamyPipelineRole`. This merits review, but the sample does not establish approval status, prior permissions, or successful use of expanded access.
+
+This is an illustrative CloudTrail-shaped record. Exact field presence and policy-document serialization have not been verified against a captured event.
 
 ```json
 {
@@ -70,3 +94,11 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [PutRolePolicy API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_PutRolePolicy.html)
+- [Policy evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html)
+- [Permissions boundaries](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

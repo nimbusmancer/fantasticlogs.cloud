@@ -1,6 +1,6 @@
 ---
 title: Microsoft.EventHub/namespaces/eventhubs/delete
-description: Permanently deletes an Azure Event Hub entity within a namespace.
+description: "Deletes an Event Hub entity within an Azure Event Hubs namespace."
 tactics:
   - impact
   - defense-impairment
@@ -10,24 +10,42 @@ techniques:
 csp: Azure
 service: Azure - Event Hubs
 tags: ["Azure", "Event Hubs"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Permanently deletes an Azure Event Hub entity within a namespace.
+Deletes the specified hub, not the entire namespace. Producers and consumers using that hub may lose their route or data access. Previously captured or exported data in other storage is separate, and deleting an export destination does not erase the source Activity Log.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+Malicious deletion can cause data loss (T1485) or impair a confirmed security-log route (T1685.002). A hub name alone does not prove SIEM impact. Approved retirement and migration use the same operation.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.EventHub/namespaces/eventhubs/delete`. Inspect status/subStatus and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Initiating identity and recorded authorization context; corroborate effective permissions. |
+| `resourceId, correlationId` | Target and related operation records. |
+| `status, subStatus` | Outcome and asynchronous acceptance versus completion. |
+| `properties.requestbody, httpRequest` | Configuration or command and endpoint when present; these fields are not guaranteed. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Recover the hub’s producer, consumer, capture, and diagnostic-routing configuration.
+3. Confirm final deletion and actual producer/consumer failures, alternative destinations, and retained archives.
+4. Measure the affected time window and data loss before claiming that all security monitoring stopped.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the Event Hub `eh-occamy-activitylog` inside the `evhns-occamy-prod` namespace. This Event Hub was the streaming destination for the production subscription's Activity Log diagnostic settings — once deleted, the SIEM stops receiving Activity Log events in near-real-time. Maps to T1485 + T1685.
+**Synthetic scenario.** The sample deletes eh-occamy-activitylog. Its name suggests a purpose but no route configuration or downstream outage is included.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -59,7 +77,6 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the Event Hub 
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T23:08:42.5172938Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.EventHub/namespaces/evhns-occamy-prod/eventhubs/eh-occamy-activitylog/events/90000000-0000-4000-8000-000011010001/ticks/638798306885172938",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000011010010",
   "operationName": {
@@ -105,3 +122,10 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the Event Hub 
   "identity": null
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/eventhub/event-hubs/delete?view=rest-eventhub-2026-01-01)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log)
+- [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)
+- [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

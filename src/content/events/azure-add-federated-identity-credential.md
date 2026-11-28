@@ -1,7 +1,6 @@
 ---
 title: Add Federated Identity Credential
-description: Adds a federated identity credential to an application, enabling secretless persistent access
-  via workload identity federation.
+description: Adds an external workload trust to a Microsoft Entra application registration.
 tactics:
   - persistence
 techniques:
@@ -9,24 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Adds a federated identity credential to an application, enabling secretless persistent access via workload identity federation.
+Adds a federated identity credential to an application registration, configuring trust in an external workload identity. In the subject-based configuration illustrated here, an externally issued token must satisfy the configured issuer, subject, and audience checks before it can be exchanged for an Entra access token. Adding this trust does not itself grant API permissions or Azure resource roles.
 
 ### Security Context
 
-- Federated identity credentials allow external identity providers to authenticate as the application without secrets, providing a stealthy persistence mechanism that bypasses credential rotation and monitoring of traditional client secrets.
-- Adversaries add federated credentials pointing to attacker-controlled identity providers, enabling persistent access that does not generate the typical credential-based audit signals.
+An unauthorized trust can add an authentication path to an existing application (T1098.001). Legitimate CI/CD commonly uses workload federation. Rotating a separate client secret does not remove the federated trust, but this does not make federation unlogged or immune to access controls. The public GitHub issuer is shared infrastructure; the repository/subject configuration and who controls the workload determine the risk.
 
 ### Log Source
 
-Entra ID Audit Logs
+Microsoft Entra directory audit logs, ApplicationManagement category. This page title describes the change, not a guaranteed activityDisplayName. Microsoft lists `Update application - Certificates and secrets management`; the illustrative sample uses that label, but the exact activity and FederatedIdentityCredentials modified-property representation must be verified against tenant logs. Correlate application changes with service-principal sign-in records and resource audit evidence; configuration success is not token-exchange success.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `initiatedBy`, `result`, `resultReason` | Actor and recorded outcome; verify authority independently. |
+| `targetResources[].id` | Application object ID; distinguish it from client ID and tenant service-principal ID. |
+| `targetResources[].modifiedProperties` | Prior/new trust where available; parse embedded JSON and compare issuer, subject, audiences, and name. |
+| `activityDateTime`, `correlationId` | Timeline and related change records. |
+
+### What to Investigate
+
+1. Verify change approval, the actor’s effective application-management permission, and any preceding [ownership change](/events/azure-add-owner-to-application/).
+2. Compare the resulting trust with the intended external workload. For the GitHub branch subject shown, inspect repository control, branch protections, workflow token permissions, and actual subject customization; environment and pull-request contexts can produce different subjects.
+3. Resolve the application’s service principal and effective app-role/Azure role assignments. Trust creation is an authentication change, not a new authorization grant.
+4. Correlate external workflow runs, service-principal sign-ins, and resource operations. If unauthorized, include the federated trust in containment planning; client-secret rotation alone does not remove it.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` adds a federated identity credential to the previously-registered `BoggartImpersonator` application, with the `issuer` set to a public GitHub Actions OIDC endpoint and `subject` keyed to an attacker-controlled GitHub repo (`repo:draco-org/persistence-runner:ref:refs/heads/main`). Anyone who can produce a token from that GitHub workflow can now authenticate as the application — secretless, audit-light, and survives any rotation of the application's actual client secret.
+**Synthetic scenario.** The example adds a trust for a GitHub repository’s main-branch subject. Repository ownership, control of a matching workload, a successful token exchange, and subsequent access are not established by this record. The branch subject does not identify a unique workflow file.
+
+Exact activity labeling, modified-property naming, target ordering, and serialization remain unverified against captured logs. The sample is illustrative and is not a guaranteed detection schema.
 
 ```json
 {
@@ -35,7 +52,7 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` adds a federated ident
   "correlationId": "90000000-0000-4000-8000-000001100110",
   "result": "success",
   "resultReason": "",
-  "activityDisplayName": "Update application – Certificates and secrets management",
+  "activityDisplayName": "Update application - Certificates and secrets management",
   "activityDateTime": "2026-04-15T18:33:07.4419006Z",
   "loggedByService": "Core Directory",
   "operationType": "Update",
@@ -77,3 +94,13 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` adds a federated ident
   ]
 }
 ```
+
+### Sources
+
+- [Create a federated identity credential](https://learn.microsoft.com/en-us/graph/api/federatedidentitycredential-post?view=graph-rest-1.0)
+- [Workload identity federation](https://learn.microsoft.com/en-us/entra/workload-id/workload-identity-federation)
+- [Configure external workload trust](https://learn.microsoft.com/en-us/entra/workload-id/workload-identity-federation-create-trust)
+- [Entra audit activities](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Entra sign-in logs](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/concept-sign-ins)
+- [GitHub OIDC claims](https://docs.github.com/en/actions/reference/security/oidc)
+- [MITRE ATT&CK T1098.001](https://attack.mitre.org/techniques/T1098/001/)

@@ -1,7 +1,6 @@
 ---
 title: Add Member To Role
-description: Directly assigns a user or service principal to an Entra ID directory role, granting
-  that role's permissions.
+description: "Adds a principal to a Microsoft Entra directory role."
 tactics:
   - privilege-escalation
   - persistence
@@ -10,23 +9,40 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Directly assigns a user or service principal to an Entra ID directory role, granting that role's permissions.
+Records a directory role membership assignment. Eligible role-assignable groups can also receive directory roles. Directory roles govern Entra administration and are separate from Azure resource RBAC. Determine assignment scope and lifetime from the actual assignment/PIM records rather than the activity name alone.
 
 ### Security Context
 
-- Account manipulation is a primary persistence technique, allowing adversaries to maintain access through modified permissions or credentials.
+Unauthorized role grants can elevate or retain privileges (T1098.003). Legitimate administration produces the same event. A high-impact role warrants prompt verification, but the event alone does not establish compromise or a universal incident severity.
 
 ### Log Source
 
-Entra ID Audit Logs
+Microsoft Entra directory audit logs with `activityDisplayName: Add member to role` and `category: RoleManagement`. Check result/resultReason and correlate stable object IDs. The sample uses Microsoft Graph directoryAudit-style JSON; Azure Monitor AuditLogs exports use different field names and casing.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `targetResources, modifiedProperties` | Assigned principal, role instance ID, and role template ID; these identifiers are not interchangeable. |
+| `initiatedBy` | Assigning identity; verify authority independently. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and match the initiating identity, target, and timing to an approved change.
+2. Resolve the exact principal, role definition, and approved justification.
+3. Check scope, active versus eligible state, expiration, and associated PIM approvals/activation records.
+4. Correlate subsequent administrative activity. A Global Administrator directory role does not itself equal Azure subscription Owner.
 
 ### Sample Event
 
-Hermione (Privileged Role Administrator) directly assigns `draco` to the `Global Administrator` role — a high-impact privilege change a SOC should treat as a P0 detection candidate.
+**Synthetic scenario.** A successful event illustrates assigning Global Administrator to Draco. The role instance ID is distinct from its built-in template ID; the actor’s prior role and subsequent actions are not shown.
+
+Exact field presence, target ordering, modified-property names, and payload serialization remain unverified against captured logs. Treat these examples as illustrations, not guaranteed schemas or complete change histories.
 
 ```json
 {
@@ -72,7 +88,7 @@ Hermione (Privileged Role Administrator) directly assigns `draco` to the `Global
       ]
     },
     {
-      "id": "62e90394-69f5-4237-9190-012177145e10",
+      "id": "50000000-0000-4000-8000-000000000001",
       "displayName": "Global Administrator",
       "type": "Role",
       "modifiedProperties": []
@@ -86,3 +102,11 @@ Hermione (Privileged Role Administrator) directly assigns `draco` to the `Global
   ]
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/directoryrole-post-members?view=graph-rest-1.0)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/permissions-reference)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

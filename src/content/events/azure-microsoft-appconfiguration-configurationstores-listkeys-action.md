@@ -1,7 +1,6 @@
 ---
 title: Microsoft.AppConfiguration/configurationStores/listKeys/action
-description: Lists the access keys for an Azure App Configuration store, exposing credentials used
-  to read or write configuration data.
+description: "Retrieves access keys for an Azure App Configuration store."
 tactics:
   - credential-access
 techniques:
@@ -9,24 +8,40 @@ techniques:
 csp: Azure
 service: Azure - App Configuration
 tags: ["Azure", "App Configuration"]
+reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Lists the access keys for an Azure App Configuration store, exposing credentials used to read or write configuration data.
+Returns store access keys and connection strings, including read-only and read-write keys. Primary and secondary keys exist for each access level; this is not simply one key of each kind. Effective data access also depends on access-key authentication being enabled and network reachability.
 
 ### Security Context
 
-- Enumerating cloud resources helps adversaries map the environment to identify high-value targets, security controls, and potential pivot points.
-- Accessing stored credentials or secrets can provide adversaries with keys to additional systems, enabling lateral movement and privilege escalation.
+Unauthorized key retrieval can expose credentials (T1552). Deployment tooling and key administration also use it. Keys are separate from the caller’s password, but can be rotated and access-key authentication disabled. Key Vault references are references, not proof that underlying Key Vault secrets were retrieved.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.AppConfiguration/configurationStores/ListKeys/action`. Inspect status/subStatus and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `resourceId, caller` | Store and requesting identity. |
+| `status, subStatus` | Request outcome; the sample contains no returned key values. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Verify why this identity needed keys rather than its expected store access.
+3. Check key authentication, network controls, and which keys could have been returned; never copy live connection strings into notes.
+4. Correlate store data-plane activity and key rotation. Do not infer arbitrary downstream secrets from a store name.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` calls `ListKeys` on the production App Configuration store `appconf-occamy-prod` to harvest its connection strings (one read-only, one read-write) for offline use. Connection strings contain the store endpoint and a primary key; once exfiltrated they survive any rotation of Draco's own credentials and grant data-plane access to every key/value in the store (typical store contents: feature flags, downstream API keys, DB connection strings).
+**Synthetic scenario.** The sample records a successful key-list action without key material or evidence of subsequent data access.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -58,7 +73,6 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` calls `ListKeys` on th
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T19:58:32.6172843Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.AppConfiguration/configurationStores/appconf-occamy-prod/events/90000000-0000-4000-8000-000001110101/ticks/638798181126172843",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000001110110",
   "operationName": {
@@ -104,3 +118,9 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` calls `ListKeys` on th
   "identity": null
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/appconfiguration/configuration-stores/list-keys?view=rest-appconfiguration-2024-06-01)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-app-configuration/concept-enable-rbac)
+- [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)

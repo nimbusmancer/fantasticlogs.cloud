@@ -1,7 +1,6 @@
 ---
 title: DeleteObject
-description: Deletes a single object from an S3 bucket; with versioning enabled, a delete marker
-  is created instead.
+description: "Deletes an S3 object or a specified version, depending on versioning state."
 tactics:
   - impact
 techniques:
@@ -9,23 +8,41 @@ techniques:
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Deletes a single object from an S3 bucket; with versioning enabled, a delete marker is created instead.
+For general purpose buckets, a delete without versionId permanently removes an unversioned object, creates a delete marker with versioning enabled, or handles the null version when versioning is suspended. A specified versionId targets that version, including a delete marker. Object Lock and MFA Delete can impose additional constraints; removing a current view is not necessarily erasing retained versions.
 
 ### Security Context
 
-- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+Unauthorized deletion can cause impact (T1485); ordinary retention and application updates also delete objects. A successful delete can occur for a nonexistent key. Verify prior existence, versions, and affected consumers before claiming data destruction.
 
 ### Log Source
 
-CloudTrail — `DeleteObject` is an S3 object-level (**data**) event, which CloudTrail does not log by default. It is captured only if S3 data events are enabled for the bucket on the trail.
+CloudTrail data event with `eventSource: s3.amazonaws.com` and `eventName: DeleteObject`. Object data events require configured collection, such as an appropriately selected trail or event data store. They are not included in Event history or default management-event collection. Check errors and resulting resource state; a null response does not by itself indicate failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.bucketName, key, versionId` | Target and any selected version. |
+| `responseElements` | Inspect available delete-marker/version information; the illustrative null response lacks these details. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID` | Timeline, service Region, account, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
+2. Recover bucket versioning state, prior object existence, retention/legal hold, and any MFA Delete requirements.
+3. Determine whether the action removed a version or added a marker, and whether recovery copies remain.
+4. Correlate application failures and [DeleteObjects](/events/aws-deleteobjects/) or lifecycle changes. Do not infer parser failure from the key name.
 
 ### Sample Event
 
-**Adversarial.** Draco deletes a single high-value object — the OCCAMY ingest manifest that documents the data lake schema — to break downstream parsers. Single-key targeted destruction. T1485. (S3 data events must be enabled on the trail to capture this.)
+**Synthetic scenario.** Draco targets a manifest key without versionId. The record does not show versioning state, prior content, or whether downstream processing failed.
+
+Exact CloudTrail field presence, service-event details, response nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not establish content sensitivity, ownership intent, or downstream actions.
 
 ```json
 {
@@ -88,3 +105,9 @@ CloudTrail — `DeleteObject` is an S3 object-level (**data**) event, which Clou
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/AmazonS3/latest/API/API_DeleteObject.html)
+- [S3 CloudTrail logging](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html)
+- [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

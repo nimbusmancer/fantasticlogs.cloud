@@ -1,32 +1,50 @@
 ---
 title: Invoke
-description: Invokes a Lambda function synchronously or asynchronously, triggering its execution
-  with an optional input payload.
+description: "Requests synchronous, asynchronous, or dry-run Lambda invocation."
 tactics:
   - execution
 techniques:
   - T1648
-  - T1059
 csp: AWS
 service: AWS - Lambda
 tags: ["AWS", "Lambda"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Invokes a Lambda function synchronously or asynchronously, triggering its execution with an optional input payload.
+RequestResponse waits for a synchronous result; Event queues an asynchronous invocation; DryRun checks parameters and authorization without running the function. API acceptance does not establish function success. Asynchronous processing can retry and produce duplicate execution.
 
 ### Security Context
 
-- Serverless function invocation can be abused to execute arbitrary code within the cloud environment without provisioning persistent infrastructure.
+Unauthorized use of an existing function can support serverless execution (T1648). The function’s deployed code determines how input is handled; an invocation payload does not inherently provide arbitrary code execution.
 
 ### Log Source
 
-CloudTrail — Lambda `Invoke` is a **data event** (`eventCategory: Data`, `managementEvent: false`), which CloudTrail does not log by default. It is captured only if Lambda data events are enabled on the trail.
+CloudTrail data event with `eventSource: lambda.amazonaws.com` and `eventName: Invoke`. Lambda data-event collection must be configured for the relevant resources in a trail or event data store; these events are not included in Event history or default management-event collection. Inspect errorCode/errorMessage and follow-up state. A missing or null response body does not alone establish success or failure.
+
+### Key Fields
+
+Fields below refer to requestParameters unless otherwise noted. Exact CloudTrail serialization should be checked against the original record.
+
+| Field | Investigation value |
+| --- | --- |
+| `functionName, qualifier` | Function and requested version or alias. |
+| `invocationType` | Distinguish synchronous, queued, and dry-run requests. |
+| `userIdentity`, `eventTime`, `awsRegion`, `eventID` (top level) | Caller/session, timeline, Region, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
+2. Resolve the version actually invoked and the caller’s intended workflow.
+3. Inspect invocation errors and function logs/metrics; null responseElements does not prove success or failure.
+4. Correlate runtime behavior and any asynchronous retries before counting executions or claiming data access.
 
 ### Sample Event
 
-**Adversarial — execution.** Draco invokes the prod `phoenix-restore-handler` Lambda function with a crafted payload that triggers the function's restore-from-backup path against a snapshot ARN under the adversary's control. Lambda runs with the function's execution role (which has `s3:PutObject` to a customer-data bucket) — by overwriting destination data, Draco gets effective code execution under a privileged role he never directly possessed. T1648 (Serverless Execution) + T1059 (Command and Scripting Interpreter — via the function's runtime).
+**Synthetic scenario.** A synchronous request selects $LATEST. No function output or runtime success is shown.
+
+Exact CloudTrail field presence, response nesting, redaction, and timestamp formatting remain unverified against captured logs. Illustrative names do not establish intent or downstream behavior.
 
 ```json
 {
@@ -78,3 +96,9 @@ CloudTrail — Lambda `Invoke` is a **data event** (`eventCategory: Data`, `mana
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/lambda/latest/api/API_Invoke.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/lambda/latest/dg/logging-using-cloudtrail.html)
+- [MITRE ATT&CK T1648](https://attack.mitre.org/techniques/T1648/)

@@ -1,34 +1,44 @@
 ---
 title: Microsoft.Compute/sshPublicKeys/write
-description: Creates or updates an SSH public key resource in Azure, used to authenticate to Linux
-  virtual machines.
-tactics:
-  - persistence
-  - lateral-movement
-techniques:
-  - T1098.004
-  - T1021.004
+description: "Creates or updates an Azure SSH public-key resource."
+tactics: []
+techniques: []
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]
+reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates or updates an SSH public key resource in Azure, used to authenticate to Linux virtual machines.
+Stores a reusable SSH public key as an Azure resource. Creating or changing this resource does not install the key into existing VMs’ authorized_keys files, generate a private key through this write alone, or establish an SSH connection.
 
 ### Security Context
 
-- Creating long-lived access keys or credentials provides persistent access that survives password resets and session revocations.
-- SSH-based lateral movement provides adversaries with interactive command-line access to other compute instances in the environment.
+Unexpected key-resource creation can inform a wider access investigation, but it is not itself SSH authorized-key persistence or lateral movement. No ATT&CK technique is assigned without a corresponding installation or use event. Legitimate VM provisioning uses stored public keys.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Compute/sshPublicKeys/write`. Inspect status/subStatus and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `resourceId, properties.requestbody` | Key resource and submitted public key/location where recorded. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Verify the key’s fingerprint, owner, and approved provisioning purpose.
+3. Correlate deployments, extensions, or Run Command with actual guest authorized_keys changes.
+4. Check SSH authentication and network reachability separately; storing a public key does not establish host access.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` creates an SSH public key resource named `draco-ssh-666` in the production resource group. The intent is to subsequently inject this public key into Linux VMs (via `Microsoft.Compute/virtualMachines/runCommand` or extension write) so Draco can SSH into them with a private key only he holds. Maps to T1098.004 (SSH Authorized Keys) + T1021.004 (Remote Services: SSH).
+**Synthetic scenario.** The sample stores a valid illustrative RSA public key. It was generated locally for this example and its private key discarded; no VM was changed or contacted.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -60,7 +70,6 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` creates an SSH public 
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T21:54:08.5183194Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/sshPublicKeys/draco-ssh-666/events/90000000-0000-4000-8000-000010100101/ticks/638798254485183194",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000010100110",
   "operationName": {
@@ -91,7 +100,7 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` creates an SSH public 
   "properties": {
     "statusCode": "Created",
     "serviceRequestId": null,
-    "requestbody": "{\"location\":\"eastus\",\"properties\":{\"publicKey\":\"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDRACOEXAMPLEpubkeyfingerprintXXXXXXXXXXXXXXXXXXX draco@evilcorp.example\"}}",
+    "requestbody": "{\"location\":\"eastus\",\"properties\":{\"publicKey\":\"ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCSFAOzPrWNzzx1t+oKZz+tec7iBOVi7G8Qqt0pR7IgPqkM+d/ZoTjNQNveR6ZBbXkECM0a/hmYp31MsoILkko0HXPunBEvi6mvjwbC0fSIOY1meuDuckdVUgfvoyyJSKbRh3gQKNuYlD6rDOsedot7u3zXD0wUgnFrL7kBSoOmc7s4EV0FNC8dyoaQd0fLXbyKguQLYFx9ddrd5QwQccCV4TnSaXIwvgCYYFCi5RLDJjN/nlB8aJkI2HJIbSbcE1MbvqO6ffnjnF/gVzbI/vA5LlLNvdsdYd3Z0Wbs/GiIVoP4P7oTeg1e9Sgo5Qo+xRD3KM1iyQjAn83U6bGPp+UX synthetic-review-example\"}}",
     "eventCategory": "Administrative",
     "entity": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/sshPublicKeys/draco-ssh-666",
     "message": "Microsoft.Compute/sshPublicKeys/write",
@@ -107,3 +116,8 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` creates an SSH public 
   "identity": null
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/compute/ssh-public-keys/create?view=rest-compute-2024-03-01)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/virtual-machines/ssh-keys-portal)

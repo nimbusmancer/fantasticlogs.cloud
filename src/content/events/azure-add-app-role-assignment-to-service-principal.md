@@ -1,7 +1,6 @@
 ---
 title: Add App Role Assignment To Service Principal
-description: Grants an application role to a service principal, allowing it to act with that role's
-  permissions within the application.
+description: "Grants a resource application role to a client service principal."
 tactics:
   - privilege-escalation
   - persistence
@@ -10,23 +9,40 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Grants an application role to a service principal, allowing it to act with that role's permissions within the application.
+Creates an app-role assignment linking a client principalId to a resource service principal’s resourceId and appRoleId. For API permissions granted to a service principal, this represents application permission rather than delegated user consent. Resolve all three IDs and the resource’s role definition.
 
 ### Security Context
 
-- Account manipulation is a primary persistence technique, allowing adversaries to maintain access through modified permissions or credentials.
+Unauthorized app-role grants can expand workload privileges (T1098.003). The sample’s Microsoft Graph RoleManagement.ReadWrite.Directory application permission is highly privileged and permits directory RBAC management without a signed-in user. Authentication, a suitable token, and successful API calls are still separate evidence.
 
 ### Log Source
 
-Entra ID Audit Logs
+Microsoft Entra directory audit logs with `activityDisplayName: Add app role assignment to service principal` and `category: ApplicationManagement`. Check result/resultReason and correlate stable object IDs. The sample uses Microsoft Graph directoryAudit-style JSON; Azure Monitor AuditLogs exports use different field names and casing.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `targetResources[].id, modifiedProperties` | Recipient and role details as available; do not confuse client appId with service-principal object ID. |
+| `AppRole.Id, AppRole.Value` | Resolve the role against the resource service principal; verify the grant object’s resourceId independently. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and match the initiating identity, target, and timing to an approved change.
+2. Verify the granting identity’s authorization and the approved workload requirement.
+3. Resolve recipient, resource service principal, and app role; compare all existing assignments and credentials.
+4. Correlate workload sign-ins and directory-role changes. A grant is not evidence that any role assignment was subsequently created.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` grants the previously-registered `BoggartImpersonator` service principal the Microsoft Graph app role `RoleManagement.ReadWrite.Directory` (real Graph appRole id `9e3f62cf-ca93-4989-b6ce-bf83c28f9fe8`). This is a tenant-wide privilege-escalation primitive: any caller who can authenticate as `BoggartImpersonator` can now mint role assignments to any directory role. The `targetResources[0]` is the service principal that received the role; `modifiedProperties` reflects the appRoleAssignment that was created, and `additionalDetails` includes the granting principal's UPN.
+**Synthetic scenario.** The example names Graph application permission RoleManagement.ReadWrite.Directory with its documented ID. The resource service-principal ID is absent from this illustrative audit payload and must be resolved from the assignment; no subsequent privilege use is shown.
+
+Exact field presence, target ordering, modified-property names, and payload serialization remain unverified against captured logs. Treat these examples as illustrations, not guaranteed schemas or complete change histories.
 
 ```json
 {
@@ -50,7 +66,7 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` grants the previously-
   },
   "targetResources": [
     {
-      "id": "40000000-0000-4000-8000-000000000010",
+      "id": "40000000-0000-4000-8000-001010011011",
       "displayName": "BoggartImpersonator",
       "type": "ServicePrincipal",
       "userPrincipalName": null,
@@ -87,3 +103,11 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` grants the previously-
   ]
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/serviceprincipal-post-approleassignments?view=graph-rest-1.0)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/permissions-reference)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

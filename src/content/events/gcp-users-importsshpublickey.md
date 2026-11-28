@@ -1,107 +1,63 @@
 ---
 title: users.importSshPublicKey
-description: Imports an SSH public key into a user's GCP OS Login profile, enabling SSH access
-  to Compute Engine instances.
+description: "Imports an SSH public key into an OS Login profile."
 tactics:
   - persistence
-  - lateral-movement
 techniques:
   - T1098.004
-  - T1021.004
 csp: GCP
 service: GCP - OS Login
 tags: ["GCP", "OS Login"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Imports an SSH public key into a user's GCP OS Login profile, enabling SSH access to Compute Engine instances.
+ImportSshPublicKey adds a key to a user’s OS Login profile and returns an ImportSshPublicKeyResponse containing loginProfile. Key registration alone does not grant VM IAM access or prove an SSH session.
 
 ### Security Context
 
-- Creating long-lived access keys or credentials provides persistent access that survives password resets and session revocations.
-- SSH-based lateral movement provides adversaries with interactive command-line access to other compute instances in the environment.
+Unauthorized key registration can support persistence (T1098.004), subject to effective OS Login permissions, account state, key expiry, VM configuration, and network/authentication controls. No cross-user modification or identity-laundering capability is assumed.
 
 ### Log Source
 
-Cloud Audit Logs
+Current coverage is unresolved in Google’s documentation: the English audit reference updated October 2, 2026 omits ImportSshPublicKey from both its audited and non-audited method lists; the German reference updated September 15 still lists it as Data Access (DATA_WRITE). Do not infer either guaranteed logging or guaranteed absence from this discrepancy. Validate method emission and applicable audit configuration before relying on a detection.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `Profile owner and caller` | Conceptual attribution to establish through authorized collection; no native audit fields are guaranteed here. |
+| `SSH key fingerprint and expirationTimeUsec` | Compare key identity and lifetime in profile data; possession of the private key is separate. |
+| `loginProfile` | Documented response container; returned profile content is not evidence of VM login. |
+
+### What to Investigate
+
+1. Confirm the observed change and compare it with the approved workflow.
+2. Resolve the authenticated account and profile owner, and establish authority for any action on another user’s profile.
+3. Compare profile keys and expiration times through an authorized workflow; identify eligible VMs and required OS Login permissions.
+4. Validate current audit coverage in your environment, then correlate guest authentication before claiming access or lateral movement.
 
 ### Sample Event
 
-Adversarial. Draco — operating from the compromised corp account — imports an attacker-controlled SSH public key into the OS Login profile of the **target user** `luna@fantasticlogs.cloud` (the new onboarding contractor per persona doc). Because OS Login keys are tied to a Google account and propagate to every VM where Luna has `compute.osLogin` (typically a wide blast radius for a new-hire account), Draco gains SSH access to any of those VMs as `luna_fantasticlogs_cloud` — and audit attribution will show Luna, not Draco. This is T1098.004 + identity-laundering: the mismatch between `authenticationInfo.principalEmail` (Draco) and `resourceName` (Luna's user) is the killer detection field.
+**Synthetic scenario.** The former purported audit record was replaced with a conceptual import summary for Draco’s own profile. It avoids invented cross-user access, malformed SSH material, a fabricated fingerprint, and an incorrect response wrapper. Key bytes are omitted; this is not a native audit event or executable API request.
 
 ```json
 {
-  "protoPayload": {
-    "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
-    "authenticationInfo": {
-      "principalEmail": "draco@fantasticlogs.cloud"
-    },
-    "requestMetadata": {
-      "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.compute.os-login.ssh-keys.add invocation-id/90000000000000000000010000001010 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws),gzip(gfe)",
-      "requestAttributes": {
-        "time": "2026-04-15T16:18:09.221987654Z",
-        "auth": {}
-      },
-      "destinationAttributes": {}
-    },
-    "serviceName": "oslogin.googleapis.com",
-    "methodName": "google.cloud.oslogin.v1.OsLoginService.ImportSshPublicKey",
-    "authorizationInfo": [
-      {
-        "resource": "users/luna@fantasticlogs.cloud",
-        "permission": "compute.oslogin.updateExternalUser",
-        "granted": true,
-        "resourceAttributes": {}
-      }
-    ],
-    "resourceName": "users/luna@fantasticlogs.cloud",
-    "request": {
-      "@type": "type.googleapis.com/google.cloud.oslogin.v1.ImportSshPublicKeyRequest",
-      "parent": "users/luna@fantasticlogs.cloud",
-      "sshPublicKey": {
-        "key": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDRAC0M4LFOY666ATTACKERKEY1010== draco-attacker@evil-host",
-        "expirationTimeUsec": "0"
-      }
-    },
-    "response": {
-      "@type": "type.googleapis.com/google.cloud.oslogin.v1.LoginProfile",
-      "name": "100000000000001111111100",
-      "posixAccounts": [
-        {
-          "primary": true,
-          "username": "luna_fantasticlogs_cloud",
-          "uid": "1234567890",
-          "gid": "1234567890",
-          "homeDirectory": "/home/luna_fantasticlogs_cloud",
-          "shell": "/bin/bash",
-          "operatingSystemType": "LINUX",
-          "accountId": "fantasticlogs-prod"
-        }
-      ],
-      "sshPublicKeys": {
-        "60000000000001111111100": {
-          "key": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDRAC0M4LFOY666ATTACKERKEY1010== draco-attacker@evil-host",
-          "expirationTimeUsec": "0",
-          "fingerprint": "60000000000001111111100",
-          "name": "users/luna@fantasticlogs.cloud/sshPublicKeys/60000000000001111111100"
-        }
-      }
-    }
-  },
-  "insertId": "evt010000001010",
-  "resource": {
-    "type": "audited_resource",
-    "labels": {
-      "project_id": "fantasticlogs-prod",
-      "method": "google.cloud.oslogin.v1.OsLoginService.ImportSshPublicKey",
-      "service": "oslogin.googleapis.com"
-    }
-  },
-  "timestamp": "2026-04-15T16:18:09.123456789Z",
-  "severity": "INFO",
-  "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Fdata_access",
-  "receiveTimestamp": "2026-04-15T16:18:09.567890123Z"
+  "illustrationType": "Conceptual import summary, not a native audit event or API request",
+  "apiMethod": "users.importSshPublicKey",
+  "profileOwner": "draco@fantasticlogs.cloud",
+  "projectId": "fantasticlogs-prod",
+  "keyMaterial": "omitted",
+  "responseContainer": "loginProfile"
 }
 ```
+
+### Sources
+
+- [Google Cloud: importSshPublicKey](https://docs.cloud.google.com/compute/docs/oslogin/rest/v1/users/importSshPublicKey)
+- [Google Cloud: add-ssh-keys](https://docs.cloud.google.com/compute/docs/connect/add-ssh-keys)
+- [Google Cloud: set-up-oslogin](https://docs.cloud.google.com/compute/docs/oslogin/set-up-oslogin)
+- [Google Cloud: view-audit-logs](https://docs.cloud.google.com/compute/docs/oslogin/view-audit-logs)
+- [Google Cloud: view-audit-logs?hl=de](https://docs.cloud.google.com/compute/docs/oslogin/view-audit-logs?hl=de)
+- [MITRE ATT&CK T1098.004](https://attack.mitre.org/techniques/T1098/004/)

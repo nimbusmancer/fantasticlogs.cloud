@@ -1,35 +1,49 @@
 ---
 title: Microsoft.ContainerService/managedClusters/listClusterAdminCredential/action
-description: Retrieves the cluster-admin kubeconfig for an AKS cluster, granting full administrative
-  access to the cluster.
+description: "Requests local cluster-admin kubeconfig credentials for an AKS cluster."
 tactics:
   - credential-access
-  - discovery
 techniques:
   - T1552
-  - T1526
 csp: Azure
 service: Azure - Container Service
 tags: ["Azure", "Container Service"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Retrieves the cluster-admin kubeconfig for an AKS cluster, granting full administrative access to the cluster.
+Retrieves local administrative kubeconfig credentials when local accounts are enabled. These certificate credentials use a different authentication path from Entra sign-in. Disabling local accounts blocks this retrieval; certificate validity, rotation, and API-server reachability also constrain use.
 
 ### Security Context
 
-- Escalating privileges enables adversaries to access sensitive resources and perform administrative actions beyond their initial access level.
-- Enumerating cloud resources helps adversaries map the environment to identify high-value targets, security controls, and potential pivot points.
-- Accessing stored credentials or secrets can provide adversaries with keys to additional systems, enabling lateral movement and privilege escalation.
+Unauthorized retrieval can expose administrative credentials (T1552). Azure roles permitting retrieval are distinct from Kubernetes authorization. The event does not establish that the kubeconfig was subsequently used.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.ContainerService/managedClusters/listClusterAdminCredential/action`. Inspect status/subStatus and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Initiating identity and recorded authorization context; corroborate effective permissions. |
+| `resourceId, correlationId` | Target and related operation records. |
+| `status, subStatus` | Outcome and asynchronous acceptance versus completion. |
+| `properties.requestbody, httpRequest` | Configuration or command and endpoint when present; these fields are not guaranteed. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Verify local-account settings and the caller’s credential-retrieval permissions.
+3. Review certificate validity/rotation and API-server network restrictions without copying private credential material into notes.
+4. Correlate Kubernetes audit activity with the retrieved credential context; do not assume an Entra user sign-in accompanies local certificate use.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` calls `listClusterAdminCredential` on the production AKS cluster `aks-occamy-prod` to obtain a kubeconfig that uses the cluster-admin client certificate. This bypasses Azure RBAC for Kubernetes Authorization — the resulting kubeconfig grants full cluster-admin access regardless of Entra group membership and remains valid as long as the cluster CA hasn't rotated. Maps to T1552, T1526, and indirectly T1078.
+**Synthetic scenario.** The sample shows successful admin-credential retrieval, with kubeconfig contents intentionally absent. It does not show a cluster operation.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -61,7 +75,6 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` calls `listClusterAdmi
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T22:51:08.7172938Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.ContainerService/managedClusters/aks-occamy-prod/events/90000000-0000-4000-8000-000010111101/ticks/638798288687172938",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000010111110",
   "operationName": {
@@ -107,3 +120,9 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` calls `listClusterAdmi
   "identity": null
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/aks/local-accounts)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/aks/control-kubeconfig-access)
+- [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)

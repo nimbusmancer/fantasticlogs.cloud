@@ -1,34 +1,49 @@
 ---
 title: CreateSnapshot
-description: Creates a point-in-time snapshot of an EBS volume, stored durably for backup or volume
-  duplication.
+description: "Starts creation of a point-in-time EBS volume snapshot."
 tactics:
   - collection
-  - exfiltration
 techniques:
   - T1530
-  - T1537
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates a point-in-time snapshot of an EBS volume, stored durably for backup or volume duplication.
+Creates an EBS snapshot asynchronously. It captures blocks written to the volume, not unflushed application or OS buffers. Encrypted source volumes produce encrypted snapshots. A pending result is not a completed recovery point.
 
 ### Security Context
 
-- Accessing cloud storage objects can expose sensitive data including backups, configuration files, application data, and customer information.
-- Transferring data to external cloud accounts or regions can bypass network-based data loss prevention controls and exfiltrate large volumes of data.
+Unauthorized backup creation can stage collection of sensitive data (contextual T1530). Approved backups, troubleshooting, and migrations are common. Creation alone does not transfer data to another account; identify subsequent access and handling before claiming exfiltration.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: CreateSnapshot`. Check errors and subsequent resource/task state; request acceptance is not always completion. A null response alone does not establish success or failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.volumeId, description` | Source and requested backup/image settings; exact paths are shown in the sample. |
+| `responseElements` | Returned resource ID and initial state, where present; track to completion. |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller and supporting context; not proof of malicious intent. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, scope, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the operation outcome and compare caller, target, and timing with the approved workflow. Review failed attempts separately.
+2. Resolve the source’s owner, sensitivity, encryption, and expected backup or imaging schedule.
+3. Follow creation to completion and inspect the resulting resource and included storage. Do not infer contents from names.
+4. Correlate [ModifySnapshotAttribute](/events/aws-modifysnapshotattribute/) and actual recipient use; sharing and KMS permissions are separate evidence.
 
 ### Sample Event
 
-**Adversarial.** Draco creates an EBS snapshot of the OCCAMY pipeline EC2's data volume (containing OCCAMY's intermediate ingest state including PII batches). Stage 1 of an exfil chain — a follow-up `ModifySnapshotAttribute` would grant the adversary account `restore` permission so they can mount the volume in their own account.
+**Synthetic scenario.** Draco requests a snapshot and the response is pending. The volume’s alleged PII contents and a later external share are not shown.
+
+Exact CloudTrail field presence, response wrappers, and timestamp serialization remain unverified against captured records. Resource identifiers are fictional; neither names nor this illustrative record establish data contents or downstream actions.
 
 ```json
 {
@@ -54,13 +69,13 @@ CloudTrail
   "sourceIPAddress": "203.0.113.66",
   "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
   "requestParameters": {
-    "volumeId": "vol-0occamydata00000001",
+    "volumeId": "vol-0123456789abcdef0",
     "description": "Daily Backup"
   },
   "responseElements": {
     "requestId": "90000000-0000-4000-8000-000010100000",
-    "snapshotId": "snap-0666exfilsnap6666",
-    "volumeId": "vol-0occamydata00000001",
+    "snapshotId": "snap-0123456789abcdef0",
+    "volumeId": "vol-0123456789abcdef0",
     "ownerId": "555123456789",
     "volumeSize": 500,
     "description": "Daily Backup",
@@ -84,3 +99,8 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [CreateSnapshot API](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_CreateSnapshot.html)
+- [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)

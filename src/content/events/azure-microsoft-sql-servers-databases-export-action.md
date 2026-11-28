@@ -1,33 +1,51 @@
 ---
 title: Microsoft.Sql/servers/databases/export/action
-description: Exports an Azure SQL Database to a BACPAC file stored in Azure Blob Storage.
+description: "Requests export of Azure SQL Database schema and data to a BACPAC in Blob Storage."
 tactics:
-  - exfiltration
   - collection
+  - exfiltration
 techniques:
+  - T1213.006
   - T1537
-  - T1530
 csp: Azure
 service: Azure - Azure SQL
 tags: ["Azure", "Azure SQL"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Exports an Azure SQL Database to a BACPAC file stored in Azure Blob Storage.
+Initiates an asynchronous export. A BACPAC contains database schema and data; it is not a transactional backup or transaction-log archive. Valid database/storage authorization and service connectivity are required. For transactional consistency, Microsoft recommends no writes during export or exporting a transactionally consistent database copy.
 
 ### Security Context
 
-- Accessing cloud storage objects can expose sensitive data including backups, configuration files, application data, and customer information.
-- Transferring data to external cloud accounts or regions can bypass network-based data loss prevention controls and exfiltrate large volumes of data.
+Unauthorized export can collect database contents (T1213.006). Transfer to an adversary-controlled cloud account can additionally support T1537, but destination ownership and completed transfer must be established. HTTP 202 proves acceptance, not a completed artifact or download.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Sql/servers/databases/export/action`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
+| `resourceId, correlationId` | Exact target and related operations. |
+| `status, subStatus` | Outcome, including acceptance versus final completion. |
+| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Verify export approval, database access, storage authorization type, destination ownership, and network configuration.
+3. Follow the export operation to completion and confirm the resulting blob and data scope without exposing secrets.
+4. Correlate destination reads and actual transfer; distinguish portable export from complete backup/recovery coverage.
 
 ### Sample Event
 
-`draco@fantasticlogs.cloud` exports the production database `sqldb-occamy-events` to a BACPAC stored in an attacker-controlled storage account (`flcdracoexfil666.blob.core.windows.net`) using a storage SAS. Classic exfil-via-export pattern: the BACPAC is a portable schema + data dump the attacker can pull from their own storage account, even after the source DB is deleted.
+**Synthetic scenario.** The request illustrates a SAS-authorized BACPAC destination with credentials replaced by placeholders. It is not executable as written. The hostname does not prove attacker ownership; the accepted response does not prove export completion.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -61,7 +79,6 @@ Azure Activity Log
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T18:46:11.7218012Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Sql/servers/sql-occamy-prod-server/databases/sqldb-occamy-events/events/90000000-0000-4000-8000-000100010001/ticks/638798261717218012",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100110101",
   "operationName": {
@@ -101,3 +118,10 @@ Azure Activity Log
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/sql/databases/export?view=rest-sql-2023-08-01)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-sql/database/database-export?view=azuresql)
+- [MITRE ATT&CK T1213.006](https://attack.mitre.org/techniques/T1213/006/)
+- [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)

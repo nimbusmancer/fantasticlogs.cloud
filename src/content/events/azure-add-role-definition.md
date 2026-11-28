@@ -1,7 +1,6 @@
 ---
-title: Add Role Definition
-description: Creates a new custom Azure RBAC role definition with specified allowed and denied
-  actions.
+title: Add Role Definition (Azure RBAC)
+description: "Creates a custom Azure resource RBAC role definition."
 tactics:
   - privilege-escalation
   - persistence
@@ -10,23 +9,41 @@ techniques:
 csp: Azure
 service: Azure - Authorization
 tags: ["Azure", "Authorization"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates a new custom Azure RBAC role definition with specified allowed and denied actions.
+Creates a custom Azure RBAC permission definition. Actions and DataActions cover different permission planes; NotActions/NotDataActions subtract from this role’s grants and are not deny assignments. AssignableScopes controls where the role may be assigned; actual role-assignment scopes determine where a principal receives access.
 
 ### Security Context
 
-- Account manipulation is a primary persistence technique, allowing adversaries to maintain access through modified permissions or credentials.
+A malicious definition may prepare additional cloud-role access (contextual T1098.003), but definition creation does not assign it to anyone. Wildcard snapshot permissions warrant review; they do not establish permission over every source disk, successful snapshot creation, or exported contents. Approved role maintenance uses the same operation.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Authorization/roleDefinitions/write`. This page’s title is a catalog label for the ARM operation, not the similarly named Entra RoleManagement audit activity. Creation and update share the same operation name; use result, resource history, and prior state to distinguish them. Request/response bodies are not guaranteed in Activity Log exports.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `operationName.value, resourceId` | ARM role-definition write operation and definition ID. |
+| `properties.requestbody, properties.responseBody` | Definition if included; payload presence is not guaranteed. |
+| `status, correlationId, operationId` | Recorded result and related operation records. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and match the initiating identity, target, and timing to an approved change.
+2. Recover the prior and resulting definitions and compare all permission arrays and assignment eligibility scopes.
+3. Enumerate actual role assignments, their scopes, conditions, and applicable deny assignments; do not infer effective access from the role name.
+4. Correlate [role assignments](/events/azure-microsoft-authorization-roleassignments-write/) and subsequent resource operations before claiming escalation or data theft.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` (now User Access Administrator at root via the elevateAccess chain) creates a custom RBAC role definition named `BackupReader` with seemingly benign read actions but an embedded wildcard `Microsoft.Compute/snapshots/*` permission that lets the role's holders snapshot any disk. The role's `assignableScopes` is set to the production subscription. Stealth-of-design: the role looks like a least-privilege backup helper but actually grants disk-content theft capability via snapshot.
+**Synthetic scenario.** BackupReader includes a snapshot-action wildcard despite its read-only description. The record does not establish any assignee, source-disk authorization, or snapshot/export operation.
+
+Exact field presence, target ordering, modified-property names, and payload serialization remain unverified against captured logs. Treat these examples as illustrations, not guaranteed schemas or complete change histories.
 
 ```json
 {
@@ -59,7 +76,6 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` (now User Access Admin
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T19:02:14.7382194Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/providers/Microsoft.Authorization/roleDefinitions/50000000-0000-4000-8000-000001101001/events/90000000-0000-4000-8000-000001101010/ticks/638798144347382194",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000001101011",
   "operationName": {
@@ -90,8 +106,8 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` (now User Access Admin
   "properties": {
     "statusCode": "Created",
     "serviceRequestId": null,
-    "responseBody": "{\"properties\":{\"roleName\":\"BackupReader\",\"description\":\"Read-only backup operator role\",\"assignableScopes\":[\"/subscriptions/20000000-0000-4000-8000-000000000001\"],\"permissions\":[{\"actions\":[\"Microsoft.Compute/disks/read\",\"Microsoft.Compute/snapshots/*\",\"Microsoft.Storage/storageAccounts/read\"],\"notActions\":[],\"dataActions\":[],\"notDataActions\":[]}],\"createdOn\":\"2026-04-15T19:02:14.6173821Z\",\"updatedOn\":\"2026-04-15T19:02:14.6173821Z\",\"createdBy\":\"30000000-0000-4000-8000-001010011010\",\"updatedBy\":\"30000000-0000-4000-8000-001010011010\",\"type\":\"CustomRole\"},\"id\":\"/subscriptions/20000000-0000-4000-8000-000000000001/providers/Microsoft.Authorization/roleDefinitions/50000000-0000-4000-8000-000001101001\",\"type\":\"Microsoft.Authorization/roleDefinitions\",\"name\":\"50000000-0000-4000-8000-000001101001\"}",
-    "requestbody": "{\"properties\":{\"roleName\":\"BackupReader\",\"description\":\"Read-only backup operator role\",\"type\":\"CustomRole\",\"permissions\":[{\"actions\":[\"Microsoft.Compute/disks/read\",\"Microsoft.Compute/snapshots/*\",\"Microsoft.Storage/storageAccounts/read\"],\"notActions\":[]}],\"assignableScopes\":[\"/subscriptions/20000000-0000-4000-8000-000000000001\"]}}",
+    "responseBody": "{\"properties\":{\"roleName\":\"BackupReader\",\"description\":\"Read-only backup operator role\",\"assignableScopes\":[\"/subscriptions/20000000-0000-4000-8000-000000000001\"],\"permissions\":[{\"actions\":[\"Microsoft.Compute/disks/read\",\"Microsoft.Compute/snapshots/*\",\"Microsoft.Storage/storageAccounts/read\"],\"notActions\":[],\"dataActions\":[],\"notDataActions\":[]}],\"createdOn\":\"2026-04-15T19:02:14.6173821Z\",\"updatedOn\":\"2026-04-15T19:02:14.6173821Z\",\"createdBy\":\"30000000-0000-4000-8000-001010011010\",\"updatedBy\":\"30000000-0000-4000-8000-001010011010\",\"roleType\":\"CustomRole\"},\"id\":\"/subscriptions/20000000-0000-4000-8000-000000000001/providers/Microsoft.Authorization/roleDefinitions/50000000-0000-4000-8000-000001101001\",\"type\":\"Microsoft.Authorization/roleDefinitions\",\"name\":\"50000000-0000-4000-8000-000001101001\"}",
+    "requestbody": "{\"properties\":{\"roleName\":\"BackupReader\",\"description\":\"Read-only backup operator role\",\"permissions\":[{\"actions\":[\"Microsoft.Compute/disks/read\",\"Microsoft.Compute/snapshots/*\",\"Microsoft.Storage/storageAccounts/read\"],\"notActions\":[]}],\"assignableScopes\":[\"/subscriptions/20000000-0000-4000-8000-000000000001\"],\"roleType\":\"CustomRole\"}}",
     "eventCategory": "Administrative",
     "entity": "/subscriptions/20000000-0000-4000-8000-000000000001/providers/Microsoft.Authorization/roleDefinitions/50000000-0000-4000-8000-000001101001",
     "message": "Microsoft.Authorization/roleDefinitions/write",
@@ -107,3 +123,12 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` (now User Access Admin
   "identity": null
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-definitions)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-assignments)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/role-based-access-control/custom-roles)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/authorization/role-definitions/create-or-update?view=rest-authorization-2022-04-01)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

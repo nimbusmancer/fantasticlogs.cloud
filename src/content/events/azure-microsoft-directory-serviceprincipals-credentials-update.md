@@ -1,7 +1,6 @@
 ---
 title: Microsoft.Directory/servicePrincipals/credentials/update
-description: Adds or updates credentials (client secrets or certificates) for an Entra ID service
-  principal.
+description: "Adds or updates credentials on an Entra service principal."
 tactics:
   - persistence
   - privilege-escalation
@@ -10,25 +9,42 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Adds or updates credentials (client secrets or certificates) for an Entra ID service principal.
+The title is a directory permission. The illustrated audit activity is Add service principal credentials, targeting a ServicePrincipal object. Application registration credentials and service-principal credentials are separate object changes; ownership of one should not be assumed to establish authority over the other.
 
 ### Security Context
 
-- Creating long-lived access keys or credentials provides persistent access that survives password resets and session revocations.
-- Escalating privileges enables adversaries to access sensitive resources and perform administrative actions beyond their initial access level.
-- Accessing credential stores is a high-priority adversary objective that can unlock access to additional services, accounts, and environments.
+Unauthorized additional credentials can support persistent access (T1098.001), subject to effective permissions, credential expiry, and authentication policies. Creating a credential does not itself grant additional application permissions.
 
 ### Log Source
 
-Entra ID Audit Logs
+Microsoft Entra directory audit logs, illustrated with `activityDisplayName: Add service principal credentials`. The catalog title is a permission label. Match target IDs and result; Graph-style JSON and Azure Monitor exports use different wrappers and casing.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `activityDisplayName, result` | Recorded activity and outcome. |
+| `initiatedBy, correlationId` | Initiating identity and related changes. |
+| `targetResources` | Target object type and ID; distinguish applications from service principals. |
+| `targetResources[].modifiedProperties` | Illustrative prior/new values; exact serialization needs captured-log validation. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Confirm the target service-principal object ID, initiating authority, and approved credential rotation.
+3. Inspect credential type, key ID, validity, and previous/new credential inventory; avoid exposing secret values.
+4. Correlate service-principal sign-ins, effective grants, and resource use; do not assume the new credential was used.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` (now an owner of the `Phoenix-Backup` application via `azure-add-owner-to-application`) adds a new client secret named `BackupRotation2026` to its service principal. The secret has a 2-year expiry, giving Draco a long-lived credential that authenticates as the SP — fully bypassing user-account auth. Maps to T1098.001 (additional cloud credentials).
+**Synthetic scenario.** The sample adds a password credential to the Phoenix-Backup service principal. KeyDescription is illustrative metadata; no secret value, expiration, or subsequent authentication is shown.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -37,10 +53,10 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` (now an owner of the `
   "correlationId": "90000000-0000-4000-8000-000011001100",
   "result": "success",
   "resultReason": "",
-  "activityDisplayName": "Update application – Certificates and secrets management",
+  "activityDisplayName": "Add service principal credentials",
   "activityDateTime": "2026-04-15T19:18:32.7038714Z",
   "loggedByService": "Core Directory",
-  "operationType": "Update",
+  "operationType": "Add",
   "initiatedBy": {
     "app": null,
     "user": {
@@ -52,11 +68,10 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` (now an owner of the `
   },
   "targetResources": [
     {
-      "id": "40000000-0000-4000-8000-000000000001",
+      "id": "40000000-0000-4000-8000-000000000010",
       "displayName": "Phoenix-Backup",
-      "type": "Application",
+      "type": "ServicePrincipal",
       "userPrincipalName": null,
-      "groupType": null,
       "modifiedProperties": [
         {
           "displayName": "KeyDescription",
@@ -79,3 +94,10 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` (now an owner of the `
   ]
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/serviceprincipal-addpassword?view=graph-rest-1.0)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/permissions-reference)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [MITRE ATT&CK T1098.001](https://attack.mitre.org/techniques/T1098/001/)

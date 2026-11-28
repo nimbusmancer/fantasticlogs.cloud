@@ -1,7 +1,6 @@
 ---
 title: DeleteConfigurationRecorder
-description: Deletes the AWS Config configuration recorder, stopping resource configuration recording
-  in the region.
+description: Deletes a customer-managed AWS Config recorder in one Region.
 tactics:
   - defense-impairment
 techniques:
@@ -9,23 +8,43 @@ techniques:
 csp: AWS
 service: AWS - Config
 tags: ["AWS", "Config"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Deletes the AWS Config configuration recorder, stopping resource configuration recording in the region.
+`DeleteConfigurationRecorder` deletes the named customer-managed AWS Config recorder in the account and Region. It does not delete service-linked recorders; those use a separate API.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
+Removing a recorder can impair visibility into subsequent changes to the resource types it covered. Approved service retirement or recorder replacement can also explain this action. The T1685 mapping applies when deletion is used to impair a defensive tool; the API name alone does not establish malicious intent.
+
+Previously recorded configuration is retained. `GetResourceConfigHistory` can still retrieve it, although the Config console cannot display that history until a new customer-managed recorder is created. Avoid treating this event as proof that all configuration evidence or every compliance evaluation has disappeared.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: config.amazonaws.com` and `eventName: DeleteConfigurationRecorder`. Search the affected account and Region and check your collection coverage and retention. Deleting a Config recorder does not itself disable CloudTrail.
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `userIdentity` | Identify the caller and any session context. |
+| `awsRegion`, `recipientAccountId` | Scope the affected environment. |
+| `requestParameters.configurationRecorderName` | Identify the recorder to compare with its previous configuration. |
+| `eventTime`, `sourceIPAddress`, `userAgent` | Correlate the request with approved work and adjacent activity. |
+| `errorCode`, `errorMessage` | Check for a failed request; a null response alone is not an outcome check. |
+
+### What to Investigate
+
+1. Confirm authorization with the service owner and inspect any error fields before treating the deletion as successful.
+2. Recover the recorder's previous resource scope from configuration records or infrastructure code. Check separately for remaining service-linked recording.
+3. Retrieve retained resource history and identify which investigations or compliance processes depended on fresh records from this recorder.
+4. Correlate with [StopConfigurationRecorder](/events/aws-stopconfigurationrecorder/) and [StopLogging](/events/aws-stoplogging/). Verify replacement recording is actually running and establish the coverage gap.
 
 ### Sample Event
 
-**Adversarial.** Draco deletes the default Config configuration recorder (`default`), stopping all resource configuration recording in `us-east-1`. Without the recorder, downstream rules cannot evaluate compliance and history queries break. T1685 defense impairment.
+**Synthetic impairment scenario.** Draco requests deletion of the customer-managed `default` recorder in `us-east-1`. The illustration includes no error fields, but does not establish the recorder's previous coverage or the status of other recorders. Exact CloudTrail serialization and optional fields have not been validated by capture.
 
 ```json
 {
@@ -68,3 +87,9 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [DeleteConfigurationRecorder API](https://docs.aws.amazon.com/config/latest/APIReference/API_DeleteConfigurationRecorder.html)
+- [Config API logging with CloudTrail](https://docs.aws.amazon.com/config/latest/developerguide/log-api-calls.html)
+- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

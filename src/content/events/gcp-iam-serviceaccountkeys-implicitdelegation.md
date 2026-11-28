@@ -1,47 +1,61 @@
 ---
 title: iam.serviceAccounts.implicitDelegation
-description: Records a token exchange where a service account implicitly delegates its authority
-  to another identity.
+description: "Identifies delegated service-account token generation."
 tactics:
   - privilege-escalation
-  - stealth
 techniques:
   - T1548.005
-  - T1078.004
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Records a token exchange where a service account implicitly delegates its authority to another identity.
+iam.serviceAccounts.implicitDelegation is a permission, not a separate token-exchange API method. This page illustrates GenerateAccessToken with an intermediate service account in delegates.
 
 ### Security Context
 
-- Using valid cloud accounts allows adversaries to blend in with legitimate activity while accessing sensitive resources.
-- Abusing elevation control mechanisms allows adversaries to bypass intended access restrictions and operate with higher privileges.
-- Lateral movement techniques allow adversaries to expand their foothold by accessing additional systems and services within the environment.
+An unauthorized delegation chain can support T1548.005. Every hop needs appropriate authorization; implicit delegation is not an IAM bypass. The sample uses a service-account caller to illustrate the documented A-to-B-to-C permission model.
 
 ### Log Source
 
-Cloud Audit Logs
+Cloud Audit Logs: `iamcredentials.googleapis.com`, method `GenerateAccessToken`. Data Access; enable the relevant IAM Credentials audit logging and check exemptions, routing, retention, and viewer access.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
+| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
+| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
+| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
+| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+
+### What to Investigate
+
+1. Confirm the actor, target, outcome, and timing against the approved workflow.
+2. Resolve the original caller, ordered delegates, and terminal target; preserve service-account IDs.
+3. Verify authorization at every hop, using Token Creator bindings or the documented required permissions; do not treat authorizationInfo as a complete policy evaluation trace.
+4. Review scopes, lifetime, and actual downstream use to establish whether the chain increased access.
 
 ### Sample Event
 
-Adversarial. Draco does not have direct `iam.serviceAccounts.getAccessToken` on the high-privilege `phoenix-backup@` SA. He DOES have `iam.serviceAccounts.implicitDelegation` on `bowtruckle-secrets@` (intermediate hop), and `bowtruckle-secrets@` has `iam.serviceAccounts.getAccessToken` on `phoenix-backup@` (terminal target). Draco calls `GenerateAccessToken` for `phoenix-backup@` with `delegates: ["bowtruckle-secrets@"]`. The audit log shows the `implicitDelegation` permission grant rather than direct `getAccessToken`, and `metadata.identityDelegationChain` lists both SAs in the chain. This is a subtle privesc path that bypasses defenders only watching for direct `getAccessToken` grants.
+**Synthetic scenario.** The example uses pipeline-runner as caller, bowtruckle-secrets as delegate, and phoenix-backup as target. Unverified identityDelegationChain metadata was removed; request.delegates expresses the requested chain.
+
+Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
 
 ```json
 {
   "protoPayload": {
     "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
     "authenticationInfo": {
-      "principalEmail": "draco@fantasticlogs.cloud",
-      "principalSubject": "user:draco@fantasticlogs.cloud"
+      "principalEmail": "pipeline-runner@fantasticlogs-prod.iam.gserviceaccount.com"
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.auth.print-access-token invocation-id/90000000000000000000001111111010 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws),gzip(gfe)",
+      "callerSuppliedUserAgent": "synthetic-client/1.0",
       "requestAttributes": {
         "time": "2026-04-15T16:42:11.221987654Z",
         "auth": {}
@@ -78,13 +92,7 @@ Adversarial. Draco does not have direct `iam.serviceAccounts.getAccessToken` on 
     },
     "response": {
       "@type": "type.googleapis.com/google.iam.credentials.v1.GenerateAccessTokenResponse",
-      "expireTime": "2026-04-15T17:42:11Z"
-    },
-    "metadata": {
-      "identityDelegationChain": [
-        "projects/-/serviceAccounts/bowtruckle-secrets@fantasticlogs-prod.iam.gserviceaccount.com",
-        "projects/-/serviceAccounts/phoenix-backup@fantasticlogs-prod.iam.gserviceaccount.com"
-      ]
+      "expireTime": "2026-04-15T17:42:11.221987Z"
     }
   },
   "insertId": "evt001111111010",
@@ -96,9 +104,16 @@ Adversarial. Draco does not have direct `iam.serviceAccounts.getAccessToken` on 
       "unique_id": "100000000000000000010"
     }
   },
-  "timestamp": "2026-04-15T16:42:11.123456789Z",
+  "timestamp": "2026-04-15T16:42:11.421987Z",
   "severity": "INFO",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Fdata_access",
-  "receiveTimestamp": "2026-04-15T16:42:11.567890123Z"
+  "receiveTimestamp": "2026-04-15T16:42:11.821987Z"
 }
 ```
+
+### Sources
+
+- [Google Cloud: create-short-lived-credentials-delegated](https://docs.cloud.google.com/iam/docs/create-short-lived-credentials-delegated)
+- [Google Cloud: generateAccessToken](https://docs.cloud.google.com/iam/docs/reference/credentials/rest/v1/projects.serviceAccounts/generateAccessToken)
+- [Google Cloud: audit-logging-iamcreds](https://docs.cloud.google.com/iam/docs/audit-logging/audit-logging-iamcreds)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

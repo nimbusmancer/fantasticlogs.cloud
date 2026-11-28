@@ -1,7 +1,6 @@
 ---
 title: Add Service Principal
-description: Creates a service principal in Entra ID, representing the identity instance of an
-  application within a tenant.
+description: "Creates a tenant-local service principal in Microsoft Entra ID."
 tactics:
   - persistence
 techniques:
@@ -9,24 +8,40 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates a service principal in Entra ID, representing the identity instance of an application within a tenant.
+Creates a service principal representing an application in a tenant. An application can have service principals in multiple tenants. Resolve its appId, servicePrincipalType, and owning organization; application, managed-identity, and legacy service principals have different lifecycle characteristics.
 
 ### Security Context
 
-- Account manipulation is a primary persistence technique, allowing adversaries to maintain access through modified permissions or credentials.
-- Creating cloud accounts provides a durable backdoor that persists independently of any compromised user's credentials.
+Unauthorized service-principal creation may establish a persistent cloud identity (T1136.003). Legitimate application onboarding and consent also create service principals. The object alone does not prove credentials exist, permissions were granted, or a workload authenticated.
 
 ### Log Source
 
-Entra ID Audit Logs
+Microsoft Entra directory audit logs with `activityDisplayName: Add service principal` and `category: ApplicationManagement`. Check result/resultReason and correlate stable object IDs. The sample uses Microsoft Graph directoryAudit-style JSON; Azure Monitor AuditLogs exports use different field names and casing.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `targetResources[].id, modifiedProperties` | Service-principal object ID, app identifier, type, and enabled state where recorded. |
+| `additionalDetails` | Supplementary evidence only; undocumented values are not reliable proof of creation workflow. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and match the initiating identity, target, and timing to an approved change.
+2. Resolve the service principal to the application, home tenant, publisher, and approved workload.
+3. Inspect credentials/federation configuration, consent grants, app roles, and Azure role assignments independently.
+4. Correlate workload sign-ins and resource activity. Do not infer home-tenant equality without tenant context.
 
 ### Sample Event
 
-Hermione registers the in-tenant `Phoenix-Backup` enterprise application; Entra creates the corresponding service principal in the home tenant. `ServicePrincipalProvisioningType` is `Other` (the documented bucket for delegated user-driven creation), `SubscribedSkus` is empty, and `AppOwnerOrganizationId` matches the tenantId.
+**Synthetic scenario.** An Application-type service principal is created for Phoenix-Backup. Unverified provisioning-type details are omitted; this record does not establish its permissions or use.
+
+Exact field presence, target ordering, modified-property names, and payload serialization remain unverified against captured logs. Treat these examples as illustrations, not guaranteed schemas or complete change histories.
 
 ```json
 {
@@ -91,16 +106,8 @@ Hermione registers the in-tenant `Phoenix-Backup` enterprise application; Entra 
   ],
   "additionalDetails": [
     {
-      "key": "ServicePrincipalProvisioningType",
-      "value": "Other"
-    },
-    {
       "key": "AppOwnerOrganizationId",
       "value": "10000000-0000-4000-8000-000000000001"
-    },
-    {
-      "key": "SubscribedSkus",
-      "value": "[]"
     },
     {
       "key": "User-Agent",
@@ -109,3 +116,11 @@ Hermione registers the in-tenant `Phoenix-Backup` enterprise application; Entra 
   ]
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/serviceprincipal-post-serviceprincipals?view=graph-rest-1.0)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity-platform/app-objects-and-service-principals)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
+- [MITRE ATT&CK T1136.003](https://attack.mitre.org/techniques/T1136/003/)

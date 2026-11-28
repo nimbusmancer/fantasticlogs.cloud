@@ -1,7 +1,6 @@
 ---
 title: AttachGroupPolicy
-description: Attaches a managed IAM policy to a group, granting all group members the permissions
-  defined in that policy.
+description: "Attaches a managed permissions policy to an IAM group."
 tactics:
   - persistence
   - privilege-escalation
@@ -10,23 +9,46 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Attaches a managed IAM policy to a group, granting all group members the permissions defined in that policy.
+Attaches a managed permissions policy to an IAM group. The attachment references an existing managed policy; its effective default version determines the policy content.
 
 ### Security Context
 
-- Adversaries attach overly permissive policies to maintain persistent, elevated access even after initial credentials are rotated.
+An adversary could use this change to expand access for group members or maintain an unauthorized permission assignment. Normal provisioning and approved access changes use the same API. T1098 applies when account manipulation supports adversarial access; the event alone does not establish intent or continued authentication capability.
+
+Effective access depends on the combined policy evaluation, including applicable boundaries, organization controls, session policies, and explicit denies. A broad Allow does not override these restrictions. Check historical group membership; the caller is not necessarily a member, and affected users can have different effective permissions.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: AttachGroupPolicy`. Include IAM global-service events in your collection. Check `errorCode` and `errorMessage`; a recorded attempt is not necessarily a completed change, and `responseElements: null` alone does not establish failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `userIdentity` | Caller and session context; compare with the target and approved automation. |
+| `requestParameters.groupName` | Target IAM group, interpreted with the account identity. |
+| `requestParameters.policyArn` | Managed policy attached; retrieve its default version and event-time history. |
+| `eventTime`, `recipientAccountId`, `requestID`, `eventID` | Timeline, account, and correlation identifiers. |
+| `sourceIPAddress`, `userAgent` | Supporting context, not proof of identity or malicious intent. |
+| `errorCode`, `errorMessage` | Failed requests must be distinguished from successful changes. |
+
+### What to Investigate
+
+1. Confirm the outcome and match the caller, target, and timing to an approved change. Review failed attempts separately.
+2. Retrieve the managed policy document and the default version effective at the time. Check earlier attachments and subsequent policy-version changes.
+3. Check historical group membership; the caller is not necessarily a member, and affected users can have different effective permissions. Evaluate the resulting access with other applicable policies; confirm whether any sensitive permission actually became usable.
+4. Correlate [other policy changes](/events/aws-putgrouppolicy/) with subsequent API use by the affected identities. Separate persistence of the permission assignment from persistence of usable attacker credentials.
 
 ### Sample Event
 
-**Adversarial.** Draco escalates by attaching `arn:aws:iam::aws:policy/AdministratorAccess` to a generic-looking `Developers` group, then (in a separate event) adds his user to that group. Policy-attach to a group is harder to spot than direct-to-user because legitimate admins do this during onboarding waves, and the per-user effect is mediated through group membership. Stronger detection signal is the **policy-arn = AdministratorAccess** pattern.
+**Synthetic suspicious scenario.** Draco attaches `AdministratorAccess` to `Developers`. This merits review, but the sample does not establish approval status, prior permissions, or successful use of expanded access.
+
+This is an illustrative CloudTrail-shaped record. Exact field presence and policy-document serialization have not been verified against a captured event.
 
 ```json
 {
@@ -70,3 +92,11 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [AttachGroupPolicy API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_AttachGroupPolicy.html)
+- [Policy evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html)
+- [Permissions boundaries](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

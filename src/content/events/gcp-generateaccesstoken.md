@@ -1,38 +1,50 @@
 ---
 title: generateAccessToken
-description: Generates a short-lived OAuth2 access token for a service account, used for impersonation
-  or workload federation. Recorded on the Data Access audit-log stream (not enabled by default for
-  IAM); see also iam.serviceAccounts.getAccessToken.
+description: "Requests a short-lived OAuth access token for a service account."
 tactics:
-  - credential-access
   - privilege-escalation
-  - stealth
 techniques:
-  - T1528
-  - T1078.004
   - T1548.005
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Generates a short-lived OAuth2 access token for a service account, used for impersonation or workload federation.
+GenerateAccessToken issues service-account credentials under authorized impersonation. Requested scopes and lifetime constrain the token; the target account’s effective permissions determine accessible resources.
 
 ### Security Context
 
-- Using valid cloud accounts allows adversaries to blend in with legitimate activity while accessing sensitive resources.
-- Escalating privileges enables adversaries to access sensitive resources and perform administrative actions beyond their initial access level.
-- Stealing application access tokens allows adversaries to impersonate applications and access resources on behalf of legitimate service principals.
+Unauthorized token issuance can support temporary elevated cloud access (T1548.005) if the target has greater authority. Issuance is not evidence of stealing an existing token or using it against another service. Actor/target differences also occur in approved automation.
 
 ### Log Source
 
-Cloud Audit Logs
+Cloud Audit Logs: `iamcredentials.googleapis.com`, method `GenerateAccessToken`. Data Access; enable the relevant IAM Credentials audit logging and check exemptions, routing, retention, and viewer access.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
+| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
+| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
+| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
+| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+
+### What to Investigate
+
+1. Confirm the actor, target, outcome, and timing against the approved workflow.
+2. Verify the initiating principal, target account, delegation, and authority to generate tokens.
+3. Review requested scopes and lifetime against the target’s effective permissions and approved workflow.
+4. Correlate issuance with downstream API logs and delegation attribution; establish actual privilege gain and use separately.
 
 ### Sample Event
 
-Draco mints a short-lived OAuth2 token for the high-privilege OCCAMY pipeline service account, escalating from his own user without ever needing a long-lived JSON key (T1078.004 / T1528). `authenticationInfo.principalEmail` is the human caller; `request.name` and `resource.labels.email_id` are the impersonated SA — defenders pivot on the mismatch. **This event lives on the Data Access stream**, which is not enabled by default for IAM and must be turned on in `audit_config`.
+**Synthetic scenario.** The sample requests a one-hour token for occamy-pipeline. Token material is omitted; neither theft nor downstream activity is shown. The unverified identityDelegationChain field was removed.
+
+Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
 
 ```json
 {
@@ -72,12 +84,7 @@ Draco mints a short-lived OAuth2 token for the high-privilege OCCAMY pipeline se
     },
     "response": {
       "@type": "type.googleapis.com/google.iam.credentials.v1.GenerateAccessTokenResponse",
-      "expireTime": "2026-04-15T17:24:57Z"
-    },
-    "metadata": {
-      "identityDelegationChain": [
-        "projects/-/serviceAccounts/occamy-pipeline@fantasticlogs-prod.iam.gserviceaccount.com"
-      ]
+      "expireTime": "2026-04-15T17:24:57.998877Z"
     }
   },
   "insertId": "evt0000000101",
@@ -89,9 +96,16 @@ Draco mints a short-lived OAuth2 token for the high-privilege OCCAMY pipeline se
       "unique_id": "100000000000000000001"
     }
   },
-  "timestamp": "2026-04-15T16:24:57.887766554Z",
+  "timestamp": "2026-04-15T16:24:58.198877Z",
   "severity": "INFO",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Fdata_access",
-  "receiveTimestamp": "2026-04-15T16:24:58.110099887Z"
+  "receiveTimestamp": "2026-04-15T16:24:58.598877Z"
 }
 ```
+
+### Sources
+
+- [Google Cloud: generateAccessToken](https://docs.cloud.google.com/iam/docs/reference/credentials/rest/v1/projects.serviceAccounts/generateAccessToken)
+- [Google Cloud: service-account-impersonation](https://docs.cloud.google.com/iam/docs/service-account-impersonation)
+- [Google Cloud: audit-logging-iamcreds](https://docs.cloud.google.com/iam/docs/audit-logging/audit-logging-iamcreds)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

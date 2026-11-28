@@ -1,6 +1,6 @@
 ---
 title: storage.buckets.delete
-description: Permanently deletes a GCP Cloud Storage bucket; the bucket must be empty before deletion.
+description: "Deletes a Cloud Storage bucket, subject to contents and soft-delete policy."
 tactics:
   - impact
 techniques:
@@ -8,24 +8,43 @@ techniques:
 csp: GCP
 service: GCP - Cloud Storage
 tags: ["GCP", "Cloud Storage"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Permanently deletes a GCP Cloud Storage bucket; the bucket must be empty before deletion.
+The JSON API deletes a bucket only when it has no live or noncurrent objects. Soft-deleted objects and incomplete uploads do not prevent this request. A configured soft-delete policy can retain the deleted bucket for recovery; there is no force=true parameter on this API.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+Unauthorized removal can cause T1485 impact, but deletion is not always immediate permanent loss. Inspect recoverability, name conflicts, independent copies, and actual workload dependencies; a bucket-delete record does not prove earlier object purging.
 
 ### Log Source
 
-Cloud Audit Logs
+Cloud Audit Logs: `storage.googleapis.com`, method `storage.buckets.delete`. Admin Activity. Inspect status and resulting state; a granted permission alone does not establish success. Optional request/response detail depends on logging configuration; the minimal sample is not the only supported shape.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `protoPayload.authenticationInfo, requestMetadata` | Effective caller, delegation where present, and request context. |
+| `protoPayload.methodName, resourceName` | Operation and exact target; distinguish versions/generations and resource scope. |
+| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
+| `protoPayload.request, response, serviceData` | Settings, returned state, or policy deltas where present; compare old state separately. |
+| `timestamp, logName` | Timing, owning resource, and audit stream. |
+
+### What to Investigate
+
+1. Confirm the observed change and compare it with the approved workflow.
+2. Confirm the bucket, deletion result, actor, approval, and any metageneration preconditions.
+3. Inspect soft-delete policy and retention at deletion time, retained resources, and restore eligibility.
+4. Correlate object deletions and workload failures separately; do not assume a fixed seven-day name-reuse prohibition.
 
 ### Sample Event
 
-Adversarial. Draco — after running an `storage.objects.delete` purge against the `fantasticlogs-occamy-ingest` bucket to empty it (a prerequisite for `storage.buckets.delete`, which fails if the bucket is non-empty unless `force=true` is used) — deletes the OCCAMY ingest bucket itself. This bucket holds 30 days of in-flight log data from production pipelines; its loss disrupts ingest, breaks downstream BigQuery views, and destroys forensic source data for the incident response that's now beginning. The bucket name cannot be reused for 7 days, compounding recovery friction. Note: GCS audit logs use a minimal payload — the request is encoded in the URL path and the response is empty.
+**Synthetic scenario.** The example records a delete request for fantasticlogs-occamy-ingest. It provides no previous contents, retention configuration, purge sequence, or downstream outage evidence.
+
+Exact optional fields, payload disclosure, and protobuf serialization remain unverified against captured logs. These synthetic examples do not establish an attack chain and are not parser fixtures.
 
 ```json
 {
@@ -73,9 +92,17 @@ Adversarial. Draco — after running an `storage.objects.delete` purge against t
       "location": "us-central1"
     }
   },
-  "timestamp": "2026-04-15T18:09:18.123456789Z",
+  "timestamp": "2026-04-15T18:09:18.421987Z",
   "severity": "NOTICE",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Factivity",
-  "receiveTimestamp": "2026-04-15T18:09:18.567890123Z"
+  "receiveTimestamp": "2026-04-15T18:09:18.821987Z"
 }
 ```
+
+### Sources
+
+- [Google Cloud: delete](https://docs.cloud.google.com/storage/docs/json_api/v1/buckets/delete)
+- [Google Cloud: soft-delete](https://docs.cloud.google.com/storage/docs/soft-delete)
+- [Google Cloud: buckets](https://docs.cloud.google.com/storage/docs/buckets)
+- [Google Cloud: audit-logging](https://docs.cloud.google.com/storage/docs/audit-logging)
+- [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

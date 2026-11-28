@@ -1,8 +1,6 @@
 ---
 title: google.iam.admin.v1.CreateServiceAccountKey
-description: Creates a new key for a GCP service account, producing a JSON credentials file for
-  programmatic authentication. This is the admin activity audit log format; see also iam.serviceAccountKeys.create
-  for the data access format.
+description: "Creates a user-managed service-account key."
 tactics:
   - persistence
   - privilege-escalation
@@ -11,24 +9,43 @@ techniques:
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates a new key for a GCP service account, producing a JSON credentials file for programmatic authentication.
+Creates a key for a service account. The illustrated privateKeyType requests a Google credentials file; key creation is an IAM Admin Activity operation, not an alternate Data Access format of the create permission.
 
 ### Security Context
 
-- Creating long-lived access keys or credentials provides persistent access that survives password resets and session revocations.
-- Accessing credential stores is a high-priority adversary objective that can unlock access to additional services, accounts, and environments.
+An unauthorized extra credential can support T1098.001. Access depends on key validity, account state, and permissions. A key is not inherently permanent or immune to revocation; inspect organization policy and configured expiry.
 
 ### Log Source
 
-Cloud Audit Logs
+Cloud Audit Logs: `iam.googleapis.com`, method `google.iam.admin.v1.CreateServiceAccountKey`. Admin Activity. Inspect status and resulting state; granted permissions alone do not prove completion.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
+| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
+| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
+| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
+| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+
+### What to Investigate
+
+1. Confirm the actor, target, outcome, and timing against the approved workflow.
+2. Verify target account, key ID, creator, approval, and applicable key-creation constraints.
+3. Inspect key type/origin, validity, disabled state, and the account’s effective permissions.
+4. Correlate key-specific usage where available; investigate exposure and subsequent activity separately from creation.
 
 ### Sample Event
 
-Draco — having compromised a session that already has `iam.serviceAccountKeys.create` on the high-privilege `occamy-pipeline@` service account — mints a long-lived JSON key for offline persistence (T1098.001). Per Google's design, the private key material is **not** in the log; `response` carries `name`, `keyAlgorithm`, and metadata only.
+**Synthetic scenario.** The sample illustrates a USER_MANAGED, GOOGLE_PROVIDED key for occamy-pipeline. Private key material is intentionally absent and must not be used as a detection field.
+
+Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
 
 ```json
 {
@@ -87,9 +104,16 @@ Draco — having compromised a session that already has `iam.serviceAccountKeys.
       "unique_id": "100000000000000000001"
     }
   },
-  "timestamp": "2026-04-15T13:42:11.098765432Z",
+  "timestamp": "2026-04-15T13:42:11.323456Z",
   "severity": "NOTICE",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Factivity",
-  "receiveTimestamp": "2026-04-15T13:42:11.456789012Z"
+  "receiveTimestamp": "2026-04-15T13:42:11.723456Z"
 }
 ```
+
+### Sources
+
+- [Google Cloud: keys-create-delete](https://docs.cloud.google.com/iam/docs/keys-create-delete)
+- [Google Cloud: examples-service-accounts](https://docs.cloud.google.com/iam/docs/audit-logging/examples-service-accounts)
+- [Google Cloud: audit-logging](https://docs.cloud.google.com/iam/docs/audit-logging)
+- [MITRE ATT&CK T1098.001](https://attack.mitre.org/techniques/T1098/001/)

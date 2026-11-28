@@ -1,6 +1,6 @@
 ---
 title: iam.roles.update
-description: Updates an existing custom IAM role, modifying its set of permitted permissions.
+description: "Updates a custom IAM role definition."
 tactics:
   - privilege-escalation
   - persistence
@@ -9,23 +9,43 @@ techniques:
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Updates an existing custom IAM role, modifying its set of permitted permissions.
+UpdateRole modifies a custom role according to its update mask and etag. A changed includedPermissions list affects principals with effective bindings to that role after propagation.
 
 ### Security Context
 
-- Account manipulation is a primary persistence technique, allowing adversaries to maintain access through modified permissions or credentials.
+Unauthorized broadening can support T1098. Existing bindings, scope, conditions, and applicable restrictions determine privilege gain. resourcemanager.projects.setIamPolicy is sensitive without needing actAs, but it is not an unrestricted organization-wide wildcard.
 
 ### Log Source
 
-Cloud Audit Logs
+Cloud Audit Logs: `iam.googleapis.com`, method `google.iam.admin.v1.UpdateRole`. Admin Activity. Inspect status and resulting state; granted permissions alone do not prove completion.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
+| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
+| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
+| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
+| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+
+### What to Investigate
+
+1. Confirm the actor, target, outcome, and timing against the approved workflow.
+2. Compare complete permission sets, updateMask, stage, and etag; identify actual additions/removals.
+3. Find effective bindings and their scopes/conditions to determine affected principals.
+4. Correlate later policy writes and access; do not infer lower detection likelihood or self-grants from role definition alone.
 
 ### Sample Event
 
-Adversarial. Draco modifies the `pipeline_break_glass` custom role he created earlier (see `gcp-createrole.md`) to **add** the `resourcemanager.projects.setIamPolicy` permission. This permission, combined with the role's existing `iam.serviceAccounts.actAs`, gives the role-bearer the ability to grant themselves any role on the project — a fully self-elevating "wildcard" role. Adding a single permission via `UpdateRole` is lower-noise than creating a brand-new role.
+**Synthetic scenario.** The submitted role includes resourcemanager.projects.setIamPolicy. This record lacks the previous definition and current bindings, so an added permission and successful self-elevation require corroboration.
+
+Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
 
 ```json
 {
@@ -75,7 +95,7 @@ Adversarial. Draco modifies the `pipeline_break_glass` custom role he created ea
           "resourcemanager.projects.setIamPolicy"
         ],
         "stage": "GA",
-        "etag": "BwSAMPLEetag1111="
+        "etag": "QndTQU1QTEVldGFnMTExMT0="
       },
       "updateMask": "includedPermissions"
     },
@@ -94,20 +114,28 @@ Adversarial. Draco modifies the `pipeline_break_glass` custom role he created ea
         "resourcemanager.projects.setIamPolicy"
       ],
       "stage": "GA",
-      "etag": "BwSAMPLEetag11000="
+      "etag": "QndTQU1QTEVldGFnMTEwMDA9"
     }
   },
   "insertId": "evt001111111000",
   "resource": {
-    "type": "iam_role",
+    "type": "audited_resource",
     "labels": {
       "project_id": "fantasticlogs-prod",
-      "role_name": "projects/fantasticlogs-prod/roles/pipeline_break_glass"
+      "service": "iam.googleapis.com",
+      "method": "google.iam.admin.v1.UpdateRole"
     }
   },
-  "timestamp": "2026-04-15T15:38:11.123456789Z",
+  "timestamp": "2026-04-15T15:38:11.421987Z",
   "severity": "NOTICE",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Factivity",
-  "receiveTimestamp": "2026-04-15T15:38:11.567890123Z"
+  "receiveTimestamp": "2026-04-15T15:38:11.821987Z"
 }
 ```
+
+### Sources
+
+- [Google Cloud: patch](https://docs.cloud.google.com/iam/docs/reference/rest/v1/projects.roles/patch)
+- [Google Cloud: creating-custom-roles](https://docs.cloud.google.com/iam/docs/creating-custom-roles)
+- [Google Cloud: audit-logging](https://docs.cloud.google.com/iam/docs/audit-logging)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

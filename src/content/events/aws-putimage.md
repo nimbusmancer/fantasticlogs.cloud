@@ -1,7 +1,6 @@
 ---
 title: PutImage
-description: Registers a container image manifest in ECR (the layer blobs are uploaded separately),
-  finalizing an image push and potentially introducing a backdoored image into the pipeline.
+description: "Registers an ECR image manifest and associated tag after layer upload."
 tactics:
   - persistence
 techniques:
@@ -9,24 +8,42 @@ techniques:
 csp: AWS
 service: AWS - ECR
 tags: ["AWS", "ECR"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Pushes a container image to ECR, potentially introducing backdoored images into the deployment pipeline.
+Creates or updates image-manifest and tag metadata. Layer blobs are uploaded separately or must already exist; PutImage is not the layer-upload operation. Tag mutability settings can prevent overwriting an existing tag. Image digests identify manifest content independently of mutable tags.
 
 ### Security Context
 
-- Pushing a malicious container image to ECR can compromise all downstream workloads that pull from the repository, providing persistent code execution across the deployment pipeline.
-- Adversaries implant backdoored images that appear legitimate but contain reverse shells, credential harvesters, or cryptominers that activate at runtime.
+An attacker could implant an internal image (T1525), but ordinary CI pushes use this operation. A latest tag does not force running workloads to update. Establish malicious content, an accepted tag/digest change, and consumer pull/deployment behavior before claiming compromise.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: ecr.amazonaws.com` and `eventName: PutImage`. Check errors and resulting resource state; a null response does not by itself indicate failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.registryId, repositoryName, imageTag` | Destination and requested tag. |
+| `requestParameters.imageManifest` | Manifest descriptors; hashes alone do not establish payload behavior. |
+| `responseElements.image.imageId` | Returned digest/tag for correlation with consumers. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID` | Timeline, service Region, account, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
+2. Verify caller, build provenance, repository ownership, and tag mutability.
+3. Compare old/new digests and inspect referenced content, signatures, and scan evidence. Confirm required layers existed and the registration succeeded.
+4. Correlate image pulls and deployments to the exact digest; [GetAuthorizationToken](/events/aws-getauthorizationtoken/) is not proof of an earlier stolen-token chain.
 
 ### Sample Event
 
-**Adversarial — persistence.** Draco — having obtained an ECR auth token earlier (see `aws-getauthorizationtoken`) — pushes a backdoored variant of the OCCAMY pipeline base image to the production registry under the tag `:latest`. Existing CI/CD jobs that pull `:latest` will run the backdoored container at next deploy. The image manifest (visible in `requestParameters.imageManifest`) will look superficially identical to legitimate pushes; only layer-level analysis exposes the additional malicious layer. T1525.
+**Synthetic scenario.** Draco registers a synthetic manifest under latest. Its placeholder layer digests and sizes do not represent a tested image or prove a backdoor; the response digest is computed from the illustrative manifest.
+
+Exact CloudTrail field presence, service-event details, response nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not establish content sensitivity, ownership intent, or downstream actions.
 
 ```json
 {
@@ -55,17 +72,17 @@ CloudTrail
     "repositoryName": "occamy-pipeline-base",
     "imageTag": "latest",
     "registryId": "555123456789",
-    "imageManifest": "{\n   \"schemaVersion\": 2,\n   \"mediaType\": \"application/vnd.docker.distribution.manifest.v2+json\",\n   \"config\": {\n      \"mediaType\": \"application/vnd.docker.container.image.v1+json\",\n      \"size\": 5921,\n      \"digest\": \"sha256:c0ffeec0ffeec0ffeec0ffeec0ffeec0ffeec0ffeec0ffeec0ffeec0ffee0666\"\n   },\n   \"layers\": [\n      {\n         \"mediaType\": \"application/vnd.docker.image.rootfs.diff.tar.gzip\",\n         \"size\": 43252507,\n         \"digest\": \"sha256:3b37166ec61459e76e33282dda08f2a9cd698ca7e3d6bc44e6a6e7580cdeff8e\"\n      },\n      {\n         \"mediaType\": \"application/vnd.docker.image.rootfs.diff.tar.gzip\",\n         \"size\": 2147483,\n         \"digest\": \"sha256:badbadbadbadbadbadbadbadbadbadbadbadbadbadbadbadbadbadbadbad0666\"\n      }\n   ]\n}"
+    "imageManifest": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.docker.distribution.manifest.v2+json\",\"config\":{\"mediaType\":\"application/vnd.docker.container.image.v1+json\",\"size\":5921,\"digest\":\"sha256:b6faab4869fdc78ac815fb2a7858f88138f2680c5fecd38de4721d5adf312319\"},\"layers\":[{\"mediaType\":\"application/vnd.docker.image.rootfs.diff.tar.gzip\",\"size\":43252507,\"digest\":\"sha256:f7e8bcd71231a171c5b3a394faa8b85b13380b2aab86ed5b65fdb1d6c2b5f028\"},{\"mediaType\":\"application/vnd.docker.image.rootfs.diff.tar.gzip\",\"size\":2147483,\"digest\":\"sha256:6ea371b2599069b867aa8ad5ac9ba990ca4b5a5098cad1c3400adc304f1da309\"}]}"
   },
   "responseElements": {
     "image": {
       "repositoryName": "occamy-pipeline-base",
       "registryId": "555123456789",
       "imageId": {
-        "imageDigest": "sha256:dadadadadadadadadadadadadadadadadadadadadadadadadadadadadada0666",
+        "imageDigest": "sha256:b21f267715b02861b8dcbd95b832859b133e3534315e22a3eca58a60111fa872",
         "imageTag": "latest"
       },
-      "imageManifest": "{...}"
+      "imageManifest": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.docker.distribution.manifest.v2+json\",\"config\":{\"mediaType\":\"application/vnd.docker.container.image.v1+json\",\"size\":5921,\"digest\":\"sha256:b6faab4869fdc78ac815fb2a7858f88138f2680c5fecd38de4721d5adf312319\"},\"layers\":[{\"mediaType\":\"application/vnd.docker.image.rootfs.diff.tar.gzip\",\"size\":43252507,\"digest\":\"sha256:f7e8bcd71231a171c5b3a394faa8b85b13380b2aab86ed5b65fdb1d6c2b5f028\"},{\"mediaType\":\"application/vnd.docker.image.rootfs.diff.tar.gzip\",\"size\":2147483,\"digest\":\"sha256:6ea371b2599069b867aa8ad5ac9ba990ca4b5a5098cad1c3400adc304f1da309\"}]}"
     }
   },
   "requestID": "90000000-0000-4000-8000-000101101110",
@@ -88,3 +105,9 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/AmazonECR/latest/APIReference/API_PutImage.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/AmazonECR/latest/userguide/image-tag-mutability.html)
+- [MITRE ATT&CK T1525](https://attack.mitre.org/techniques/T1525/)

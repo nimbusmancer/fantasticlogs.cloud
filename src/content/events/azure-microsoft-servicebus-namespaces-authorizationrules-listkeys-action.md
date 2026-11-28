@@ -1,7 +1,6 @@
 ---
 title: Microsoft.ServiceBus/namespaces/authorizationRules/listKeys/action
-description: Lists the access keys for an Azure Service Bus namespace authorization rule, exposing
-  connection strings for messaging.
+description: "Retrieves shared keys and connection strings for a Service Bus namespace authorization rule."
 tactics:
   - credential-access
 techniques:
@@ -9,24 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Service Bus
 tags: ["Azure", "Service Bus"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Lists the access keys for an Azure Service Bus namespace authorization rule, exposing connection strings for messaging.
+Returns the rule’s primary/secondary keys and connection strings. SAS use is constrained by the rule’s rights and scope; RootManageSharedAccessKey is a namespace-wide management rule. SAS authentication does not bypass network restrictions, and disabling local authentication prevents use of SAS credentials.
 
 ### Security Context
 
-- Enumerating cloud resources helps adversaries map the environment to identify high-value targets, security controls, and potential pivot points.
-- Accessing stored credentials or secrets can provide adversaries with keys to additional systems, enabling lateral movement and privilege escalation.
+Unauthorized retrieval can expose credentials (T1552). Approved integration setup also uses this operation. Retrieval does not establish message access, queue/topic changes, or internet-wide connectivity.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.ServiceBus/namespaces/authorizationRules/listKeys/action`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
+| `resourceId, correlationId` | Exact target and related operations. |
+| `status, subStatus` | Outcome, including acceptance versus final completion. |
+| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Verify the authorization rule’s actual rights, scope, and approved key-retrieval purpose.
+3. Review disableLocalAuth, firewall/private-network configuration, and primary/secondary key rotation history.
+4. Correlate actual messaging and entity-management activity; keep keys and connection strings out of incident notes.
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` lists the keys for the `RootManageSharedAccessKey` rule on the production Service Bus namespace `sb-occamy-events`, retrieving the namespace-level connection string. Possessing the connection string lets the attacker connect to every queue/topic in the namespace from anywhere on the internet, bypassing Service Bus's network restrictions and Entra ID auth.
+**Synthetic scenario.** The sample retrieves keys for RootManageSharedAccessKey. It contains no returned credentials, network configuration, or subsequent Service Bus access.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -60,7 +77,6 @@ Adversarial. `draco@fantasticlogs.cloud` lists the keys for the `RootManageShare
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T17:54:21.1428207Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.ServiceBus/namespaces/sb-occamy-events/AuthorizationRules/RootManageSharedAccessKey/events/90000000-0000-4000-8000-000100001110/ticks/638798222611428207",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100110011",
   "operationName": {
@@ -99,3 +115,9 @@ Adversarial. `draco@fantasticlogs.cloud` lists the keys for the `RootManageShare
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-sas)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/service-bus-messaging/secure-service-bus)
+- [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)

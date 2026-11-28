@@ -1,7 +1,6 @@
 ---
 title: Add Owner To Application
-description: Adds an owner to an Entra ID application registration, granting them management rights
-  over the application.
+description: "Adds an owner to a Microsoft Entra application registration."
 tactics:
   - privilege-escalation
   - persistence
@@ -10,23 +9,40 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Adds an owner to an Entra ID application registration, granting them management rights over the application.
+Changes ownership of the application object. Application registration ownership and enterprise-application (service-principal) ownership are distinct. Owners can manage supported settings and credentials on their owned application; adding an owner is not itself a tenant-wide administrator assignment or a new API consent grant.
 
 ### Security Context
 
-- Account manipulation is a primary persistence technique, allowing adversaries to maintain access through modified permissions or credentials.
+Unauthorized ownership changes can support account manipulation (T1098), including later credential changes. Adding the owner requires existing authorization; this event is not evidence that an Application Administrator boundary was bypassed. Any resulting workload access depends on effective grants and authentication.
 
 ### Log Source
 
-Entra ID Audit Logs
+Microsoft Entra directory audit logs with `activityDisplayName: Add owner to application` and `category: ApplicationManagement`. Check result/resultReason and correlate stable object IDs. The sample uses Microsoft Graph directoryAudit-style JSON; Azure Monitor AuditLogs exports use different field names and casing.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `targetResources` | Identify the application and added owner by IDs/types rather than assuming array order. |
+| `modifiedProperties` | Ownership change where represented; compare against actual owners and prior records. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and match the initiating identity, target, and timing to an approved change.
+2. Verify approval, the actor’s effective authorization, and the added owner’s identity.
+3. Compare application and service-principal ownership independently, then inspect credential/federation and permission changes.
+4. Correlate workload sign-ins and resource operations before claiming use of the application’s access.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` adds himself as an owner of the legitimate `Phoenix-Backup` enterprise application. As owner he can now add new client secrets / certificates / federated credentials to the application without needing further Entra admin consent — bypassing the `Application Administrator` boundary. `targetResources[0]` is the application; `targetResources[1]` is the user being added as owner. The link between the two is captured in `modifiedProperties.Owner` on the application target resource.
+**Synthetic scenario.** Draco is illustrated as the added owner of a Phoenix-Backup application registration. The event shows neither credential creation nor a new consent grant.
+
+Exact field presence, target ordering, modified-property names, and payload serialization remain unverified against captured logs. Treat these examples as illustrations, not guaranteed schemas or complete change histories.
 
 ```json
 {
@@ -85,3 +101,12 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` adds himself as an own
   ]
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/application-post-owners?view=graph-rest-1.0)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/fundamentals/users-default-permissions)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity-platform/app-objects-and-service-principals)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

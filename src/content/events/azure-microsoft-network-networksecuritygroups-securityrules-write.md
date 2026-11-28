@@ -1,7 +1,6 @@
 ---
 title: Microsoft.Network/networkSecurityGroups/securityRules/write
-description: Creates or updates a security rule in an Azure Network Security Group, controlling
-  inbound or outbound traffic.
+description: "Creates or updates a rule in an Azure network security group."
 tactics:
   - defense-impairment
 techniques:
@@ -9,24 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Network Security Group
 tags: ["Azure", "Network Security Group"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates or updates a security rule in an Azure Network Security Group, controlling inbound or outbound traffic.
+Writes a rule’s direction, priority, protocol, address/port matches, and allow/deny action. Effective access depends on the complete ruleset and all NSGs applied to the traffic path. An allow rule does not create a public IP, route, listening service, or successful authenticated session.
 
 ### Security Context
 
-- Modifying network security controls can open unauthorized access paths while removing evidence of the original restrictive configuration.
-- Lateral movement techniques allow adversaries to expand their foothold by accessing additional systems and services within the environment.
+Unauthorized permissive rules can impair cloud-firewall controls (T1686.001). Approved connectivity changes are common. A wildcard destination in this sample is not a specific VM private IP, and internet-wide reachability still requires a viable network path.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Network/networkSecurityGroups/securityRules/write`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
+| `resourceId, correlationId` | Exact target and related operations. |
+| `status, subStatus` | Outcome, including acceptance versus final completion. |
+| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Compare the prior/new rule and approved purpose, including priority and wildcard source/destination ranges.
+3. Inspect subnet/NIC associations, effective rules, public IP/NAT, routing, host firewall, and service state.
+4. Correlate actual connection attempts and authentication outcomes before asserting RDP access or lateral movement.
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` adds a permissive inbound rule `allow-rdp-from-anywhere` to the NSG `nsg-vm-demiguise-prod`, allowing TCP/3389 from `0.0.0.0/0` (Any) to the VM's private IP. This opens RDP from anywhere on the internet to a previously-segmented internal VM and is a textbook lateral-movement / initial-access enabler. Maps cleanly to T1686.001 (Cloud Firewall).
+**Synthetic scenario.** The rule allows inbound TCP/3389 with wildcard source and destination at priority 100. This is a configuration illustration, not proof that any VM can be reached from the internet.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -60,7 +77,6 @@ Adversarial. `draco@fantasticlogs.cloud` adds a permissive inbound rule `allow-r
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T18:33:54.1148902Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Network/networkSecurityGroups/nsg-vm-demiguise-prod/securityRules/allow-rdp-from-anywhere/events/90000000-0000-4000-8000-000100010011/ticks/638798253941148902",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100010100",
   "operationName": {
@@ -100,3 +116,9 @@ Adversarial. `draco@fantasticlogs.cloud` adds a permissive inbound rule `allow-r
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/virtual-network/manage-network-security-group)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/virtual-network/network-security-groups-overview)
+- [MITRE ATT&CK T1686.001](https://attack.mitre.org/techniques/T1686/001/)

@@ -1,7 +1,6 @@
 ---
 title: AuthorizeDBSecurityGroupIngress
-description: Adds inbound rules to an RDS DB security group, allowing specified IP ranges or EC2
-  security groups to access the database.
+description: Authorizes ingress to an RDS DB security group through a legacy networking API.
 tactics:
   - defense-impairment
 techniques:
@@ -9,27 +8,48 @@ techniques:
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Adds inbound rules to an RDS DB security group, allowing specified IP ranges or EC2 security groups to access the database.
+Adds an authorized IP range or security-group source to an RDS DB security group. This is a legacy DB security-group API, not the ordinary VPC security-group rule API. AWS documents EC2-Classic retirement; do not assume a successful modern non-VPC deployment from this event name.
 
 ### Security Context
 
-- Modifying network security controls can open unauthorized access paths while removing evidence of the original restrictive configuration.
+Unauthorized ingress expansion can weaken database network controls. Approved client onboarding is also legitimate. Database authentication and actual network reachability still matter; this request neither reads database data nor proves a connection succeeded.
+
+T1686.001 applies when the change deliberately impairs cloud firewall controls; the API name alone does not establish malicious intent.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: rds.amazonaws.com` and `eventName: AuthorizeDBSecurityGroupIngress`. Search regional Event history or retained management-event logs, accounting for collection scope and retention.
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `requestParameters.dBSecurityGroupName` | Legacy DB security group. |
+| `requestParameters.cIDRIP` | Requested source range, when supplied. |
+| `responseElements.dBSecurityGroup` | Returned authorizations and their status, when recorded. |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and compare with approved work. |
+| `awsRegion`, `recipientAccountId` | Scope the account and regional context. |
+| `errorCode`, `errorMessage` | Distinguish rejection from an apparent completed request; verify actual state. |
+
+### What to Investigate
+
+1. Confirm the resource type and historical deployment context; for current VPC rules, also search [AuthorizeSecurityGroupIngress](/events/aws-authorizesecuritygroupingress/).
+2. Inspect errors and verify authorization status. An authorizing response is not proof of completed propagation.
+3. Recover affected database associations and prior sources; compare the change with approved application access.
+4. Correlate database authentication and query evidence before claiming access or collection.
 
 ### Sample Event
 
-**Adversarial.** Draco — having compromised a session with `rds:AuthorizeDBSecurityGroupIngress` — opens a legacy DB security group that fronts a NIFFLER analytics RDS instance to `0.0.0.0/0`. Goal is to enable later credential-stuffing or direct exfil from outside the VPC perimeter. He targets a legacy non-VPC DB SG (`niffler-analytics-default`) because those still exist in long-running accounts and frequently lack modern network segmentation alarms.
+**Synthetic scenario.** This historical-style example requests 0.0.0.0/0 for a legacy DB security group. It is not evidence that EC2-Classic resources remain available today. The illustrated authorizing state is not a completed connection. No top-level error is shown. Exact CloudTrail serialization and optional fields remain unverified by capture. The inherited request/response nesting is illustrative; API transport examples alone do not validate CloudTrail field encoding.
 
 ```json
 {
-  "eventVersion": "1.09",
+  "eventVersion": "1.08",
   "userIdentity": {
     "type": "IAMUser",
     "principalId": "AIDADRAC0MALF0YBADGY",
@@ -39,12 +59,12 @@ CloudTrail
     "userName": "draco",
     "sessionContext": {
       "attributes": {
-        "creationDate": "2026-04-15T18:51:02Z",
+        "creationDate": "2021-04-15T18:51:02Z",
         "mfaAuthenticated": "false"
       }
     }
   },
-  "eventTime": "2026-04-15T21:02:48Z",
+  "eventTime": "2021-04-15T21:02:48Z",
   "eventSource": "rds.amazonaws.com",
   "eventName": "AuthorizeDBSecurityGroupIngress",
   "awsRegion": "us-east-1",
@@ -74,11 +94,12 @@ CloudTrail
   "eventType": "AwsApiCall",
   "managementEvent": true,
   "recipientAccountId": "555123456789",
-  "eventCategory": "Management",
-  "tlsDetails": {
-    "tlsVersion": "TLSv1.3",
-    "cipherSuite": "TLS_AES_128_GCM_SHA256",
-    "clientProvidedHostHeader": "rds.us-east-1.amazonaws.com"
-  }
+  "eventCategory": "Management"
 }
 ```
+
+### Sources
+
+- [AuthorizeDBSecurityGroupIngress API](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_AuthorizeDBSecurityGroupIngress.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/logging-using-cloudtrail.html)
+- [MITRE ATT&CK T1686.001](https://attack.mitre.org/techniques/T1686/001/)

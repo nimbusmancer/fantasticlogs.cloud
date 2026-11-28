@@ -12,6 +12,7 @@ const eventsCollection = defineCollection({
 		csp: z.enum(['AWS', 'Azure', 'GCP', 'CSP', 'Other']).optional(),
 		service: z.string().optional(),
 		tags: z.array(z.string()).optional(),
+		reviewNote: z.string().optional(),
 	}),
 });
 

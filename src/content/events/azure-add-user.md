@@ -1,32 +1,47 @@
 ---
 title: Add User
-description: Creates a new user account in Microsoft Entra ID.
+description: "Creates a user object in Microsoft Entra ID."
 tactics:
   - persistence
 techniques:
   - T1136.003
-  - T1098
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates a new user account in Microsoft Entra ID.
+Records user creation. Resolve whether the identity is cloud-managed, synchronized, or externally provisioned and inspect its enabled state and user type. Creating a user does not itself assign an administrator role, license, or application entitlement.
 
 ### Security Context
 
-- Account manipulation is a primary persistence technique, allowing adversaries to maintain access through modified permissions or credentials.
-- Creating cloud accounts provides a durable backdoor that persists independently of any compromised user's credentials.
+An unauthorized new cloud user can provide persistence (T1136.003). Onboarding and provisioning are common legitimate causes. The event does not expose usable credentials or prove sign-in succeeded; enabled status alone does not bypass authentication policies.
 
 ### Log Source
 
-Entra ID Audit Logs
+Microsoft Entra directory audit logs with `activityDisplayName: Add user` and `category: UserManagement`. Check result/resultReason and correlate stable object IDs. The sample uses Microsoft Graph directoryAudit-style JSON; Azure Monitor AuditLogs exports use different field names and casing.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `targetResources[].id, userPrincipalName` | New user’s stable object ID and sign-in name. |
+| `targetResources[].modifiedProperties` | Recorded attributes, such as AccountEnabled and UserType; not a guaranteed complete profile. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and match the initiating identity, target, and timing to an approved change.
+2. Match the user to an approved identity/provisioning request and verify the initiating identity’s authority.
+3. Inspect actual group membership, directory roles, licenses, and app assignments separately.
+4. Correlate authentication-method registration, sign-ins, and downstream activity; avoid inferring the administrator’s role from their name.
 
 ### Sample Event
 
-Hermione (IAM admin) creates a new contractor user `luna@fantasticlogs.cloud` in Entra ID via the Microsoft Entra admin center. `loggedByService` is `Core Directory`, `operationType` is `Add`, and `targetResources[0]` carries the standard set of `modifiedProperties` Entra populates on user creation.
+**Synthetic scenario.** The sample records creation of an enabled Member user. Contractor status, administrator role, and the exact client interface are not established by the record.
+
+Exact field presence, target ordering, modified-property names, and payload serialization remain unverified against captured logs. Treat these examples as illustrations, not guaranteed schemas or complete change histories.
 
 ```json
 {
@@ -92,3 +107,10 @@ Hermione (IAM admin) creates a new contractor user `luna@fantasticlogs.cloud` in
   ]
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/user-post-users?view=graph-rest-1.0)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
+- [MITRE ATT&CK T1136.003](https://attack.mitre.org/techniques/T1136/003/)

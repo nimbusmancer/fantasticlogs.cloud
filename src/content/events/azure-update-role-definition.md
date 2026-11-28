@@ -1,7 +1,6 @@
 ---
-title: Update Role Definition
-description: Modifies an existing custom Azure RBAC role definition, updating its allowed or denied
-  actions.
+title: Update Role Definition (Azure RBAC)
+description: "Updates a custom Azure resource RBAC role definition."
 tactics:
   - privilege-escalation
   - persistence
@@ -10,23 +9,41 @@ techniques:
 csp: Azure
 service: Azure - Authorization
 tags: ["Azure", "Authorization"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Modifies an existing custom Azure RBAC role definition, updating its allowed or denied actions.
+Updates an existing custom Azure RBAC permission definition. Actions and DataActions cover different permission planes; NotActions/NotDataActions subtract from this role’s grants and are not deny assignments. AssignableScopes controls where the role may be assigned; actual role-assignment scopes determine where a principal receives access.
 
 ### Security Context
 
-- Account manipulation is a primary persistence technique, allowing adversaries to maintain access through modified permissions or credentials.
+Unauthorized changes can expand permissions for existing assignees (contextual T1098.003). Expanding AssignableScopes does not expand existing assignment scopes. Wildcard Actions is broad control-plane authority within applicable assignments, not automatic tenant-wide access or every data-plane permission. Approved role maintenance uses the same operation.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Authorization/roleDefinitions/write`. This page’s title is a catalog label for the ARM operation, not the similarly named Entra RoleManagement audit activity. Creation and update share the same operation name; use result, resource history, and prior state to distinguish them. Request/response bodies are not guaranteed in Activity Log exports.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `operationName.value, resourceId` | ARM role-definition write operation and definition ID. |
+| `properties.requestbody, properties.responseBody` | Definition if included; payload presence is not guaranteed. |
+| `status, correlationId, operationId` | Recorded result and related operation records. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and match the initiating identity, target, and timing to an approved change.
+2. Recover the prior and resulting definitions and compare all permission arrays and assignment eligibility scopes.
+3. Enumerate actual role assignments, their scopes, conditions, and applicable deny assignments; do not infer effective access from the role name.
+4. Correlate [role assignments](/events/azure-microsoft-authorization-roleassignments-write/) and subsequent resource operations before claiming escalation or data theft.
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` updates the existing custom role definition `Demiguise-MLOps-Operator` (which Newt previously created with narrow ML-pipeline permissions on a single resource group) to expand `permissions[0].actions` to `["*"]` (wildcard, full control) and broaden `assignableScopes` to the entire production subscription. Anyone holding the role assignment now has subscription-wide owner-equivalent rights.
+**Synthetic scenario.** The sample submits wildcard control-plane Actions and a subscription in AssignableScopes. It contains no prior definition or assignment inventory, so subscription-wide access for existing holders is not established.
+
+Exact field presence, target ordering, modified-property names, and payload serialization remain unverified against captured logs. Treat these examples as illustrations, not guaranteed schemas or complete change histories.
 
 ```json
 {
@@ -60,7 +77,6 @@ Adversarial. `draco@fantasticlogs.cloud` updates the existing custom role defini
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T18:21:04.5128072Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/providers/Microsoft.Authorization/roleDefinitions/50000000-0000-4000-8000-000011101110/events/90000000-0000-4000-8000-000100100001/ticks/638798244645128072",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100111100",
   "operationName": {
@@ -100,3 +116,12 @@ Adversarial. `draco@fantasticlogs.cloud` updates the existing custom role defini
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-definitions)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-assignments)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/role-based-access-control/custom-roles)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/authorization/role-definitions/create-or-update?view=rest-authorization-2022-04-01)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

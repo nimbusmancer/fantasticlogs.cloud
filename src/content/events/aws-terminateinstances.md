@@ -1,7 +1,6 @@
 ---
 title: TerminateInstances
-description: Permanently terminates one or more EC2 instances, releasing instance store data and
-  associated resources.
+description: "Terminates EC2 instances, with storage impact determined by their configuration."
 tactics:
   - impact
 techniques:
@@ -9,24 +8,43 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Permanently terminates one or more EC2 instances, releasing instance store data and associated resources.
+Terminates the specified instances asynchronously. Instance-store data is lost; EBS volumes are deleted or retained according to DeleteOnTermination. Snapshots remain separate. Termination protection can block actions, and multi-instance requests involving protected instances across Availability Zones can have mixed outcomes. Auto Scaling may launch replacements.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+Unauthorized termination can disrupt services and destroy unretained data (T1485). Scaling and retirement generate the same API. Resource names alone do not prove backup destruction, and shutting-down is not final completion.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: TerminateInstances`. Check errors and subsequent resource/task state; request acceptance is not always completion. A null response alone does not establish success or failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.instancesSet` | All targeted instances; resolve each independently. |
+| `responseElements.instancesSet` | Per-instance previous/current states. |
+| `errorCode, awsRegion` | Errors and regional context; assess Availability Zones and protection per target. |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller and supporting context; not proof of malicious intent. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, scope, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the operation outcome and compare caller, target, and timing with the approved workflow. Review failed attempts separately.
+2. Verify lifecycle approval, protection settings, group membership, and workload ownership for every target.
+3. Check final instance states, instance-store use, DeleteOnTermination settings, surviving volumes, and snapshots.
+4. Correlate [DeleteVolume](/events/aws-deletevolume/) and application health, including replacement instances. Do not treat a batch request as proof of identical outcomes for all targets.
 
 ### Sample Event
 
-**Adversarial.** Draco terminates two EC2 instances at once: `i-0phoenix000000010` (PHOENIX backup orchestrator — destroys recovery capability) and `i-0occamy0000000001` (OCCAMY pipeline — disrupts ingest). Targeting both at the same call is a destructive-impact pattern intended to maximize disruption while minimizing event count. T1485 / T1685.
+**Synthetic scenario.** Draco requests two terminations and both responses are shutting-down. The sample does not establish their operational roles, deleted storage, final states, or recovery loss.
+
+Exact CloudTrail field presence, response wrappers, and timestamp serialization remain unverified against captured records. Resource identifiers are fictional; neither names nor this illustrative record establish data contents or downstream actions.
 
 ```json
 {
@@ -54,8 +72,12 @@ CloudTrail
   "requestParameters": {
     "instancesSet": {
       "items": [
-        {"instanceId": "i-0phoenix000000010"},
-        {"instanceId": "i-0occamy0000000001"}
+        {
+          "instanceId": "i-0fedcba9876543210"
+        },
+        {
+          "instanceId": "i-0123456789abcdef0"
+        }
       ]
     }
   },
@@ -64,14 +86,26 @@ CloudTrail
     "instancesSet": {
       "items": [
         {
-          "instanceId": "i-0phoenix000000010",
-          "currentState": {"code": 32, "name": "shutting-down"},
-          "previousState": {"code": 16, "name": "running"}
+          "instanceId": "i-0fedcba9876543210",
+          "currentState": {
+            "code": 32,
+            "name": "shutting-down"
+          },
+          "previousState": {
+            "code": 16,
+            "name": "running"
+          }
         },
         {
-          "instanceId": "i-0occamy0000000001",
-          "currentState": {"code": 32, "name": "shutting-down"},
-          "previousState": {"code": 16, "name": "running"}
+          "instanceId": "i-0123456789abcdef0",
+          "currentState": {
+            "code": 32,
+            "name": "shutting-down"
+          },
+          "previousState": {
+            "code": 16,
+            "name": "running"
+          }
         }
       ]
     }
@@ -90,3 +124,8 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [TerminateInstances API](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_TerminateInstances.html)
+- [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

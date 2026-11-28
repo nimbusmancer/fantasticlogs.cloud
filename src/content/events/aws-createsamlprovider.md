@@ -1,34 +1,52 @@
 ---
 title: CreateSAMLProvider
-description: Registers a SAML 2.0 identity provider metadata document with IAM, enabling federated
-  authentication via SAML.
+description: "Registers SAML identity-provider metadata in IAM."
 tactics:
   - persistence
   - privilege-escalation
+  - defense-impairment
 techniques:
   - T1556
   - T1484.002
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Registers a SAML 2.0 identity provider metadata document with IAM, enabling federated authentication via SAML.
+Creates a SAML provider from metadata containing issuer and signing-certificate information. Registration alone creates neither an IAM user nor a role session. A role must trust the provider and the presented token or assertion must satisfy validation and trust conditions.
 
 ### Security Context
 
-- Creating cloud accounts provides a durable backdoor that persists independently of any compromised user's credentials.
-- Escalating privileges enables adversaries to access sensitive resources and perform administrative actions beyond their initial access level.
+Unauthorized federation configuration can prepare an alternative access path, contextually matching T1556 and T1484.002. Approved identity-provider onboarding is normal. Establish control of the provider and usable role trust before claiming persistence or elevated access.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: CreateSAMLProvider`. Check errorCode and errorMessage before treating an attempt as successful; responseElements: null alone does not indicate failure. Include IAM global-service events in collection.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.name` | Provider name; not proof of ownership or malicious intent. |
+| `requestParameters.sAMLMetadataDocument` | Metadata may not be available in the record; inspect secured configuration history. |
+| `responseElements.sAMLProviderArn` | Provider ARN for role-trust correlation. |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the outcome and match the caller, target, and timing to an approved workflow. Review failed attempts separately.
+2. Recover the approved metadata securely and compare issuer, signing certificates, endpoints, and validity periods.
+3. Find roles trusting the provider, including [UpdateAssumeRolePolicy](/events/aws-updateassumerolepolicy/) changes. Review audience, subject, and other applicable conditions.
+4. Correlate [AssumeRoleWithSAML](/events/aws-assumerolewithsaml/) and subsequent role activity. Provider creation is not evidence of successful federation.
 
 ### Sample Event
 
-**Adversarial.** Draco registers a new SAML 2.0 identity provider (`DracoExternalIdP`) in the production account using a SAML metadata document he generated against an attacker-controlled SimpleSAMLphp instance. Any role whose trust policy allows this SAML provider can subsequently be assumed via attacker-issued SAML assertions — a federation-trust persistence path that survives credential rotation.
+**Synthetic scenario.** Draco registers DracoExternalIdP with a placeholder for metadata. The sample does not show the metadata, software used to generate it, role trust, or any successful assertion exchange.
+
+Exact CloudTrail nesting, field presence, redaction, and timestamp formatting remain unverified against captured logs. Credential/token placeholders and metadata placeholders are illustrative, not usable credentials or complete provider metadata.
 
 ```json
 {
@@ -74,3 +92,10 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/IAM/latest/APIReference/API_CreateSAMLProvider.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [MITRE ATT&CK T1556](https://attack.mitre.org/techniques/T1556/)
+- [MITRE ATT&CK T1484.002](https://attack.mitre.org/techniques/T1484/002/)

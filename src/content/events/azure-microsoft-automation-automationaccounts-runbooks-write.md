@@ -1,33 +1,47 @@
 ---
 title: Microsoft.Automation/automationAccounts/runbooks/write
-description: Creates or updates a runbook in an Azure Automation account.
+description: "Creates or updates an Azure Automation runbook resource."
 tactics:
-  - persistence
   - execution
 techniques:
   - T1072
-  - T1059
-  - T1546
 csp: Azure
 service: Azure - Automation
 tags: ["Azure", "Automation"]
+reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates or updates a runbook in an Azure Automation account.
+Writes runbook configuration such as type, runtime environment, logging, and optional content links. Draft upload/publish operations are separate workflows, but Create Or Update can also supply publishContentLink; it is not universally metadata-only. Resource creation or publishing does not itself execute a job.
 
 ### Security Context
 
-- Automation services can be weaponized to execute scripts across multiple resources simultaneously, enabling rapid lateral movement.
+Unauthorized runbook changes can prepare abuse of automation tooling (contextual T1072). Production runbook updates can be legitimate. A metadata-only example does not establish an implanted script or a persistent trigger.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Automation/automationAccounts/runbooks/write`. Inspect status/subStatus and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `properties.requestbody` | Runbook type, runtime, logging, draft and publishContentLink where present. |
+| `resourceId` | Runbook identity; correlate content and job changes. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Compare the complete previous and new resource configuration with change approval.
+3. Recover content revisions and publication state, including any content link; do not execute referenced code during review.
+4. Correlate schedules, webhooks, and actual jobs before asserting persistence or execution.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` creates (or modifies) the `Backup-OffSite` PowerShell7.2 runbook in the `aa-occamy-automation` Automation account. The metadata-write here only carries the runbook's frame (name, type, description, logging flags) — the runbook **draft content** is uploaded as a separate operation (`runbooks/draft/write`) and published via `runbooks/publish/action`. Even so, this metadata-write event is a strong signal because runbooks aren't typically created in production. Maps to T1072 + T1059.
+**Synthetic scenario.** The sample creates a PowerShell72 runbook resource with logging flags. No script content, content link, trigger, or execution is shown; the type label is not a runtime-support recommendation.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -59,7 +73,6 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` creates (or modifies) 
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T21:02:14.5172938Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Automation/automationAccounts/aa-occamy-automation/runbooks/Backup-OffSite/events/90000000-0000-4000-8000-000010001101/ticks/638798223345172938",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000010001110",
   "operationName": {
@@ -90,7 +103,7 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` creates (or modifies) 
   "properties": {
     "statusCode": "Created",
     "serviceRequestId": null,
-    "requestbody": "{\"properties\":{\"runbookType\":\"PowerShell72\",\"description\":\"Off-site backup orchestration\",\"logVerbose\":false,\"logProgress\":false,\"logActivityTrace\":0}}",
+    "requestbody": "{\"properties\":{\"runbookType\":\"PowerShell72\",\"description\":\"Off-site backup orchestration\",\"logVerbose\":false,\"logProgress\":false,\"logActivityTrace\":0},\"location\":\"eastus\"}",
     "eventCategory": "Administrative",
     "entity": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Automation/automationAccounts/aa-occamy-automation/runbooks/Backup-OffSite",
     "message": "Microsoft.Automation/automationAccounts/runbooks/write",
@@ -106,3 +119,8 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` creates (or modifies) 
   "identity": null
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/automation/runbook/create-or-update?view=rest-automation-2024-10-23)
+- [MITRE ATT&CK T1072](https://attack.mitre.org/techniques/T1072/)

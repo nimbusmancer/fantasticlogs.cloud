@@ -1,7 +1,6 @@
 ---
 title: DeleteWebACL
-description: Permanently deletes a WAF Web ACL used to protect web applications from common web
-  threats.
+description: Deletes an unassociated AWS WAFv2 web ACL not managed by Firewall Manager.
 tactics:
   - defense-impairment
 techniques:
@@ -9,23 +8,44 @@ techniques:
 csp: AWS
 service: AWS - WAFV2
 tags: ["AWS", "WAFV2"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Permanently deletes a WAF Web ACL used to protect web applications from common web threats.
+Deletes a web ACL after it is disassociated from resources. This API requires ManagedByFirewallManager to be false. Check previous disassociation or CloudFront distribution updates to find when protection actually changed.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
+Unauthorized deletion can be part of cloud-firewall impairment, while approved migration or retirement is legitimate. The deleted ACL may already have been replaced. Do not infer that all application-layer protection disappeared or that a later request was accepted.
+
+T1686.001 applies when the change deliberately impairs cloud firewall controls; the API name alone does not establish malicious intent.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: wafv2.amazonaws.com` and `eventName: DeleteWebACL`. Search regional Event history or retained management-event logs, accounting for collection scope and retention.
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `requestParameters.name`, `requestParameters.id` | Web ACL identity. |
+| `requestParameters.scope` | REGIONAL or CLOUDFRONT; account for the us-east-1 endpoint for CloudFront. |
+| `requestParameters.lockToken` | Optimistic-lock token; stale tokens reject the change. |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and compare with approved work. |
+| `awsRegion`, `recipientAccountId` | Scope the account and regional context. |
+| `errorCode`, `errorMessage` | Distinguish rejection from an apparent completed request; verify actual state. |
+
+### What to Investigate
+
+1. Confirm approval and inspect association, Firewall Manager, and concurrency-related failures.
+2. Recover historical associations and locate DisassociateWebACL or CloudFront UpdateDistribution operations.
+3. Verify any replacement ACL, resource associations, and effective rules rather than relying on the deleted name.
+4. Correlate with [DeleteRuleGroup](/events/aws-deleterulegroup/) and application/request evidence to establish the protection gap.
 
 ### Sample Event
 
-**Adversarial.** Draco deletes the BILLYWIG public-edge Web ACL `billywig-public-webacl`. Without it associated to the ALB, the ALB falls back to no L7 protection, and his subsequent traffic isn't filtered. T1685. Often the next step is `DisassociateWebACL` first, then `DeleteWebACL` — but the API permits direct delete if no association exists.
+**Synthetic scenario.** Draco requests deletion of a regional fictional ACL assumed already disassociated and not managed by Firewall Manager. This single event does not establish an ALB’s current protection. No top-level error is shown. Exact CloudTrail serialization and optional fields remain unverified by capture.
 
 ```json
 {
@@ -71,3 +91,9 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [DeleteWebACL API](https://docs.aws.amazon.com/waf/latest/APIReference/API_DeleteWebACL.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/waf/latest/developerguide/logging-using-cloudtrail.html)
+- [MITRE ATT&CK T1686.001](https://attack.mitre.org/techniques/T1686/001/)

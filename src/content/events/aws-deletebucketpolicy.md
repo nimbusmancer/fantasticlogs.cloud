@@ -1,6 +1,6 @@
 ---
 title: DeleteBucketPolicy
-description: Removes the resource-based policy from an S3 bucket, reverting to default access controls.
+description: Removes an S3 bucket policy without resetting other access controls.
 tactics:
   - collection
 techniques:
@@ -8,24 +8,41 @@ techniques:
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Removes the resource-based policy from an S3 bucket, reverting to default access controls.
+Removes the bucket’s resource-based policy. Other applicable authorization controls remain. Deleting explicit denies can broaden access where another valid grant exists, while deleting allow statements can remove access. It does not automatically make a bucket public or grant cross-account reads.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Accessing cloud storage objects can expose sensitive data including backups, configuration files, application data, and customer information.
+Unauthorized policy removal can precede access to stored data; approved policy replacement is also common. The T1530 collection mapping is contextual to a sequence with actual object access, not a claim that this operation collected data. Recover the prior policy and evaluate the full authorization path.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: s3.amazonaws.com` and `eventName: DeleteBucketPolicy`. Search regional Event history or retained management-event logs, accounting for collection scope and retention.
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `requestParameters.bucketName`, `resources` | Affected bucket. |
+| `userIdentity.accountId`, `recipientAccountId` | Caller and resource-account context; do not infer a later cross-account grant. |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and compare with approved work. |
+| `awsRegion`, `recipientAccountId` | Scope the account and regional context. |
+| `errorCode`, `errorMessage` | Distinguish rejection from an apparent completed request; verify actual state. |
+
+### What to Investigate
+
+1. Confirm approval and inspect errors. Recover the previous policy from retained configuration or change records.
+2. Separate removed allows from denies and evaluate applicable IAM, Organizations, endpoint, access-point, public-access, ACL, and encryption controls.
+3. Verify current policy state and any immediate replacement; do not interpret policy absence as public access.
+4. Correlate with [PutBucketPolicy](/events/aws-putbucketpolicy/) and object-access evidence. CloudTrail GetObject data events require appropriate data-event collection and are not established by this management event.
 
 ### Sample Event
 
-**Adversarial.** Draco removes the bucket policy on `fantasticlogs-niffler-archive` so that a previously-restrictive resource policy (e.g., one that limited access to `OccamyPipelineRole`) is gone. Subsequent cross-account `GetObject` calls from `555666661337` will then succeed. This is the T1685 defense-impairment + T1530 collection setup.
+**Synthetic scenario.** Draco requests deletion of a fictional bucket policy. The policy statements are absent, so this record cannot establish whether access broadened or narrowed, or whether subsequent cross-account GetObject calls succeeded. No top-level error is shown. Exact CloudTrail serialization and optional fields remain unverified by capture.
 
 ```json
 {
@@ -83,3 +100,12 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [DeleteBucketPolicy API](https://docs.aws.amazon.com/AmazonS3/latest/API/API_DeleteBucketPolicy.html)
+- [Bucket policies](https://docs.aws.amazon.com/AmazonS3/latest/userguide/bucket-policies.html)
+- [Policy evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html)
+- [Cross-account evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html)
+- [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)

@@ -1,7 +1,6 @@
 ---
 title: DeleteAlarms
-description: Deletes one or more CloudWatch alarms, removing their monitoring configurations and
-  associated notifications.
+description: Deletes specified CloudWatch alarms in an account and Region.
 tactics:
   - defense-impairment
 techniques:
@@ -9,23 +8,42 @@ techniques:
 csp: AWS
 service: AWS - CloudWatch
 tags: ["AWS", "CloudWatch"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Deletes one or more CloudWatch alarms, removing their monitoring configurations and associated notifications.
+Deletes the named alarms. Incorrect names do not prevent correctly named alarms in the same request from being deleted. Other syntax errors can prevent all deletion; verify each requested alarm with DescribeAlarms.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
+Unauthorized alarm deletion can remove notifications or automated responses. Approved resource retirement and alarm replacement also use this API. Alarm names alone do not establish their metrics, actions, or security purpose; deletion does not itself erase the underlying logs or metrics.
+
+The T1685 mapping applies to deliberate defensive impairment; the API name alone does not establish malicious intent.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: monitoring.amazonaws.com` and `eventName: DeleteAlarms`. Search regional Event history or your retained management-event collection; collection scope and retention determine the available evidence.
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `requestParameters.alarmNames` | Requested alarms; recover their definitions to assess impact. |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and correlate with approved work. |
+| `awsRegion`, `recipientAccountId` | Scope the affected environment. |
+| `errorCode`, `errorMessage` | Check rejection before inferring a completed change; null responseElements alone is not proof of success. |
+
+### What to Investigate
+
+1. Confirm approval and inspect errors, then verify deletion per alarm rather than treating the batch as all-or-nothing.
+2. Recover metric or composite definitions, action targets, and dependencies from retained configuration.
+3. Check overlapping alarms and downstream workflows to identify the actual response gap.
+4. Correlate with [DeleteLogGroup](/events/aws-deleteloggroup/) and verify replacement alarms and their actions after restoration.
 
 ### Sample Event
 
-**Adversarial.** Draco deletes the CloudWatch alarms that monitor PHOENIX (the security/IR account) — specifically the alarms that fire on root login, IAM policy changes, and console-MFA-failure spikes — to silence the alerting fabric before he stages further activity. Targeting these alarm names is the textbook T1685 defense-impairment pattern.
+**Synthetic impairment scenario.** Draco requests deletion of three alarms in account 555123456789. Their names are fictional labels, not proof that they monitor another account or detect the behaviors claimed by those labels. No top-level error is shown. Exact CloudTrail serialization and optional fields have not been validated by capture.
 
 ```json
 {
@@ -72,3 +90,9 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [DeleteAlarms API](https://docs.aws.amazon.com/AmazonCloudWatch/latest/APIReference/API_DeleteAlarms.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/logging_cw_api_calls.html)
+- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

@@ -1,33 +1,51 @@
 ---
 title: DeleteRolePolicy
-description: Deletes an inline policy embedded directly in an IAM role.
+description: Deletes a named inline permissions policy from an IAM role.
 tactics:
-  - defense-impairment
+  - persistence
   - privilege-escalation
 techniques:
-  - T1685
-  - T1548
+  - T1098
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Deletes an inline policy embedded directly in an IAM role.
+Deletes an inline policy embedded in the named role. It does not delete the role, detach a managed policy, or modify the role’s trust policy. The request contains the policy name, not its statements.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Abusing elevation control mechanisms allows adversaries to bypass intended access restrictions and operate with higher privileges.
+An attacker may remove an explicit deny to expand permissions when valid allows remain, which can support account manipulation (T1098). Removing allows can instead reduce access. Approved policy replacement or cleanup is common. Assess permissions boundaries, session policies, Organizations controls, resource policies, and remaining denies before asserting escalation.
+
+The mapping describes a possible adversarial use, not a verdict on every occurrence.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: DeleteRolePolicy`. Review IAM global-service event collection and retention, rather than searching only the workload’s Region. This audit record describes the request, not every downstream access outcome.
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `requestParameters.roleName` | Target role; distinguish it from the caller. |
+| `requestParameters.policyName` | Inline policy name, not evidence of its actual effect. |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute and correlate the caller’s activity. |
+| `recipientAccountId`, `awsRegion` | Account and recording Region; IAM resources are not regional. |
+| `errorCode`, `errorMessage` | Check failures; a null response alone does not prove success. |
+
+### What to Investigate
+
+1. Confirm authorization and inspect errors; verify the inline policy’s absence and any replacement.
+2. Recover the policy document from retained configuration or infrastructure code, separating removed allows from denies.
+3. Evaluate the target role’s remaining effective permissions and who can assume it. A policy deletion does not change the trust relationship.
+4. Correlate with [AssumeRole](/events/aws-assumerole/) and later role-session activity to determine whether expanded access was actually used.
 
 ### Sample Event
 
-**Adversarial.** Draco deletes the inline policy `DenyDestructiveOps` that was on `OccamyPipelineRole` — an explicit-deny guardrail that was preventing the role from deleting RDS/EBS resources. With the inline deny removed, the role's other allow policies become effective. T1685 + T1548.
+**Synthetic scenario.** Draco requests deletion of DenyDestructiveOps from OccamyPipelineRole. Its deny contents and the existence of other allowing policies are scenario assumptions, not facts encoded in the name. No error fields are shown. Exact CloudTrail serialization and optional identity/session fields have not been validated by capture.
 
 ```json
 {
@@ -71,3 +89,10 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [DeleteRolePolicy API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_DeleteRolePolicy.html)
+- [Policy evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html)
+- [IAM CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

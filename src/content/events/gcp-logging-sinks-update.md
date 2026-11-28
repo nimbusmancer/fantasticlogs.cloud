@@ -1,7 +1,6 @@
 ---
 title: logging.sinks.update
-description: Modifies a Cloud Logging sink's configuration, such as its destination or log filter
-  criteria.
+description: "Updates a Cloud Logging sink\u2019s configuration."
 tactics:
   - defense-impairment
 techniques:
@@ -9,23 +8,43 @@ techniques:
 csp: GCP
 service: GCP - Cloud Logging
 tags: ["GCP", "Cloud Logging"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Modifies a Cloud Logging sink's configuration, such as its destination or log filter criteria.
+UpdateSink changes sink properties selected by updateMask. The sample updates only filter to exclude entries attributed to one principal from that route.
 
 ### Security Context
 
-- Deleting or modifying audit logs destroys forensic evidence and prevents security teams from reconstructing the attack timeline.
+Unauthorized selective routing changes can impair collection (T1685.002) while other entries continue arriving. Existing destination data is not erased, and independent routing remains a separate source of evidence.
 
 ### Log Source
 
-Cloud Audit Logs
+Cloud Audit Logs: `logging.googleapis.com`, method `google.logging.v2.ConfigServiceV2.UpdateSink`. Admin Activity. Inspect status and resulting state; granted permissions alone do not prove completion.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
+| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
+| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
+| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
+| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+
+### What to Investigate
+
+1. Confirm the actor, target, outcome, and timing against the approved workflow.
+2. Compare prior/resulting filter and updateMask, along with destination, exclusions, disabled state, and scope.
+3. Test the filter on representative records, including absent identity fields; check content coverage as well as ingestion volume.
+4. Identify other routes and compare destination gaps with actual activity before attributing deliberate concealment.
 
 ### Sample Event
 
-Adversarial. Sibling event to `gcp-logging-sinks-delete`. Instead of deleting the `niffler-archive-bigquery-export` sink (which generates an obvious "sink deleted" alert), Draco **updates** its filter to add an exclusion clause that silently drops audit entries from his own user. The sink continues to route logs (so the destination BigQuery dataset still receives data — defenders relying on "data flowing to BQ" as a sink-health check still see green), but the filter quietly excludes Draco's actions. This is a subtler T1685.002 variant.
+**Synthetic scenario.** The example updates a BigQuery sink filter. The previous filter is absent, so a new omission requires comparison with earlier configuration. No claim of guaranteed alert evasion is made.
+
+Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
 
 ```json
 {
@@ -78,21 +97,28 @@ Adversarial. Sibling event to `gcp-logging-sinks-delete`. Instead of deleting th
       "disabled": false,
       "writerIdentity": "serviceAccount:p555123456789-niffler-archive-bigquery-export@gcp-sa-logging.iam.gserviceaccount.com",
       "createTime": "2026-01-12T08:14:32.123456789Z",
-      "updateTime": "2026-04-15T16:00:48.187654321Z"
+      "updateTime": "2026-04-15T16:00:48.321987Z"
     }
   },
   "insertId": "evt010000000000",
   "resource": {
-    "type": "logging_sink",
+    "type": "audited_resource",
     "labels": {
       "project_id": "fantasticlogs-prod",
-      "name": "niffler-archive-bigquery-export",
-      "destination": "bigquery.googleapis.com/projects/fantasticlogs-sec/datasets/audit_logs"
+      "service": "logging.googleapis.com",
+      "method": "google.logging.v2.ConfigServiceV2.UpdateSink"
     }
   },
-  "timestamp": "2026-04-15T16:00:48.123456789Z",
+  "timestamp": "2026-04-15T16:00:48.421987Z",
   "severity": "NOTICE",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Factivity",
-  "receiveTimestamp": "2026-04-15T16:00:48.567890123Z"
+  "receiveTimestamp": "2026-04-15T16:00:48.821987Z"
 }
 ```
+
+### Sources
+
+- [Google Cloud: update](https://docs.cloud.google.com/logging/docs/reference/v2/rest/v2/projects.sinks/update)
+- [Google Cloud: overview](https://docs.cloud.google.com/logging/docs/routing/overview)
+- [Google Cloud: audit-logging](https://docs.cloud.google.com/logging/docs/audit-logging)
+- [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

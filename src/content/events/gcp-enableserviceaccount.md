@@ -1,7 +1,6 @@
 ---
 title: EnableServiceAccount
-description: Re-enables a previously disabled GCP service account, restoring its ability to authenticate
-  and make API calls.
+description: "Enables a disabled service account."
 tactics:
   - persistence
   - privilege-escalation
@@ -10,23 +9,43 @@ techniques:
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Re-enables a previously disabled GCP service account, restoring its ability to authenticate and make API calls.
+Re-enables a service account so it can be used again subject to its current credentials, permissions, and applicable controls. This is not recovery of a deleted account.
 
 ### Security Context
 
-- Account manipulation is a primary persistence technique, allowing adversaries to maintain access through modified permissions or credentials.
+Unauthorized reactivation can support account manipulation (T1098). Enabling the account does not recreate deleted keys or restore revoked IAM grants; independently disabled or expired credentials require separate inspection.
 
 ### Log Source
 
-Cloud Audit Logs
+Cloud Audit Logs: `iam.googleapis.com`, method `google.iam.admin.v1.EnableServiceAccount`. Admin Activity. Inspect status and resulting state; granted permissions alone do not prove completion.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
+| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
+| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
+| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
+| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+
+### What to Investigate
+
+1. Confirm the actor, target, outcome, and timing against the approved workflow.
+2. Establish why and when the account was disabled and whether reactivation was approved.
+3. Inspect current keys, impersonation grants, attached workloads, and effective permissions.
+4. Confirm enabled state and subsequent authentication/API use; do not infer a specific prior incident or immediate workload recovery.
 
 ### Sample Event
 
-Adversarial. Hermione previously **disabled** the `phoenix-backup@fantasticlogs-prod.iam.gserviceaccount.com` SA after Neville flagged it in a quarterly audit ("unused for 90 days"). Draco — who has `iam.serviceAccounts.enable` via the custom role he created earlier — silently re-enables it. The SA's IAM bindings, keys, and group memberships are all restored instantly, recovering an attack path that defenders had assumed was closed. This is a low-noise persistence move because no new key or binding is created.
+**Synthetic scenario.** The example enables phoenix-backup. Its earlier disablement reason, key state, role history, and later use are not shown.
+
+Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
 
 ```json
 {
@@ -76,9 +95,15 @@ Adversarial. Hermione previously **disabled** the `phoenix-backup@fantasticlogs-
       "unique_id": "100000000000000000010"
     }
   },
-  "timestamp": "2026-04-15T15:41:33.123456789Z",
+  "timestamp": "2026-04-15T15:41:33.421987Z",
   "severity": "NOTICE",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Factivity",
-  "receiveTimestamp": "2026-04-15T15:41:33.567890123Z"
+  "receiveTimestamp": "2026-04-15T15:41:33.821987Z"
 }
 ```
+
+### Sources
+
+- [Google Cloud: service-accounts-disable-enable](https://docs.cloud.google.com/iam/docs/service-accounts-disable-enable)
+- [Google Cloud: audit-logging](https://docs.cloud.google.com/iam/docs/audit-logging)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

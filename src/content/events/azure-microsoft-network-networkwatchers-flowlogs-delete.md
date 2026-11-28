@@ -1,7 +1,6 @@
 ---
 title: Microsoft.Network/networkWatchers/flowLogs/delete
-description: Deletes an NSG flow log configuration, stopping the capture of network traffic metadata
-  for a network security group.
+description: "Deletes an Azure Network Watcher flow-log configuration."
 tactics:
   - defense-impairment
 techniques:
@@ -9,24 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Network Watcher
 tags: ["Azure", "Network Watcher"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Deletes an NSG flow log configuration, stopping the capture of network traffic metadata for a network security group.
+Removes a flow-log resource; inspect targetResourceId to distinguish NSG from virtual-network logging and determine scope. Deletion stops that configuration’s collection but does not delete previously stored flow records. NSG flow logs retire September 30, 2027, and new NSG flow logs can no longer be created; planned migration to VNet flow logs is relevant context.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Modifications to logging and monitoring infrastructure can create blind spots that allow adversary activity to go undetected.
+Unauthorized deletion of an active configuration can impair cloud logging (T1685.002). It neither changes packet filtering nor proves that every network visibility source is gone. Migration or removal of an already-disabled configuration can be legitimate.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Network/networkWatchers/flowLogs/delete`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
+| `resourceId, correlationId` | Exact target and related operations. |
+| `status, subStatus` | Outcome, including acceptance versus final completion. |
+| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Recover targetResourceId, enabled state, storage destination, retention, and Traffic Analytics settings.
+3. Check approved NSG-to-VNet migration and confirm replacement logging actually receives data.
+4. Measure the affected collection interval and preserve historical storage records and other network evidence.
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` deletes the NSG flow log configuration `nsg-flow-log-prod` from the regional Network Watcher, stopping the capture of 5-tuple flow records to the security storage account. This blinds defenders to subsequent inbound/outbound traffic on the NSGs that previously had flow logs enabled.
+**Synthetic scenario.** The sample deletes nsg-flow-log-prod, without prior configuration or replacement-flow-log evidence. The resource name alone does not identify its actual coverage.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -60,7 +77,6 @@ Adversarial. `draco@fantasticlogs.cloud` deletes the NSG flow log configuration 
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T18:35:48.7421005Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/NetworkWatcherRG/providers/Microsoft.Network/networkWatchers/NetworkWatcher_eastus/flowLogs/nsg-flow-log-prod/events/90000000-0000-4000-8000-000100010110/ticks/638798255487421005",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100010111",
   "operationName": {
@@ -99,3 +115,9 @@ Adversarial. `draco@fantasticlogs.cloud` deletes the NSG flow log configuration 
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/network-watcher/nsg-flow-logs-manage)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/network-watcher/nsg-flow-logs-migrate)
+- [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

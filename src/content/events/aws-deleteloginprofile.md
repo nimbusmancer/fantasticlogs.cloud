@@ -1,34 +1,49 @@
 ---
 title: DeleteLoginProfile
-description: Removes an IAM user's console password, preventing them from signing in to the AWS
-  Management Console.
+description: Deletes the target user’s AWS console password without deleting access keys.
 tactics:
   - impact
-  - defense-impairment
 techniques:
   - T1531
-  - T1685
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Removes an IAM user's console password, preventing them from signing in to the AWS Management Console.
+Deletes the target’s login password. For an IAM user, this removes password-based console sign-in; it does not delete the user or their access keys. The API also supports root-password removal through the documented AssumeRoot workflow.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Resource destruction eliminates data and services that may be difficult or impossible to recover, especially without adequate backups.
+Unauthorized password removal can deny a legitimate user access and fits T1531. Approved offboarding, migration to federation, or centralized root-credential management can also explain the operation. Do not treat this as proof of complete lockout or termination of every existing session.
+
+The mapping describes a possible adversarial use, not a verdict on every occurrence.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: DeleteLoginProfile`. Review IAM global-service event collection and retention, rather than searching only the workload’s Region. This audit record describes the request, not every downstream access outcome.
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `requestParameters.userName` | Target user when supplied; omitted-name cases require caller and AssumeRoot context. |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute and correlate the caller’s activity. |
+| `recipientAccountId`, `awsRegion` | Account and recording Region; IAM resources are not regional. |
+| `errorCode`, `errorMessage` | Check failures; a null response alone does not prove success. |
+
+### What to Investigate
+
+1. Confirm authorization and identify the actual target rather than assuming the caller is the affected user.
+2. Inspect request errors and verify login-profile state through GetLoginProfile.
+3. Assess remaining access keys, federation paths, and active sessions separately; password deletion is not a complete access-revocation procedure.
+4. Correlate with [ConsoleLogin](/events/aws-consolelogin/) and other credential changes, then verify the approved recovery or offboarding outcome.
 
 ### Sample Event
 
-**Adversarial.** Draco deletes Hermione's console login profile (her console password) so she can't log in to lock his session out — a clean account-takeover lockout move. Pairs with T1531 (Account Access Removal) and T1685. The targeted user is Hermione because she's the IAM admin most likely to revoke Draco.
+**Synthetic scenario.** Draco requests removal of Hermione’s console password. The request does not establish her administrative role, prove all her access stopped, or show that Draco’s access persisted. No error fields are shown. Exact CloudTrail serialization and optional identity/session fields have not been validated by capture.
 
 ```json
 {
@@ -71,3 +86,9 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [DeleteLoginProfile API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_DeleteLoginProfile.html)
+- [IAM CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [MITRE ATT&CK T1531](https://attack.mitre.org/techniques/T1531/)

@@ -1,6 +1,6 @@
 ---
 title: Microsoft.Authorization/roleAssignments/delete
-description: Deletes a role assignment, removing access for legitimate users and disrupting operations.
+description: "Deletes an Azure RBAC role assignment."
 tactics:
   - impact
 techniques:
@@ -8,24 +8,40 @@ techniques:
 csp: Azure
 service: Azure - Authorization
 tags: ["Azure", "Authorization"]
+reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Deletes a role assignment, removing access for legitimate users and disrupting operations.
+Removes the grant represented by a role-assignment resource. Resolve its principal, role definition, and scope from available response data or earlier inventory. Other direct, group-based, or inherited assignments can preserve access, and authorization changes can take time to propagate.
 
 ### Security Context
 
-- Deleting role assignments revokes access for legitimate users and service principals, disrupting operations and potentially locking out administrators during an active incident.
-- Adversaries remove role assignments to deny defenders access to compromised resources, buying time to complete their objectives before remediation can begin.
+Malicious revocation may deny account access (T1531). Routine offboarding and least-privilege cleanup use the same API. Removing one Reader assignment does not prove the whole security team lost visibility or that the user lost every access path.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Authorization/roleAssignments/delete`. Inspect status/subStatus and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `resourceId, properties.responseBody` | Assignment ID and deleted assignment details if present. |
+| `caller, status, correlationId` | Deleting actor, recorded outcome, and related changes. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Verify the revocation request and resolve the affected principal/role/scope.
+3. Evaluate remaining assignments, group memberships, inherited access, and propagation.
+4. Correlate access failures and incident-response disruption before asserting lockout.
 
 ### Sample Event
 
-Compromised user `draco@fantasticlogs.cloud` (User Access Administrator at root) deletes the role assignment that grants `neville@fantasticlogs.cloud` the `Reader` role on the production subscription. With Neville's read access removed, the security team loses visibility into ongoing changes during the active incident — buying Draco time. Maps to T1531 (Account Access Removal).
+**Synthetic scenario.** The illustrative response identifies a subscription Reader grant for Neville. Remaining permissions and actual loss of visibility are unknown.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -58,7 +74,6 @@ Compromised user `draco@fantasticlogs.cloud` (User Access Administrator at root)
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T20:32:18.4172593Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/providers/Microsoft.Authorization/roleAssignments/60000000-0000-4000-8000-000000000100/events/90000000-0000-4000-8000-000001111101/ticks/638798205384172593",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000001111110",
   "operationName": {
@@ -105,3 +120,9 @@ Compromised user `draco@fantasticlogs.cloud` (User Access Administrator at root)
   "identity": null
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/authorization/role-assignments/delete?view=rest-authorization-2022-04-01)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-assignments)
+- [MITRE ATT&CK T1531](https://attack.mitre.org/techniques/T1531/)

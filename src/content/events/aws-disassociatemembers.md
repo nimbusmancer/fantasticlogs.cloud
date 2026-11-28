@@ -1,6 +1,6 @@
 ---
 title: DisassociateMembers
-description: Disassociates specified member accounts from a GuardDuty administrator account.
+description: Disassociates specified members from a regional GuardDuty administrator.
 tactics:
   - defense-impairment
 techniques:
@@ -8,23 +8,44 @@ techniques:
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Disassociates specified member accounts from a GuardDuty administrator account.
+Removes the specified GuardDuty member associations. Disassociation does not itself disable an enabled member detector, but the former administrator loses access to the standalone account’s findings. Invited-member details are retained until DeleteMembers.
 
 ### Security Context
 
-- Disabling security monitoring tools eliminates visibility into adversary activity, allowing subsequent attack stages to proceed undetected.
+Unauthorized removal can disrupt centralized oversight. Approved administration changes can produce the same event. With organization auto-enable set to ALL, disassociation is blocked while the account remains in the organization. This is not removal from AWS Organizations.
+
+The T1685 mapping applies to deliberate defensive impairment; the API name alone does not establish malicious intent.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eventName: DisassociateMembers`. Search regional Event history or your retained management-event collection; collection scope and retention determine the available evidence.
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `requestParameters.detectorId` | Administrator detector for the relationship. |
+| `requestParameters.accountIds` | Requested member accounts. |
+| `responseElements.unprocessedAccounts` | Members that could not be processed and reasons. |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and correlate with approved work. |
+| `awsRegion`, `recipientAccountId` | Scope the affected environment. |
+| `errorCode`, `errorMessage` | Check rejection before inferring a completed change; null responseElements alone is not proof of success. |
+
+### What to Investigate
+
+1. Confirm approved ownership changes and organization settings; inspect errors and per-member failures.
+2. Compare GetMembers or ListMembers relationship status with the previous inventory.
+3. Verify each member’s detector state and independent notification routes; assess actual central visibility loss.
+4. Correlate with [StopMonitoringMembers](/events/aws-stopmonitoringmembers/) and [DeleteMembers](/events/aws-deletemembers/). Re-establish approved associations using the correct invitation or Organizations workflow.
 
 ### Sample Event
 
-**Adversarial.** Draco has pivoted into the GuardDuty administrator account (security account `555424242424`) by abusing a cross-account assume-role chain. From there, he disassociates the production member account `555123456789` from central GuardDuty so that the prod account's findings stop forwarding. This is the administrator-side counterpart to `DisassociateFromMasterAccount` — both blind the SOC, but this one is far more damaging because a single call can quietly remove many member accounts at once. T1685.
+**Synthetic impairment scenario.** An assumed role in account 555424242424 requests disassociation of member 555123456789. The record does not demonstrate how the role was obtained, detector shutdown, or complete SOC blindness. No top-level error is shown. Exact CloudTrail serialization and optional fields have not been validated by capture.
 
 ```json
 {
@@ -56,7 +77,7 @@ CloudTrail
   "sourceIPAddress": "203.0.113.66",
   "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
   "requestParameters": {
-    "detectorId": "fa987654321edcba0987654321fedcba",
+    "detectorId": "0123456789abcdef0123456789abcdef",
     "accountIds": [
       "555123456789"
     ]
@@ -78,3 +99,10 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [DisassociateMembers API](https://docs.aws.amazon.com/guardduty/latest/APIReference/API_DisassociateMembers.html)
+- [Disassociation behavior](https://docs.aws.amazon.com/guardduty/latest/ug/disassociate-remove-member-account-from-admin.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/guardduty/latest/ug/logging-using-cloudtrail.html)
+- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

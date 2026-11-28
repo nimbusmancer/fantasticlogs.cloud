@@ -1,31 +1,47 @@
 ---
 title: Microsoft.Automation/automationAccounts/jobs/write
-description: Creates or starts a runbook job in an Azure Automation account.
+description: "Creates an Azure Automation runbook job."
 tactics:
   - execution
 techniques:
   - T1072
-  - T1059
 csp: Azure
 service: Azure - Automation
 tags: ["Azure", "Automation"]
+reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates or starts a runbook job in an Azure Automation account.
+Submits a job for a runbook, with parameters and an optional runOn Hybrid Runbook Worker group. runOn names the group, not necessarily an individual host. Accepted job creation does not establish completion, the worker that executed it, or which credentials the code used.
 
 ### Security Context
 
-- Automation services can be weaponized to execute scripts across multiple resources simultaneously, enabling rapid lateral movement.
+Unauthorized runbook jobs can execute through automation tooling (contextual T1072). Routine operations are common. The runbook name does not establish malicious script content, on-premises reachability, or credential dumping.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Automation/automationAccounts/jobs/write`. Inspect status/subStatus and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `resourceId, properties.requestbody` | Job ID, runbook, parameters, and optional worker group. |
+| `status, subStatus` | Creation result; follow job status and streams separately. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Recover the exact published runbook content and approved job request.
+3. Resolve worker-group membership, execution identity, dependencies, and effective permissions.
+4. Follow job status, output/streams, worker telemetry, and resource effects. A metadata credential read does not prove password disclosure.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` starts a runbook job for the `Backup-OffSite` runbook (an existing legitimate runbook) on a Hybrid Runbook Worker that has line-of-sight to on-prem AD. The runbook is hijacked to dump the `OnPremDomainAdmin` credential value (read in the previous event) by calling `Get-AutomationPSCredential -Name OnPremDomainAdmin` and writing it to runbook output. Output is captured in the job stream — Draco then reads the output via `jobs/read`. Maps to T1072 (Software Deployment Tools) + T1059 (Command and Scripting Interpreter).
+**Synthetic scenario.** The sample submits Backup-OffSite to a Hybrid Runbook Worker group. It contains neither runbook code nor evidence of credential extraction.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -57,7 +73,6 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` starts a runbook job f
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T21:08:32.7382194Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Automation/automationAccounts/aa-occamy-automation/jobs/90000000-0000-4000-8000-000010001000/events/90000000-0000-4000-8000-000010001001/ticks/638798227127382194",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000010001010",
   "operationName": {
@@ -104,3 +119,9 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` starts a runbook job f
   "identity": null
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/automation/job/create?view=rest-automation-2024-10-23)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/automation/shared-resources/credentials)
+- [MITRE ATT&CK T1072](https://attack.mitre.org/techniques/T1072/)

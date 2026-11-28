@@ -1,6 +1,6 @@
 ---
 title: cloudsql.instances.export
-description: Exports data from a Cloud SQL instance to a Cloud Storage bucket.
+description: "Requests a Cloud SQL export to Cloud Storage."
 tactics:
   - exfiltration
   - collection
@@ -10,24 +10,43 @@ techniques:
 csp: GCP
 service: GCP - Cloud SQL
 tags: ["GCP", "Cloud SQL"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Exports data from a Cloud SQL instance to a Cloud Storage bucket.
+The management API starts an asynchronous export. The initiating identity needs export authority, and the Cloud SQL instance’s own service account needs destination-object permissions. MySQL SQL export can select databases; it is not a guarantee of a complete instance backup with every database object.
 
 ### Security Context
 
-- Exporting a Cloud SQL instance writes the full database (or selected databases) as a SQL dump or CSV to a Cloud Storage bucket — a single operation that copies customer records, credentials, and application state out of the database engine.
-- Directing the export to an external or attacker-controlled bucket moves the data outside the database's network boundary in one call, bypassing table- and row-level access controls that would constrain a normal query path.
+Unauthorized export can collect database contents (T1213.006) and transfer them to another cloud account (T1537) if ownership and completion support that conclusion. This is a separately authorized server-side export path, not an unconditional bypass of IAM or all security controls.
 
 ### Log Source
 
-Cloud Audit Logs
+Google Cloud Audit Logs with `protoPayload.serviceName: cloudsql.googleapis.com` and `protoPayload.methodName: cloudsql.instances.export`. This is a DATA_READ Data Access operation. Enable the applicable Cloud SQL Data Access logging and verify exemptions, routing, and retention. Long-running operation start and completion records must be correlated.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `protoPayload.authenticationInfo` | Effective principal and delegation information where present. |
+| `protoPayload.methodName, resourceName` | Service method and resource scope. |
+| `protoPayload.authorizationInfo, status` | Reported authorization and outcome; a granted permission is not completion evidence. |
+| `protoPayload.request, response, metadata, serviceData` | Policy or job details and deltas, where logged; field presence varies. |
+| `operation, timestamp, logName` | Long-running correlation, timing, and audit stream. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Verify selected databases/tables, file type, offload setting, approved purpose, and caller authority.
+3. Resolve the instance service account and destination bucket permissions, owner, and applicable perimeter restrictions.
+4. Follow the operation to DONE and inspect errors plus destination objects; PENDING or operation.first is not successful completion.
 
 ### Sample Event
 
-Adversarial. Draco — already operating with `occamy-pipeline@` impersonation — exports the entire `niffler-archive` Cloud SQL MySQL instance (production customer DB) as a SQL dump into the adversary-controlled `gs://draco-exfil-bucket-666/cloudsql-dump/` URI. This is a single-API-call full-database exfil that bypasses table-level network controls.
+**Synthetic scenario.** The sample requests customers and billing from a MySQL instance, with offload false and a PENDING response. It does not export an evidenced entire instance or show completed object creation. The unsupported response.user attribution and premature startTime were removed.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -92,9 +111,7 @@ Adversarial. Draco — already operating with `occamy-pipeline@` impersonation �
       "name": "operation-1776278982-export-001111101001",
       "operationType": "EXPORT",
       "status": "PENDING",
-      "user": "draco@fantasticlogs.cloud",
       "insertTime": "2026-04-15T17:09:42.300000000Z",
-      "startTime": "2026-04-15T17:09:42.318000000Z",
       "targetId": "niffler-archive-mysql",
       "targetProject": "fantasticlogs-prod",
       "targetLink": "https://sqladmin.googleapis.com/sql/v1/projects/fantasticlogs-prod/instances/niffler-archive-mysql",
@@ -110,7 +127,7 @@ Adversarial. Draco — already operating with `occamy-pipeline@` impersonation �
       "region": "us-central1"
     }
   },
-  "timestamp": "2026-04-15T17:09:42.187654321Z",
+  "timestamp": "2026-04-15T17:09:42.350000000Z",
   "severity": "INFO",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Fdata_access",
   "operation": {
@@ -121,3 +138,11 @@ Adversarial. Draco — already operating with `occamy-pipeline@` impersonation �
   "receiveTimestamp": "2026-04-15T17:09:42.567890123Z"
 }
 ```
+
+### Sources
+
+- [Google Cloud documentation](https://docs.cloud.google.com/sql/docs/mysql/import-export/import-export-sql)
+- [Google Cloud documentation](https://docs.cloud.google.com/sql/docs/mysql/audit-logging)
+- [Google Cloud documentation](https://docs.cloud.google.com/logging/docs/audit/configure-data-access)
+- [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)
+- [MITRE ATT&CK T1213.006](https://attack.mitre.org/techniques/T1213/006/)

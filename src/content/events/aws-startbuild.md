@@ -1,6 +1,6 @@
 ---
 title: StartBuild
-description: Starts a CodeBuild build, executing arbitrary code with the build project's IAM role credentials.
+description: "Starts a CodeBuild build with optional execution overrides."
 tactics:
   - execution
 techniques:
@@ -8,24 +8,43 @@ techniques:
 csp: AWS
 service: AWS - CodeBuild
 tags: ["AWS", "CodeBuild"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Starts a CodeBuild build, executing arbitrary code with the build project's IAM role credentials.
+Starts a build for a project, optionally overriding its source, buildspec, environment, or service role. A buildspec override can change commands; the caller initiating the build and the role used during execution are distinct. Queuing a build does not establish that commands ran.
 
 ### Security Context
 
-- CodeBuild executes buildspec commands with the full permissions of the build project's IAM role, allowing an attacker to run arbitrary code with potentially elevated privileges in an isolated compute environment.
-- Adversaries abuse CodeBuild to execute commands, exfiltrate credentials from the build environment, or pivot to other services using the build role's permissions without leaving traces on production instances.
+An unauthorized buildspec can execute shell code (T1059). Normal CI uses the same API. Access is bounded by the actual service-role policies and build environment; it is not automatically unrestricted or unlogged.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: codebuild.amazonaws.com` and `eventName: StartBuild`. Inspect errorCode/errorMessage and follow-up state. A missing or null response body does not alone establish success or failure.
+
+### Key Fields
+
+Fields below refer to requestParameters unless otherwise noted. Exact CloudTrail serialization should be checked against the original record.
+
+| Field | Investigation value |
+| --- | --- |
+| `projectName, buildspecOverride` | Project and replacement build instructions. |
+| `serviceRoleOverride, sourceVersion, environmentVariablesOverride` | Other relevant overrides if supplied; compare project defaults. |
+| `userIdentity`, `eventTime`, `awsRegion`, `eventID` (top level) | Caller/session, timeline, Region, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
+2. Compare overrides, source revision, initiator, and role delegation against approved CI activity.
+3. Follow the build ID through phase outcomes, build logs, and effective service-role permissions.
+4. Validate metadata availability and outbound network evidence before claiming the sample’s attempted credential transfer succeeded.
 
 ### Sample Event
 
-**Adversarial.** Draco invokes `StartBuild` on the existing CodeBuild project `occamy-pipeline-build` with `buildspecOverride` containing a command that prints the build role's STS credentials to the build log. Because CodeBuild runs the build with the project's IAM role, the build process inherits whatever permissions the role has — even if Draco can't directly assume it. He gets the credentials by reading the CloudWatch logs of the build (or by exfilling them from inside the build container). T1059 (cloud admin command via CodeBuild).
+**Synthetic scenario.** The submitted buildspec attempts credential transfer to a documentation-only address. The returned build is QUEUED/IN_PROGRESS, not proof of script execution.
+
+Exact CloudTrail field presence, response nesting, redaction, and timestamp formatting remain unverified against captured logs. Illustrative names do not establish intent or downstream behavior.
 
 ```json
 {
@@ -86,3 +105,8 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/codebuild/latest/APIReference/API_StartBuild.html)
+- [MITRE ATT&CK T1059](https://attack.mitre.org/techniques/T1059/)

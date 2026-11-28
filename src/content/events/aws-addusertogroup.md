@@ -1,7 +1,6 @@
 ---
 title: AddUserToGroup
-description: Adds an IAM user to a specified group, granting the user all permissions attached
-  to that group.
+description: "Adds an IAM user to a group, changing the policies that apply to the user."
 tactics:
   - persistence
   - privilege-escalation
@@ -10,23 +9,46 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Adds an IAM user to a specified group, granting the user all permissions attached to that group.
+Adds the specified IAM user to the specified IAM group. The group’s managed and inline policies affect the user through membership. The operation does not create credentials or edit those policy documents.
 
 ### Security Context
 
-- Adding users to privileged groups is a common persistence technique that grants broad permissions while appearing as routine administration.
+Unauthorized membership in a privileged group can expand access or maintain a permission assignment (T1098). Group names and self-addition alone are not proof of escalation. Onboarding, role changes, and offboarding are common legitimate reasons. Evaluate Allow and Deny statements together with the user’s other policies, boundary, and applicable organization controls.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: AddUserToGroup`. Include IAM global-service events in collection. Check `errorCode` and `errorMessage`; `responseElements: null` alone does not establish failure.
+
+### Key Fields
+
+Request fields below are under `requestParameters` unless another path is shown.
+
+| Field | Investigation value |
+| --- | --- |
+| `userIdentity` | Caller and session context; distinguish the caller from the target. |
+| `userName` | Target user; distinguish this from userIdentity, the caller. |
+| `groupName` | Affected group; inspect actual policies rather than trusting a name such as Administrators. |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+| `sourceIPAddress`, `userAgent` | Supporting context; neither proves malicious intent. |
+| `errorCode`, `errorMessage` | Distinguish failed attempts from completed changes. |
+
+### What to Investigate
+
+1. Confirm the request outcome, calling identity, account, and approved change. A recorded attempt is not necessarily a completed change.
+2. Recover group membership and the group’s managed and inline policy documents at the event time.
+3. Compare effective access before and after the membership change, including remaining grants and removed or added denies. Verify approval and the target’s operational role.
+4. Correlate [RemoveUserFromGroup](/events/aws-removeuserfromgroup/) and subsequent user activity. Establish whether sensitive access became available or needed access actually failed.
 
 ### Sample Event
 
-**Adversarial.** Draco — having compromised long-term creds — adds his own IAM user (`draco`) to a pre-existing `Administrators` group. This achieves the same outcome as `AttachUserPolicy AdministratorAccess` but is often less alarmed-on because group additions look like routine onboarding. Same-user privesc pattern (`userIdentity.userName == requestParameters.userName`) is the cleanest detection signal.
+**Synthetic scenario.** Draco adds his user to `Administrators`. The group’s documents and other controls are absent, so administrator access and malicious intent are not established.
+
+This is an illustrative CloudTrail-shaped record. Exact field presence, timestamp formatting, and policy-document serialization have not been verified against a captured event. Preserve raw records before decoding any nested policy documents.
 
 ```json
 {
@@ -70,3 +92,10 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [AddUserToGroup API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_AddUserToGroup.html)
+- [IAM CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [Policy evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

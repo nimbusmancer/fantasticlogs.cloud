@@ -1,7 +1,6 @@
 ---
 title: ReplaceIamInstanceProfileAssociation
-description: Replaces the IAM instance profile associated with a running EC2 instance with a different
-  one.
+description: "Replaces the instance profile associated with a running EC2 instance."
 tactics:
   - privilege-escalation
 techniques:
@@ -9,24 +8,41 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Replaces the IAM instance profile associated with a running EC2 instance with a different one.
+Replaces the profile on a running instance without first disassociating the old profile. The request identifies the existing association, which must be resolved to an instance. The profile contains a role, which is distinct from the profile itself. iam:PassRole authorization applies to that role, not the profile ARN.
 
 ### Security Context
 
-- Using valid cloud accounts allows adversaries to blend in with legitimate activity while accessing sensitive resources.
-- Abusing elevation control mechanisms allows adversaries to bypass intended access restrictions and operate with higher privileges.
+An attacker with workload access could exploit an unauthorized assignment to use the role’s credentials. Approved application changes also use this API. Effective permissions, EC2 trust, metadata access, and actual credential use must be established; a profile name does not prove administrator access. T1098 is contextual to unauthorized permission changes.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: ReplaceIamInstanceProfileAssociation`. Check errorCode and errorMessage before treating an attempt as successful; responseElements: null alone does not indicate failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters` | Target instance or association ID and requested profile; exact nesting is illustrated below. |
+| `responseElements` | Association ID, instance, profile, and state; associating is not completion. |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the outcome and match the caller, target, and timing to an approved workflow. Review failed attempts separately.
+2. Resolve the instance and previous profile, and compare the new role’s trust and effective permissions with the approved workload definition.
+3. Confirm the association reaches the expected state. Check metadata configuration and host access separately; the API event does not show credential retrieval.
+4. Correlate [AddRoleToInstanceProfile](/events/aws-addroletoinstanceprofile/) with subsequent activity attributed to the instance role. Do not assume every process can access metadata or that existing credentials immediately stop working.
 
 ### Sample Event
 
-**Adversarial.** Draco — using credentials from a session he established on an EC2 instance he was authorized to interact with — replaces the legacy `OccamyPipelineRole` instance profile on `i-0occamy0000000001` with the elevated `GraphornAdminRole` instance profile. Once attached, any process on the instance reading IMDS gets admin-equivalent credentials. Requires `iam:PassRole` on the target profile + `ec2:ReplaceIamInstanceProfileAssociation`. T1548 (privesc through abusing elevation control mechanism).
+**Synthetic scenario.** Draco requests the Graphorn profile. The illustrative response is still associating; neither shell access nor successful use of elevated credentials is shown.
+
+Exact CloudTrail nesting, field presence, redaction, and timestamp formatting remain unverified against captured logs. Credential/token placeholders and metadata placeholders are illustrative, not usable credentials or complete provider metadata.
 
 ```json
 {
@@ -53,7 +69,7 @@ CloudTrail
   "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
   "requestParameters": {
     "ReplaceIamInstanceProfileAssociationRequest": {
-      "AssociationId": "iip-assoc-0graph0rnasc00001",
+      "AssociationId": "iip-assoc-0123456789abcdef0",
       "IamInstanceProfile": {
         "Arn": "arn:aws:iam::555123456789:instance-profile/GraphornAdminRole"
       }
@@ -62,8 +78,8 @@ CloudTrail
   "responseElements": {
     "ReplaceIamInstanceProfileAssociationResponse": {
       "iamInstanceProfileAssociation": {
-        "associationId": "iip-assoc-0graph0rnasc00010",
-        "instanceId": "i-0occamy0000000001",
+        "associationId": "iip-assoc-0fedcba9876543210",
+        "instanceId": "i-0123456789abcdef0",
         "iamInstanceProfile": {
           "arn": "arn:aws:iam::555123456789:instance-profile/GraphornAdminRole",
           "id": "AIPAGRAPH0RN1NSTPR0F1"
@@ -87,3 +103,11 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_ReplaceIamInstanceProfileAssociation.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/iam-roles-for-amazon-ec2.html)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

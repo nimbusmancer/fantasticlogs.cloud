@@ -1,34 +1,51 @@
 ---
 title: AddPermission20150331v2
-description: Adds a permission to a Lambda function's resource-based policy, allowing specified
-  principals to invoke the function.
+description: "Adds a statement to a Lambda resource-based policy."
 tactics:
   - persistence
   - privilege-escalation
 techniques:
-  - T1546
   - T1098
 csp: AWS
 service: AWS - Lambda
 tags: ["AWS", "Lambda"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Adds a permission to a Lambda function's resource-based policy, allowing specified principals to invoke the function.
+Adds a policy statement for a function, version, or alias; it does not replace the entire policy. The action determines the permission granted. Lambda does not support adding a policy to the $LATEST version qualifier.
 
 ### Security Context
 
-- Adversaries attach overly permissive policies to maintain persistent, elevated access even after initial credentials are rotated.
-- Serverless function invocation can be abused to execute arbitrary code within the cloud environment without provisioning persistent infrastructure.
+Unauthorized permission changes can manipulate access (T1098). Invocation permission does not allow uploading arbitrary function code or directly acquiring its execution-role credentials. External-account invocation also requires authorization for the external identity. Service principals should be constrained with applicable source conditions.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: lambda.amazonaws.com` and `eventName: AddPermission20150331v2`. The dated suffix is part of the CloudTrail event name; the API documentation uses the undated operation name. Inspect errorCode/errorMessage and follow-up state. A missing or null response body does not alone establish success or failure.
+
+### Key Fields
+
+Fields below refer to requestParameters unless otherwise noted. Exact CloudTrail serialization should be checked against the original record.
+
+| Field | Investigation value |
+| --- | --- |
+| `functionName, qualifier` | Function and any version/alias scope. |
+| `statementId, action, principal, sourceArn, sourceAccount` | New grant and source restrictions; inspect the returned embedded statement. |
+| `userIdentity`, `eventTime`, `awsRegion`, `eventID` (top level) | Caller/session, timeline, Region, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
+2. Compare prior and resulting policy statements and resolve the intended principal.
+3. Check effective cross-account authorization or service source restrictions, including explicit denies.
+4. Correlate subsequent [Invoke](/events/aws-invoke/) activity and function outcome; a policy change is not a trigger or execution record.
 
 ### Sample Event
 
-**Adversarial.** Draco — operating from a long-term IAM access key — grants the adversary-controlled external account `555666661337` permission to invoke the production OCCAMY log-processor Lambda. Statement ID is innocuous-looking (`occamy-cross-account-trigger`) so it blends with legitimate cross-account integrations. The adversary can later invoke this Lambda from `555666661337` to run code in the prod account's network with the function's execution role's credentials (T1546 / T1098).
+**Synthetic scenario.** An account-principal statement allows lambda:InvokeFunction. It does not show which external identities can exercise the grant or any actual invocation.
+
+Exact CloudTrail field presence, response nesting, redaction, and timestamp formatting remain unverified against captured logs. Illustrative names do not establish intent or downstream behavior.
 
 ```json
 {
@@ -76,3 +93,9 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/lambda/latest/api/API_AddPermission.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/lambda/latest/dg/logging-using-cloudtrail.html)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

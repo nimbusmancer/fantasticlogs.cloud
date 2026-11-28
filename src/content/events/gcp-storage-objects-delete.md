@@ -1,6 +1,6 @@
 ---
 title: storage.objects.delete
-description: Deletes objects from Cloud Storage, used in data destruction or anti-forensics operations.
+description: "Deletes a Cloud Storage object or a specified object generation."
 tactics:
   - impact
 techniques:
@@ -8,24 +8,43 @@ techniques:
 csp: GCP
 service: GCP - Cloud Storage
 tags: ["GCP", "Cloud Storage"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Deletes objects from Cloud Storage, used in data destruction or anti-forensics operations.
+Object deletion behavior depends on the selected generation, Object Versioning, and soft-delete policy. Retention requirements and holds can prevent deletion; lack of versioning alone does not establish irrecoverable loss.
 
 ### Security Context
 
-- Deleting Cloud Storage objects can permanently destroy data if versioning is not enabled, causing irreversible data loss for backups, application data, and forensic evidence.
-- Adversaries delete storage objects as part of destructive attacks, ransomware operations, or anti-forensics cleanup to remove evidence of exfiltrated data or staging buckets.
+Unauthorized deletion can cause T1485 impact. Determine whether a noncurrent version, soft-deleted object, or independent copy survives. An archive-like object name does not establish contents, retention guarantees, or prior exfiltration.
 
 ### Log Source
 
-Cloud Audit Logs (Data Access) — Data Access audit logs are not enabled by default for `storage.googleapis.com`; without per-bucket / per-project enablement in the IAM audit config, object deletions are not recorded.
+Cloud Audit Logs: `storage.googleapis.com`, method `storage.objects.delete`. Data Access (DATA_WRITE). Enable the relevant service/category at project, folder, or organization scope and check exemptions, routing, retention, and viewer access. Optional request/response detail depends on logging configuration; the minimal sample is not the only supported shape.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `protoPayload.authenticationInfo, requestMetadata` | Effective caller, delegation where present, and request context. |
+| `protoPayload.methodName, resourceName` | Operation and exact target; distinguish versions/generations and resource scope. |
+| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
+| `protoPayload.request, response, serviceData` | Settings, returned state, or policy deltas where present; compare old state separately. |
+| `timestamp, logName` | Timing, owning resource, and audit stream. |
+
+### What to Investigate
+
+1. Confirm the observed change and compare it with the approved workflow.
+2. Resolve bucket, object, generation where available, preconditions, actor, approval, and outcome.
+3. Inspect versioning, soft-delete policy at deletion time, retention/holds, and surviving generations or copies.
+4. Correlate actual archive gaps and application failures; distinguish one object deletion from destruction of the entire evidence trail.
 
 ### Sample Event
 
-Adversarial. Draco deletes the object `events/iam/2026-04-15/draco-actions.json.gz` from the `fantasticlogs-niffler-archive` bucket — a long-term audit-log archive bucket where the security team mirrors all Cloud Audit Logs for 7-year retention. Deleting this specific object removes the forensic trail of Draco's actions from the long-term archive (the SIEM still has it from the live stream, but the archive — which is supposed to be tamper-evident — no longer has the matching record). Versioning is **not** enabled on this bucket, so the object is irrecoverable. **Data Access logs are not enabled by default for `storage.googleapis.com`** — without per-bucket enablement, this delete is silent.
+**Synthetic scenario.** The example targets one archive-like object path. It contains no generation, bucket protection configuration, seven-year retention proof, or evidence of permanent loss.
+
+Exact optional fields, payload disclosure, and protobuf serialization remain unverified against captured logs. These synthetic examples do not establish an attack chain and are not parser fixtures.
 
 ```json
 {
@@ -73,9 +92,18 @@ Adversarial. Draco deletes the object `events/iam/2026-04-15/draco-actions.json.
       "location": "us-central1"
     }
   },
-  "timestamp": "2026-04-15T18:01:14.123456789Z",
+  "timestamp": "2026-04-15T18:01:14.421987Z",
   "severity": "INFO",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Fdata_access",
-  "receiveTimestamp": "2026-04-15T18:01:14.567890123Z"
+  "receiveTimestamp": "2026-04-15T18:01:14.821987Z"
 }
 ```
+
+### Sources
+
+- [Google Cloud: delete](https://docs.cloud.google.com/storage/docs/json_api/v1/objects/delete)
+- [Google Cloud: object-versioning](https://docs.cloud.google.com/storage/docs/object-versioning)
+- [Google Cloud: soft-delete](https://docs.cloud.google.com/storage/docs/soft-delete)
+- [Google Cloud: configure-data-access](https://docs.cloud.google.com/logging/docs/audit/configure-data-access)
+- [Google Cloud: audit-logging](https://docs.cloud.google.com/storage/docs/audit-logging)
+- [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

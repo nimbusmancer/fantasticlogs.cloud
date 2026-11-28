@@ -1,7 +1,6 @@
 ---
 title: Update User Authentication Methods
-description: Changes the MFA or passwordless authentication methods registered for a user in Microsoft
-  Entra ID.
+description: "Records changes to a user\u2019s registered Entra authentication methods."
 tactics:
   - persistence
   - defense-impairment
@@ -11,23 +10,42 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Changes the MFA or passwordless authentication methods registered for a user in Microsoft Entra ID.
+The illustrated activity is Admin registered security info for a phone method. Administrative method management requires appropriate authentication-administrator authority for the target; User Administrator should not be assumed sufficient for a privileged account. Registered methods, allowed methods, default selection, and authentication-strength requirements are separate.
 
 ### Security Context
 
-- Account manipulation is a primary persistence technique, allowing adversaries to maintain access through modified permissions or credentials.
+Unauthorized registration can support MFA modification and account manipulation (T1556.006/T1098). It does not guarantee future prompts go to that number, replace stronger methods, or satisfy phishing-resistant authentication requirements. Approved recovery is a common alternative.
 
 ### Log Source
 
-Entra ID Audit Logs
+Microsoft Entra directory audit logs, illustrated with `activityDisplayName: Admin registered security info`. Match result, actor, and target IDs. Graph-style exports and Azure Monitor wrappers differ; exact modified-property and additionalDetails serialization still needs captured-log validation.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `activityDisplayName, result` | Recorded activity and outcome. |
+| `initiatedBy, correlationId` | Actor and related changes; verify actual administrative authority. |
+| `targetResources` | Target ID/type and illustrative old/new properties. |
+| `additionalDetails` | Optional method/client context; do not assume all exports expose full values. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Verify actor permissions, target privilege/scope, and the approved recovery or enrollment workflow.
+3. Review prior/new method inventory, allowed-method policy, defaults, and authentication-strength requirements.
+4. Correlate actual authentication method use and sign-ins; inspect deletion or replacement of existing methods separately.
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` (with newly-elevated User Administrator-equivalent rights) registers an attacker-controlled phone number `+1-555-666-1337` as the MFA phone for victim `hermione@fantasticlogs.cloud`. Hermione's future MFA prompts now go to the attacker. Maps to T1556.006 (MFA Modification) + T1098 (Account Manipulation).
+**Synthetic scenario.** The example registers an illustrative phone method for Hermione. The additionalDetails names and disclosure of a full phone number are unverified audit serialization; no actual prompt or successful authentication is shown.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -70,7 +88,7 @@ Adversarial. `draco@fantasticlogs.cloud` (with newly-elevated User Administrator
     },
     {
       "key": "PhoneNumber",
-      "value": "+15556661337"
+      "value": "+12025550137"
     },
     {
       "key": "PhoneType",
@@ -79,3 +97,11 @@ Adversarial. `draco@fantasticlogs.cloud` (with newly-elevated User Administrator
   ]
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/authentication-post-phonemethods?view=graph-rest-1.0)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/authentication/howto-mfa-userdevicesettings)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [MITRE ATT&CK T1556.006](https://attack.mitre.org/techniques/T1556/006/)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

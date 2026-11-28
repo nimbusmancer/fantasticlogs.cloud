@@ -1,7 +1,6 @@
 ---
 title: Invite External User
-description: Sends a B2B guest invitation to an external user, granting them access to the tenant's
-  resources.
+description: "Invites an external identity to collaborate in a Microsoft Entra tenant."
 tactics:
   - persistence
 techniques:
@@ -9,23 +8,39 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
+reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Sends a B2B guest invitation to an external user, granting them access to the tenant's resources.
+Creates a B2B invitation and can create a guest user object; the invitation API also supports resetting redemption for an existing guest. Sending an invitation, redeeming it, signing in, and receiving application/resource assignments are separate steps. Invitation success does not grant unrestricted tenant-resource access.
 
 ### Security Context
 
-- Creating cloud accounts provides a durable backdoor that persists independently of any compromised user's credentials.
+Unauthorized guest onboarding can prepare persistent cloud access (contextual T1136.003). Approved partner collaboration is common. Verify the identity, sponsor, collaboration restrictions, and actual entitlements before asserting a backdoor.
 
 ### Log Source
 
-Entra ID Audit Logs
+Microsoft Entra directory audit logs. The sample uses `activityDisplayName: Invite external user`. Match target IDs and result, not a display name alone; Microsoft Graph-style JSON and Azure Monitor exports use different wrappers/casing.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `targetResources, additionalDetails` | Invited identity, guest object, and invitation details where recorded. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Match the invitation to a sponsor and approved collaboration purpose; verify the actor’s invitation authority.
+3. Check guest existence, redemption state, cross-tenant/external-collaboration restrictions, and Conditional Access.
+4. Correlate group, app, and role assignments with guest sign-ins. An invitation alone proves neither redemption nor resource use.
 
 ### Sample Event
 
-Adversarial. Compromised User Administrator account `draco@fantasticlogs.cloud` invites an external attacker-controlled identity (`outside.draco@evilcorp.example`) as a guest user. The invited identity gets a guest user object in our tenant; once accepted, that guest can be added to groups, granted RBAC roles, etc. The invitation creates a new `User` (Guest) target resource in `targetResources[0]` and may include the inviter's UPN in `additionalDetails`.
+**Synthetic scenario.** The sample illustrates an invitation for an external guest. External-account control, the inviter’s administrator role, and successful redemption are not established.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -100,3 +115,9 @@ Adversarial. Compromised User Administrator account `draco@fantasticlogs.cloud` 
   ]
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/invitation-post?view=graph-rest-1.0)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [MITRE ATT&CK T1136.003](https://attack.mitre.org/techniques/T1136/003/)

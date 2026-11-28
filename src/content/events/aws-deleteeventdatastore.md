@@ -1,7 +1,6 @@
 ---
 title: DeleteEventDataStore
-description: Deletes a CloudTrail Lake event data store, destroying stored forensic evidence and audit
-  logs.
+description: Disables a CloudTrail Lake event data store and starts a seven-day deletion window.
 tactics:
   - defense-impairment
 techniques:
@@ -9,24 +8,42 @@ techniques:
 csp: AWS
 service: AWS - CloudTrail
 tags: ["AWS", "CloudTrail"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Deletes a CloudTrail Lake event data store, destroying stored forensic evidence and audit logs.
+Places a CloudTrail Lake event data store into PENDING_DELETION, with automatic deletion after seven days. Termination protection must be off and federation disabled; other dependencies can also block the request. RestoreEventDataStore can restore it within the waiting period.
 
 ### Security Context
 
-- CloudTrail Lake stores long-term audit data used for forensic investigations; deleting an event data store destroys historical evidence of attacker activity that cannot be recovered.
-- This is a high-severity defense impairment action that indicates an adversary is actively attempting to cover their tracks after completing their objectives.
+Unauthorized deletion can impair audit access and ultimately destroy stored evidence (T1685.002). Approved retirement or migration is also possible. Pending deletion restricts query operations, but is not immediate irreversible erasure. The ARN’s Region does not establish the store’s full collection scope or retention.
+
+The mapping describes a possible adversarial sequence, not a verdict on every occurrence.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: cloudtrail.amazonaws.com` and `eventName: DeleteEventDataStore`. Check collection scope and retention before interpreting absent records.
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `requestParameters.eventDataStore` | Store ARN or ID; recover collection and retention settings. |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the caller and correlate with approved work. |
+| `recipientAccountId`, `awsRegion` | Account and recording Region; distinguish caller, target, and resource scope. |
+| `errorCode`, `errorMessage` | Check request failures and confirm resulting state; null response alone is not proof of success. |
+
+### What to Investigate
+
+1. Confirm approval and inspect errors for termination protection, federation, channels, or ongoing imports.
+2. Verify current store status and establish the deletion deadline; use approved restoration within seven days if required.
+3. Recover organization/multi-Region scope, selectors, retention, and previous changes that enabled deletion.
+4. Correlate with [DeleteTrail](/events/aws-deletetrail/) and verify restored ingestion/query access plus independent evidence copies.
 
 ### Sample Event
 
-**Adversarial.** Draco deletes the CloudTrail Lake event data store that holds 7-day forensic data for `us-east-1` after his other tracks-covering steps. Because Lake stores are queryable retroactively, this is high-priority cleanup for a serious actor. T1685.002.
+**Synthetic scenario.** Draco requests deletion of a fictional store. Its seven-day retention, prior contents, and successful final deletion are not demonstrated. The recovery window is distinct from configured data retention. No top-level error is shown. Exact CloudTrail serialization and optional identity/session fields remain unverified by capture.
 
 ```json
 {
@@ -69,3 +86,9 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [DeleteEventDataStore API](https://docs.aws.amazon.com/awscloudtrail/latest/APIReference/API_DeleteEventDataStore.html)
+- [RestoreEventDataStore API](https://docs.aws.amazon.com/awscloudtrail/latest/APIReference/API_RestoreEventDataStore.html)
+- [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

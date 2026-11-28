@@ -1,35 +1,49 @@
 ---
 title: Microsoft.ContainerService/managedClusters/runCommand/action
-description: Executes a command against an AKS cluster's Kubernetes API without requiring direct
-  network connectivity to the API server.
+description: "Requests execution of a command through AKS Run Command."
 tactics:
   - execution
-  - lateral-movement
 techniques:
-  - T1609
   - T1059
-  - T1021
 csp: Azure
 service: Azure - AKS
 tags: ["Azure", "AKS"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Executes a command against an AKS cluster's Kubernetes API without requiring direct network connectivity to the API server.
+AKS Run Command uses a command pod to run tools such as kubectl and Helm through Azure management APIs. It requires runcommand/action permission and commandResults/read to retrieve results. It avoids a direct client connection to a private API endpoint, but pod scheduling, cluster configuration, authentication context, and network requirements still matter.
 
 ### Security Context
 
-- Remote command execution services provide adversaries with direct OS-level access to managed instances, often without requiring SSH or RDP.
-- Using remote services for lateral movement allows adversaries to pivot between systems while leveraging legitimate access mechanisms.
+Unauthorized shell commands can support T1059. This operation alone does not prove lateral movement or execution inside an existing workload container. Accepted requests can fail later, and command output is limited to 512 kB.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.ContainerService/managedClusters/runCommand/action`. Inspect status/subStatus and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Initiating identity and recorded authorization context; corroborate effective permissions. |
+| `resourceId, correlationId` | Target and related operation records. |
+| `status, subStatus` | Outcome and asynchronous acceptance versus completion. |
+| `properties.requestbody, httpRequest` | Configuration or command and endpoint when present; these fields are not guaranteed. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Verify approved command content, management permissions, and the cluster authentication/token context.
+3. Follow the asynchronous operation to its result, exit code, and logs; inspect command-pod scheduling failures.
+4. For secret queries, use Kubernetes audit and command-result evidence to determine what was actually returned; do not assume a complete dump.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` invokes `runCommand` on the private AKS cluster `aks-occamy-prod` to execute `kubectl get secrets --all-namespaces -o yaml` against the cluster's API server. RunCommand provisions a temporary management pod inside the cluster that runs the supplied command with cluster-admin equivalent rights — bypassing both private-cluster network restrictions and any AKS Entra-integrated RBAC binding for Draco's user. Maps to T1651, T1059, T1021.
+**Synthetic scenario.** The request contains an inert kubectl secrets query. HTTP 202 indicates acceptance, not successful retrieval. Optional context/token fields and all output are omitted.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -61,7 +75,6 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` invokes `runCommand` o
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T22:58:42.7382194Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.ContainerService/managedClusters/aks-occamy-prod/events/90000000-0000-4000-8000-000011000101/ticks/638798293227382194",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000011000110",
   "operationName": {
@@ -92,7 +105,7 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` invokes `runCommand` o
   "properties": {
     "statusCode": "Accepted",
     "serviceRequestId": null,
-    "requestbody": "{\"command\":\"kubectl get secrets --all-namespaces -o yaml\",\"context\":\"\",\"clusterToken\":\"\"}",
+    "requestbody": "{\"command\":\"kubectl get secrets --all-namespaces -o yaml\"}",
     "eventCategory": "Administrative",
     "entity": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.ContainerService/managedClusters/aks-occamy-prod",
     "message": "Microsoft.ContainerService/managedClusters/runCommand/action",
@@ -108,3 +121,9 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` invokes `runCommand` o
   "identity": null
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/aks/access-private-cluster)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/aks/managed-clusters/run-command?view=rest-aks-2026-02-01)
+- [MITRE ATT&CK T1059](https://attack.mitre.org/techniques/T1059/)

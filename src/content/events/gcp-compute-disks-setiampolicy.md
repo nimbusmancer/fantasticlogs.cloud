@@ -1,32 +1,51 @@
 ---
 title: compute.disks.setIamPolicy
-description: Sets the IAM policy on a Compute Engine persistent disk, controlling which principals
-  have access to it.
+description: "Replaces the IAM allow policy on a Compute Engine persistent disk."
 tactics:
-  - privilege-escalation
   - persistence
+  - privilege-escalation
 techniques:
-  - T1098
+  - T1098.003
 csp: GCP
 service: GCP - Compute Engine
 tags: ["GCP", "Compute Engine"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Sets the IAM policy on a Compute Engine persistent disk, controlling which principals have access to it.
+SetIamPolicy writes the submitted resource policy, subject to etag concurrency control. A disk-level Compute Storage Admin binding applies permissions at that disk’s scope; it does not confer create permissions on an unrelated destination project. Source-disk and destination-resource authority must both be assessed.
 
 ### Security Context
 
-- Adversaries attach overly permissive policies to maintain persistent, elevated access even after initial credentials are rotated.
+Unauthorized grants can provide additional cloud roles (T1098.003). This does not prove snapshot/image creation, raw data transfer, or access to every disk. A persistent disk stores blocks; native snapshots are separate resources, not inferred contents of a disk with a backup-like name.
 
 ### Log Source
 
-Cloud Audit Logs
+Google Cloud Audit Logs with `protoPayload.serviceName: compute.googleapis.com` and `protoPayload.methodName: v1.compute.disks.setIamPolicy`. Policy writes are Admin Activity records. The CLI command label is not necessarily the service method name; API versions can change the method’s prefix. Inspect status and target, not just a user-agent string.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `protoPayload.authenticationInfo` | Effective principal and delegation information where present. |
+| `protoPayload.methodName, resourceName` | Service method and resource scope. |
+| `protoPayload.authorizationInfo, status` | Reported authorization and outcome; a granted permission is not completion evidence. |
+| `protoPayload.request, response, metadata, serviceData` | Policy or job details and deltas, where logged; field presence varies. |
+| `operation, timestamp, logName` | Long-running correlation, timing, and audit stream. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Compare full policy, etag, binding deltas, target disk, and approval; preserve relevant conditions and inherited access.
+3. Resolve the recipient identity and source/destination permissions and restrictions for any proposed snapshot/image operation.
+4. Correlate actual snapshot/image/attach activity and completion before asserting data collection or exfiltration.
 
 ### Sample Event
 
-Adversarial. Draco grants `roles/compute.storageAdmin` on the `phoenix-backup-disk-001` PD-SSD persistent disk (which holds nightly snapshots of the production DB volume) to his external attacker-controlled service account `attacker@555666661337-evil.iam.gserviceaccount.com`. Once granted, the attacker can `disks.createSnapshot` and `images.insert` on this disk from his own project, exfiltrating raw block-level data without ever touching the source project's network egress controls.
+**Synthetic scenario.** The sample adds a disk-scoped role for an illustrative external service account. Its project identifier and numeric disk ID were normalized. No snapshot, image, destination grant, or data transfer is shown.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -59,18 +78,17 @@ Adversarial. Draco grants `roles/compute.storageAdmin` on the `phoenix-backup-di
     ],
     "resourceName": "projects/fantasticlogs-prod/zones/us-central1-a/disks/phoenix-backup-disk-001",
     "request": {
-      "@type": "type.googleapis.com/compute.v1.disks.setIamPolicy",
       "policy": {
         "version": 1,
         "bindings": [
           {
             "role": "roles/compute.storageAdmin",
             "members": [
-              "serviceAccount:attacker@555666661337-evil.iam.gserviceaccount.com"
+              "serviceAccount:attacker@draco-external-666.iam.gserviceaccount.com"
             ]
           }
         ],
-        "etag": "BwSAMPLEetag1010="
+        "etag": "ZGlzay1iZWZvcmU="
       }
     },
     "response": {
@@ -80,11 +98,11 @@ Adversarial. Draco grants `roles/compute.storageAdmin` on the `phoenix-backup-di
         {
           "role": "roles/compute.storageAdmin",
           "members": [
-            "serviceAccount:attacker@555666661337-evil.iam.gserviceaccount.com"
+            "serviceAccount:attacker@draco-external-666.iam.gserviceaccount.com"
           ]
         }
       ],
-      "etag": "BwSAMPLEetag1011="
+      "etag": "ZGlzay1hZnRlcg=="
     },
     "serviceData": {
       "@type": "type.googleapis.com/google.iam.v1.logging.AuditData",
@@ -93,7 +111,7 @@ Adversarial. Draco grants `roles/compute.storageAdmin` on the `phoenix-backup-di
           {
             "action": "ADD",
             "role": "roles/compute.storageAdmin",
-            "member": "serviceAccount:attacker@555666661337-evil.iam.gserviceaccount.com"
+            "member": "serviceAccount:attacker@draco-external-666.iam.gserviceaccount.com"
           }
         ]
       }
@@ -110,12 +128,19 @@ Adversarial. Draco grants `roles/compute.storageAdmin` on the `phoenix-backup-di
     "labels": {
       "project_id": "fantasticlogs-prod",
       "zone": "us-central1-a",
-      "disk_id": "6100000000000001111101010"
+      "disk_id": "610000000001111010"
     }
   },
-  "timestamp": "2026-04-15T17:18:55.667788990Z",
+  "timestamp": "2026-04-15T17:18:55.900000000Z",
   "severity": "NOTICE",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Factivity",
   "receiveTimestamp": "2026-04-15T17:18:56.001122334Z"
 }
 ```
+
+### Sources
+
+- [Google Cloud documentation](https://docs.cloud.google.com/compute/docs/reference/rest/v1/disks/setIamPolicy)
+- [Google Cloud documentation](https://docs.cloud.google.com/compute/docs/access/iam)
+- [Google Cloud documentation](https://docs.cloud.google.com/compute/docs/logging/audit-logging)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

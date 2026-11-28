@@ -1,6 +1,6 @@
 ---
 title: ModifyInstanceAttribute
-description: Modifies a specific attribute of an EC2 instance, such as its instance type, user data, or security groups.
+description: Changes a supported EC2 instance attribute, including user data or security groups.
 tactics:
   - defense-impairment
   - execution
@@ -10,24 +10,42 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Modifies a specific attribute of an EC2 instance, such as its instance type, user data, or security groups.
+Changes an EC2 instance attribute. Interpret the supplied attribute rather than treating every call as execution. Different attributes have different prerequisites; updating user data requires a stopped instance.
 
 ### Security Context
 
-- Command execution capabilities can be leveraged by adversaries to run arbitrary scripts and tools within the cloud environment.
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
+Unauthorized compute changes may impair defenses (T1578). User-data changes can support script execution (T1059), but execution requires separate evidence. On Linux, user-data scripts normally run at initial launch, not every restart; guest configuration controls subsequent execution. Approved sizing, networking, and bootstrap maintenance are common.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: ModifyInstanceAttribute`. Search regional Event history or retained management-event logs, accounting for collection scope and retention. For APIs supporting dry runs, `DryRunOperation` reports sufficient permissions without making the change.
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `requestParameters.instanceId` | Affected instance. |
+| `requestParameters.userData`, `requestParameters.groupSet` | Examples of changed attributes; inspect the actual request. |
+| `requestParameters.userData.value` | May be hidden; a placeholder is not evidence of payload contents. |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and compare with approved work. |
+| `awsRegion`, `recipientAccountId` | Scope the account and regional context. |
+| `errorCode`, `errorMessage` | Distinguish rejection from an apparent completed request; verify actual state. |
+
+### What to Investigate
+
+1. Confirm approval and inspect errors or dry-run status. Identify the actual attribute and compare prior/current state.
+2. For user data, verify the instance was stopped and obtain approved configuration evidence without treating redacted content as a known script.
+3. Check launch-agent or cloud-init configuration and host logs to establish whether changed data was executed.
+4. Correlate lifecycle and network changes, including [AuthorizeSecurityGroupIngress](/events/aws-authorizesecuritygroupingress/), before drawing conclusions about persistence or access.
 
 ### Sample Event
 
-**Adversarial — execution.** Draco modifies the user-data of `i-0occamy0000000001` (the OCCAMY pipeline EC2 he previously stole credentials from) to inject a bash payload that adds his SSH key to `authorized_keys` and runs a reverse shell. The instance was already stopped (a prerequisite — `userData` cannot be modified while running); next he'll call `StartInstances` to trigger execution. T1685 + T1059.
+**Synthetic scenario.** Draco requests a user-data update on a fictional instance. The displayed value is a redaction placeholder. No SSH-key payload, reverse shell, or automatic execution on restart can be inferred from it. No top-level error is shown. Exact CloudTrail serialization and optional fields remain unverified by capture. The inherited request/response nesting is illustrative; API transport examples alone do not validate CloudTrail field encoding.
 
 ```json
 {
@@ -53,7 +71,7 @@ CloudTrail
   "sourceIPAddress": "203.0.113.66",
   "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
   "requestParameters": {
-    "instanceId": "i-0occamy0000000001",
+    "instanceId": "i-0123456789abcdef0",
     "userData": {
       "value": "<sensitiveDataRemoved>"
     }
@@ -76,3 +94,11 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [ModifyInstanceAttribute API](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_ModifyInstanceAttribute.html)
+- [User-data execution behavior](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/user-data.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
+- [MITRE ATT&CK T1578](https://attack.mitre.org/techniques/T1578/)
+- [MITRE ATT&CK T1059](https://attack.mitre.org/techniques/T1059/)

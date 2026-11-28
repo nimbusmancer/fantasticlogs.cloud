@@ -1,7 +1,6 @@
 ---
 title: Microsoft.KeyVault/vaults/accessPolicies/write
-description: Modifies Key Vault access policies, potentially granting unauthorized access to secrets,
-  keys, and certificates.
+description: "Changes access-policy entries for an Azure Key Vault."
 tactics:
   - persistence
   - privilege-escalation
@@ -10,24 +9,42 @@ techniques:
 csp: Azure
 service: Azure - Key Vault
 tags: ["Azure", "Key Vault"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Modifies Key Vault access policies, potentially granting unauthorized access to secrets, keys, and certificates.
+Changes data-plane permissions under the vault access-policy authorization model. In Azure RBAC mode, data access is controlled by role assignments instead. The API selects add, replace, or remove in the URL operationKind; a body alone does not identify the mode.
 
 ### Security Context
 
-- Key Vault access policies control who can read, list, and manage secrets, keys, and certificates; modifying them can grant an adversary access to stored credentials, encryption keys, and TLS certificates.
-- Adversaries modify access policies to grant themselves or a compromised identity permissions to retrieve secrets, which often contain database connection strings, API keys, and other sensitive credentials.
+Unauthorized grants can support account manipulation (T1098). Secret get can disclose a secret value, while key get returns public material/metadata rather than private keys. A policy change does not prove subsequent data access and does not override network restrictions.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.KeyVault/vaults/accessPolicies/write`. Inspect status/subStatus and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Initiating identity and recorded authorization context; corroborate effective permissions. |
+| `resourceId, correlationId` | Target and related operation records. |
+| `status, subStatus` | Outcome and asynchronous acceptance versus completion. |
+| `properties.requestbody, httpRequest` | Configuration or command and endpoint when present; these fields are not guaranteed. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Verify the vault authorization model, request URL operationKind, and previous/new policy entries.
+3. Review the principal IDs and individual key, secret, and certificate permissions; key get/list does not grant decrypt.
+4. Correlate authorized AuditEvent collection and actual successful reads, with network restrictions and resource state.
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` adds his own objectId to the `kv-bowtruckle-prod` vault's access policy with `secrets: get/list` and `keys: get/list`, granting himself read access to every secret and key in the BOWTRUCKLE secrets vault. The `requestbody` carries the `add` mode update with the new policy entry.
+**Synthetic scenario.** The submitted entry grants keys get/list and secrets get/list, with an empty certificates permission list. It does not grant certificate reads. The request URL and subsequent access are absent.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -63,7 +80,6 @@ Adversarial. `draco@fantasticlogs.cloud` adds his own objectId to the `kv-bowtru
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T17:46:55.8174302Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-bowtruckle-vault/providers/Microsoft.KeyVault/vaults/kv-bowtruckle-prod/events/90000000-0000-4000-8000-000100000001/ticks/638798225158174302",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100000010",
   "operationName": {
@@ -103,3 +119,9 @@ Adversarial. `draco@fantasticlogs.cloud` adds his own objectId to the `kv-bowtru
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/key-vault/general/rbac-access-policy)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/keyvault/keyvault/vaults/update-access-policy?view=rest-keyvault-keyvault-2024-11-01)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

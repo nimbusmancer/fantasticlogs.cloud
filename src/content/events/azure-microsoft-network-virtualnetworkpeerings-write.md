@@ -1,7 +1,6 @@
 ---
 title: Microsoft.Network/virtualNetworks/virtualNetworkPeerings/write
-description: Creates or modifies a virtual network peering, enabling network connectivity for lateral
-  movement across VNets.
+description: "Creates or updates one side of an Azure virtual network peering."
 tactics:
   - defense-impairment
 techniques:
@@ -9,24 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Network
 tags: ["Azure", "Network"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates or modifies a virtual network peering, enabling network connectivity for lateral movement across VNets.
+Writes a VNet peering configuration. Both sides must reach Connected for peering to be established, and address spaces must not overlap. Peering is not inherently transitive; NSGs, routes, forwarded-traffic settings, and gateways still control usable paths.
 
 ### Security Context
 
-- Virtual network peering creates direct network connectivity between VNets, bypassing internet routing and enabling traffic flow between previously isolated network segments.
-- Adversaries create peering connections to bridge into isolated VNets containing sensitive workloads, databases, or management infrastructure that were intentionally segmented from the compromised network.
+Unauthorized peering can bridge an intended network boundary (contextual T1599). An approved topology change is also common. One successful write does not demonstrate completed cross-subscription connectivity or access to security tooling.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Network/virtualNetworks/virtualNetworkPeerings/write`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
+| `resourceId, correlationId` | Exact target and related operations. |
+| `status, subStatus` | Outcome, including acceptance versus final completion. |
+| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Verify authority and change approval on both VNets and recover both peering configurations/states.
+3. Review allowVirtualNetworkAccess, forwarded traffic, gateway settings, address spaces, effective routes, and NSGs.
+4. Correlate actual traffic and workload authentication before claiming access to the remote network.
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` creates a peering from the production VNet `vnet-prod-eastus` to a previously-isolated security/management VNet `vnet-security-eastus` (in the security subscription). This bridges the two networks, providing direct route to security tooling and the SIEM ingestion VNet from the compromised production network.
+**Synthetic scenario.** The sample requests a production-to-security peering with forwarded traffic allowed and gateway options disabled. It does not show the reverse peering or a Connected state.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -60,7 +77,6 @@ Adversarial. `draco@fantasticlogs.cloud` creates a peering from the production V
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T18:38:11.3211087Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Network/virtualNetworks/vnet-prod-eastus/virtualNetworkPeerings/prod-to-security-peering/events/90000000-0000-4000-8000-000100011001/ticks/638798256913211087",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100011010",
   "operationName": {
@@ -100,3 +116,9 @@ Adversarial. `draco@fantasticlogs.cloud` creates a peering from the production V
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-manage-peering)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-peering-overview)
+- [MITRE ATT&CK T1599](https://attack.mitre.org/techniques/T1599/)

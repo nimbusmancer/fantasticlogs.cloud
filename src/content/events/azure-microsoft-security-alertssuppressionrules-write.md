@@ -1,7 +1,6 @@
 ---
 title: Microsoft.Security/alertsSuppressionRules/write
-description: Creates or updates a suppression rule in Microsoft Defender for Cloud, hiding matching
-  security alerts.
+description: "Creates or updates a Defender for Cloud alert suppression rule."
 tactics:
   - defense-impairment
 techniques:
@@ -9,30 +8,48 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Defender for Cloud
 tags: ["Azure", "Microsoft Defender for Cloud"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates or updates a suppression rule in Microsoft Defender for Cloud, hiding matching security alerts.
+An active matching suppression rule automatically dismisses Defender for Cloud alerts. Dismissed alerts remain available in the alert list; suppression does not delete the underlying event or uninstall protection. Inspect exact alert types, entity conditions, state, and expiry to determine coverage.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Tampering with cloud security services blinds defenders to threats and may indicate an adversary is preparing for further malicious activity.
+Unauthorized broad suppression can impair defenses (T1685). Approved false-positive tuning is common. A comment claiming a change ticket is not approval evidence, and creating a rule does not prove that any alert matched it.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Security/alertsSuppressionRules/write`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
+| `resourceId, correlationId` | Exact target and related operations. |
+| `status, subStatus` | Outcome, including acceptance versus final completion. |
+| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Verify the change independently and compare previous/new type, scope conditions, enabled state, and expiration.
+3. Confirm alert-type and entity-field values against actual alerts and inspect which alerts were dismissed.
+4. Review coverage gaps and overlapping controls; do not infer a subsequent RDP attack or assume all alerts vanished.
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` creates a suppression rule `suppress-suspicious-rdp` that suppresses Defender for Cloud's `RDP brute force suspected` alert type for any inbound source IP — pre-empting alerts on Draco's pending RDP-from-anywhere NSG rule.
+**Synthetic scenario.** The sample uses the documented wildcard alert type with a specific source-IP condition and an illustrative expiry. It does not suppress every source or show a matched alert; this replaces the unverified RDPBruteForce type and host-field combination.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
   "authorization": {
     "action": "Microsoft.Security/alertsSuppressionRules/write",
-    "scope": "/subscriptions/20000000-0000-4000-8000-000000000001/providers/Microsoft.Security/alertsSuppressionRules/suppress-suspicious-rdp"
+    "scope": "/subscriptions/20000000-0000-4000-8000-000000000001/providers/Microsoft.Security/alertsSuppressionRules/suppress-test-source"
   },
   "caller": "draco@fantasticlogs.cloud",
   "channels": "Operation",
@@ -60,7 +77,6 @@ Adversarial. `draco@fantasticlogs.cloud` creates a suppression rule `suppress-su
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T18:32:01.7421005Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/providers/Microsoft.Security/alertsSuppressionRules/suppress-suspicious-rdp/events/90000000-0000-4000-8000-000100100101/ticks/638798252617421005",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100100110",
   "operationName": {
@@ -76,7 +92,7 @@ Adversarial. `draco@fantasticlogs.cloud` creates a suppression rule `suppress-su
     "value": "Microsoft.Security/alertsSuppressionRules",
     "localizedValue": "Microsoft.Security/alertsSuppressionRules"
   },
-  "resourceId": "/subscriptions/20000000-0000-4000-8000-000000000001/providers/Microsoft.Security/alertsSuppressionRules/suppress-suspicious-rdp",
+  "resourceId": "/subscriptions/20000000-0000-4000-8000-000000000001/providers/Microsoft.Security/alertsSuppressionRules/suppress-test-source",
   "status": {
     "value": "Succeeded",
     "localizedValue": "Succeeded"
@@ -92,11 +108,17 @@ Adversarial. `draco@fantasticlogs.cloud` creates a suppression rule `suppress-su
     "statusCode": "Created",
     "serviceRequestId": null,
     "eventCategory": "Administrative",
-    "entity": "/subscriptions/20000000-0000-4000-8000-000000000001/providers/Microsoft.Security/alertsSuppressionRules/suppress-suspicious-rdp",
+    "entity": "/subscriptions/20000000-0000-4000-8000-000000000001/providers/Microsoft.Security/alertsSuppressionRules/suppress-test-source",
     "message": "Microsoft.Security/alertsSuppressionRules/write",
     "hierarchy": "10000000-0000-4000-8000-000000000001/20000000-0000-4000-8000-000000000001",
-    "requestbody": "{\"properties\":{\"reason\":\"Approved exception per change CHG-2026-0415\",\"alertType\":\"RDPBruteForce\",\"state\":\"Enabled\",\"expirationDateUtc\":\"2027-04-15T00:00:00Z\",\"comment\":\"Suppress RDP brute force alerts on demiguise VMs while load testing\",\"suppressionAlertsScope\":{\"allOf\":[{\"field\":\"entities.host.azureID\",\"in\":[\"/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/virtualMachines/vm-demiguise-infer-001\"]}]}}}"
+    "requestbody": "{\"properties\":{\"reason\":\"FalsePositive\",\"alertType\":\"*\",\"state\":\"Enabled\",\"expirationDateUtc\":\"2027-04-15T00:00:00Z\",\"comment\":\"Illustrative testing exception; approval must be verified independently\",\"suppressionAlertsScope\":{\"allOf\":[{\"field\":\"entities.ip.address\",\"in\":[\"203.0.113.66\"]}]}}}"
   },
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/defender-for-cloud/alerts-suppression-rules)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/defenderforcloud/alerts-suppression-rules/update?view=rest-defenderforcloud-2019-01-01-preview)
+- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

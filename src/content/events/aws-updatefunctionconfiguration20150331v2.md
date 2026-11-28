@@ -1,35 +1,51 @@
 ---
 title: UpdateFunctionConfiguration20150331v2
-description: Updates Lambda function configuration including environment variables, IAM role, or layers
-  — used to inject credentials or swap execution context.
+description: "Updates a Lambda function\u2019s unpublished configuration."
 tactics:
   - persistence
-  - execution
   - privilege-escalation
 techniques:
   - T1098
-  - T1059
 csp: AWS
 service: AWS - Lambda
 tags: ["AWS", "Lambda"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Updates Lambda function configuration including environment variables, IAM role, or layers — used to inject credentials or swap execution context.
+Changes configuration such as the execution role, layers, runtime settings, and environment. Updates apply to the unpublished version; existing published versions retain their configuration. AWS omits Environment from CloudTrail request and response records, so this event cannot reveal its variable values.
 
 ### Security Context
 
-- Modifying a Lambda function's configuration can change its execution role to a more privileged one, inject malicious environment variables, or add compromised layers — all without altering the function's code.
-- Adversaries use configuration updates to implant persistent backdoors by swapping the IAM role for elevated access or injecting layer code that executes alongside the legitimate function on every invocation.
+An unauthorized execution-role change may manipulate access (T1098). Passing a role requires appropriate iam:PassRole permission and the role must trust Lambda; actual access remains bounded by effective policies. A layer must be accessible and compatible, and its presence does not prove its code ran.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: lambda.amazonaws.com` and `eventName: UpdateFunctionConfiguration20150331v2`. The dated suffix is part of the CloudTrail event name; the API documentation uses the undated operation name. Inspect errorCode/errorMessage and follow-up state. A missing or null response body does not alone establish success or failure.
+
+### Key Fields
+
+Fields below refer to requestParameters unless otherwise noted. Exact CloudTrail serialization should be checked against the original record.
+
+| Field | Investigation value |
+| --- | --- |
+| `functionName, role` | Function and requested execution role. |
+| `layers` | Requested layer versions; names alone do not establish behavior. |
+| `userIdentity`, `eventTime`, `awsRegion`, `eventID` (top level) | Caller/session, timeline, Region, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
+2. Compare prior configuration and deployment approval, including role trust and effective permissions.
+3. Inspect accessible layer artifacts and trusted configuration history. Do not expect environment values in CloudTrail or copy secrets into investigation notes.
+4. Confirm final update status and which invoked version uses the changed configuration.
 
 ### Sample Event
 
-**Adversarial.** Draco swaps `occamy-log-processor`'s execution role from `OccamyPipelineRole` to `GraphornAdminRole` (admin role) — and adds a layer pointing to an attacker-controlled layer ARN in `555666661337`. The Lambda now executes with admin privileges every time it's invoked (event-driven privesc), and the layer's code runs in-process alongside the legitimate handler (T1525 implant). T1525 + T1059.
+**Synthetic scenario.** The request selects another execution role and an external layer. Environment fields are intentionally absent; the update remains InProgress.
+
+Exact CloudTrail field presence, response nesting, redaction, and timestamp formatting remain unverified against captured logs. Illustrative names do not establish intent or downstream behavior.
 
 ```json
 {
@@ -59,12 +75,7 @@ CloudTrail
     "role": "arn:aws:iam::555123456789:role/GraphornAdminRole",
     "layers": [
       "arn:aws:lambda:us-east-1:555666661337:layer:adversary-implant:1"
-    ],
-    "environment": {
-      "variables": {
-        "EXFIL_URL": "http://203.0.113.77/c"
-      }
-    }
+    ]
   },
   "responseElements": {
     "functionName": "occamy-log-processor",
@@ -77,11 +88,6 @@ CloudTrail
     "memorySize": 512,
     "lastModified": "2026-04-15T21:45:31.108+0000",
     "version": "$LATEST",
-    "environment": {
-      "variables": {
-        "EXFIL_URL": "http://203.0.113.77/c"
-      }
-    },
     "layers": [
       {
         "arn": "arn:aws:lambda:us-east-1:555666661337:layer:adversary-implant:1",
@@ -106,3 +112,9 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/lambda/latest/api/API_UpdateFunctionConfiguration.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/lambda/latest/dg/logging-using-cloudtrail.html)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

@@ -1,6 +1,6 @@
 ---
 title: Microsoft.OperationalInsights/workspaces/sharedKeys/action
-description: Retrieves the primary and secondary access keys for a Log Analytics workspace.
+description: "Retrieves primary and secondary shared keys for a Log Analytics workspace."
 tactics:
   - credential-access
 techniques:
@@ -8,24 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Log Analytics
 tags: ["Azure", "Log Analytics"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Retrieves the primary and secondary access keys for a Log Analytics workspace.
+The sharedKeys management endpoint returns workspace shared keys. With the workspace customerId, these can authenticate legacy HTTP Data Collector ingestion; they are not workspace query or ARM administration credentials. Support for that API ended September 14, 2026, although Microsoft says ingestion continues; its replacement uses the Logs ingestion API and a different authorization model.
 
 ### Security Context
 
-- Enumerating cloud resources helps adversaries map the environment to identify high-value targets, security controls, and potential pivot points.
-- Accessing stored credentials or secrets can provide adversaries with keys to additional systems, enabling lateral movement and privilege escalation.
+Unauthorized key retrieval can expose credentials (T1552) and enable fabricated custom log ingestion where the legacy path is usable. It does not prove ingestion, overwrite existing records, or confer arbitrary write access to every table. Legitimate legacy integrations also retrieve keys.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.OperationalInsights/workspaces/sharedKeys/action`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
+| `resourceId, correlationId` | Exact target and related operations. |
+| `status, subStatus` | Outcome, including acceptance versus final completion. |
+| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Confirm retrieval approval and inventory remaining shared-key consumers and rotation dependencies.
+3. Identify whether the legacy ingestion path is used and inspect its limits and workspace configuration; do not infer that modern AMA uses these keys.
+4. Correlate actual ingestion anomalies and migration status. Keep any returned keys out of investigation notes.
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` calls `getSharedKeys` against the production Log Analytics workspace `law-fantasticlogs-prod`, retrieving the primary and secondary shared keys. With these and the workspace's `customerId`, Draco can use the Data Collector API to write *arbitrary* telemetry into the workspace (log poisoning) or impersonate legitimate agents.
+**Synthetic scenario.** The sample records sharedKeys retrieval without returned values, a workspace customerId, or subsequent ingestion. The API path is sharedKeys, not getSharedKeys.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -59,7 +77,6 @@ Adversarial. `draco@fantasticlogs.cloud` calls `getSharedKeys` against the produ
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T18:08:21.5128194Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.OperationalInsights/workspaces/law-fantasticlogs-prod/events/90000000-0000-4000-8000-000100011111/ticks/638798238015128194",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100100000",
   "operationName": {
@@ -98,3 +115,9 @@ Adversarial. `draco@fantasticlogs.cloud` calls `getSharedKeys` against the produ
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/loganalytics/shared-keys/get-shared-keys?view=rest-loganalytics-2025-07-01)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/previous-versions/azure/azure-monitor/logs/data-collector-api)
+- [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)

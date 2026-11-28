@@ -1,7 +1,6 @@
 ---
 title: DeleteLogStream
-description: Permanently deletes a log stream and all its events from within a CloudWatch Logs
-  log group.
+description: Deletes a CloudWatch Logs stream and permanently removes its stored events.
 tactics:
   - defense-impairment
 techniques:
@@ -9,23 +8,42 @@ techniques:
 csp: AWS
 service: AWS - CloudWatchLogs
 tags: ["AWS", "CloudWatchLogs"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Permanently deletes a log stream and all its events from within a CloudWatch Logs log group.
+Deletes the named log stream and its stored events within a log group. It does not delete the parent group or other streams. Any independent copies and subsequent producer activity must be checked separately.
 
 ### Security Context
 
-- Deleting or modifying audit logs destroys forensic evidence and prevents security teams from reconstructing the attack timeline.
+Unauthorized stream deletion can remove evidence from a specific source or interval. Approved cleanup is also possible. The narrower scope does not establish that the operation evades alerts, and an existing parent group does not establish that historical evidence is intact.
+
+The T1685.002 mapping applies to deliberate defensive impairment; the API name alone does not establish malicious intent.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: logs.amazonaws.com` and `eventName: DeleteLogStream`. Search regional Event history or your retained management-event collection; collection scope and retention determine the available evidence.
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `requestParameters.logGroupName`, `requestParameters.logStreamName` | Together identify the deleted stream. |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and correlate with approved work. |
+| `awsRegion`, `recipientAccountId` | Scope the affected environment. |
+| `errorCode`, `errorMessage` | Check rejection before inferring a completed change; null responseElements alone is not proof of success. |
+
+### What to Investigate
+
+1. Confirm authorization and inspect errors; verify the stream’s current state and any recreation.
+2. Identify its producer and actual event interval from retained metadata, not just the stream name.
+3. Compare sibling streams, exports, and independent destinations to assess the evidence gap.
+4. Correlate with [DeleteLogGroup](/events/aws-deleteloggroup/) and check resumed ingestion. A newly created stream with the same name does not restore deleted events.
 
 ### Sample Event
 
-**Adversarial.** Draco deletes a single log stream (`555123456789_CloudTrail_us-east-1_20260415`) inside the CloudTrail Logs group — narrower than `DeleteLogGroup`, so it doesn't trip the broader log-group-deleted alarm if the defenders only watch the parent. T1685.002.
+**Synthetic impairment scenario.** Draco requests deletion of one fictional stream in a CloudTrail destination group. The name is illustrative, not a verified CloudTrail naming convention or proof of its contents. No claim is made about whether a defender alerts on the request. No top-level error is shown. Exact CloudTrail serialization and optional fields have not been validated by capture.
 
 ```json
 {
@@ -69,3 +87,9 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [DeleteLogStream API](https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_DeleteLogStream.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/logging_cw_api_calls_cwl.html)
+- [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

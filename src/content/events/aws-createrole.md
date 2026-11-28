@@ -1,7 +1,6 @@
 ---
 title: CreateRole
-description: Creates a new IAM role with a trust policy that defines which principals are permitted
-  to assume it.
+description: "Creates an IAM role with a trust policy and optional role settings."
 tactics:
   - persistence
   - privilege-escalation
@@ -10,24 +9,47 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates a new IAM role with a trust policy that defines which principals are permitted to assume it.
+Creates a role and its trust policy. Permissions policies are assigned separately; an optional permissions boundary limits grants rather than providing permissions. `maxSessionDuration` configures a session-duration ceiling, not evidence that a session was issued for that duration.
 
 ### Security Context
 
-- Adversaries attach overly permissive policies to maintain persistent, elevated access even after initial credentials are rotated.
-- Creating cloud accounts provides a durable backdoor that persists independently of any compromised user's credentials.
+Unauthorized role creation can prepare persistent access through a trusted principal. Approved workload and cross-account roles are routine. T1098.003 is contextual to additional-role access; creation alone is not proof of privileged credentials. An account principal such as `arn:aws:iam::555666661337:root` delegates trust to that account; it is not restricted to its root user and does not automatically authorize every identity there. Cross-account callers also need permission to assume the role, and trust conditions and other applicable restrictions must be satisfied.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: CreateRole`. Include IAM global-service events in collection. Check `errorCode` and `errorMessage`; `responseElements: null` alone does not establish failure.
+
+### Key Fields
+
+Request fields below are under `requestParameters` unless another path is shown.
+
+| Field | Investigation value |
+| --- | --- |
+| `userIdentity` | Caller and session context; distinguish the caller from the target. |
+| `roleName, assumeRolePolicyDocument` | New role and trust principals, actions, and conditions. |
+| `permissionsBoundary, maxSessionDuration` | Optional boundary and duration settings; inspect any supplied values. |
+| `responseElements.role` | Returned role ARN and stable role ID for correlation. |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+| `sourceIPAddress`, `userAgent` | Supporting context; neither proves malicious intent. |
+| `errorCode`, `errorMessage` | Distinguish failed attempts from completed changes. |
+
+### What to Investigate
+
+1. Confirm the request outcome, calling identity, account, and approved change. A recorded attempt is not necessarily a completed change.
+2. Inspect every trust principal and condition against the intended workload or partner relationship. Verify ownership of external accounts.
+3. Correlate [AttachRolePolicy](/events/aws-attachrolepolicy/) and inline permissions, including boundaries. Establish what the role could actually do.
+4. Look for successful [AssumeRole](/events/aws-assumerole/) events and subsequent role-session activity; distinguish preparation from exercised access.
 
 ### Sample Event
 
-**Adversarial.** Draco creates an IAM role named `IncidentResponseSupport` whose trust policy allows `arn:aws:iam::555666661337:root` (the adversary external account) to assume it. Once the role exists, Draco — operating from his own external infrastructure — can use long-term access keys in `555666661337` to call `sts:AssumeRole` and get full role-scoped credentials in the production account, completely independent of his compromised IAM user. Permissions are added in a follow-up `AttachRolePolicy AdministratorAccess` event.
+**Synthetic scenario.** Draco creates `IncidentResponseSupport` trusting an external account and sets a 43,200-second maximum. The sample does not establish malicious account ownership, attached permissions, or any successful role assumption.
+
+This is an illustrative CloudTrail-shaped record. Exact field presence, timestamp formatting, and policy-document serialization have not been verified against a captured event. Preserve raw records before decoding any nested policy documents.
 
 ```json
 {
@@ -82,3 +104,11 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [CreateRole API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_CreateRole.html)
+- [IAM CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [Policy evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html)
+- [Account principals and trust](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_elements_principal.html)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

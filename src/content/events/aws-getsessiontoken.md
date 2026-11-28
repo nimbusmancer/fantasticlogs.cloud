@@ -1,35 +1,53 @@
 ---
 title: GetSessionToken
-description: Returns temporary credentials for an IAM user, typically used to satisfy an MFA requirement
-  for subsequent API calls.
+description: "Issues temporary credentials for an IAM user, optionally with MFA context."
 tactics:
-  - credential-access
+  - initial-access
+  - persistence
+  - privilege-escalation
   - stealth
 techniques:
   - T1078.004
-  - T1528
 csp: AWS
 service: AWS - STS
 tags: ["AWS", "STS"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Returns temporary credentials for an IAM user, typically used to satisfy an MFA requirement for subsequent API calls.
+Uses long-term IAM-user credentials to obtain a temporary user session. IAM-user duration ranges from 15 minutes to 36 hours, defaulting to 12 hours; root sessions are limited to one hour. This is an authentication operation requiring no permission grant for sts:GetSessionToken. It does not assume a role or grant permissions beyond the user’s access.
 
 ### Security Context
 
-- Using valid cloud accounts allows adversaries to blend in with legitimate activity while accessing sensitive resources.
-- Escalating privileges enables adversaries to access sensitive resources and perform administrative actions beyond their initial access level.
-- Stealing application access tokens allows adversaries to impersonate applications and access resources on behalf of legitimate service principals.
+MFA context may satisfy conditions on later requests; it is not an independent privilege grant. IAM API calls require MFA authentication information, and permitted STS calls are limited to AssumeRole and GetCallerIdentity. Legitimate automation and interactive work use this API. T1078.004 requires evidence of account abuse; issuance itself is not token theft.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: sts.amazonaws.com` and `eventName: GetSessionToken`. Check `errorCode` and `errorMessage`; a null response alone does not establish success or failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `userIdentity.accessKeyId` | Long-term calling key and owner. |
+| `requestParameters.serialNumber, durationSeconds` | MFA device and requested lifetime; a device name is not evidence of hardware type. |
+| `responseElements` | May not expose credentials in a log record; use available correlation fields and downstream user-session context. |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline and correlation identifiers. |
+| `sourceIPAddress`, `userAgent` | Supporting context, not a definitive attacker fingerprint. |
+
+### What to Investigate
+
+1. Confirm the outcome and compare the caller, target, and timing with an approved workflow. Review failed attempts separately.
+2. Verify the initiating user, credential provenance, and expected workflow. Absence of serialNumber alone is not proof of abuse.
+3. Review MFA validation and policy conditions on downstream requests; distinguish ordinary user-session credentials from role sessions.
+4. Correlate subsequent IAM and [AssumeRole](/events/aws-assumerole/) activity and applicable containment controls. Do not infer revocation of all temporary sessions from source-key rotation.
 
 ### Sample Event
 
-**Legitimate — MFA-protected programmatic access.** Hermione (IAM admin) calls `sts:GetSessionToken` with her YubiKey TOTP code to obtain MFA-elevated short-term credentials so she can run a privileged IAM task that requires `aws:MultiFactorAuthPresent`. Defaulted to legitimate to balance the shard's narrative — `GetSessionToken` is most commonly seen as benign MFA-elevation traffic; the adversarial signal is when it appears from a non-corporate IP or with no `serialNumber`.
+**Synthetic scenario.** Hermione requests 12 hours with a virtual-device ARN. Token-code material is omitted; the sample does not establish a YubiKey or a later privileged task.
+
+Exact CloudTrail field presence, redaction, response nesting, and timestamp formatting have not been verified against a captured event. Sensitive values are omitted; examples do not prove authentication or downstream actions.
 
 ```json
 {
@@ -49,7 +67,7 @@ CloudTrail
   "sourceIPAddress": "198.51.100.42",
   "userAgent": "aws-cli/2.15.30 Python/3.11.6 Linux/5.15.0-1052-aws exe/x86_64.ubuntu.22 prompt/off command/sts.get-session-token",
   "requestParameters": {
-    "serialNumber": "arn:aws:iam::555123456789:mfa/hermione-yubikey",
+    "serialNumber": "arn:aws:iam::555123456789:mfa/hermione-totp",
     "durationSeconds": 43200
   },
   "responseElements": null,
@@ -67,3 +85,9 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [GetSessionToken API](https://docs.aws.amazon.com/STS/latest/APIReference/API_GetSessionToken.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [MITRE ATT&CK T1078.004](https://attack.mitre.org/techniques/T1078/004/)

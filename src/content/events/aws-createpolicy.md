@@ -1,7 +1,6 @@
 ---
 title: CreatePolicy
-description: Creates a new managed IAM policy that can be attached to users, groups, or roles to
-  define permissions.
+description: "Creates a customer-managed IAM policy with an initial default version."
 tactics:
   - persistence
   - privilege-escalation
@@ -10,23 +9,47 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates a new managed IAM policy that can be attached to users, groups, or roles to define permissions.
+Creates a customer-managed permissions policy and its initial default version, v1. Creating the policy does not attach it to an identity or select it as a permissions boundary.
 
 ### Security Context
 
-- Adversaries attach overly permissive policies to maintain persistent, elevated access even after initial credentials are rotated.
+A broad policy can prepare for unauthorized access, but creation alone grants no access to its creator. Normal infrastructure provisioning also creates policies. The T1098 mapping requires evidence of a larger account-manipulation sequence; a name or wildcard statement alone does not establish malicious intent.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: CreatePolicy`. Include IAM global-service events in collection. Check `errorCode` and `errorMessage`; `responseElements: null` alone does not establish failure.
+
+### Key Fields
+
+Request fields below are under `requestParameters` unless another path is shown.
+
+| Field | Investigation value |
+| --- | --- |
+| `userIdentity` | Caller and session context; distinguish the caller from the target. |
+| `policyName, path` | Identify the new policy; use the returned ARN to correlate later use. |
+| `policyDocument` | Submitted statements, including conditions and explicit denies. |
+| `responseElements.policy` | Returned ARN, policy ID, and default version; distinguish this from an attachment. |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+| `sourceIPAddress`, `userAgent` | Supporting context; neither proves malicious intent. |
+| `errorCode`, `errorMessage` | Distinguish failed attempts from completed changes. |
+
+### What to Investigate
+
+1. Confirm the request outcome, calling identity, account, and approved change. A recorded attempt is not necessarily a completed change.
+2. Inspect the full policy document, preserving raw data and decoding an encoded representation before parsing. Compare it with the approved infrastructure definition.
+3. Correlate [AttachUserPolicy](/events/aws-attachuserpolicy/), [AttachRolePolicy](/events/aws-attachrolepolicy/), and boundary assignments using the returned ARN. Creation alone does not prove later attachment.
+4. Determine who actually gains access after the policy is used, considering other policies, boundaries, organization controls, and explicit denies.
 
 ### Sample Event
 
-**Adversarial.** Draco creates a customer-managed IAM policy named `OccamyPipelineDebugAccess` that grants `*:*` (all actions, all resources). The policy name is innocuous-looking; the policy document is a single `Allow * *` statement. He'll attach it to himself or a backdoor role in a follow-up `AttachUserPolicy`/`AttachRolePolicy` event. Custom policy creation is harder to alarm on than direct attachment of `AdministratorAccess` because it doesn't reference the well-known AWS-managed admin policy ARN.
+**Synthetic scenario.** Draco creates `OccamyPipelineDebugAccess` with a wildcard Allow. The illustrative response shows zero attachments and boundary uses. Any later attachment, attacker control, or successful privileged action requires separate evidence.
+
+This is an illustrative CloudTrail-shaped record. Exact field presence, timestamp formatting, and policy-document serialization have not been verified against a captured event. Preserve raw records before decoding any nested policy documents.
 
 ```json
 {
@@ -83,3 +106,11 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [CreatePolicy API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_CreatePolicy.html)
+- [IAM CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [Policy evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html)
+- [Managed policy versioning](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_managed-versioning.html)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

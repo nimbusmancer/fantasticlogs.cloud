@@ -1,35 +1,49 @@
 ---
 title: AddRoleToInstanceProfile
-description: Adds an IAM role to an EC2 instance profile, enabling EC2 instances to assume that
-  role and access AWS services.
+description: "Adds one IAM role to an existing instance profile."
 tactics:
-  - privilege-escalation
   - persistence
-  - stealth
+  - privilege-escalation
 techniques:
-  - T1548
-  - T1078.004
+  - T1098
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Adds an IAM role to an EC2 instance profile, enabling EC2 instances to assume that role and access AWS services.
+Adds a role to an instance profile. A profile holds only one role; replacing that role requires removing the existing role first. This API does not itself associate the profile with an EC2 instance. The caller needs iam:PassRole on the role, and changes are subject to propagation delay.
 
 ### Security Context
 
-- Using valid cloud accounts allows adversaries to blend in with legitimate activity while accessing sensitive resources.
-- Abusing elevation control mechanisms allows adversaries to bypass intended access restrictions and operate with higher privileges.
+Unauthorized role assignment can expand the access available to workloads using a profile. Approved provisioning is routine. T1098 is contextual to permission manipulation; the event does not prove credential use, an invisible runtime change, or administrator access.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: AddRoleToInstanceProfile`. Check errorCode and errorMessage before treating an attempt as successful; responseElements: null alone does not indicate failure. Include IAM global-service events in collection.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.instanceProfileName` | Profile being modified; find all consuming instances. |
+| `requestParameters.roleName` | Role being added; inspect trust and permissions. |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the outcome and match the caller, target, and timing to an approved workflow. Review failed attempts separately.
+2. Recover prior profile contents and any RemoveRoleFromInstanceProfile operation. Do not interpret an add as an atomic swap.
+3. Resolve consuming instances, role trust for EC2, permissions, boundaries, and other applicable controls. Verify propagation and workload impact.
+4. Correlate [AssociateIamInstanceProfile](/events/aws-associateiaminstanceprofile/) and downstream role-session activity; a profile change alone does not prove host compromise.
 
 ### Sample Event
 
-**Adversarial.** Draco has compromised an IAM principal that holds `iam:AddRoleToInstanceProfile` and `iam:PassRole`. He swaps a higher-privilege role (`GraphornAdminRole`) into an existing OCCAMY pipeline instance profile so that any EC2 instance using that profile silently inherits admin permissions. The instance profile previously held a least-privileged pipeline role; the change is invisible at runtime aside from the profile-association timestamp.
+**Synthetic scenario.** Draco adds GraphornAdminRole to OccamyPipelineInstanceProfile. The record does not show a prior role, a consuming instance, or the role’s actual permissions.
+
+Exact CloudTrail nesting, field presence, redaction, and timestamp formatting remain unverified against captured logs. Credential/token placeholders and metadata placeholders are illustrative, not usable credentials or complete provider metadata.
 
 ```json
 {
@@ -73,3 +87,11 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/IAM/latest/APIReference/API_AddRoleToInstanceProfile.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/iam-roles-for-amazon-ec2.html)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

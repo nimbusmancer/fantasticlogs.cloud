@@ -1,7 +1,6 @@
 ---
 title: GetPasswordData
-description: Retrieves the encrypted Windows administrator password for a newly launched EC2 Windows
-  instance.
+description: "Retrieves encrypted Windows administrator password data for an EC2 instance."
 tactics:
   - credential-access
 techniques:
@@ -9,23 +8,43 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Retrieves the encrypted Windows administrator password for a newly launched EC2 Windows instance.
+Retrieves encrypted administrator-password data generated for a Windows instance. Decryption requires the private key corresponding to the launch key pair. Generation can take several minutes; the API may return an empty passwordData value while unavailable. Retrieval does not reset or reveal the current password in plaintext.
 
 ### Security Context
 
-- Accessing stored credentials or secrets can provide adversaries with keys to additional systems, enabling lateral movement and privilege escalation.
+Unexpected reads can be part of credential access (contextual T1552), but routine Windows administration also uses this API. Establish availability of password data, possession of the matching private key, and successful host authentication separately.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: GetPasswordData`. Check `errorCode` and `errorMessage`; a null response alone does not establish success or failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.instanceId` | Target Windows instance; resolve launch key and provisioning history. |
+| `requestParameters.dryRun` | When present, a permission probe rather than retrieval. |
+| `responseElements` | A null log response does not prove a nonempty password blob was returned. |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline and correlation identifiers. |
+| `sourceIPAddress`, `userAgent` | Supporting context, not a definitive attacker fingerprint. |
+
+### What to Investigate
+
+1. Confirm the outcome and compare the caller, target, and timing with an approved workflow. Review failed attempts separately.
+2. Confirm the target platform, launch history, and approved administrative task.
+3. Establish whether encrypted data was available and whether the corresponding private key could have been accessed. Do not assume a prior secret-store read contained that key.
+4. Correlate Windows authentication and network activity with [GetSecretValue](/events/aws-getsecretvalue/) only where there is an evidenced relationship.
 
 ### Sample Event
 
-**Adversarial — credential access.** Draco enumerates Windows EC2 instances after pivoting and calls `GetPasswordData` against `i-0phoenix000000010` (a Windows-based PHOENIX backup orchestrator). The encrypted blob can be decrypted offline if the launch SSH/PEM key is also stolen — Draco harvested key material from the BOWTRUCKLE secrets store earlier (see `aws-getparameters`). T1552 + T1555.
+**Synthetic scenario.** Draco requests password data for a fictional Windows instance. The sample shows neither decryption nor the alleged prior theft of a launch key.
+
+Exact CloudTrail field presence, redaction, response nesting, and timestamp formatting have not been verified against a captured event. Sensitive values are omitted; examples do not prove authentication or downstream actions.
 
 ```json
 {
@@ -45,7 +64,7 @@ CloudTrail
   "sourceIPAddress": "203.0.113.66",
   "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
   "requestParameters": {
-    "instanceId": "i-0phoenix000000010"
+    "instanceId": "i-0fedcba9876543210"
   },
   "responseElements": null,
   "requestID": "90000000-0000-4000-8000-000101000010",
@@ -62,3 +81,9 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [GetPasswordData API](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_GetPasswordData.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
+- [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)

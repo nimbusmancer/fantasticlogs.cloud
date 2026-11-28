@@ -1,34 +1,48 @@
 ---
 title: PutBucketPolicy
-description: Applies or replaces the resource-based policy on an S3 bucket, defining who can access
-  it and how.
+description: "Creates or replaces an S3 bucket resource policy."
 tactics:
-  - collection
   - exfiltration
 techniques:
-  - T1530
   - T1537
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Applies or replaces the resource-based policy on an S3 bucket, defining who can access it and how.
+Replaces the complete policy, so inspect removed statements as well as additions. Cross-account delegation to an account principal does not automatically authorize every identity in that account; caller-side authorization, explicit denies, object ownership, Block Public Access, and KMS controls can matter. A specified external account is not equivalent to anonymous public access.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Exfiltration through cloud services allows adversaries to extract data using legitimate APIs that may not trigger network-based alerts.
+Unauthorized external grants can prepare transfer to another account (contextual T1537). Normal integrations use the same API. A policy change alone does not prove object reads or bypass every IAM control.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: s3.amazonaws.com` and `eventName: PutBucketPolicy`. Check errors and resulting resource state; a null response does not by itself indicate failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.bucketName, bucketPolicy` | Target and complete submitted policy; encoding/field names vary. |
+| `resources` | Owner account context for the target bucket. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID` | Timeline, service Region, account, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
+2. Compare old/new principals, actions, resources, conditions, and denies.
+3. Verify external-account ownership, caller-side authorization, and encryption/ownership constraints. Do not equate a root account ARN with all principals being automatically allowed.
+4. Correlate [GetObject](/events/aws-getobject/) and [CopyObject](/events/aws-copyobject/) from the newly authorized identities before claiming data transfer.
 
 ### Sample Event
 
-**Adversarial — exfiltration / persistence.** Draco applies a permissive bucket policy to `fantasticlogs-niffler-archive` allowing the adversary-controlled external account `555666661337` to `s3:GetObject` and `s3:ListBucket` on the entire bucket. This bypasses any IAM-based access controls in the prod account — a third-party with the bucket name now has read access without needing any identity in `555123456789`. T1685 + T1530.
+**Synthetic scenario.** Draco submits a policy naming an external account. The sample does not show that account’s IAM policies or any successful object access.
+
+Exact CloudTrail field presence, service-event details, response nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not establish content sensitivity, ownership intent, or downstream actions.
 
 ```json
 {
@@ -102,3 +116,11 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutBucketPolicy.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html)
+- [S3 CloudTrail logging](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html)
+- [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)

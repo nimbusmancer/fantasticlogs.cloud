@@ -1,6 +1,6 @@
 ---
 title: StopMonitoringMembers
-description: Stops GuardDuty from monitoring specified member accounts under an administrator account.
+description: Suspends GuardDuty monitoring for specified member accounts in a Region.
 tactics:
   - defense-impairment
 techniques:
@@ -8,25 +8,44 @@ techniques:
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Stops GuardDuty from monitoring specified member accounts under an administrator account.
+Suspends GuardDuty monitoring for the specified members. This stops monitoring and new findings for those members, rather than merely stopping central aggregation. Existing findings remain, and the accounts stay associated. Malware Protection for S3 configurations are not affected by this suspension.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Tampering with cloud security services blinds defenders to threats and may indicate an adversary is preparing for further malicious activity.
-- Modifications to logging and monitoring infrastructure can create blind spots that allow adversary activity to go undetected.
+Unauthorized suspension can create a detection gap; approved account maintenance can also explain it. Organization auto-enable set to ALL prevents this operation. Assess each requested member separately and check other Regions independently.
+
+The T1685 mapping applies to deliberate defensive impairment; the API name alone does not establish malicious intent.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eventName: StopMonitoringMembers`. Search regional Event history or your retained management-event collection; collection scope and retention determine the available evidence.
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `requestParameters.detectorId` | Administrator detector, not a member detector. |
+| `requestParameters.accountIds` | Members requested for suspension. |
+| `responseElements.unprocessedAccounts` | Per-account failures and reasons, when recorded. |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and correlate with approved work. |
+| `awsRegion`, `recipientAccountId` | Scope the affected environment. |
+| `errorCode`, `errorMessage` | Check rejection before inferring a completed change; null responseElements alone is not proof of success. |
+
+### What to Investigate
+
+1. Confirm authorization and organization settings. Inspect both top-level errors and unprocessedAccounts.
+2. Check member relationship and monitoring status through GetMembers or ListMembers; do not equate an existing detector with active monitoring.
+3. Establish the affected interval and inspect retained findings and independent evidence for each member.
+4. Correlate with [DisassociateMembers](/events/aws-disassociatemembers/). Verify monitoring resumes after an approved StartMonitoringMembers operation.
 
 ### Sample Event
 
-**Adversarial.** Draco — operating in the security/audit account `555424242424` (the GuardDuty admin account from the persona doc) via a chained AssumeRole — calls `StopMonitoringMembers` against the production member account `555123456789`. Production GuardDuty findings will no longer be aggregated to the security account; the production account's local detector still runs (unless he disables it separately) but downstream alerting often watches only the centralized aggregator. T1685.
+**Synthetic impairment scenario.** A role session in administrator account 555424242424 requests suspension for member 555123456789. The empty failure list illustrates a processed request, not proof of the prior monitoring state or later restoration. No top-level error is shown. Exact CloudTrail serialization and optional fields have not been validated by capture.
 
 ```json
 {
@@ -58,8 +77,10 @@ CloudTrail
   "sourceIPAddress": "203.0.113.66",
   "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
   "requestParameters": {
-    "detectorId": "abc12def34ghi56jkl78mno90pqrstu1",
-    "accountIds": ["555123456789"]
+    "detectorId": "0123456789abcdef0123456789abcdef",
+    "accountIds": [
+      "555123456789"
+    ]
   },
   "responseElements": {
     "unprocessedAccounts": []
@@ -78,3 +99,10 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [StopMonitoringMembers API](https://docs.aws.amazon.com/guardduty/latest/APIReference/API_StopMonitoringMembers.html)
+- [Suspending member monitoring](https://docs.aws.amazon.com/guardduty/latest/ug/suspending-guardduty-member-account-from-admin.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/guardduty/latest/ug/logging-using-cloudtrail.html)
+- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

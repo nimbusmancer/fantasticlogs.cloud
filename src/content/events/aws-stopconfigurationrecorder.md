@@ -1,6 +1,6 @@
 ---
 title: StopConfigurationRecorder
-description: Stops AWS Config from recording resource configuration changes in the region.
+description: Stops the named customer-managed AWS Config recorder from recording its configured resource types.
 tactics:
   - defense-impairment
 techniques:
@@ -8,23 +8,47 @@ techniques:
 csp: AWS
 service: AWS - Config
 tags: ["AWS", "Config"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Stops AWS Config from recording resource configuration changes in the region.
+`StopConfigurationRecorder` stops a named **customer-managed** AWS Config recorder. Its configured resource types determine the affected scope. This API does not stop service-linked configuration recorders; those remain recording. [AWS API reference](https://docs.aws.amazon.com/config/latest/APIReference/API_StopConfigurationRecorder.html).
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
+An unexpected stop can interrupt configuration evidence used to investigate drift and assess resource changes. Do not infer that every security service, all regional recording, or every compliance evaluation stopped.
+
+**Legitimate uses:** an approved maintenance window or retirement of a customer-managed recorder. Confirm the owner, expected duration, and any alternative recording path.
+
+**Mapping rationale:** deliberately interrupting a configuration-monitoring tool supports [Disable or Modify Tools](https://attack.mitre.org/techniques/T1685/). The mapping depends on malicious use, not simply the occurrence of an administrative API call.
 
 ### Log Source
 
-CloudTrail
+Search CloudTrail for `eventSource: config.amazonaws.com` and `eventName: StopConfigurationRecorder`. AWS publishes a CloudTrail example for this operation. Retain write management events for ongoing investigation; stopping Config recording does not itself stop CloudTrail API logging. [AWS Config logging guidance](https://docs.aws.amazon.com/config/latest/developerguide/log-api-calls.html).
+
+**Collection boundary:** a request names a recorder, not a complete list of affected resources. Recover its recording configuration and inspect other recorders separately. Do not use this event alone to declare all configuration history or other retained evidence unavailable.
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `requestParameters.configurationRecorderName` | Resolve the customer-managed recorder and its configured resource scope. |
+| `userIdentity.arn` and `userIdentity.sessionContext` | Attribute the caller and session where available. |
+| `eventTime`, `awsRegion`, and `recipientAccountId` | Establish the account, Region, and investigation interval. |
+| `sourceIPAddress` and `userAgent` | Compare the origin and client with expected administration. |
+| `errorCode` and `errorMessage` | Identify rejected attempts; a null response does not independently prove a stop succeeded. |
+
+### What to Investigate
+
+1. Establish the request outcome and check [DescribeConfigurationRecorderStatus](https://docs.aws.amazon.com/config/latest/APIReference/API_DescribeConfigurationRecorderStatus.html), including `recording` and available stop/start timestamps. A current snapshot does not prove continuous state throughout the incident.
+2. Recover the recorder's selected resource types and compare them with resources changed during the suspected gap. Check service-linked recorders and other evidence sources separately.
+3. Validate the change against maintenance records, then trace the caller's preceding [AssumeRole](/events/aws-assumerole/) activity where applicable.
+4. Look for a later `StartConfigurationRecorder` call or [DeleteConfigurationRecorder](/events/aws-deleteconfigurationrecorder/). Verify resumed recording and document what evidence was unavailable during the interval; restarting alone does not establish that every intermediate change was captured.
 
 ### Sample Event
 
-**Adversarial.** Draco stops the default Config recorder `default` in `us-east-1`. With Config no longer recording, his subsequent persistence and resource-creation activity won't surface in the configuration timeline — useful for evading detections that compare drift over time. T1685. Pairs naturally with the `StopLogging` (CloudTrail) and `UpdateDetector` (GuardDuty) drafts in this shard.
+**Synthetic scenario — paused configuration recording.** Draco requests a stop of the customer-managed recorder `default` in `us-east-1`. The sample contains no error fields, but the affected resource types and stop duration require additional evidence. It does not imply that service-linked recorders or CloudTrail were disabled.
 
 ```json
 {
@@ -67,3 +91,10 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [StopConfigurationRecorder API and service-linked recorder exception](https://docs.aws.amazon.com/config/latest/APIReference/API_StopConfigurationRecorder.html)
+- [Recorder status API](https://docs.aws.amazon.com/config/latest/APIReference/API_DescribeConfigurationRecorderStatus.html)
+- [AWS Config CloudTrail logging and example records](https://docs.aws.amazon.com/config/latest/developerguide/log-api-calls.html)
+- [MITRE T1685](https://attack.mitre.org/techniques/T1685/)

@@ -1,7 +1,6 @@
 ---
 title: AssumeRoleWithWebIdentity
-description: Returns temporary credentials for a user authenticated via an OIDC identity provider
-  (e.g., Cognito, Google) to assume an IAM role.
+description: "Exchanges a web-identity token for temporary IAM role credentials."
 tactics:
   - initial-access
   - privilege-escalation
@@ -13,25 +12,43 @@ techniques:
 csp: AWS
 service: AWS - STS
 tags: ["AWS", "STS"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Returns temporary credentials for a user authenticated via an OIDC identity provider (e.g., Cognito, Google) to assume an IAM role.
+Uses a supported web-identity token, commonly an OIDC token, to obtain a role session without existing AWS credentials. Trust conditions, token validation, and role settings constrain the exchange. The default API session duration is one hour; requested durations range from 15 minutes to the role maximum, up to 12 hours. Optional session policies restrict role-policy permissions rather than adding grants.
 
 ### Security Context
 
-- Compromised credentials or stolen tokens allow adversaries to operate as legitimate users, making detection significantly more difficult.
-- Escalating privileges enables adversaries to access sensitive resources and perform administrative actions beyond their initial access level.
-- Cross-account role assumption enables lateral movement between cloud accounts, potentially reaching production or sensitive environments.
+Normal SSO or workload federation generates this event. T1078.004 applies contextually to abuse of cloud identities; T1550.001 requires evidence of unauthorized use of authentication material. A successful exchange does not itself establish token theft, cross-account lateral movement, or the privileges implied by a role name.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: sts.amazonaws.com` and `eventName: AssumeRoleWithWebIdentity`. Check errorCode and errorMessage before treating an attempt as successful; responseElements: null alone does not indicate failure. CloudTrail logs federation requests, but some malformed unauthenticated requests may not be recorded. Do not equate absence with absence of attempted abuse.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `userIdentity` | Federated identity and provider context; corroborate with identity-provider records. |
+| `requestParameters.roleArn` | Target role; inspect its event-time trust and permissions. |
+| `responseElements.assumedRoleUser, credentials.accessKeyId` | Role-session and temporary-key correlation identifiers, not proof of subsequent use. |
+| `responseElements` | Subject, audience, issuer/provider, and expiration when present; field availability varies. |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the outcome and match the caller, target, and timing to an approved workflow. Review failed attempts separately.
+2. Correlate issuer, audience, and subject with the workload run. A subject naming a branch does not prove the trust policy was restricted to that branch.
+3. Review role trust at the event time, session policies, tags, and effective permissions. Compare requested duration with the actual expiration.
+4. Track downstream role-session API activity and recent [trust-policy changes](/events/aws-updateassumerolepolicy/). Verify authorization and token provenance before labeling routine federation malicious.
 
 ### Sample Event
 
-**Legitimate.** The OCCAMY data-pipeline CI runs in GitHub Actions on `fantasticlogs/occamy`. On a push to `main`, the workflow exchanges a short-lived OIDC token from `token.actions.githubusercontent.com` for AWS credentials by assuming `OccamyPipelineRole`. The role's trust policy is scoped to `repo:fantasticlogs/occamy:ref:refs/heads/main`. This is the canonical "no long-term keys in CI" pattern. Source IP is GitHub Actions runner egress (TEST-NET-2 stand-in `198.51.100.200`).
+**Synthetic scenario.** An illustrative GitHub Actions exchange returns an OccamyPipelineRole session for a main-branch subject. The trust policy, triggering commit, and workflow authorization require separate evidence.
+
+Exact CloudTrail nesting, field presence, redaction, and timestamp formatting remain unverified against captured logs. Credential/token placeholders and metadata placeholders are illustrative, not usable credentials or complete provider metadata.
 
 ```json
 {
@@ -91,3 +108,11 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRoleWithWebIdentity.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [MITRE ATT&CK T1078.004](https://attack.mitre.org/techniques/T1078/004/)
+- [MITRE ATT&CK T1550.001](https://attack.mitre.org/techniques/T1550/001/)

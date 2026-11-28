@@ -1,6 +1,6 @@
 ---
-title: Microsoft.Storage/storageAccounts/stopLogging/action
-description: Stops logging for an Azure Storage account, disabling the collection of storage analytics logs.
+title: Storage Analytics logging disabled
+description: "Disables selected legacy Azure Storage Analytics logging categories."
 tactics:
   - defense-impairment
 techniques:
@@ -8,95 +8,62 @@ techniques:
 csp: Azure
 service: Azure - Azure Storage
 tags: ["Azure", "Azure Storage"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Stops logging for an Azure Storage account, disabling the collection of storage analytics logs that record read, write, and delete requests against blob, table, and queue services.
-
+The former catalog label Microsoft.Storage/storageAccounts/stopLogging/action could not be verified in current Microsoft operation documentation. Legacy Storage Analytics logging is configured per service through service properties, such as Set Blob Service Properties. Azure Monitor diagnostic settings are a separate collection path.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Cloud storage services are frequent targets for data theft, as they often contain sensitive files, backups, and application data.
-- Modifications to logging and monitoring infrastructure can create blind spots that allow adversary activity to go undetected.
+Unauthorized disabling of active logging can impair cloud visibility (T1685.002). A legacy logging change does not prove all storage telemetry is disabled or delete historical logs. Approved migrations may turn off redundant collection.
 
 ### Log Source
 
-Azure Activity Log
+No native Azure Activity Log event with the former stopLogging/action name was verified. Investigate actual service-property changes and logging configuration; Azure Monitor diagnostic-setting changes are separate ARM operations. The configuration summary below is not a detection fixture.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `service, documentedOperation` | Which storage service and documented configuration API are being discussed. |
+| `logging.read, logging.write, logging.delete` | Illustrative disabled categories; not claimed native audit field names. |
+| `logging.retentionPolicy` | Illustrative retention setting; historical records require separate inspection. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Identify the actual API and storage service, and compare previous/new read, write, and delete logging flags.
+3. Inspect Azure Monitor diagnostic settings, destinations, and historical Storage Analytics records independently.
+4. Confirm a real collection gap and approved migration context; do not build a detection around the unverified stopLogging/action string.
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` invokes stopLogging on the `flcoccamy001` storage account, halting Storage Analytics logging of read/write/delete operations against the storage account's blob/table/queue services. Combined with the diagnostic-settings deletion earlier in the chain, this fully blinds storage-side telemetry before the destructive container/account deletes.
+**Synthetic scenario.** The JSON is an explanatory configuration summary for disabling Blob Storage Analytics categories, not a native audit event or an executable REST request. The documented REST operation uses XML. This replaces the unsupported Activity Log example while preserving the page URL.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
-  "authorization": {
-    "action": "Microsoft.Storage/storageAccounts/stopLogging/action",
-    "scope": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Storage/storageAccounts/flcoccamy001"
-  },
-  "caller": "draco@fantasticlogs.cloud",
-  "channels": "Operation",
-  "claims": {
-    "appid": "04b07795-8ddb-461a-bbee-02f9e1bf7b46",
-    "ipaddr": "203.0.113.66",
-    "name": "Draco Malfoy",
-    "http://schemas.microsoft.com/identity/claims/objectidentifier": "30000000-0000-4000-8000-001010011010",
-    "puid": "1003200000000666",
-    "http://schemas.microsoft.com/identity/claims/tenantid": "10000000-0000-4000-8000-000000000001",
-    "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/upn": "draco@fantasticlogs.cloud",
-    "http://schemas.microsoft.com/identity/claims/wids": "e8611ab8-c189-46e8-94e1-60213ab1f814",
-    "uti": "saSl226ExampleUtid01",
-    "ver": "1.0"
-  },
-  "correlationId": "90000000-0000-4000-8000-000100011001",
-  "description": "",
-  "eventDataId": "90000000-0000-4000-8000-000100011010",
-  "eventName": {
-    "value": "EndRequest",
-    "localizedValue": "End request"
-  },
-  "category": {
-    "value": "Administrative",
-    "localizedValue": "Administrative"
-  },
-  "eventTimestamp": "2026-04-15T17:39:55.7218411Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Storage/storageAccounts/flcoccamy001/events/90000000-0000-4000-8000-000100011010/ticks/638798202957218411",
-  "level": "Informational",
-  "operationId": "90000000-0000-4000-8000-000100111010",
-  "operationName": {
-    "value": "Microsoft.Storage/storageAccounts/stopLogging/action",
-    "localizedValue": "Stop Storage Account Logging"
-  },
-  "resourceGroupName": "rg-occamy-pipeline",
-  "resourceProviderName": {
-    "value": "Microsoft.Storage",
-    "localizedValue": "Microsoft.Storage"
-  },
-  "resourceType": {
-    "value": "Microsoft.Storage/storageAccounts",
-    "localizedValue": "Microsoft.Storage/storageAccounts"
-  },
-  "resourceId": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Storage/storageAccounts/flcoccamy001",
-  "status": {
-    "value": "Succeeded",
-    "localizedValue": "Succeeded"
-  },
-  "subStatus": {
-    "value": "OK",
-    "localizedValue": "OK (HTTP Status Code: 200)"
-  },
-  "submissionTimestamp": "2026-04-15T17:39:56.2401872Z",
-  "subscriptionId": "20000000-0000-4000-8000-000000000001",
-  "tenantId": "10000000-0000-4000-8000-000000000001",
-  "properties": {
-    "statusCode": "OK",
-    "serviceRequestId": null,
-    "eventCategory": "Administrative",
-    "entity": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Storage/storageAccounts/flcoccamy001/stopLogging",
-    "message": "Microsoft.Storage/storageAccounts/stopLogging/action",
-    "hierarchy": "10000000-0000-4000-8000-000000000001/20000000-0000-4000-8000-000000000001"
-  },
-  "relatedEvents": []
+  "illustrationType": "Configuration summary, not a native log or REST body",
+  "service": "Azure Blob Storage",
+  "documentedOperation": "Set Blob Service Properties",
+  "logging": {
+    "version": "1.0",
+    "read": false,
+    "write": false,
+    "delete": false,
+    "retentionPolicy": {
+      "enabled": false
+    }
+  }
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/role-based-access-control/permissions/storage)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/storageservices/set-blob-service-properties)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/storage/common/storage-analytics-logging)
+- [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

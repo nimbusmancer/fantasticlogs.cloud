@@ -1,7 +1,6 @@
 ---
 title: PutTargets
-description: Adds or updates targets for an EventBridge rule, defining which resources are invoked when
-  the rule matches an event.
+description: "Adds or updates targets associated with an EventBridge rule."
 tactics:
   - persistence
 techniques:
@@ -9,24 +8,42 @@ techniques:
 csp: AWS
 service: AWS - EventBridge
 tags: ["AWS", "EventBridge"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Adds or updates targets for an EventBridge rule, defining which resources are invoked when the rule matches an event.
+Associates target IDs with a rule and optional input transformations, retry settings, or dead-letter handling. The operation can partially fail even with an HTTP-success response; inspect failedEntryCount and failedEntries. Configuration propagation and successful event delivery are separate.
 
 ### Security Context
 
-- Adding targets to an EventBridge rule completes the persistence chain by connecting event patterns to execution endpoints such as Lambda functions, ECS tasks, or cross-account event buses.
-- This event is often paired with PutRule — an adversary creates a rule to match specific events and then attaches a target that executes their payload whenever the rule triggers.
+Unauthorized targets can support event-triggered persistence (T1546). Cross-account Lambda targets are supported in the same Region and require an execution role in the event-bus account plus a permitting resource policy on the target. Target association alone does not prove invocation or payload behavior.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: events.amazonaws.com` and `eventName: PutTargets`. Inspect errorCode/errorMessage and follow-up state. A missing or null response body does not alone establish success or failure.
+
+### Key Fields
+
+Fields below refer to requestParameters unless otherwise noted. Exact CloudTrail serialization should be checked against the original record.
+
+| Field | Investigation value |
+| --- | --- |
+| `rule, eventBusName, targets` | Rule and each target ID/ARN, role, input configuration, retries, and dead-letter destination. |
+| `userIdentity`, `eventTime`, `awsRegion`, `eventID` (top level) | Caller/session, timeline, Region, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
+2. Compare every submitted target with the prior configuration and intended rule purpose.
+3. Verify the enabled rule, matching events, execution-role trust/permissions, and target resource policy.
+4. Check per-entry errors, delivery metrics, retries/dead-letter records, and actual target execution.
 
 ### Sample Event
 
-**Adversarial.** Continuation of the prior `PutRule` event: Draco wires the `phoenix-restore-watch` rule to a Lambda *in his own external account* (`555666661337`) — `arn:aws:lambda:us-east-1:555666661337:function:phoenix-credential-issuer`. Cross-account Lambda invocation from EventBridge requires only that the target Lambda's resource policy allow it; nothing else in the victim account changes. Every `CreateUser` will now fire this Lambda, which can then issue access keys for the new user via the persona-doc adversary account. Same session/credentials as the prior event.
+**Synthetic scenario.** The request associates a same-Region cross-account Lambda target and an illustrative execution role. Zero failed entries does not prove the separately required target policy exists or any event was delivered.
+
+Exact CloudTrail field presence, response nesting, redaction, and timestamp formatting remain unverified against captured logs. Illustrative names do not establish intent or downstream behavior.
 
 ```json
 {
@@ -57,7 +74,8 @@ CloudTrail
     "targets": [
       {
         "id": "1",
-        "arn": "arn:aws:lambda:us-east-1:555666661337:function:phoenix-credential-issuer"
+        "arn": "arn:aws:lambda:us-east-1:555666661337:function:phoenix-credential-issuer",
+        "roleArn": "arn:aws:iam::555123456789:role/EventBridgeCrossAccountInvokeRole"
       }
     ]
   },
@@ -79,3 +97,9 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_PutTargets.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-service-cross-account.html)
+- [MITRE ATT&CK T1546](https://attack.mitre.org/techniques/T1546/)

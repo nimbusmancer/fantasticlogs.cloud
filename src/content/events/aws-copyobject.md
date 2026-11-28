@@ -1,7 +1,6 @@
 ---
 title: CopyObject
-description: Copies an object from one S3 location to another, within or across buckets, optionally
-  modifying metadata or encryption.
+description: "Copies an S3 object to another key or bucket."
 tactics:
   - collection
   - exfiltration
@@ -11,24 +10,42 @@ techniques:
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Copies an object from one S3 location to another, within or across buckets, optionally modifying metadata or encryption.
+Copies an existing object, requiring source read and destination write authorization plus applicable KMS permissions. A single CopyObject supports up to 5 GB; larger copies use multipart copy. Destination encryption follows the requested settings or destination defaults; missing encryption headers do not prove an unencrypted copy. Even an HTTP 200 response can contain a copy error.
 
 ### Security Context
 
-- Accessing cloud storage objects can expose sensitive data including backups, configuration files, application data, and customer information.
-- Transferring data to external cloud accounts or regions can bypass network-based data loss prevention controls and exfiltrate large volumes of data.
+Unauthorized copying may collect data (T1530) or transfer it to another cloud account (T1537). Routine migration and organization use the same API. Bucket names, Region changes, or omitted encryption fields do not establish evasion or ownership.
 
 ### Log Source
 
-CloudTrail — `CopyObject` is an S3 object-level (**data**) event, which CloudTrail does not log by default. It is captured only if S3 data events are enabled for the bucket on the trail.
+CloudTrail data event with `eventSource: s3.amazonaws.com` and `eventName: CopyObject`. Object data events require configured collection, such as an appropriately selected trail or event data store. They are not included in Event history or default management-event collection. Check errors and resulting resource state; a null response does not by itself indicate failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.bucketName, key` | Destination bucket and key. |
+| `requestParameters.x-amz-copy-source` | Source bucket/key and optional version; preserve encoding before decoding. |
+| `resources` | Source/destination resource and account context where present. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID` | Timeline, service Region, account, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
+2. Verify source and destination ownership, object sensitivity, versions, and authorization.
+3. Confirm the copy outcome using complete API/task evidence and the resulting destination object; inspect destination encryption rather than assuming it was removed.
+4. Correlate [GetObject](/events/aws-getobject/) or subsequent copies and approved migration activity. Establish actual external access before claiming exfiltration.
 
 ### Sample Event
 
-Draco copies a sensitive object from `fantasticlogs-niffler-archive` (high-value PII) into the adversary-controlled bucket `draco-exfil-bucket-666` in his external account. The destination is `us-west-2` to evade region-based DLP, and SSE-KMS is dropped on the destination — the adversary doesn't want the receiving copy encrypted with the victim's CMK. T1530 + T1537.
+**Synthetic scenario.** Draco requests a copy into a bucket shown with a different account ID. The record does not prove the source contains PII, that the copy completed, or that destination encryption was removed.
+
+Exact CloudTrail field presence, service-event details, response nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not establish content sensitivity, ownership intent, or downstream actions.
 
 ```json
 {
@@ -102,3 +119,10 @@ Draco copies a sensitive object from `fantasticlogs-niffler-archive` (high-value
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/AmazonS3/latest/API/API_CopyObject.html)
+- [S3 CloudTrail logging](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html)
+- [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)
+- [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)

@@ -1,7 +1,6 @@
 ---
 title: CreateLoginProfile
-description: Creates a password for an IAM user, enabling them to sign into the AWS Management
-  Console.
+description: "Creates a console password for an IAM user."
 tactics:
   - persistence
   - privilege-escalation
@@ -10,23 +9,47 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates a password for an IAM user, enabling them to sign into the AWS Management Console.
+Creates a console password for an existing IAM user. An existing login profile must be updated instead; this operation does not create the IAM user or API access keys.
 
 ### Security Context
 
-- Account manipulation is a primary persistence technique, allowing adversaries to maintain access through modified permissions or credentials.
+An unauthorized console credential can provide an additional access path, contextually matching T1098.001. Approved onboarding does the same. Neither operation grants permissions, removes MFA devices, or changes access keys. A password setting is not proof of a successful console sign-in.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: CreateLoginProfile`. Include IAM global-service events in collection. Check `errorCode` and `errorMessage`; `responseElements: null` alone does not establish failure.
+
+### Key Fields
+
+Request fields below are under `requestParameters` unless another path is shown.
+
+| Field | Investigation value |
+| --- | --- |
+| `userIdentity` | Caller and session context; distinguish the caller from the target. |
+| `userName` | Target IAM user, distinct from the calling identity. |
+| `passwordResetRequired` | Whether the user must change the password at next sign-in; false does not bypass MFA. |
+| `password` | Sensitive input; do not expect a readable password in CloudTrail or infer its value from a redaction. |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+| `sourceIPAddress`, `userAgent` | Supporting context; neither proves malicious intent. |
+| `errorCode`, `errorMessage` | Distinguish failed attempts from completed changes. |
+
+### What to Investigate
+
+1. Confirm the request outcome, calling identity, account, and approved change. A recorded attempt is not necessarily a completed change.
+2. Check the approved onboarding or reset record and confirm exactly which settings changed. Account password-policy requirements and operation errors matter.
+3. Inspect MFA configuration and existing permissions separately. Do not assume this event disables MFA, revokes API keys, or invalidates every existing session.
+4. Correlate [ConsoleLogin](/events/aws-consolelogin/) outcomes and subsequent user activity; investigate [DeactivateMFADevice](/events/aws-deactivatemfadevice/) only if separate evidence shows it occurred.
 
 ### Sample Event
 
-**Adversarial.** Draco — having compromised a session that holds `iam:CreateLoginProfile` — adds a console password to a previously-programmatic-only IAM user (`luna`, the new-user persona). This converts a service-account-style identity into one that the adversary can sign in to via the console — useful for re-establishing access without a CLI fingerprint, and for blending in with normal user sessions.
+**Synthetic scenario.** Draco creates a login profile for `luna`, with the password redacted and passwordResetRequired false. This provides no evidence of the user’s prior programmatic access or successful console use.
+
+This is an illustrative CloudTrail-shaped record. Exact field presence, timestamp formatting, and policy-document serialization have not been verified against a captured event. Preserve raw records before decoding any nested policy documents.
 
 ```json
 {
@@ -77,3 +100,10 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [CreateLoginProfile API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_CreateLoginProfile.html)
+- [IAM CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [Policy evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html)
+- [MITRE ATT&CK T1098.001](https://attack.mitre.org/techniques/T1098/001/)

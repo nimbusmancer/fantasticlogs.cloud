@@ -1,37 +1,50 @@
 ---
 title: iam.serviceAccounts.signJwt
-description: Signs a JWT on behalf of a service account via the IAM Credentials API, used for authentication
-  or token exchange.
+description: "Signs a JWT using a service account\u2019s Google-managed key."
 tactics:
-  - credential-access
   - privilege-escalation
-  - stealth
 techniques:
-  - T1528
-  - T1078.004
   - T1548.005
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Signs a JWT on behalf of a service account via the IAM Credentials API, used for authentication or token exchange.
+SignJwt signs a supplied JWT payload after authorization. A suitably formed signed assertion can be exchanged for an OAuth token, but signing and token exchange are distinct operations.
 
 ### Security Context
 
-- Using valid cloud accounts allows adversaries to blend in with legitimate activity while accessing sensitive resources.
-- Escalating privileges enables adversaries to access sensitive resources and perform administrative actions beyond their initial access level.
-- Stealing application access tokens allows adversaries to impersonate applications and access resources on behalf of legitimate service principals.
+Abusing signing authority can support T1548.005. This is a documented credential capability, not proof that IAM was bypassed or an existing token was stolen. Effective target permissions and successful subsequent use determine impact.
 
 ### Log Source
 
-Cloud Audit Logs (Data Access) — IAM Credentials API operations are recorded on the Data Access stream, which is not enabled by default for IAM; without enablement in the audit config, JWT signing is not logged.
+Cloud Audit Logs: `iamcredentials.googleapis.com`, method `SignJwt`. Data Access; enable the relevant IAM Credentials audit logging and check exemptions, routing, retention, and viewer access.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
+| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
+| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
+| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
+| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+
+### What to Investigate
+
+1. Confirm the actor, target, outcome, and timing against the approved workflow.
+2. Confirm caller, target, signing authority, delegation, and approved purpose.
+3. Inspect issuer, audience, requested scopes, and iat/exp where logged; payload availability must be validated.
+4. Correlate token exchange or downstream resource access without assuming every SignJwt call yields a usable OAuth token.
 
 ### Sample Event
 
-Adversarial. Draco has `iam.serviceAccounts.signJwt` (but **not** `getAccessToken`) on `demiguise-inference@fantasticlogs-prod.iam.gserviceaccount.com`. He calls `SignJwt` with a JWT payload claiming `aud=https://oauth2.googleapis.com/token` and `scope=https://www.googleapis.com/auth/cloud-platform`. Google signs it with the SA's Google-managed key. Draco then exchanges this signed JWT at `oauth2.googleapis.com/token` (separate non-audit-logged endpoint) for a real OAuth access token — bypassing the `getAccessToken` permission check entirely. This is a direct privesc that detection rules looking only at `getAccessToken` will miss.
+**Synthetic scenario.** The sample contains an inert JSON claim set with corrected issuance/expiry timestamps and no signed JWT. It does not show token exchange, missing getAccessToken authority, or downstream access.
+
+Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
 
 ```json
 {
@@ -64,7 +77,7 @@ Adversarial. Draco has `iam.serviceAccounts.signJwt` (but **not** `getAccessToke
     "request": {
       "@type": "type.googleapis.com/google.iam.credentials.v1.SignJwtRequest",
       "name": "projects/-/serviceAccounts/demiguise-inference@fantasticlogs-prod.iam.gserviceaccount.com",
-      "payload": "{\"iss\":\"demiguise-inference@fantasticlogs-prod.iam.gserviceaccount.com\",\"sub\":\"demiguise-inference@fantasticlogs-prod.iam.gserviceaccount.com\",\"aud\":\"https://oauth2.googleapis.com/token\",\"scope\":\"https://www.googleapis.com/auth/cloud-platform\",\"iat\":1776272478,\"exp\":1776276078}"
+      "payload": "{\"iss\":\"demiguise-inference@fantasticlogs-prod.iam.gserviceaccount.com\",\"aud\":\"https://oauth2.googleapis.com/token\",\"scope\":\"https://www.googleapis.com/auth/cloud-platform\",\"iat\":1776272478,\"exp\":1776276078}"
     },
     "response": {
       "@type": "type.googleapis.com/google.iam.credentials.v1.SignJwtResponse",
@@ -80,9 +93,16 @@ Adversarial. Draco has `iam.serviceAccounts.signJwt` (but **not** `getAccessToke
       "unique_id": "100000000000000000100"
     }
   },
-  "timestamp": "2026-04-15T17:01:18.123456789Z",
+  "timestamp": "2026-04-15T17:01:18.421987Z",
   "severity": "INFO",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Fdata_access",
-  "receiveTimestamp": "2026-04-15T17:01:18.567890123Z"
+  "receiveTimestamp": "2026-04-15T17:01:18.821987Z"
 }
 ```
+
+### Sources
+
+- [Google Cloud: signJwt](https://docs.cloud.google.com/iam/docs/reference/credentials/rest/v1/projects.serviceAccounts/signJwt)
+- [Google Cloud: service-account-permissions](https://docs.cloud.google.com/iam/docs/service-account-permissions)
+- [Google Cloud: audit-logging-iamcreds](https://docs.cloud.google.com/iam/docs/audit-logging/audit-logging-iamcreds)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

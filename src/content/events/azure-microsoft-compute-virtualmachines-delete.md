@@ -1,6 +1,6 @@
 ---
 title: Microsoft.Compute/virtualMachines/delete
-description: Permanently deletes an Azure virtual machine.
+description: "Requests deletion of an Azure virtual machine."
 tactics:
   - impact
   - defense-impairment
@@ -10,24 +10,40 @@ techniques:
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]
+reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Permanently deletes an Azure virtual machine.
+Deletes the VM resource asynchronously. Retention or deletion of attached disks and network interfaces depends on their configured deleteOption values. forceDeletion controls the deletion procedure; it is not a rule that deletes disks in the same resource group. Inspect prior VM configuration and final resource state.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+Malicious deletion can destroy data or remove forensic artifacts (contextual T1485/T1578.003). Approved decommissioning is common. VM deletion does not necessarily delete retained disks, backups, or exported logs, and a 202 response is not proof that every resource is gone.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Compute/virtualMachines/delete`. Inspect status/subStatus and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `resourceId, httpRequest` | VM target and deletion request; forceDeletion if supplied. |
+| `status, subStatus, correlationId` | Operation outcome and asynchronous follow-up. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Verify decommission approval and recover prior disk/NIC deleteOption settings.
+3. Follow deletion to completion and inventory retained/deleted disks, network resources, backups, and logs.
+4. Assess workload outage and actual data/evidence loss; do not invent a preceding snapshot or export chain.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the production VM `vm-demiguise-infer-001` after exfiltrating its disk via snapshot/SAS. Deleting the VM both impacts operations (T1485) and removes forensic evidence in the OS-disk's running state (T1685) — though the persistent OS-disk resource remains unless `forceDeletion=true` and the disk has the same RG (which it doesn't here, by default).
+**Synthetic scenario.** The sample records an accepted VM deletion request. It does not show disk deleteOption values, completed removal, or prior exfiltration.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -59,7 +75,6 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the production
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T22:08:42.7172938Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/virtualMachines/vm-demiguise-infer-001/events/90000000-0000-4000-8000-000010101001/ticks/638798263227172938",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000010101010",
   "operationName": {
@@ -105,3 +120,10 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the production
   "identity": null
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/virtual-machines/delete)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/compute/virtual-machines/delete?view=rest-compute-2026-04-01)
+- [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)
+- [MITRE ATT&CK T1578.003](https://attack.mitre.org/techniques/T1578/003/)

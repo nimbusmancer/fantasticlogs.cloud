@@ -1,7 +1,6 @@
 ---
 title: Microsoft.Authorization/locks/delete
-description: Deletes a resource lock, removing protection against deletion or modification of critical
-  resources.
+description: "Deletes an Azure management lock."
 tactics:
   - impact
 techniques:
@@ -9,24 +8,40 @@ techniques:
 csp: Azure
 service: Azure - Authorization
 tags: ["Azure", "Authorization"]
+reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Deletes a resource lock, removing protection against deletion or modification of critical resources.
+Removes a specific CanNotDelete or ReadOnly lock. Locks govern control-plane operations, not all data-plane activity. Parent locks can still apply after a child lock is removed. Lock deletion does not itself delete a protected resource or grant permission to do so.
 
 ### Security Context
 
-- Resource locks are a safeguard that prevents accidental or malicious deletion and modification of critical Azure resources; removing them is a prerequisite for destructive actions.
-- Adversaries delete resource locks to clear the path for resource deletion, configuration changes, or data destruction that would otherwise be blocked by the lock.
+Unauthorized removal may prepare destructive activity (contextual T1485). Approved maintenance also removes locks. Risk depends on the actual lock level, inherited locks, permissions, and subsequent operations; the lock’s name is not proof of its settings.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Authorization/locks/delete`. Inspect status/subStatus and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `resourceId` | Deleted lock and its scope. |
+| `caller, status` | Actor and outcome; recover the previous lock level separately. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Recover the lock’s previous level and maintenance approval.
+3. Check inherited locks, resource policies, and the actor’s effective permissions after removal.
+4. Correlate resource changes/deletions and actual impact; this record alone is not data destruction.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the `prod-cannotdelete` lock on the production resource group `rg-fantasticlogs-prod`. The lock was preventing destructive ARM operations on every resource in the RG; removing it is the prerequisite step before deleting VMs, snapshots, log analytics workspaces, etc. (see `Microsoft.Compute/virtualMachines/delete` later in this batch).
+**Synthetic scenario.** The sample deletes a resource-group lock named prod-cannotdelete. Its prior level and remaining protections are not present in the event.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -58,7 +73,6 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the `prod-cann
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T20:14:08.7172948Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Authorization/locks/prod-cannotdelete/events/90000000-0000-4000-8000-000001111001/ticks/638798194487172948",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000001111010",
   "operationName": {
@@ -104,3 +118,8 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the `prod-cann
   "identity": null
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/lock-resources)
+- [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

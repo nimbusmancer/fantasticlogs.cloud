@@ -1,34 +1,49 @@
 ---
 title: ModifyDBInstance
-description: Modifies settings on an RDS database instance, such as instance class, storage, networking,
-  and access configuration.
+description: "Modifies RDS DB instance settings, subject to parameter-specific application rules."
 tactics:
-  - exfiltration
-  - collection
+  - defense-impairment
 techniques:
-  - T1213.006
-  - T1537
+  - T1686.001
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Modifies settings on an RDS database instance, such as instance class, storage, networking, and access configuration.
+Changes requested settings such as network associations, sizing, credentials, and backup behavior. ApplyImmediately requests application of eligible changes, but timing and restart effects depend on the parameter and pending modifications. PubliclyAccessible does not independently grant network or database access. Existing storage encryption cannot simply be turned off through this API.
 
 ### Security Context
 
-- Modifying an RDS instance to enable public accessibility or change security groups exposes the database to the internet, enabling direct exfiltration of sensitive data.
-- Adversaries modify database configurations to weaken network controls, change master credentials, or disable encryption — all of which facilitate unauthorized data access.
+Unauthorized network changes can weaken cloud firewall controls (contextual T1686.001). Ordinary maintenance uses the same broad API. A security-group ID does not disclose its rules; neither this event nor a public-address flag proves data collection or cross-account transfer.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: rds.amazonaws.com` and `eventName: ModifyDBInstance`. Check errors and resulting resource state; a null response does not by itself indicate failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.dBInstanceIdentifier` | Target and deployment type. |
+| `requestParameters.publiclyAccessible, vpcSecurityGroupIds, applyImmediately` | Requested changes; inspect actual rules and application timing. |
+| `responseElements.dBInstanceStatus` | Modifying is not completion. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID` | Timeline, service Region, account, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
+2. Compare requested changes and previous/pending configuration to approved maintenance.
+3. Verify actual VPC routes, subnet configuration, security-group rules, endpoint reachability, and database authentication after application.
+4. Correlate database authentication/query logs and [GetSecretValue](/events/aws-getsecretvalue/) only when linked evidence supports it.
 
 ### Sample Event
 
-**Adversarial — exfiltration prep.** Draco modifies the BOWTRUCKLE production RDS instance (`bowtruckle-prod-db`) to set `PubliclyAccessible: true` and reassign it to a security-group with `0.0.0.0/0` ingress. Combined with the master DB password he already grabbed from Secrets Manager (see `aws-getsecretvalue`), this gives him a direct internet-reachable connection string he can hit from his own infra. T1213.006 (Data from Information Repositories: Databases).
+**Synthetic scenario.** Draco requests public accessibility and another security group. The sample does not show 0.0.0.0/0 rules, a stolen password, or a successful connection.
+
+Exact CloudTrail field presence, service-event details, response nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not establish content sensitivity, ownership intent, or downstream actions.
 
 ```json
 {
@@ -57,7 +72,7 @@ CloudTrail
     "dBInstanceIdentifier": "bowtruckle-prod-db",
     "publiclyAccessible": true,
     "vpcSecurityGroupIds": [
-      "sg-0graph0rnsg0001"
+      "sg-0123456789abcdef0"
     ],
     "applyImmediately": true
   },
@@ -75,7 +90,7 @@ CloudTrail
     "publiclyAccessible": true,
     "vpcSecurityGroups": [
       {
-        "vpcSecurityGroupId": "sg-0graph0rnsg0001",
+        "vpcSecurityGroupId": "sg-0123456789abcdef0",
         "status": "active"
       }
     ]
@@ -94,3 +109,9 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_ModifyDBInstance.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Overview.Encryption.html)
+- [MITRE ATT&CK T1686.001](https://attack.mitre.org/techniques/T1686/001/)

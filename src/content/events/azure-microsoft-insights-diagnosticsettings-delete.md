@@ -1,7 +1,6 @@
 ---
 title: Microsoft.Insights/diagnosticSettings/delete
-description: Deletes an Azure Monitor diagnostic setting, stopping the forwarding of logs and metrics
-  to a configured destination.
+description: "Deletes an Azure Monitor diagnostic setting and its configured export routes."
 tactics:
   - defense-impairment
 techniques:
@@ -9,24 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Monitor
 tags: ["Azure", "Monitor"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Deletes an Azure Monitor diagnostic setting, stopping the forwarding of logs and metrics to a configured destination.
+Removes the categories and destinations configured in that setting. Other diagnostic settings and retained destination data can remain. The subscription Activity Log retains its own records for 90 days independently of this export configuration.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Modifications to logging and monitoring infrastructure can create blind spots that allow adversary activity to go undetected.
+Unauthorized removal can impair cloud-log collection (T1685.002). It does not prove that all logging stopped. User Access Administrator from elevateAccess does not itself grant permission to delete diagnostic settings.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Insights/diagnosticSettings/delete`. Inspect status/subStatus and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Initiating identity and recorded authorization context; corroborate effective permissions. |
+| `resourceId, correlationId` | Target and related operation records. |
+| `status, subStatus` | Outcome and asynchronous acceptance versus completion. |
+| `properties.requestbody, httpRequest` | Configuration or command and endpoint when present; these fields are not guaranteed. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Recover the exact resource scope, enabled categories, and destinations from prior configuration.
+3. Review effective caller permissions and approved routing changes, including any replacement setting.
+4. Confirm destination ingestion gaps and remaining routes; preserve existing source and destination records.
 
 ### Sample Event
 
-Adversarial. Compromised account `draco@fantasticlogs.cloud` (with newly-elevated tenant-root permissions from the elevateAccess step) deletes the diagnostic setting that forwards Activity Log events to the `fantasticlogs-log-archive` Log Analytics workspace. Removing this diagnostic setting stops Activity Log forwarding so subsequent malicious operations are not retained in the security workspace. The diagnostic setting is scoped at the subscription level (production subscription).
+**Synthetic scenario.** The sample deletes a subscription-level setting. Its name suggests Log Analytics, but the prior destination and enabled categories are not shown.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -70,7 +87,6 @@ Adversarial. Compromised account `draco@fantasticlogs.cloud` (with newly-elevate
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T17:38:11.4302187Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/providers/microsoft.insights/diagnosticSettings/fantasticlogs-activity-to-loganalytics/events/90000000-0000-4000-8000-000011111011/ticks/638798201914302187",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000011111100",
   "operationName": {
@@ -109,3 +125,9 @@ Adversarial. Compromised account `draco@fantasticlogs.cloud` (with newly-elevate
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-monitor/data-collection/diagnostic-settings)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log)
+- [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

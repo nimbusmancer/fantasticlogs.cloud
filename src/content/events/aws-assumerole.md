@@ -13,25 +13,46 @@ techniques:
 csp: AWS
 service: AWS - STS
 tags: ["AWS", "STS"]
+reviewNote: "Documentation reviewed: September 28, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Returns temporary security credentials for assuming an IAM role. Allows an entity (user, service, or account) to act with the role's permissions.
+`AssumeRole` requests temporary credentials for an IAM role. Successful credentials act as a role session, subject to applicable policies; assuming a role does not automatically confer administrator access. [AWS API reference](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html).
 
 ### Security Context
 
-- Compromised credentials or stolen tokens allow adversaries to operate as legitimate users, making detection significantly more difficult.
-- Escalating privileges enables adversaries to access sensitive resources and perform administrative actions beyond their initial access level.
-- Cross-account role assumption enables lateral movement between cloud accounts, potentially reaching production or sensitive environments.
+The useful signal is the relationship between the caller, target role, and subsequent actions. An unfamiliar cross-account assumption or an unexpected jump to a privileged role deserves review.
+
+**Legitimate uses:** deployment tooling, approved cross-account administration, and applications switching into a designated role. Compare against known caller-to-role relationships, rather than alerting on every assumption.
+
+**Mapping rationale:** a compromised cloud identity can use trusted role access for entry, movement, or increased privileges. These are contextual possibilities, not outcomes proved by every `AssumeRole` record. OIDC and SAML federation use distinct APIs; do not treat their events as interchangeable with this one.
 
 ### Log Source
 
-CloudTrail
+CloudTrail records this STS operation as a **read management event**, even though it issues credentials. A write-only feed can miss it. Search for `eventSource: sts.amazonaws.com` and `eventName: AssumeRole`. Check the endpoint used when determining where to collect and search records. [IAM and STS logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html).
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `userIdentity.arn` | Identify the caller, including an existing assumed-role session. |
+| `requestParameters.roleArn` | Identify the target role and account. |
+| `requestParameters.roleSessionName` and `sourceIdentity` | Correlation clues when present; a plausible session name is not proof of a trusted caller. |
+| `responseElements.assumedRoleUser.arn` | Identify the resulting role session on success. |
+| `responseElements.credentials.accessKeyId` | Pivot to later events whose `userIdentity.accessKeyId` matches this temporary key. |
+| `errorCode` and `errorMessage` | Distinguish a denied assumption from issued credentials. |
+
+### What to Investigate
+
+1. Check whether the caller-to-role relationship is expected. Compare the request with a deployment, support session, or approved cross-account workflow.
+2. Inspect the target role's trust and permission policies. Look for preceding [UpdateAssumeRolePolicy](/events/aws-updateassumerolepolicy/) activity that could have opened access.
+3. Trace subsequent API calls using the returned key ID and role-session identity. Examine sensitive reads, permission changes, and [StopLogging](/events/aws-stoplogging/), rather than treating credential issuance as the end of the investigation.
+4. If the caller was already an assumed role, work backward through that session as well. Record any missing source-account or target-account evidence.
 
 ### Sample Event
 
-Hermione assumes `GraphornAdminRole` from her IAM user using the AWS CLI.
+**Synthetic scenario — expected administration.** Hermione assumes `GraphornAdminRole` from her IAM user. The returned session ARN and temporary access key ID illustrate the pivot into later activity. The token value is a placeholder; no usable credential is included.
 
 ```json
 {
@@ -90,23 +111,8 @@ Hermione assumes `GraphornAdminRole` from her IAM user using the AWS CLI.
 }
 ```
 
-#### Analyst Notes
+### Sources
 
-AssumeRole is one of the highest-volume CloudTrail events. It fires constantly from normal operations: IAM Identity Center (SSO) sessions, CI/CD and IaC tooling (Terraform, GitHub Actions OIDC), AWS services assuming their own service roles, and documented cross-account access.
-
-A given instance is worth a closer look when the surrounding details break from that baseline: a `roleArn` in an unexpected account, a `sourceIPAddress` outside known ranges, a `roleSessionName` that looks tool-generated, a jump to a far more privileged role than the caller normally uses, or an assumption immediately followed by discovery (`GetCallerIdentity`, `ListBuckets`) or sensitive reads. Role chaining, where an already-assumed role assumes another, appears in `userIdentity.sessionContext` and is worth baselining for a given environment.
-
-#### Key Fields
-
-- `userIdentity.arn` — who initiated the call
-- `requestParameters.roleArn` — the role assumed, and which account it lives in
-- `requestParameters.roleSessionName` — frequently reveals the tooling used
-- `sourceIPAddress` — origin of the request
-- `responseElements.assumedRoleUser.arn` — the resulting identity
-- `userIdentity.sessionContext` — present when the caller was itself an assumed role (role chaining)
-
-#### References
-
-- AWS: [STS AssumeRole API reference](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html)
-- [Lateral movement between AWS accounts — abusing trust relationships](https://summitroute.com/blog/2019/02/04/lateral_movement_abusing_trust/) (Summit Route)
-- Real-world: [SCARLETEEL](https://www.sysdig.com/blog/detect-scarleteel-sysdig-secure) (Sysdig, 2023) — container compromise leading to AWS credential theft and cross-account movement via assumed roles
+- [AssumeRole API and session permissions](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html)
+- [Logging IAM and STS calls, including response-field handling](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [CloudTrail record fields](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-record-contents.html)

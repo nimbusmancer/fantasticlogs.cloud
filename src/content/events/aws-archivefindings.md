@@ -1,6 +1,6 @@
 ---
 title: ArchiveFindings
-description: Archives GuardDuty findings to suppress active security alerts from SOC visibility.
+description: Archives specified GuardDuty findings in a regional detector.
 tactics:
   - defense-impairment
 techniques:
@@ -8,24 +8,43 @@ techniques:
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Archives GuardDuty findings to suppress active security alerts from SOC visibility.
+`ArchiveFindings` marks the specified findings as archived. It changes finding status; it does not delete the detector or create a rule to suppress future matching findings.
 
 ### Security Context
 
-- Archiving findings effectively hides active threats from SOC workflows by removing them from the default GuardDuty console view, allowing adversaries to operate undetected.
-- Suppressing security alerts is a common defense impairment technique used after initial compromise to buy time for lateral movement and data exfiltration.
+Unauthorized archiving can remove findings from an active triage queue. Legitimate incident closure and false-positive handling also use this operation. T1685 applies to deliberate impairment of defensive workflows, not every archive request.
+
+Archived findings remain available for review. Manual archiving does not have the same delivery behavior as a suppression rule: EventBridge still receives notifications for manually archived findings and their subsequent occurrences. Do not assume that a SIEM has lost previously ingested evidence.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eventName: ArchiveFindings`. Search the relevant account and Region in Event history or retained management-event logs. The API audit record is separate from the findings it references.
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `requestParameters.detectorId`, `awsRegion` | Identify the regional detector. |
+| `requestParameters.findingIds` | Retrieve the actual findings; IDs alone do not reveal their types or severity. |
+| `userIdentity`, `recipientAccountId` | Identify the caller and account; check administrator/member relationships. |
+| `eventTime`, `sourceIPAddress`, `userAgent` | Correlate with triage records and other activity. |
+| `errorCode`, `errorMessage` | Identify rejected requests before assessing impact. |
+
+### What to Investigate
+
+1. Match the request to an approved case or automation run. In a multi-account setup, member accounts cannot archive their own findings; check the administrator context.
+2. Retrieve each referenced finding and verify its archived status, affected resources, severity, and incident history.
+3. Compare downstream notifications and retained copies with the SOC's actual queue filters. Establish whether archiving changed analyst visibility.
+4. Correlate with [CreateFilter](/events/aws-createfilter/) to distinguish a one-time action from continuing suppression. Restore inappropriate archive decisions through the approved response process.
 
 ### Sample Event
 
-**Adversarial.** Draco — having compromised an account that holds `guardduty:ArchiveFindings` (often via an over-permissive incident-response role) — bulk-archives three GuardDuty findings tied to his own activity (a `Recon:IAMUser/UserPermissions` finding, an `UnauthorizedAccess:IAMUser/MaliciousIPCaller.Custom`, and an `Exfiltration:S3/AnomalousBehavior`). Archived findings drop out of the default GuardDuty console view and most SIEM enrichment pipelines, buying time for the next stage.
+**Synthetic impairment scenario.** Draco requests archiving three fictional findings. Their types, connection to Draco's activity, and effect on a SOC queue are not encoded in this request. No error fields are shown; exact CloudTrail serialization and optional identity fields remain unverified by capture.
 
 ```json
 {
@@ -73,3 +92,11 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [ArchiveFindings API](https://docs.aws.amazon.com/guardduty/latest/APIReference/API_ArchiveFindings.html)
+- [Viewing findings](https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_working-with-findings.html)
+- [EventBridge delivery behavior](https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_findings_eventbridge.html)
+- [GuardDuty CloudTrail logging](https://docs.aws.amazon.com/guardduty/latest/ug/logging-using-cloudtrail.html)
+- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

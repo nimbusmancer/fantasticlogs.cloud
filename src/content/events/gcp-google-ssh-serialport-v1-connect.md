@@ -1,34 +1,50 @@
 ---
 title: google.ssh-serialport.v1.connect
-description: Establishes a serial console connection to a Compute Engine VM, providing low-level
-  instance access.
+description: "Records a connection to a VM\u2019s interactive serial console."
 tactics:
   - lateral-movement
-  - execution
 techniques:
   - T1021.004
-  - T1059
 csp: GCP
 service: GCP - SSH Serial Port
 tags: ["GCP", "SSH Serial Port"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Establishes a serial console connection to a Compute Engine VM, providing low-level instance access.
+Records a serial-console connection through the SSH serial-port service. This reaches a serial port, not necessarily an authenticated guest shell.
 
 ### Security Context
 
-- Execution capabilities in cloud services can be abused to run malicious code, establish C2 channels, or perform reconnaissance.
-- SSH-based lateral movement provides adversaries with interactive command-line access to other compute instances in the environment.
+Unauthorized remote access can support T1021.004. Serial access can avoid the guest sshd path, but console enablement, organization policy, SSH authentication to the gateway, and guest login requirements still apply. No command execution is shown, so T1059 was removed.
 
 ### Log Source
 
-Cloud Audit Logs
+Cloud Audit Logs: `ssh-serialport.googleapis.com`, method `google.ssh-serialport.v1.connect`. Inspect the connection outcome and corresponding disconnect record. The audit session does not provide a guest command transcript.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
+| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
+| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
+| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
+| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+
+### What to Investigate
+
+1. Confirm the actor, target, outcome, and timing against the approved workflow.
+2. Confirm approval and effective serial-console controls for the target VM.
+3. Inspect connection status and correlate the disconnect record by operation.id.
+4. Review guest authentication and command evidence before claiming a shell or execution.
 
 ### Sample Event
 
-Adversarial. Draco — having already injected an SSH key via the prior `setCommonInstanceMetadata` event — connects to the serial console of `demiguise-infer-001` using `gcloud compute connect-to-serial-port`. The serial console gives Draco a tty-level shell that bypasses normal sshd configuration (PAM, MFA, allowed-users restrictions, fail2ban) — an effective T1021.004 path that also enables T1059 execution. This connect entry is the only audit signal of the session. Confidence: MEDIUM. The `request.@type` value is a best-guess; Google docs reference this methodName but do not publish the request proto definition.
+**Synthetic scenario.** The synthetic connection succeeds to SerialPort/1. The service name, request type, target path, and session correlation follow documented serial-console fields; no prior key injection or guest login is established.
+
+Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
 
 ```json
 {
@@ -43,37 +59,17 @@ Adversarial. Draco — having already injected an SSH key via the prior `setComm
       "requestAttributes": {
         "time": "2026-04-15T16:08:42.221987654Z",
         "auth": {}
-      },
-      "destinationAttributes": {
-        "ip": "192.0.2.42",
-        "port": "9600"
       }
     },
-    "serviceName": "compute.googleapis.com",
+    "serviceName": "ssh-serialport.googleapis.com",
     "methodName": "google.ssh-serialport.v1.connect",
-    "authorizationInfo": [
-      {
-        "resource": "projects/fantasticlogs-prod/zones/us-central1-a/instances/demiguise-infer-001",
-        "permission": "compute.instances.get",
-        "granted": true,
-        "resourceAttributes": {
-          "service": "compute",
-          "name": "projects/fantasticlogs-prod/zones/us-central1-a/instances/demiguise-infer-001",
-          "type": "compute.googleapis.com/Instance"
-        }
-      }
-    ],
-    "resourceName": "projects/fantasticlogs-prod/zones/us-central1-a/instances/demiguise-infer-001",
+    "resourceName": "projects/fantasticlogs-prod/zones/us-central1-a/instances/demiguise-infer-001/SerialPort/1",
     "request": {
-      "@type": "type.googleapis.com/google.ssh_serialport.v1.SerialPortConnect",
-      "instance": "projects/fantasticlogs-prod/zones/us-central1-a/instances/demiguise-infer-001",
-      "port": 1,
+      "@type": "type.googleapis.com/google.compute.SerialConsoleSessionBegin",
       "username": "draco_malfoy"
     },
-    "metadata": {
-      "publicKeyFingerprint": "SHA256:dRac0M4lf0y666sshKEYf1ngerprint00000000000=",
-      "session": "session-001111110111",
-      "sourceAddress": "203.0.113.66"
+    "status": {
+      "message": "Connection succeeded."
     }
   },
   "insertId": "evt001111110111",
@@ -82,12 +78,22 @@ Adversarial. Draco — having already injected an SSH key via the prior `setComm
     "labels": {
       "project_id": "fantasticlogs-prod",
       "zone": "us-central1-a",
-      "instance_id": "6100000000000001111110111"
+      "instance_id": "6100000000000000011"
     }
   },
-  "timestamp": "2026-04-15T16:08:42.123456789Z",
+  "timestamp": "2026-04-15T16:08:42.421987Z",
   "severity": "NOTICE",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Factivity",
-  "receiveTimestamp": "2026-04-15T16:08:42.567890123Z"
+  "receiveTimestamp": "2026-04-15T16:08:42.821987Z",
+  "operation": {
+    "id": "synthetic-serial-session-001",
+    "producer": "ssh-serialport.googleapis.com",
+    "first": true
+  }
 }
 ```
+
+### Sources
+
+- [Google Cloud: troubleshooting-using-serial-console](https://docs.cloud.google.com/compute/docs/troubleshooting/troubleshooting-using-serial-console)
+- [MITRE ATT&CK T1021.004](https://attack.mitre.org/techniques/T1021/004/)

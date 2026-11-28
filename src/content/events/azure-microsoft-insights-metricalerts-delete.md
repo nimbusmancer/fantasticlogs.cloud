@@ -1,6 +1,6 @@
 ---
 title: Microsoft.Insights/metricAlerts/delete
-description: Deletes an Azure Monitor metric alert rule.
+description: "Deletes an Azure Monitor metric alert rule."
 tactics:
   - defense-impairment
 techniques:
@@ -8,23 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Monitor
 tags: ["Azure", "Monitor"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Deletes an Azure Monitor metric alert rule.
+Removes the specified metric alert rule. Metric collection and historical metric data are separate from the rule; deletion does not by itself disable either.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
+Unauthorized removal can impair defensive alerting (T1685). Approved cleanup is common. A CPU-related rule name does not demonstrate cryptocurrency mining or identify the actual threshold and resources.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Insights/metricAlerts/delete`. Inspect status/subStatus and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Initiating identity and recorded authorization context; corroborate effective permissions. |
+| `resourceId, correlationId` | Target and related operation records. |
+| `status, subStatus` | Outcome and asynchronous acceptance versus completion. |
+| `properties.requestbody, httpRequest` | Configuration or command and endpoint when present; these fields are not guaranteed. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Recover monitored scopes, metric criteria, evaluation settings, enabled state, and actions.
+3. Verify approved changes and any overlapping or replacement alerts.
+4. Compare later metrics and workload evidence with actual alert coverage; do not invent a subsequent malicious workload.
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` deletes the metric alert rule `phoenix-vm-cpu-spike-alert` in resource group `rg-phoenix-dr`, removing an alert that would have fired on anomalous CPU spikes (a typical proxy for cryptomining or attacker workloads on the PHOENIX backup VMs Draco intends to abuse next).
+**Synthetic scenario.** The sample deletes phoenix-vm-cpu-spike-alert. No prior rule definition or subsequent workload activity is shown.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -64,7 +83,6 @@ Adversarial. `draco@fantasticlogs.cloud` deletes the metric alert rule `phoenix-
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T17:41:33.7218845Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-phoenix-dr/providers/Microsoft.Insights/metricAlerts/phoenix-vm-cpu-spike-alert/events/90000000-0000-4000-8000-000011111110/ticks/638798221937218845",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000011111111",
   "operationName": {
@@ -103,3 +121,8 @@ Adversarial. `draco@fantasticlogs.cloud` deletes the metric alert rule `phoenix-
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/monitor/metric-alerts/delete?view=rest-monitor-2024-03-01-preview)
+- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

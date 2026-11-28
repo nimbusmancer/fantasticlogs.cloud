@@ -1,7 +1,6 @@
 ---
 title: RemoveUserFromGroup
-description: Removes an IAM user from a group, revoking the permissions that group membership
-  conferred.
+description: "Removes an IAM user from a group, changing the policies that apply to the user."
 tactics:
   - impact
 techniques:
@@ -9,24 +8,46 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Removes an IAM user from a group, revoking the permissions that group membership conferred.
+Removes the specified IAM user from the specified IAM group. The group’s managed and inline policies affect the user through membership. The operation does not create credentials or edit those policy documents.
 
 ### Security Context
 
-- Removing a user from a group strips whatever permissions the group granted. Routinely this is offboarding or a role change; adversarially it is used to strip a defender or break-glass admin of their privileges mid-incident, slowing or blocking the response.
-- The action changes access, not stored data — its impact is on who can act, which makes it a denial move against responders rather than a destructive one against resources.
+Removing a responder’s needed permissions can hinder access (T1531), but other grants may preserve it. Removing a group containing an explicit Deny can instead increase effective access; assess the actual policy change. Onboarding, role changes, and offboarding are common legitimate reasons. Evaluate Allow and Deny statements together with the user’s other policies, boundary, and applicable organization controls.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: RemoveUserFromGroup`. Include IAM global-service events in collection. Check `errorCode` and `errorMessage`; `responseElements: null` alone does not establish failure.
+
+### Key Fields
+
+Request fields below are under `requestParameters` unless another path is shown.
+
+| Field | Investigation value |
+| --- | --- |
+| `userIdentity` | Caller and session context; distinguish the caller from the target. |
+| `userName` | Target user; distinguish this from userIdentity, the caller. |
+| `groupName` | Affected group; inspect actual policies rather than trusting a name such as Administrators. |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+| `sourceIPAddress`, `userAgent` | Supporting context; neither proves malicious intent. |
+| `errorCode`, `errorMessage` | Distinguish failed attempts from completed changes. |
+
+### What to Investigate
+
+1. Confirm the request outcome, calling identity, account, and approved change. A recorded attempt is not necessarily a completed change.
+2. Recover group membership and the group’s managed and inline policy documents at the event time.
+3. Compare effective access before and after the membership change, including remaining grants and removed or added denies. Verify approval and the target’s operational role.
+4. Correlate [AddUserToGroup](/events/aws-addusertogroup/) and subsequent user activity. Establish whether sensitive access became available or needed access actually failed.
 
 ### Sample Event
 
-**Adversarial.** During active compromise, Draco removes the on-call IAM admin `hermione` from the `Administrators` group. Hermione has already been paged on the intrusion; stripping her admin membership is an attempt to keep her from revoking Draco's access or quarantining resources while he finishes. The removal targets another user (`userIdentity.userName != requestParameters.userName`), which — combined with the target being a privileged group — is the notable pattern here.
+**Synthetic scenario.** Draco removes `hermione` from `Administrators`. The event does not establish her on-call status, an active incident, or the loss of all administrative access.
+
+This is an illustrative CloudTrail-shaped record. Exact field presence, timestamp formatting, and policy-document serialization have not been verified against a captured event. Preserve raw records before decoding any nested policy documents.
 
 ```json
 {
@@ -71,20 +92,9 @@ CloudTrail
 }
 ```
 
-#### Analyst Notes
+### Sources
 
-- Routine for this event: offboarding, team changes, and least-privilege cleanup — typically the caller is an IAM admin or an automation principal, the target is an ordinary user, and it coincides with related lifecycle events (`RemoveUserFromGroup` for several groups, `DeleteLoginProfile`, `DeactivateMFADevice`).
-- Notable: a removal that targets a **privileged** group (`Administrators`, break-glass, security-tooling groups), a removal of a user other than the caller during an already-suspicious session, or a burst of removals stripping multiple responders at once.
-- Pair with `AddUserToGroup` when reconstructing group-membership churn — an add followed shortly by a remove (or vice versa) on the same privileged group is worth reading as a single sequence.
-
-#### Key Fields
-
-- `requestParameters.groupName` — which group the user was removed from; privileged group names raise the priority.
-- `requestParameters.userName` — the user losing access; compare against the caller and against your responder/break-glass roster.
-- `userIdentity.arn` / `userName` — who performed the removal; self-service vs admin vs automation changes the baseline.
-- `sourceIPAddress`, `userAgent`, `sessionContext.mfaAuthenticated` — provenance of the call; non-MFA admin actions from unfamiliar IPs are higher signal.
-
-#### References
-
-- [AWS IAM API Reference — RemoveUserFromGroup](https://docs.aws.amazon.com/IAM/latest/APIReference/API_RemoveUserFromGroup.html)
-- [MITRE ATT&CK — T1531: Account Access Removal](https://attack.mitre.org/techniques/T1531/)
+- [RemoveUserFromGroup API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_RemoveUserFromGroup.html)
+- [IAM CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [Policy evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html)
+- [MITRE ATT&CK T1531](https://attack.mitre.org/techniques/T1531/)

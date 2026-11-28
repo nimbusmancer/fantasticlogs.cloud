@@ -1,7 +1,6 @@
 ---
 title: CreateDevEndpoint
-description: Creates a Glue development endpoint providing SSH access into the Glue VPC with the Glue
-  service role.
+description: "Creates a legacy AWS Glue development endpoint."
 tactics:
   - privilege-escalation
 techniques:
@@ -9,24 +8,43 @@ techniques:
 csp: AWS
 service: AWS - Glue
 tags: ["AWS", "Glue"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates a Glue development endpoint providing SSH access into the Glue VPC with the Glue service role.
+Provisions a development environment with an execution role and optional SSH public key/network settings. Development endpoints support Glue 0.9 and 1.0, not Glue 2.0 or later. They remain an API/CLI workflow after removal from the console; interactive sessions are a separate workflow. The legacy version in this sample is illustrative, not a recommendation.
 
 ### Security Context
 
-- Glue dev endpoints grant SSH access with the Glue service role's credentials, which often have broad data access permissions across S3, RDS, and other data stores.
-- Adversaries create dev endpoints to escalate privileges by leveraging the Glue service role, which may have access to sensitive data resources that the original compromised identity cannot reach directly.
+Unauthorized creation may establish access under a more privileged role (contextual T1098). Effective access depends on iam:PassRole, Glue role trust and permissions, endpoint readiness, network reachability, and possession of a matching private key. Creation does not grant unrestricted access to a VPC.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: glue.amazonaws.com` and `eventName: CreateDevEndpoint`. Inspect errorCode/errorMessage and follow-up state. A missing or null response body does not alone establish success or failure.
+
+### Key Fields
+
+Fields below refer to requestParameters unless otherwise noted. Exact CloudTrail serialization should be checked against the original record.
+
+| Field | Investigation value |
+| --- | --- |
+| `endpointName, roleArn, glueVersion` | Endpoint, execution role, and legacy runtime. |
+| `publicKey, subnetId, securityGroupIds` | Requested SSH authentication and network settings where supplied. |
+| `userIdentity`, `eventTime`, `awsRegion`, `eventID` (top level) | Caller/session, timeline, Region, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
+2. Verify the role delegation and approved development workflow.
+3. Check final endpoint status, effective role access, subnet/security-group configuration, and actual reachability.
+4. Correlate endpoint connections and data operations before claiming role use or exfiltration.
 
 ### Sample Event
 
-**Adversarial.** Draco — controlling a session with `glue:CreateDevEndpoint` and `iam:PassRole` on `DemiguiseInferenceRole` — provisions a Glue dev endpoint and supplies his own SSH public key. Once the endpoint is `READY`, he SSHes in and runs commands inside the Glue VPC under the `DemiguiseInferenceRole` identity (which has read access to DEMIGUISE model artifacts in S3, KMS for the model key, and the inference-cache DynamoDB table). The endpoint provides a stable foothold inside the customer VPC.
+**Synthetic scenario.** A Glue 1.0 endpoint is requested and remains PROVISIONING. The example public key was generated locally solely for illustration; its private key was discarded.
+
+Exact CloudTrail field presence, response nesting, redaction, and timestamp formatting remain unverified against captured logs. Illustrative names do not establish intent or downstream behavior.
 
 ```json
 {
@@ -54,9 +72,9 @@ CloudTrail
   "requestParameters": {
     "endpointName": "demiguise-debug-666",
     "roleArn": "arn:aws:iam::555123456789:role/DemiguiseInferenceRole",
-    "publicKey": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQEXAMPLEPUBLICKEYDR4C0666EXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLE draco-attacker-666",
+    "publicKey": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC7jKZjbz9i7H+GAYLq2AyQN2G5axXRa6g+cvoXwHE7xxfK8VdIZG9TYIfBq82PsmKqLOWDuU3sOIwpMv5HdJZNvUARdgJC12URH+5JeLYlQ61mISA7SU2CdUVe8CPiR9YezvH71+u4LIVZqg4yID4rvhfdlwc1lB7aphrLGYjNoqw7Q0lyudCip2j0x7/9LDHZ2AY5l7KEYEsVTGAEtnHCet5RRV9S7OUyw2FsL6EVwep2P19nFbur25LmepVHslHLXJJzmlmYBscs//Fn/Hrbf91XxZ9MWE6KoWpsk5IKFqpa1jGNG67dyoe4lEA/gCIVo4RiYBMfD9NWHf7GX2lb synthetic-review-example",
     "numberOfNodes": 5,
-    "glueVersion": "4.0",
+    "glueVersion": "1.0",
     "arguments": {
       "--enable-glue-datacatalog": ""
     }
@@ -66,7 +84,7 @@ CloudTrail
     "status": "PROVISIONING",
     "roleArn": "arn:aws:iam::555123456789:role/DemiguiseInferenceRole",
     "numberOfNodes": 5,
-    "glueVersion": "4.0",
+    "glueVersion": "1.0",
     "arguments": {
       "--enable-glue-datacatalog": ""
     },
@@ -86,3 +104,10 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/glue/latest/webapi/API_CreateDevEndpoint.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/glue/latest/dg/development.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/glue/latest/dg/dev-endpoints.html)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

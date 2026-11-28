@@ -1,6 +1,6 @@
 ---
 title: Reset User Password
-description: Resets an Entra ID user's password through an administrative action.
+description: "Records an administrative password reset for a Microsoft Entra user."
 tactics:
   - persistence
 techniques:
@@ -8,24 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Resets an Entra ID user's password through an administrative action.
+Resets a user password through an authorized administrative workflow. Authority depends on the initiating role and the target’s administrative status and scope; Azure resource administration is not Entra password-reset authority. A reset does not remove MFA or Conditional Access requirements, and session effects require separate verification.
 
 ### Security Context
 
-- Admin password resets set a new known password on the target account, giving the adversary immediate access without needing the original credentials.
-- Adversaries with privileged directory roles reset passwords on high-value accounts to take over identities, escalate access, or maintain persistence through a controlled credential.
+Unauthorized password changes can support account manipulation (T1098). Approved help-desk recovery is common. This record does not prove a compromised Global Administrator, immediate takeover, or termination of every existing application session.
 
 ### Log Source
 
-Entra ID Audit Logs
+Microsoft Entra directory audit logs, illustrated with `activityDisplayName: Reset user password`. Match result, actor, and target IDs. Graph-style exports and Azure Monitor wrappers differ; exact modified-property and additionalDetails serialization still needs captured-log validation.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `activityDisplayName, result` | Recorded activity and outcome. |
+| `initiatedBy, correlationId` | Actor and related changes; verify actual administrative authority. |
+| `targetResources` | Target ID/type and illustrative old/new properties. |
+| `additionalDetails` | Optional method/client context; do not assume all exports expose full values. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Verify the actor’s Entra role, target status/scope, and an independently approved support request.
+3. Check password-reset outcome, forced-change requirements, and hybrid password-writeback context where relevant.
+4. Correlate MFA/Conditional Access evaluations, sign-ins, and session revocation before attributing access or lockout.
 
 ### Sample Event
 
-Adversarial. Compromised tenant-root admin `draco@fantasticlogs.cloud` resets the password of legitimate IAM admin `hermione@fantasticlogs.cloud`. The reset effectively boots Hermione out of her own account (her old password no longer works) and gives Draco a controlled credential for sustained takeover. Maps to T1098.
+**Synthetic scenario.** The sample reports a successful reset for Hermione. It contains neither the temporary password nor proof of subsequent sign-in or total session termination.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -65,3 +83,10 @@ Adversarial. Compromised tenant-root admin `draco@fantasticlogs.cloud` resets th
   ]
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/authentication/howto-mfa-userdevicesettings)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/permissions-reference)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

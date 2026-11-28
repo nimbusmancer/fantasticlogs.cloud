@@ -1,7 +1,6 @@
 ---
 title: StartExportTask
-description: Starts an export of an RDS snapshot to Amazon S3 in Apache Parquet format for use
-  in analytics.
+description: "Starts an RDS data export to Amazon S3."
 tactics:
   - exfiltration
   - collection
@@ -11,24 +10,43 @@ techniques:
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Starts an export of an RDS snapshot to Amazon S3 in Apache Parquet format for use in analytics.
+Starts an asynchronous export; this example uses a DB snapshot source. Snapshot exports produce Parquet data for analysis, not a directly restorable RDS snapshot. The bucket must be in the snapshot Region. Export requires appropriate IAM role trust for export.rds.amazonaws.com, S3 permissions, and KMS authorization; selecting a familiar role name does not prove those conditions.
 
 ### Security Context
 
-- Accessing cloud storage objects can expose sensitive data including backups, configuration files, application data, and customer information.
-- Transferring data to external cloud accounts or regions can bypass network-based data loss prevention controls and exfiltrate large volumes of data.
+Unauthorized export may collect data (T1530) or transfer it to another account (T1537) where destination ownership supports that interpretation. Approved analytics pipelines use the same API. STARTING and zero extracted bytes do not show completed export or caller read access to the output.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: rds.amazonaws.com` and `eventName: StartExportTask`. Check errors and subsequent resource/task state; request acceptance is not always completion. A null response alone does not establish success or failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.sourceArn, exportOnly` | Source and optional selected subset; omitted exportOnly is not evidence every table was successfully exported. |
+| `requestParameters.s3BucketName, s3Prefix, iamRoleArn, kmsKeyId` | Destination and export authorization context. |
+| `responseElements.status, percentProgress` | Initial progress; follow task warnings, failures, and completion. |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller and supporting context; not proof of malicious intent. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, scope, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the operation outcome and compare caller, target, and timing with the approved workflow. Review failed attempts separately.
+2. Verify source engine/version support, snapshot state, export scope, and approved task ownership.
+3. Inspect bucket account/Region, role trust and permissions, and KMS grants/policies. Cross-account S3 export uses the documented API/CLI path.
+4. Confirm completed outputs and skipped data, then correlate [GetObject](/events/aws-getobject/) access. Writing a task does not prove the caller can download its output.
 
 ### Sample Event
 
-**Adversarial.** Draco starts an RDS snapshot export task targeting the destination `fantasticlogs-niffler-archive` S3 bucket — but with the prefix `customers/2026-q1/` and a fake task identifier `phoenix-quarterly-export-2026-q1`. The export role he uses (`OccamyPipelineRole`, persona role) has S3 write access to the data lake, so the export lands in the same bucket the legitimate analytics pipeline writes to — making it harder to detect. From there he can `s3:GetObject` the parquet files (or, in the broader chain, copy them to `draco-exfil-bucket-666` as in the pilot's `aws-copyobject`). T1537 / T1530.
+**Synthetic scenario.** Draco starts an export to fantasticlogs-niffler-archive. The sample shows STARTING with zero extracted bytes; the role’s capabilities, bucket ownership, and a later download are not established.
+
+Exact CloudTrail field presence, response wrappers, and timestamp serialization remain unverified against captured records. Resource identifiers are fictional; neither names nor this illustrative record establish data contents or downstream actions.
 
 ```json
 {
@@ -88,3 +106,10 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [StartExportTask API](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_StartExportTask.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ExportSnapshot.html)
+- [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)
+- [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)

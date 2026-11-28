@@ -1,7 +1,6 @@
 ---
 title: Microsoft.Storage/storageAccounts/listKeys/action
-description: Lists the access keys for an Azure Storage account, exposing credentials that provide
-  full data-plane access.
+description: "Retrieves an Azure Storage account\u2019s shared access keys."
 tactics:
   - credential-access
 techniques:
@@ -9,25 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Azure Storage
 tags: ["Azure", "Azure Storage"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Lists the access keys for an Azure Storage account, exposing credentials that provide full data-plane access.
+Lists account keys that can authorize broad data-plane access through supported Shared Key mechanisms and sign account/service SAS tokens. These are not ARM administration credentials. Usability depends on service-specific Shared Key settings, account existence, key rotation, and network controls.
 
 ### Security Context
 
-- Enumerating cloud resources helps adversaries map the environment to identify high-value targets, security controls, and potential pivot points.
-- Accessing stored credentials or secrets can provide adversaries with keys to additional systems, enabling lateral movement and privilege escalation.
-- Cloud storage services are frequent targets for data theft, as they often contain sensitive files, backups, and application data.
+Unauthorized retrieval can expose credentials (T1552). It does not prove any blob or other data was accessed. Approved tooling may also retrieve keys. The keys do not bypass storage firewalls, and disabling applicable Shared Key authorization can prevent their use without rotating them.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Storage/storageAccounts/listKeys/action`. Inspect outcome and final state; request bodies and HTTP details are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Recorded actor/authorization context; verify effective authority. |
+| `resourceId, correlationId` | Exact target and related management operations. |
+| `status, subStatus` | Outcome and any asynchronous follow-up. |
+| `properties.requestbody` | Submitted configuration where present; returned secrets are intentionally absent. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Verify approved retrieval and effective management-plane authorization.
+3. Inspect allowSharedKeyAccess, the targeted storage service, network restrictions, and each key’s rotation history.
+4. Correlate storage resource logs and SAS/shared-key usage; protect returned keys and do not invent a later deletion chain.
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` calls listKeys on the production storage account `flcoccamy001` (before destroying it), retrieving `key1` and `key2`. Possessing these keys lets the attacker authenticate to the storage account at the data plane (REST API) without any further Entra ID involvement — and key validity persists until the keys are explicitly regenerated.
+**Synthetic scenario.** The sample records successful listKeys without secret values or data-plane activity.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -61,7 +77,6 @@ Adversarial. `draco@fantasticlogs.cloud` calls listKeys on the production storag
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T17:58:42.4218107Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Storage/storageAccounts/flcoccamy001/events/90000000-0000-4000-8000-000100010110/ticks/638798225224218107",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100111000",
   "operationName": {
@@ -100,3 +115,9 @@ Adversarial. `draco@fantasticlogs.cloud` calls listKeys on the production storag
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/storage/common/storage-account-keys-manage)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/storage/common/shared-key-authorization-prevent)
+- [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)

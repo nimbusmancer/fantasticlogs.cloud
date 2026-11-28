@@ -1,7 +1,6 @@
 ---
 title: RemoveAccountFromOrganization
-description: Removes an AWS account from the organization, stripping it of SCP protections and centralized
-  security controls.
+description: Removes a specified member account from an AWS organization.
 tactics:
   - defense-impairment
 techniques:
@@ -9,24 +8,42 @@ techniques:
 csp: AWS
 service: AWS - Organizations
 tags: ["AWS", "Organizations"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Removes an AWS account from the organization, stripping it of SCP protections and centralized security controls.
+The management account removes the specified member account. This is not account closure and cannot be used to remove the management account. Standalone-account requirements and delegated-administrator status can prevent completion.
 
 ### Security Context
 
-- Removing an account from an AWS Organization immediately strips all Service Control Policies, disabling centralized guardrails and allowing unrestricted API access within the account.
-- Adversaries with organization-level access remove accounts to operate without SCP restrictions, enabling actions that were previously denied such as disabling CloudTrail or creating public resources.
+Unauthorized departure can remove organization policy constraints and disrupt centralized oversight (T1685). Approved divestiture or account migration is also legitimate. Loss of SCP constraints does not grant permissions by itself: IAM and other applicable controls still matter. Verify each security service’s post-departure state instead of assuming all monitoring stopped.
+
+The mapping describes a possible adversarial sequence, not a verdict on every occurrence.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: organizations.amazonaws.com` and `eventName: RemoveAccountFromOrganization`. Check collection scope and retention before interpreting absent records. Search the account that made the API call. Correlate the separate AccountDepartedOrganization membership event in management-account Event history; LEFT and REMOVED distinguish departure methods.
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `requestParameters.accountId` | Member being removed; distinct from the management-account caller. |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the caller and correlate with approved work. |
+| `recipientAccountId`, `awsRegion` | Account and recording Region; distinguish caller, target, and resource scope. |
+| `errorCode`, `errorMessage` | Check request failures and confirm resulting state; null response alone is not proof of success. |
+
+### What to Investigate
+
+1. Confirm approved ownership changes and inspect errors, including standalone-account and delegated-administrator restrictions.
+2. Verify membership state and correlate the management-account AccountDepartedOrganization record with the API request.
+3. Recover prior organization policies and assess effective permissions, independent trails, and security-service relationships separately.
+4. Correlate with [LeaveOrganization](/events/aws-leaveorganization/) and subsequent account activity; verify approved governance and monitoring are restored.
 
 ### Sample Event
 
-**Adversarial.** Draco — having moved laterally to the org-management account `555700070007` via a chained AssumeRole into `OrgAccessRole` — calls `RemoveAccountFromOrganization` on the production account `555123456789`, severing it from SCP enforcement. Once removed, the account can no longer be governed by SCPs (which were previously denying actions like `cloudtrail:StopLogging`), and Draco's subsequent activity in `555123456789` runs without org-level guardrails.
+**Synthetic scenario.** A role in management account 555700070007 requests removal of member 555123456789. The assumed-role record does not prove the preceding compromise path or unrestricted subsequent access. No top-level error is shown. Exact CloudTrail serialization and optional identity/session fields remain unverified by capture.
 
 ```json
 {
@@ -75,3 +92,11 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [RemoveAccountFromOrganization API](https://docs.aws.amazon.com/organizations/latest/APIReference/API_RemoveAccountFromOrganization.html)
+- [Account removal considerations](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_accounts_remove.html)
+- [SCP behavior](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_cloudtrail-integration.html)
+- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

@@ -1,7 +1,6 @@
 ---
 title: DeleteAccessKey
-description: Permanently deletes an IAM user's access key, revoking the associated programmatic
-  access credentials.
+description: "Deletes an IAM access key permanently."
 tactics:
   - impact
 techniques:
@@ -9,24 +8,42 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Permanently deletes an IAM user's access key, revoking the associated programmatic access credentials.
+Deletes the specified long-term access key; it cannot later be reactivated. This operation does not target an ASIA temporary-session key. If userName is omitted, IAM determines the user from the signing credentials as documented by the API.
 
 ### Security Context
 
-- Deleting an access key revokes the programmatic credentials tied to it. Routinely this is credential rotation; adversarially it is used to lock a legitimate operator or defender out of their own account (account access removal).
-- Because the key is destroyed rather than disabled, any automation still authenticating with it fails immediately — the impact is on availability of access, not on stored data.
+Unauthorized deletion can disrupt workloads or operators relying on the key (T1531). Planned rotation commonly removes old keys. Other keys, console access, and already-issued sessions require separate assessment. Avoid claiming instantaneous universal lockout from one key operation.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: DeleteAccessKey`. Check `errorCode` and `errorMessage`; a null response alone does not establish success or failure. Include IAM global-service events in collection.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.accessKeyId` | Target long-term key; distinguish it from the caller’s key. |
+| `requestParameters.userName` | Key owner when specified; may differ from the caller. |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline and correlation identifiers. |
+| `sourceIPAddress`, `userAgent` | Supporting context, not a definitive attacker fingerprint. |
+
+### What to Investigate
+
+1. Confirm the outcome and compare the caller, target, and timing with an approved workflow. Review failed attempts separately.
+2. Recover ownership, prior status, last-use evidence, and the approved rotation or incident record.
+3. Correlate [CreateAccessKey](/events/aws-createaccesskey/) and dependent workload authentication failures; do not invent a replacement key.
+4. Check other credentials and issued sessions separately. Deletion cannot be reversed by UpdateAccessKey.
 
 ### Sample Event
 
-**Legitimate.** Hermione (IAM admin) rotates Ron's old OCCAMY pipeline access key after a planned key rotation — Ron has already been issued a new key, and Hermione removes the old one. This is the legitimate framing of the API. The adversarial flip would be Draco deleting a defender's keys to lock them out (T1531) — flagged in notes.
+**Synthetic scenario.** Hermione deletes a key for ron. A replacement key and completed workload migration are not shown.
+
+Exact CloudTrail field presence, redaction, response nesting, and timestamp formatting have not been verified against a captured event. Sensitive values are omitted; examples do not prove authentication or downstream actions.
 
 ```json
 {
@@ -70,3 +87,9 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [DeleteAccessKey API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_DeleteAccessKey.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [MITRE ATT&CK T1531](https://attack.mitre.org/techniques/T1531/)

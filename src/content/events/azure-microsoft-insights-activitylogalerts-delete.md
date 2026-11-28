@@ -1,6 +1,6 @@
 ---
 title: Microsoft.Insights/activityLogAlerts/delete
-description: Deletes an activity log alert rule, disabling security detection and notification capabilities.
+description: "Deletes an Azure Monitor activity log alert rule."
 tactics:
   - defense-impairment
 techniques:
@@ -8,24 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Monitor
 tags: ["Azure", "Monitor"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Deletes an activity log alert rule, disabling security detection and notification capabilities.
+Removes one rule that evaluates Activity Log events and invokes configured actions. It does not delete the underlying Activity Log or action group, nor retract notifications already sent.
 
 ### Security Context
 
-- Activity log alerts trigger notifications when specific operations occur in the Azure subscription; deleting them blinds the security team to critical events like role assignments, resource deletions, or policy changes.
-- Adversaries delete alert rules to prevent automated detection and notification of their subsequent actions, ensuring that security teams are not alerted during the attack.
+Unauthorized removal can impair detection (T1685) if the rule was enabled and covered relevant events. Approved rule retirement or deduplication is also common. The rule name does not establish its actual conditions.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Insights/activityLogAlerts/delete`. Inspect status/subStatus and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Initiating identity and recorded authorization context; corroborate effective permissions. |
+| `resourceId, correlationId` | Target and related operation records. |
+| `status, subStatus` | Outcome and asynchronous acceptance versus completion. |
+| `properties.requestbody, httpRequest` | Configuration or command and endpoint when present; these fields are not guaranteed. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Recover prior scopes, conditions, enabled state, and linked action groups.
+3. Check overlapping rules, prior firings, delivered notifications, and the approved replacement or retirement.
+4. Establish the future detection gap; deleting a rule does not retroactively suppress a previous lock-removal alert.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the `alert-rg-cannotdelete-removed` activity log alert that fires when management locks are deleted on the production resource group. Removing the alert rule kills near-real-time notification of the lock removal Draco performed earlier — buying him more time before security responds. Maps to T1685.
+**Synthetic scenario.** The sample deletes a rule named alert-rg-cannotdelete-removed. Its prior configuration and notification history are absent.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -57,7 +75,6 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the `alert-rg-
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T20:24:42.7172938Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Insights/activityLogAlerts/alert-rg-cannotdelete-removed/events/90000000-0000-4000-8000-000011011001/ticks/638798202827172938",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000011011010",
   "operationName": {
@@ -103,3 +120,8 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` deletes the `alert-rg-
   "identity": null
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/monitor/activity-log-alerts/delete?view=rest-monitor-2020-10-01)
+- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

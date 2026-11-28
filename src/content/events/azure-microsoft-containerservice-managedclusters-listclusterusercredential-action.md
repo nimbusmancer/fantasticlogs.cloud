@@ -1,6 +1,6 @@
 ---
 title: Microsoft.ContainerService/managedClusters/listClusterUserCredential/action
-description: Retrieves the user-level kubeconfig for an AKS cluster.
+description: "Retrieves the clusterUser kubeconfig for an AKS cluster."
 tactics:
   - credential-access
 techniques:
@@ -8,24 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Container Service
 tags: ["Azure", "Container Service"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Retrieves the user-level kubeconfig for an AKS cluster.
+Access depends on cluster authentication configuration. With Entra integration, the user must authenticate and receives access according to effective user/group authorization. Without Entra integration, Microsoft documents clusterUser as having the same effect as clusterAdmin; the name does not guarantee restricted access.
 
 ### Security Context
 
-- Enumerating cloud resources helps adversaries map the environment to identify high-value targets, security controls, and potential pivot points.
-- Accessing stored credentials or secrets can provide adversaries with keys to additional systems, enabling lateral movement and privilege escalation.
+Credential exposure is contextual (T1552): an Entra login configuration is different from a usable local credential. Approved client setup is common, and downloading kubeconfig alone does not demonstrate Kubernetes API use.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.ContainerService/managedClusters/listClusterUserCredential/action`. Inspect status/subStatus and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Initiating identity and recorded authorization context; corroborate effective permissions. |
+| `resourceId, correlationId` | Target and related operation records. |
+| `status, subStatus` | Outcome and asynchronous acceptance versus completion. |
+| `properties.requestbody, httpRequest` | Configuration or command and endpoint when present; these fields are not guaranteed. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Establish whether the cluster uses Entra integration, local accounts, and Azure or Kubernetes RBAC.
+3. Inspect the returned configuration’s authentication method securely and determine effective permissions and network reachability.
+4. Correlate sign-ins and Kubernetes audit logs to establish actual use and actions.
 
 ### Sample Event
 
-Discovery. Compromised user `draco@fantasticlogs.cloud` calls `listClusterUserCredential` to obtain the user-level kubeconfig. The kubeconfig itself doesn't grant standalone access (it integrates with Entra ID and `kubelogin`), but obtaining it tells Draco the cluster name, FQDN, server endpoint, certificate fingerprints — all useful for crafting a follow-up `listClusterAdminCredential` or `runCommand` call. This is the lower-noise reconnaissance variant.
+**Synthetic scenario.** The sample records kubeconfig retrieval but omits its contents and the cluster’s authentication configuration. Its resulting access level cannot be inferred from this record.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -57,7 +75,6 @@ Discovery. Compromised user `draco@fantasticlogs.cloud` calls `listClusterUserCr
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T22:48:32.5172938Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.ContainerService/managedClusters/aks-occamy-prod/events/90000000-0000-4000-8000-000011000001/ticks/638798287125172938",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000011000010",
   "operationName": {
@@ -103,3 +120,9 @@ Discovery. Compromised user `draco@fantasticlogs.cloud` calls `listClusterUserCr
   "identity": null
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/aks/control-kubeconfig-access)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/aks/local-accounts)
+- [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)

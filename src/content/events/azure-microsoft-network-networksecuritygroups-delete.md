@@ -1,6 +1,6 @@
 ---
 title: Microsoft.Network/networkSecurityGroups/delete
-description: Deletes a network security group, removing network access controls from associated resources.
+description: "Deletes an Azure network security group after its resource associations are removed."
 tactics:
   - defense-impairment
 techniques:
@@ -8,24 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Network Security Group
 tags: ["Azure", "Network Security Group"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Deletes a network security group, removing network access controls from associated resources.
+An NSG cannot be deleted while associated with a subnet or network interface. It must first be dissociated. Consequently this delete event does not itself detach an active NSG or establish unrestricted access; earlier association changes and other network controls determine exposure.
 
 ### Security Context
 
-- Deleting a network security group removes all inbound and outbound traffic filtering rules from associated subnets and NICs, leaving resources exposed to unrestricted network access.
-- Adversaries delete NSGs to remove network-level defenses, enabling direct access to previously protected resources or opening egress paths for data exfiltration.
+Unauthorized removal can be part of cloud-firewall impairment (T1686.001). Routine decommissioning produces the same event. Check subnet/NIC NSGs, routes, host firewalls, and public connectivity rather than equating deletion with internet reachability.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Network/networkSecurityGroups/delete`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
+| `resourceId, correlationId` | Exact target and related operations. |
+| `status, subStatus` | Outcome, including acceptance versus final completion. |
+| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Recover the NSG rules and correlate preceding subnet/NIC dissociation or replacement changes.
+3. Inspect effective security rules and all remaining controls on the affected traffic path.
+4. Verify actual connectivity changes and subsequent traffic, alongside approved decommissioning.
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` deletes the NSG `nsg-demiguise-prod` from `rg-fantasticlogs-prod`. Removing the NSG strips its inbound and outbound rules from any subnets/NICs it was associated with, opening unrestricted network access for follow-on lateral movement and exfiltration paths.
+**Synthetic scenario.** The sample records deletion of nsg-demiguise-prod. It contains no association history or evidence of a newly reachable workload.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -59,7 +77,6 @@ Adversarial. `draco@fantasticlogs.cloud` deletes the NSG `nsg-demiguise-prod` fr
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T18:31:18.5042088Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Network/networkSecurityGroups/nsg-demiguise-prod/events/90000000-0000-4000-8000-000100010000/ticks/638798252385042088",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100010001",
   "operationName": {
@@ -98,3 +115,8 @@ Adversarial. `draco@fantasticlogs.cloud` deletes the NSG `nsg-demiguise-prod` fr
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/virtual-network/manage-network-security-group)
+- [MITRE ATT&CK T1686.001](https://attack.mitre.org/techniques/T1686/001/)

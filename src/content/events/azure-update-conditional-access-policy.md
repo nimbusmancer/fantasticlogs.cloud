@@ -1,7 +1,6 @@
 ---
 title: Update Conditional Access Policy
-description: Modifies an existing Conditional Access policy, changing the conditions or controls
-  that govern how users authenticate.
+description: "Updates an existing Microsoft Entra Conditional Access policy."
 tactics:
   - defense-impairment
 techniques:
@@ -9,23 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Modifies an existing Conditional Access policy, changing the conditions or controls that govern how users authenticate.
+Changes policy assignments, conditions, grant/session controls, or state. An exclusion removes a user from this policy’s scope, not from every authentication requirement. All other applicable enabled policies and service requirements still matter; report-only and disabled policies have different effects.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
+Unauthorized exclusions can modify authentication defenses (T1556.009). Approved emergency-access design and policy maintenance can produce similar changes. A policy name or one exclusion does not prove password-only access or a successful sign-in.
 
 ### Log Source
 
-Entra ID Audit Logs
+Microsoft Entra directory audit logs, illustrated with `activityDisplayName: Update conditional access policy`. Match result, actor, and target IDs. Graph-style exports and Azure Monitor wrappers differ; exact modified-property and additionalDetails serialization still needs captured-log validation.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `activityDisplayName, result` | Recorded activity and outcome. |
+| `initiatedBy, correlationId` | Actor and related changes; verify actual administrative authority. |
+| `targetResources` | Target ID/type and illustrative old/new properties. |
+| `additionalDetails` | Optional method/client context; do not assume all exports expose full values. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Compare full old/new policy JSON, including state, included roles, applications, exclusions, and controls.
+3. Verify approval and evaluate all applicable policies and the user’s actual role/assignment context.
+4. Correlate sign-in Conditional Access results and authentication details before claiming MFA bypass.
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` modifies the existing CA policy `CA001 — Require MFA for all admins`, adding his own user objectId to the `users.excludeUsers` list. The policy now excludes Draco from the MFA requirement, letting him authenticate to admin endpoints with only password. Classic T1556 (Modify Authentication Process) attack pattern.
+**Synthetic scenario.** The sample adds Draco to excludeUsers while retaining an existing exclusion. It shows one policy edit, not a sign-in or removal of every MFA requirement.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -71,3 +89,9 @@ Adversarial. `draco@fantasticlogs.cloud` modifies the existing CA policy `CA001 
   ]
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/conditional-access/concept-conditional-access-policies)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [MITRE ATT&CK T1556.009](https://attack.mitre.org/techniques/T1556/009/)

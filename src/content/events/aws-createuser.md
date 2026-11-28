@@ -1,32 +1,54 @@
 ---
 title: CreateUser
-description: Creates a new IAM user in the AWS account for programmatic or console-based access.
+description: "Creates an IAM user without automatically creating sign-in credentials."
 tactics:
   - persistence
 techniques:
   - T1136.003
-  - T1098
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates a new IAM user in the AWS account for programmatic or console-based access.
+Creates an IAM user, optionally with tags, a path, and a permissions boundary. Access keys, a console password, group membership, and identity-policy grants are separate operations.
 
 ### Security Context
 
-- Account manipulation is a primary persistence technique, allowing adversaries to maintain access through modified permissions or credentials.
-- Creating cloud accounts provides a durable backdoor that persists independently of any compromised user's credentials.
+An unauthorized user may be preparation for persistent access, matching T1136.003 when created for adversarial use. User creation alone does not prove the new identity can authenticate or perform privileged actions. Normal onboarding also uses this API.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: CreateUser`. Include IAM global-service events in collection. Check `errorCode` and `errorMessage`; `responseElements: null` alone does not establish failure.
+
+### Key Fields
+
+Request fields below are under `requestParameters` unless another path is shown.
+
+| Field | Investigation value |
+| --- | --- |
+| `userIdentity` | Caller and session context; distinguish the caller from the target. |
+| `userName, path, tags` | Requested identity and optional organizational context; names are not proof of purpose. |
+| `permissionsBoundary` | Optional limit on identity-based grants; not itself a grant. |
+| `responseElements.user` | Returned ARN and user ID; use the ID to distinguish deletion and recreation. |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+| `sourceIPAddress`, `userAgent` | Supporting context; neither proves malicious intent. |
+| `errorCode`, `errorMessage` | Distinguish failed attempts from completed changes. |
+
+### What to Investigate
+
+1. Confirm the request outcome, calling identity, account, and approved change. A recorded attempt is not necessarily a completed change.
+2. Match the user to approved onboarding or automation and inspect any supplied boundary and tags.
+3. Correlate [CreateAccessKey](/events/aws-createaccesskey/) and [CreateLoginProfile](/events/aws-createloginprofile/) before claiming usable credentials exist.
+4. Review group and policy assignments and actual authentication or API activity. A matching employee name does not establish impersonation without additional evidence.
 
 ### Sample Event
 
-**Adversarial.** Draco creates a backdoor IAM user named `luna` (matching the persona convention for new-user targets). The username is **deliberately** chosen to match a real planned new hire (the onboarding contractor) so that follow-on activity tied to `luna` blends into legitimate onboarding traffic. Subsequent events in the chain: `AttachUserPolicy` (admin), `CreateAccessKey` (long-term creds), `CreateLoginProfile` (console access). All four events together provide robust persistence.
+**Synthetic scenario.** Draco creates `luna`. The event shows no password, access keys, or permission assignment. Any relationship to a planned new hire or subsequent credential creation requires separate evidence.
+
+This is an illustrative CloudTrail-shaped record. Exact field presence, timestamp formatting, and policy-document serialization have not been verified against a captured event. Preserve raw records before decoding any nested policy documents.
 
 ```json
 {
@@ -77,3 +99,11 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [CreateUser API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_CreateUser.html)
+- [IAM CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [Policy evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html)
+- [Creating IAM users](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_users_create.html)
+- [MITRE ATT&CK T1136.003](https://attack.mitre.org/techniques/T1136/003/)

@@ -1,7 +1,6 @@
 ---
 title: CreatePolicyVersion
-description: Creates a new version of an IAM managed policy, which can optionally be set as the default
-  active version.
+description: "Creates a customer-managed policy version, optionally making it the operative version."
 tactics:
   - persistence
   - privilege-escalation
@@ -10,24 +9,47 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Creates a new version of an IAM managed policy, which can optionally be set as the default active version.
+Creates another version of an existing customer-managed policy. `setAsDefault: true` selects the new document for use; a nondefault version does not replace the operative document. A managed policy can hold up to five versions, requiring deletion of a nondefault version before adding another at the limit.
 
 ### Security Context
 
-- Creating a new policy version with the set-as-default flag immediately applies the updated permissions to all principals attached to the policy, enabling silent privilege escalation.
-- This is a well-known IAM privilege escalation path where an attacker with iam:CreatePolicyVersion can grant themselves administrative access without creating new roles or users.
+An unauthorized default-version change can expand access without changing policy attachments. It can also alter restrictions when the policy is used as a boundary. This does not guarantee administrator access or affect all identities equally. Approved policy deployments use the same operation; T1098 is contextual to adversarial manipulation.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: CreatePolicyVersion`. Include IAM global-service events in collection. Check `errorCode` and `errorMessage`; `responseElements: null` alone does not establish failure.
+
+### Key Fields
+
+Request fields below are under `requestParameters` unless another path is shown.
+
+| Field | Investigation value |
+| --- | --- |
+| `userIdentity` | Caller and session context; distinguish the caller from the target. |
+| `policyArn` | Policy being versioned; identify both permission attachments and boundary usage. |
+| `policyDocument, setAsDefault` | New document and whether it is selected for use. |
+| `responseElements.policyVersion` | Returned version ID and default status. |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+| `sourceIPAddress`, `userAgent` | Supporting context; neither proves malicious intent. |
+| `errorCode`, `errorMessage` | Distinguish failed attempts from completed changes. |
+
+### What to Investigate
+
+1. Confirm the request outcome, calling identity, account, and approved change. A recorded attempt is not necessarily a completed change.
+2. Compare the new document with the previously operative version. Check Allow, Deny, conditions, and resources, not just wildcard actions.
+3. Confirm default status and subsequent [SetDefaultPolicyVersion](/events/aws-setdefaultpolicyversion/) events. Do not treat a staged nondefault version as an active access change.
+4. Enumerate affected users, groups, roles, and boundary consumers at the event time; verify newly possible actions and actual use. Account for IAM propagation rather than promising instantaneous results.
 
 ### Sample Event
 
-**Adversarial.** Draco — having compromised a session that holds `iam:CreatePolicyVersion` on the existing `OccamyPipelineLeastPrivilege` policy — creates a new version of the policy whose document is `Allow * *` and immediately sets it as the default with `setAsDefault: true`. Every principal currently attached to the policy (the OCCAMY pipeline role, perhaps multiple users) is silently elevated to admin without modifying any role-policy or user-policy attachments.
+**Synthetic scenario.** Draco submits a wildcard Allow with `setAsDefault: true`; the illustrative response selects v2. The sample does not show the previous document, consumers, or resulting effective access.
+
+This is an illustrative CloudTrail-shaped record. Exact field presence, timestamp formatting, and policy-document serialization have not been verified against a captured event. Preserve raw records before decoding any nested policy documents.
 
 ```json
 {
@@ -78,3 +100,11 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [CreatePolicyVersion API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_CreatePolicyVersion.html)
+- [IAM CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [Policy evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html)
+- [Managed policy versioning](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_managed-versioning.html)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

@@ -1,7 +1,6 @@
 ---
 title: PutBucketPublicAccessBlock
-description: Modifies S3 bucket public access block settings, potentially disabling protections to allow
-  public data exposure.
+description: "Sets the four bucket-level S3 Block Public Access controls."
 tactics:
   - collection
 techniques:
@@ -9,24 +8,41 @@ techniques:
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Modifies S3 bucket public access block settings, potentially disabling protections to allow public data exposure.
+Sets BlockPublicAcls, IgnorePublicAcls, BlockPublicPolicy, and RestrictPublicBuckets. These controls respectively reject public ACL writes, disregard public ACL grants, reject public policies, and restrict access under public policies. Effective settings include stricter applicable account and access-point controls. Setting bucket flags false neither grants access nor overrides those controls.
 
 ### Security Context
 
-- Disabling public access block settings removes the guardrails that prevent S3 buckets from being made public, enabling data exposure through subsequent ACL or policy changes.
-- This is a prerequisite step in many data exfiltration chains — adversaries first remove the public access block, then modify bucket policies or ACLs to expose sensitive data.
+Weakening controls can prepare unauthorized collection (contextual T1530), but migration or policy management can be legitimate. A fixed external-account grant is not necessarily a public policy, so this change is not a prerequisite for every cross-account grant.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: s3.amazonaws.com` and `eventName: PutBucketPublicAccessBlock`. The REST API is named PutPublicAccessBlock; this page uses the bucket-level CloudTrail event name. Check errors and resulting resource state; a null response does not by itself indicate failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.bucketName` | Bucket scope; inspect account and access-point settings too. |
+| `requestParameters.PublicAccessBlockConfiguration` | Which controls changed and their prior values. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID` | Timeline, service Region, account, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
+2. Compare all four old/new values and verify resulting effective restrictions.
+3. Inspect actual ACL/policy grants and Object Ownership; determine whether exposure changed at all.
+4. Correlate [PutBucketAcl](/events/aws-putbucketacl/), [PutBucketPolicy](/events/aws-putbucketpolicy/), and subsequent access without assuming every external grant was previously blocked.
 
 ### Sample Event
 
-**Adversarial — defense impairment (precursor).** Draco disables the S3 block-public-access guardrails on `fantasticlogs-niffler-archive` by setting all four booleans to `false`. Without this, the subsequent `PutBucketAcl` (`public-read`) and `PutBucketPolicy` (allow external account) calls would have been blocked at the S3 layer regardless of bucket-level policy. This is the prerequisite step in many S3 exposure chains. T1685.
+**Synthetic scenario.** Draco sets all four bucket flags false. This does not establish public exposure, removed account-level protections, or successful access.
+
+Exact CloudTrail field presence, service-event details, response nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not establish content sensitivity, ownership intent, or downstream actions.
 
 ```json
 {
@@ -87,3 +103,10 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutPublicAccessBlock.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html)
+- [S3 CloudTrail logging](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html)
+- [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)

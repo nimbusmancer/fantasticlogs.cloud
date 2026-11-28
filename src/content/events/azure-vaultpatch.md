@@ -1,34 +1,49 @@
 ---
 title: VaultPatch
-description: Updates the properties of an Azure Key Vault, such as its access policies, network
-  rules, or soft-delete configuration.
+description: "Updates Azure Key Vault properties through a management-plane write."
 tactics:
   - defense-impairment
-  - credential-access
 techniques:
   - T1686.001
-  - T1555.006
 csp: Azure
 service: Azure - Azure Key Vault
 tags: ["Azure", "Azure Key Vault"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Updates the properties of an Azure Key Vault, such as its access policies, network rules, or soft-delete configuration.
+Vault PATCH updates selected configuration and is recorded under Microsoft.KeyVault/vaults/write. An ACL defaultAction of Allow can relax firewall filtering when public access is enabled, but publicNetworkAccess, other network controls, and data-plane authorization still govern access. Omitted properties do not demonstrate their existing values.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Credential harvesting enables adversaries to expand their access by obtaining authentication material for additional services and accounts.
+Unauthorized firewall relaxation can impair cloud network controls (T1686.001). A vault configuration write does not retrieve secrets, so the credential-store access mapping is removed. Purge protection cannot be disabled once enabled; a null field is not proof of prior protection or successful removal.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.KeyVault/vaults/write`. Inspect outcome and final state; request bodies and HTTP details are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Recorded actor/authorization context; verify effective authority. |
+| `resourceId, correlationId` | Exact target and related management operations. |
+| `status, subStatus` | Outcome and any asynchronous follow-up. |
+| `properties.requestbody` | Submitted configuration where present; returned secrets are intentionally absent. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Compare complete before/after vault configuration and approval, including publicNetworkAccess and network ACLs.
+3. Verify the authorization model and effective data-plane grants separately from network reachability.
+4. Correlate actual Key Vault AuditEvent reads and their results before asserting secret disclosure.
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` patches the `kv-bowtruckle-prod` vault to weaken its network ACL, removing the IP restriction that previously locked the vault to corporate egress. He leaves purge protection unset — once enabled it cannot be removed, so the patch request submits it as `null` and the existing protection stays in place. After the patch, the vault accepts requests from any internet IP — Draco's data-plane secret-read calls now succeed without VPN/ExpressRoute. Defense evasion + credential access.
+**Synthetic scenario.** The request changes only networkAcls to defaultAction Allow with empty rules. The unneeded soft-delete and null purge-protection properties were removed; prior configuration and successful secret access are not shown.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -62,7 +77,6 @@ Adversarial. `draco@fantasticlogs.cloud` patches the `kv-bowtruckle-prod` vault 
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T17:44:18.4218072Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-bowtruckle-vault/providers/Microsoft.KeyVault/vaults/kv-bowtruckle-prod/events/90000000-0000-4000-8000-000100100100/ticks/638798210584218072",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100111101",
   "operationName": {
@@ -97,8 +111,14 @@ Adversarial. `draco@fantasticlogs.cloud` patches the `kv-bowtruckle-prod` vault 
     "entity": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-bowtruckle-vault/providers/Microsoft.KeyVault/vaults/kv-bowtruckle-prod",
     "message": "Microsoft.KeyVault/vaults/write",
     "hierarchy": "10000000-0000-4000-8000-000000000001/20000000-0000-4000-8000-000000000001",
-    "requestbody": "{\"properties\":{\"enableSoftDelete\":true,\"enablePurgeProtection\":null,\"networkAcls\":{\"defaultAction\":\"Allow\",\"bypass\":\"AzureServices\",\"ipRules\":[],\"virtualNetworkRules\":[]}}}"
+    "requestbody": "{\"properties\":{\"networkAcls\":{\"defaultAction\":\"Allow\",\"bypass\":\"AzureServices\",\"ipRules\":[],\"virtualNetworkRules\":[]}}}"
   },
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/keyvault/keyvault/vaults/update?view=rest-keyvault-keyvault-2024-11-01)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/key-vault/general/network-security)
+- [MITRE ATT&CK T1686.001](https://attack.mitre.org/techniques/T1686/001/)

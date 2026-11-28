@@ -1,6 +1,6 @@
 ---
 title: Microsoft.Security/securitySolutions/delete
-description: Removes a security solution integrated with Microsoft Defender for Cloud.
+description: "Deletes a Microsoft.Security security solution resource."
 tactics:
   - defense-impairment
 techniques:
@@ -8,24 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Defender for Cloud
 tags: ["Azure", "Microsoft Defender for Cloud"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Removes a security solution integrated with Microsoft Defender for Cloud.
+Microsoft’s operation catalog identifies this action as deletion of a security solution. It is distinct from securityConnectors, IoT security solutions, and endpoint extension removal. Effects depend on the actual solution and its integration; the operation name alone does not establish sensor uninstall or loss of a vendor’s alerts.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Tampering with cloud security services blinds defenders to threats and may indicate an adversary is preparing for further malicious activity.
+Unauthorized deletion can impair a confirmed security integration (contextual T1685). Approved decommissioning is also possible. The sample’s product-like resource name does not verify a real supported integration or its behavior.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Security/securitySolutions/delete`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
+| `resourceId, correlationId` | Exact target and related operations. |
+| `status, subStatus` | Outcome, including acceptance versus final completion. |
+| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Recover the solution resource definition, provider/version, ownership, and linked components.
+3. Verify final deletion and consult the actual integration’s documentation for lifecycle effects.
+4. Compare vendor-side protection and alert delivery before/after the change; preserve independently stored findings.
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` deletes the registered third-party security solution `niffler-edr-integration` (representing a third-party EDR / vulnerability-scanner integration) from Defender for Cloud, removing its alerts from the Defender alert stream.
+**Synthetic scenario.** The sample is a generic securitySolutions deletion record. niffler-edr-integration is fictional and does not establish a specific vendor integration or alert-stream effect.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -59,7 +77,6 @@ Adversarial. `draco@fantasticlogs.cloud` deletes the registered third-party secu
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T17:34:11.7218104Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Security/securitySolutions/niffler-edr-integration/events/90000000-0000-4000-8000-000100101110/ticks/638798199517218104",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100101111",
   "operationName": {
@@ -98,3 +115,8 @@ Adversarial. `draco@fantasticlogs.cloud` deletes the registered third-party secu
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/role-based-access-control/permissions/security)
+- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

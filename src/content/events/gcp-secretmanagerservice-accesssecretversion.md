@@ -1,6 +1,6 @@
 ---
 title: SecretManagerService.AccessSecretVersion
-description: Retrieves the plaintext value of a specific secret version from GCP Secret Manager.
+description: "Accesses the payload of a Secret Manager secret version."
 tactics:
   - credential-access
 techniques:
@@ -8,24 +8,43 @@ techniques:
 csp: GCP
 service: GCP - Secret Manager
 tags: ["GCP", "Secret Manager"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Retrieves the plaintext value of a specific secret version from GCP Secret Manager.
+AccessSecretVersion retrieves secret payload data, unlike metadata-only GetSecretVersion. The latest alias identifies the most recently created version, not necessarily an enabled version; inspect the resolved version and result.
 
 ### Security Context
 
-- Enumerating cloud resources helps adversaries map the environment to identify high-value targets, security controls, and potential pivot points.
-- Accessing stored credentials or secrets can provide adversaries with keys to additional systems, enabling lateral movement and privilege escalation.
+Unauthorized retrieval of stored credentials can support T1555.006. A secret can also contain noncredential data. Caller identity and delegation evidence help attribution, but the record does not prove a particular prior token-generation event or subsequent use of the secret.
 
 ### Log Source
 
-Cloud Audit Logs
+Cloud Audit Logs: `secretmanager.googleapis.com`, method `google.cloud.secretmanager.v1.SecretManagerService.AccessSecretVersion`. Data Access (DATA_READ). Enable the relevant service/category at project, folder, or organization scope and check exemptions, routing, retention, and viewer access.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `protoPayload.authenticationInfo, requestMetadata` | Effective caller, delegation where present, and request context. |
+| `protoPayload.methodName, resourceName` | Operation and exact target; distinguish versions/generations and resource scope. |
+| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
+| `protoPayload.request, response, serviceData` | Settings, returned state, or policy deltas where present; compare old state separately. |
+| `timestamp, logName` | Timing, owning resource, and audit stream. |
+
+### What to Investigate
+
+1. Confirm the observed change and compare it with the approved workflow.
+2. Verify the effective principal, delegation, requested alias/version, resolved resource, and approved application.
+3. Check the result, version state, and applicable authorization controls; granted permission alone is not payload-return proof.
+4. Investigate downstream credential use or transfer separately, preserving evidence without copying secret material into reports.
 
 ### Sample Event
 
-Adversarial. Draco — operating with the `bowtruckle-secrets@` token he obtained from the prior `GenerateAccessToken` event — calls `AccessSecretVersion` against `bowtruckle-prod-db-master-pass` version `latest`. This is the moment the production database master password leaves Google's vault into Draco's hands. Note: Google has redacted `response.payload.data` since mid-2022 — only the resolved version name remains in the response. **Data Access logs are not enabled by default for `secretmanager.googleapis.com`** — without enablement, this read is silent.
+**Synthetic scenario.** The sample illustrates a request for latest resolving to version 3 under bowtruckle-secrets with delegation context. The payload is intentionally omitted; exact response disclosure and delegation serialization need captured-log validation. The former unsupported mid-2022 redaction claim was removed.
+
+Exact optional fields, payload disclosure, and protobuf serialization remain unverified against captured logs. These synthetic examples do not establish an attack chain and are not parser fixtures.
 
 ```json
 {
@@ -84,9 +103,16 @@ Adversarial. Draco — operating with the `bowtruckle-secrets@` token he obtaine
       "service": "secretmanager.googleapis.com"
     }
   },
-  "timestamp": "2026-04-15T17:08:33.123456789Z",
+  "timestamp": "2026-04-15T17:08:33.421987Z",
   "severity": "INFO",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Fdata_access",
-  "receiveTimestamp": "2026-04-15T17:08:33.567890123Z"
+  "receiveTimestamp": "2026-04-15T17:08:33.821987Z"
 }
 ```
+
+### Sources
+
+- [Google Cloud: access-secret-version](https://docs.cloud.google.com/secret-manager/docs/access-secret-version)
+- [Google Cloud: configure-data-access](https://docs.cloud.google.com/logging/docs/audit/configure-data-access)
+- [Google Cloud: audit-logging](https://docs.cloud.google.com/secret-manager/docs/audit-logging)
+- [MITRE ATT&CK T1555.006](https://attack.mitre.org/techniques/T1555/006/)

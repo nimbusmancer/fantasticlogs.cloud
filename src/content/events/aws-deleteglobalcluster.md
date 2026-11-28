@@ -1,6 +1,6 @@
 ---
 title: DeleteGlobalCluster
-description: Deletes an Aurora global database cluster that spans multiple AWS regions.
+description: "Deletes an empty Aurora global-database container after regional members are detached or deleted."
 tactics:
   - impact
 techniques:
@@ -8,23 +8,42 @@ techniques:
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Deletes an Aurora global database cluster that spans multiple AWS regions.
+Deletes the Aurora global database after its primary and secondary clusters have already been detached or destroyed. It does not itself delete all regional database clusters. Detached standalone clusters may still retain their data.
 
 ### Security Context
 
-- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+The event may be the final step of an unauthorized destructive sequence (contextual T1485) or normal global-topology cleanup. Empty membership is not proof that the regional data was destroyed. Distinguish global-object removal from earlier member operations.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: rds.amazonaws.com` and `eventName: DeleteGlobalCluster`. Check errors and subsequent resource/task state; request acceptance is not always completion. A null response alone does not establish success or failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.globalClusterIdentifier` | Global database identifier; reconstruct prior membership. |
+| `responseElements.globalCluster.globalClusterMembers` | Membership in the response, not evidence of how former members were removed. |
+| `userIdentity`, `sourceIPAddress`, `userAgent` | Caller and supporting context; not proof of malicious intent. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, scope, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the operation outcome and compare caller, target, and timing with the approved workflow. Review failed attempts separately.
+2. Recover prior members and verify each detachment or deletion and the approved topology change.
+3. Inspect surviving regional clusters and their data/backup state. Do not infer cross-Region erasure from an empty list.
+4. Correlate [DeleteDBCluster](/events/aws-deletedbcluster/) and availability evidence to establish actual impact.
 
 ### Sample Event
 
-**Adversarial.** Draco deletes the THUNDERBIRD multi-region Aurora global cluster (after his prior `RemoveFromGlobalCluster` + `DeleteDBCluster` calls on the regional clusters). T1485 — final stage of cross-region database wipe.
+**Synthetic scenario.** Draco deletes thunderbird-global-aurora with no members in the illustrative response. Regional clusters may have been detached rather than destroyed; the sample cannot decide which.
+
+Exact CloudTrail field presence, response wrappers, and timestamp serialization remain unverified against captured records. Resource identifiers are fictional; neither names nor this illustrative record establish data contents or downstream actions.
 
 ```json
 {
@@ -79,3 +98,8 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [DeleteGlobalCluster API](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_DeleteGlobalCluster.html)
+- [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

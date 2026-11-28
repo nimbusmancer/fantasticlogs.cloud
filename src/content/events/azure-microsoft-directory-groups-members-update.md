@@ -1,6 +1,6 @@
 ---
 title: Microsoft.Directory/groups/members/update
-description: Adds or removes members from an Entra ID security group or Microsoft 365 group.
+description: "Updates membership of an Entra group that is not role-assignable."
 tactics:
   - privilege-escalation
   - persistence
@@ -9,23 +9,42 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Adds or removes members from an Entra ID security group or Microsoft 365 group.
+The title is an Entra directory permission name, not an audit activity name. microsoft.directory/groups/members/update excludes role-assignable groups; those require separate groupsAssignableToRoles authority. The sample illustrates Add member to group. Dynamic membership is governed by rules rather than manual additions.
 
 ### Security Context
 
-- Adding users to privileged groups is a common persistence technique that grants broad permissions while appearing as routine administration.
+Unauthorized membership changes can confer additional cloud roles (contextual T1098.003), depending on the group’s actual assignments. A group name does not prove privileged access, and ownership is not equivalent to membership.
 
 ### Log Source
 
-Entra ID Audit Logs
+Microsoft Entra directory audit logs, illustrated with `activityDisplayName: Add member to group`. The catalog title is a permission label. Match target IDs and result; Graph-style JSON and Azure Monitor exports use different wrappers and casing.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `activityDisplayName, result` | Recorded activity and outcome. |
+| `initiatedBy, correlationId` | Initiating identity and related changes. |
+| `targetResources` | Target object type and ID; distinguish applications from service principals. |
+| `targetResources[].modifiedProperties` | Illustrative prior/new values; exact serialization needs captured-log validation. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Confirm group type, membership mode, and the exact added or removed object IDs.
+3. Review actual resource-role assignments and active versus eligible access; do not infer an Entra administrator role from the group name.
+4. Verify initiating authority and correlate subsequent access rather than inventing a prior ownership change.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` (now an owner of the `GraphornAdmins` security group via the previous `azure-add-owner-to-group` event) adds himself as a member of that group. The group is role-assignable and bound to the `Privileged Role Administrator` Entra role — so this single member-add gives Draco `Privileged Role Administrator` indirectly. The activity is `Add member to group` and the audit category is `GroupManagement`.
+**Synthetic scenario.** The sample adds Draco to GraphornAdmins. It does not establish that the group is role-assignable or grants Privileged Role Administrator.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -53,7 +72,6 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` (now an owner of the `
       "displayName": "Draco Malfoy",
       "type": "User",
       "userPrincipalName": "draco@fantasticlogs.cloud",
-      "groupType": null,
       "modifiedProperties": [
         {
           "displayName": "Group.DisplayName",
@@ -77,7 +95,6 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` (now an owner of the `
       "displayName": "GraphornAdmins",
       "type": "Group",
       "userPrincipalName": null,
-      "groupType": "unifiedSecurity",
       "modifiedProperties": []
     }
   ],
@@ -89,3 +106,10 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` (now an owner of the `
   ]
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/permissions-reference)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/group-post-members?view=graph-rest-1.0)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

@@ -1,34 +1,51 @@
 ---
 title: DetachUserPolicy
-description: Detaches a managed IAM policy from an IAM user, removing those permissions from the
-  user.
+description: Detaches a managed policy from an IAM user without deleting the policy.
 tactics:
-  - defense-impairment
+  - persistence
   - privilege-escalation
 techniques:
-  - T1685
-  - T1548
+  - T1098
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Detaches a managed IAM policy from an IAM user, removing those permissions from the user.
+Removes a managed-policy attachment from the named user. It does not delete the policy or an inline policy. Detaching an ordinary permissions policy is distinct from removing a permissions boundary.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Abusing elevation control mechanisms allows adversaries to bypass intended access restrictions and operate with higher privileges.
+Removing allows can reduce access; removing explicit denies can expand access where valid grants remain. Approved policy cleanup or replacement is common. T1098 applies contextually to unauthorized permission manipulation, not to every detachment. Recover the active policy version and evaluate other controls before asserting escalation or loss of response capability.
+
+The mapping describes a possible adversarial sequence, not a verdict on every occurrence.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: DetachUserPolicy`. Check collection scope and retention before interpreting absent records. IAM resources are global; account for global-service event collection rather than searching only the workload Region.
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `requestParameters.userName` | Target identity, distinct from the caller. |
+| `requestParameters.policyArn` | Managed policy; its name does not reveal statements or attachment type. |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the caller and correlate with approved work. |
+| `recipientAccountId`, `awsRegion` | Account and recording Region; distinguish caller, target, and resource scope. |
+| `errorCode`, `errorMessage` | Check request failures and confirm resulting state; null response alone is not proof of success. |
+
+### What to Investigate
+
+1. Confirm the change owner and inspect errors. Verify current attachments and any immediate replacement.
+2. Recover the policy version in effect at the event time; distinguish removed allows from denies.
+3. Evaluate the user’s remaining permissions, permissions boundary, Organizations restrictions, and applicable resource policies.
+4. Correlate with [DeleteUserPolicy](/events/aws-deleteuserpolicy/) and subsequent activity to establish the actual access change.
 
 ### Sample Event
 
-**Adversarial.** Draco detaches the `DenyDangerousActionsBoundary` permissions-boundary-style policy from his own user (`draco`). The policy was attached as a quarantine measure during incident triage — removing it lets him resume privileged operations. Same-user defense-bypass (`userIdentity.userName == requestParameters.userName`) is a high-fidelity privesc/defense-impairment signal (T1685 + T1548).
+**Synthetic scenario.** Draco detaches a fictional managed permissions policy from his user. Despite the policy’s name, this is not removal of a permissions boundary or proof that privileged operations became allowed. No top-level error is shown. Exact CloudTrail serialization and optional identity/session fields remain unverified by capture.
 
 ```json
 {
@@ -72,3 +89,11 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [DetachUserPolicy API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_DetachUserPolicy.html)
+- [Policy evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html)
+- [Boundary removal API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_DeleteUserPermissionsBoundary.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

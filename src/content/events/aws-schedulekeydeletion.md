@@ -1,7 +1,6 @@
 ---
 title: ScheduleKeyDeletion
-description: Schedules a KMS customer managed key for deletion after a waiting period (7-30 days),
-  after which encrypted data is unrecoverable.
+description: Schedules KMS key deletion and makes the pending key unavailable for cryptographic operations.
 tactics:
   - impact
   - defense-impairment
@@ -11,24 +10,44 @@ techniques:
 csp: AWS
 service: AWS - KMS
 tags: ["AWS", "KMS"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Schedules a KMS customer managed key for deletion after a waiting period (7-30 days), after which encrypted data is unrecoverable.
+Schedules deletion with a 7–30 day waiting period, defaulting to 30. A key in PendingDeletion cannot perform cryptographic operations, so disruption can precede final deletion. A multi-Region primary with replicas instead waits in PendingReplicaDeletion; its countdown starts after the last replica is deleted.
 
 ### Security Context
 
-- Impairing defenses allows adversaries to operate freely by removing security controls that would otherwise detect or block their activity.
-- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+Unauthorized key destruction can cause data loss (T1485) and impair tools that depend on it (T1685). Approved key retirement is also legitimate. Assess key type, replicas, dependent ciphertext, and independent recoverable copies rather than claiming every encrypted record is immediately destroyed.
+
+The mapping describes a possible adversarial sequence, not a verdict on every occurrence.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: kms.amazonaws.com` and `eventName: ScheduleKeyDeletion`. Check collection scope and retention before interpreting absent records. Check whether KMS events were excluded from the retained trail or event-data-store collection.
+
+### Key Fields
+
+| Field | Investigation use |
+| --- | --- |
+| `requestParameters.keyId` | Key ID or ARN; identify actual dependencies. |
+| `requestParameters.pendingWindowInDays` | Requested waiting period. |
+| `responseElements.keyState`, `responseElements.deletionDate` | Returned state and scheduled date when present; confirm with DescribeKey. |
+| `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the caller and correlate with approved work. |
+| `recipientAccountId`, `awsRegion` | Account and recording Region; distinguish caller, target, and resource scope. |
+| `errorCode`, `errorMessage` | Check request failures and confirm resulting state; null response alone is not proof of success. |
+
+### What to Investigate
+
+1. Confirm approval, inspect errors, and verify key state with DescribeKey.
+2. Identify key type, multi-Region replicas, affected services, and remaining usable copies of data.
+3. For unauthorized scheduling, use the approved recovery process before final deletion. CancelKeyDeletion leaves the key Disabled; EnableKey is a separate step.
+4. Correlate with [DeleteObjects](/events/aws-deleteobjects/) and verify dependent services and decryption recover after remediation.
 
 ### Sample Event
 
-**Adversarial.** Draco schedules deletion of the prod log-archive KMS key (`60000000-0000-4000-8000-000000000010`) used to encrypt CloudTrail logs in the `fantasticlogs-cloudtrail` S3 bucket. Sets `PendingWindowInDays: 7` (the minimum) to maximize damage. Once the deletion completes, every CloudTrail log file encrypted by that CMK becomes ciphertext-only — destroying forensic evidence of the rest of the intrusion. T1485 (data destruction via key destruction) + T1685 (Disable or Modify Tools).
+**Synthetic scenario.** Draco requests a seven-day deletion window for a fictional key. The illustration assumes a single-Region key, but does not prove CloudTrail usage or loss of every log copy. The displayed deletion-date encoding is illustrative. No top-level error is shown. Exact CloudTrail serialization and optional identity/session fields remain unverified by capture.
 
 ```json
 {
@@ -84,3 +103,11 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [ScheduleKeyDeletion API](https://docs.aws.amazon.com/kms/latest/APIReference/API_ScheduleKeyDeletion.html)
+- [CancelKeyDeletion API](https://docs.aws.amazon.com/kms/latest/APIReference/API_CancelKeyDeletion.html)
+- [CloudTrail logging](https://docs.aws.amazon.com/kms/latest/developerguide/logging-using-cloudtrail.html)
+- [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)
+- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

@@ -1,35 +1,51 @@
 ---
 title: SendSerialConsoleSSHPublicKey
-description: Pushes an SSH public key to an EC2 instance's serial console interface, enabling SSH
-  access over the serial port.
+description: "Publishes an SSH key for a 60-second EC2 serial-console connection window."
 tactics:
   - lateral-movement
-  - persistence
 techniques:
-  - T1098.004
   - T1021.004
 csp: AWS
 service: AWS - EC2InstanceConnect
 tags: ["AWS", "EC2InstanceConnect"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Pushes an SSH public key to an EC2 instance's serial console interface, enabling SSH access over the serial port.
+Publishes a public key for serial port 0, the currently supported port. The key remains available for 60 seconds to establish an SSH connection to the serial-console service. The 60-second window is for establishing authentication, not a promise that an established session ends after 60 seconds. API success does not prove a connection or guest login.
 
 ### Security Context
 
-- Creating long-lived access keys or credentials provides persistent access that survives password resets and session revocations.
-- Execution capabilities in cloud services can be abused to run malicious code, establish C2 channels, or perform reconnaissance.
-- SSH-based lateral movement provides adversaries with interactive command-line access to other compute instances in the environment.
+Serial-console access uses a separate service path rather than the instance’s normal network interface. Supported running instances, account/Region access configuration, IAM permissions, and guest prerequisites still apply; access to the serial transport is not automatically an OS shell. T1021.004 is contextual to unauthorized SSH use; routine troubleshooting generates this event.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: ec2-instance-connect.amazonaws.com` and `eventName: SendSerialConsoleSSHPublicKey`. Check `errorCode` and `errorMessage`; a null response alone does not establish success or failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.instanceId` | Target instance; confirm platform and support. |
+| `requestParameters.serialPort` | Serial port or guest login account being targeted. |
+| `requestParameters.sSHPublicKey` | Published public key; correlate its fingerprint with client and host evidence. |
+| `responseElements.success` | Key publication result, not proof of established access. |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline and correlation identifiers. |
+| `sourceIPAddress`, `userAgent` | Supporting context, not a definitive attacker fingerprint. |
+
+### What to Investigate
+
+1. Confirm the outcome and compare the caller, target, and timing with an approved workflow. Review failed attempts separately.
+2. Confirm authorization and the relevant instance, account, Region, and guest prerequisites.
+3. Correlate the short publication window with client and host logs. Check OS-level serial login/recovery configuration independently.
+4. Investigate subsequent host activity and any persistent changes separately. Correlate [EnableSerialConsoleAccess](/events/aws-enableserialconsoleaccess/) configuration changes.
 
 ### Sample Event
 
-**Adversarial.** Draco pushes a 60-second SSH public key to the **serial port (port 0)** of `i-0phoenix000000010` — a PHOENIX backup-orchestration host. Serial console access can bypass network ACLs that would block SSH on port 22 because it's a control-plane channel. He uses `ec2-serial-console.us-east-1.amazonaws.com` as the eventual SSH target (the AWS endpoint that proxies serial console traffic). T1098.004 (SSH authorized-keys account manipulation) + T1021.004 (SSH lateral movement).
+**Synthetic scenario.** Draco publishes an illustrative public test key and the API reports success. No established connection, guest login, or persistent host modification is shown.
+
+Exact CloudTrail field presence, redaction, response nesting, and timestamp formatting have not been verified against a captured event. Sensitive values are omitted; examples do not prove authentication or downstream actions.
 
 ```json
 {
@@ -55,9 +71,9 @@ CloudTrail
   "sourceIPAddress": "203.0.113.66",
   "userAgent": "aws-cli/1.18.147 Python/3.7.10 Linux/5.4.0-1045-aws botocore/1.18.6",
   "requestParameters": {
-    "instanceId": "i-0phoenix000000010",
+    "instanceId": "i-0fedcba9876543210",
     "serialPort": 0,
-    "sSHPublicKey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEdracoExfilKey203011366FantasticLogsExampleAAAAA draco@malfoy-manor"
+    "sSHPublicKey": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINdamAGCsQq31Uv+08lkBzoO4XLz2qYjJa8CGmj3B1Ea synthetic-public-test-key"
   },
   "responseElements": {
     "requestId": "90000000-0000-4000-8000-000110101000",
@@ -77,3 +93,9 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [SendSerialConsoleSSHPublicKey API](https://docs.aws.amazon.com/ec2-instance-connect/latest/APIReference/API_SendSerialConsoleSSHPublicKey.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-serial-console-prerequisites.html)
+- [MITRE ATT&CK T1021.004](https://attack.mitre.org/techniques/T1021/004/)

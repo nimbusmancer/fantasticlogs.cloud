@@ -1,34 +1,49 @@
 ---
 title: Microsoft.SerialConsole/serialPorts/connect/action
-description: Connects to the serial console of an Azure VM, providing low-level access without
-  requiring network connectivity.
+description: "Requests a connection to an Azure VM serial console."
 tactics:
   - lateral-movement
-  - execution
 techniques:
   - T1021
-  - T1059
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Connects to the serial console of an Azure VM, providing low-level access without requiring network connectivity.
+Provides a serial connection through Azure management services independently of the VM’s network path. Azure authorization, service prerequisites, and guest console configuration still apply. Normal guest shell access requires appropriate guest authentication; Azure does not supply a universal default VM password.
 
 ### Security Context
 
-- Execution capabilities in cloud services can be abused to run malicious code, establish C2 channels, or perform reconnaissance.
-- Using remote services for lateral movement allows adversaries to pivot between systems while leveraging legitimate access mechanisms.
+Unexpected console access can support remote-service abuse (contextual T1021), but this connect event does not prove guest login, shell commands, or lateral movement. Troubleshooting an unreachable VM is a normal use. T1059 requires separate command-execution evidence and is removed from this connection-only entry.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.SerialConsole/serialPorts/connect/action`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
+| `resourceId, correlationId` | Exact target and related operations. |
+| `status, subStatus` | Outcome, including acceptance versus final completion. |
+| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Verify Azure authorization, boot/console configuration, and the approved support request.
+3. Correlate guest login and command/process evidence; distinguish opening a console from authenticating to the OS.
+4. Review nearby password-reset/VM-access changes and actual workload access without assuming a stored or default password.
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` opens a Serial Console session to `vm-demiguise-infer-001`. Because Serial Console authenticates via ARM (not the VM's network stack), the attacker bypasses any NSG/firewall restrictions on the VM. With the VM's default password (or a sysadmin's stored password) the attacker now has interactive low-level shell access — used for execution (T1059) and lateral-movement (T1021) per the project mapping.
+**Synthetic scenario.** The sample records a serial-port connection for vm-demiguise-infer-001. No guest credential, authenticated shell, or command is shown. Storage-related prerequisites are subject to Microsoft’s documented console architecture transition and require environment verification.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -62,7 +77,6 @@ Adversarial. `draco@fantasticlogs.cloud` opens a Serial Console session to `vm-d
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T18:55:42.1148707Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/virtualMachines/vm-demiguise-infer-001/providers/Microsoft.SerialConsole/serialPorts/0/events/90000000-0000-4000-8000-000100110001/ticks/638798267421148707",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100110010",
   "operationName": {
@@ -101,3 +115,8 @@ Adversarial. `draco@fantasticlogs.cloud` opens a Serial Console session to `vm-d
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/troubleshoot/azure/virtual-machines/windows/serial-console-overview)
+- [MITRE ATT&CK T1021](https://attack.mitre.org/techniques/T1021/)

@@ -1,6 +1,6 @@
 ---
 title: Microsoft.Sql/servers/databases/delete
-description: Permanently deletes an Azure SQL Database.
+description: "Deletes an Azure SQL Database while recovery depends on retained backups."
 tactics:
   - impact
 techniques:
@@ -8,23 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Azure SQL
 tags: ["Azure", "Azure SQL"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Permanently deletes an Azure SQL Database.
+Deletes the database resource. A deleted database can be restored on the surviving logical server within applicable backup retention. Deleting the logical server is a different operation and also removes its PITR backups; separately retained long-term backups require separate review.
 
 ### Security Context
 
-- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+Malicious deletion can cause outage or data loss (contextual T1485), but it does not automatically establish irreversible destruction. Azure SQL Database’s built-in backup system is not the same as a Recovery Services protected item for SQL Server in a VM.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Sql/servers/databases/delete`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
+| `resourceId, correlationId` | Exact target and related operations. |
+| `status, subStatus` | Outcome, including acceptance versus final completion. |
+| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Confirm final database state and approved retirement, with the logical server’s state.
+3. Inventory deleted-database backups, applicable retention, long-term retention, replicas, and external exports.
+4. Assess workload impact and coordinate supported restoration; do not invent a prior backup-deletion chain.
 
 ### Sample Event
 
-Adversarial. After deleting the recovery services protected item that backed it up, `draco@fantasticlogs.cloud` deletes the production SQL database `sqldb-occamy-events` from server `sql-occamy-prod-server`. Maps to T1485 (Data Destruction).
+**Synthetic scenario.** The sample deletes sqldb-occamy-events. It shows neither logical-server deletion nor elimination of PITR or long-term recovery options.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -58,7 +77,6 @@ Adversarial. After deleting the recovery services protected item that backed it 
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T18:50:18.5128814Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Sql/servers/sql-occamy-prod-server/databases/sqldb-occamy-events/events/90000000-0000-4000-8000-000100001111/ticks/638798264185128814",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100110100",
   "operationName": {
@@ -97,3 +115,8 @@ Adversarial. After deleting the recovery services protected item that backed it 
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-sql/database/recovery-using-backups?view=azuresql)
+- [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

@@ -1,42 +1,58 @@
 ---
 title: GetParameters
-description: Retrieves one or more parameters from AWS Systems Manager Parameter Store, optionally
-  decrypting SecureString values.
+description: "Retrieves up to ten named Parameter Store parameters, optionally decrypting SecureString values."
 tactics:
   - credential-access
-  - discovery
 techniques:
   - T1555.006
-  - T1526
 csp: AWS
 service: AWS - SSM
 tags: ["AWS", "SSM"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Retrieves one or more parameters from AWS Systems Manager Parameter Store, optionally decrypting SecureString values.
+Retrieves specified parameter names, optionally with version or label selectors. withDecryption applies to SecureString and is ignored for String and StringList. The API can return valid parameters together with InvalidParameters; a successful request does not mean every requested name was returned.
 
 ### Security Context
 
-- Enumerating cloud resources helps adversaries map the environment to identify high-value targets, security controls, and potential pivot points.
-- Accessing stored credentials or secrets can provide adversaries with keys to additional systems, enabling lateral movement and privilege escalation.
+Unauthorized retrieval of stored credentials can match T1555.006. Decryption is also routine application behavior and is not proof of harvesting. Parameter names do not establish type or content. This is a named-value read, not inherently cloud-service enumeration.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: ssm.amazonaws.com` and `eventName: GetParameters`. Check `errorCode` and `errorMessage`; a null response alone does not establish success or failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.names` | Requested parameters and any selectors; verify type and historical version. |
+| `requestParameters.withDecryption` | Decryption request, not evidence of malicious intent or successful decryption. |
+| `responseElements` | Values and per-name outcomes may be unavailable in CloudTrail; do not infer all-name success. |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline and correlation identifiers. |
+| `sourceIPAddress`, `userAgent` | Supporting context, not a definitive attacker fingerprint. |
+
+### What to Investigate
+
+1. Confirm the outcome and compare the caller, target, and timing with an approved workflow. Review failed attempts separately.
+2. Check expected workload access and resolve the requested names to historical types, versions, and sensitivity.
+3. Assess SSM and KMS authorization and per-name outcomes using available application evidence; protect returned values rather than copying them into logs.
+4. Correlate subsequent use of any credentials with the relevant service logs. Compare [GetSecretValue](/events/aws-getsecretvalue/) only when targets or callers establish a relationship.
 
 ### Sample Event
 
-**Adversarial — credential access.** Draco — using stolen instance-profile credentials from the OCCAMY pipeline EC2 (same chain as `aws-getauthorizationtoken`) — calls `GetParameters` with `WithDecryption: true` against three SecureString parameters under `/bowtruckle/prod/`. The decrypt flag flips this from "innocent SSM read" to "high-fidelity credential-harvest" in every detection content library. T1552 + T1526.
+**Synthetic scenario.** Draco requests three named parameters with decryption enabled. The sample does not prove they were all SecureString, all returned, or read using stolen instance credentials.
+
+Exact CloudTrail field presence, redaction, response nesting, and timestamp formatting have not been verified against a captured event. Sensitive values are omitted; examples do not prove authentication or downstream actions.
 
 ```json
 {
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "AssumedRole",
-    "principalId": "AROAOCCAMYP1PEL1NE02:i-0occamy0000000001",
-    "arn": "arn:aws:sts::555123456789:assumed-role/OccamyPipelineRole/i-0occamy0000000001",
+    "principalId": "AROAOCCAMYP1PEL1NE02:i-0123456789abcdef0",
+    "arn": "arn:aws:sts::555123456789:assumed-role/OccamyPipelineRole/i-0123456789abcdef0",
     "accountId": "555123456789",
     "accessKeyId": "ASIAOCCAMY1MDS5SESS01",
     "sessionContext": {
@@ -83,3 +99,9 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [GetParameters API](https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_GetParameters.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/systems-manager/latest/userguide/monitoring-cloudtrail-logs.html)
+- [MITRE ATT&CK T1555.006](https://attack.mitre.org/techniques/T1555/006/)

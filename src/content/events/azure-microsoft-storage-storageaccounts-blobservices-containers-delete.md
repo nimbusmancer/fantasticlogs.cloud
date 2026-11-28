@@ -1,6 +1,6 @@
 ---
 title: Microsoft.Storage/storageAccounts/blobServices/containers/delete
-description: Permanently deletes a blob container from an Azure Storage account.
+description: "Deletes an Azure Blob Storage container through the management plane."
 tactics:
   - impact
 techniques:
@@ -8,23 +8,42 @@ techniques:
 csp: Azure
 service: Azure - Azure Storage
 tags: ["Azure", "Azure Storage"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Permanently deletes a blob container from an Azure Storage account.
+Removes the specified container and its contents from normal access. Container soft-delete, if enabled before deletion, can preserve recovery during its configured retention period. Blob soft-delete alone is not a substitute for container protection; do not label every container deletion permanently unrecoverable.
 
 ### Security Context
 
-- Destructive deletion of cloud resources can cause significant operational disruption, data loss, and extended recovery times.
+Malicious deletion can disrupt workloads or destroy data (contextual T1485). Approved cleanup uses the same operation. Actual data loss depends on protection settings, retained copies, and recovery outcome.
 
 ### Log Source
 
-Azure Activity Log
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Storage/storageAccounts/blobServices/containers/delete`. Inspect outcome and final state; request bodies and HTTP details are optional and export-dependent. Data-plane DeleteContainer requests use Storage resource logging instead; this page illustrates the ARM path.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `caller, claims, authorization` | Recorded actor/authorization context; verify effective authority. |
+| `resourceId, correlationId` | Exact target and related management operations. |
+| `status, subStatus` | Outcome and any asynchronous follow-up. |
+| `properties.requestbody` | Submitted configuration where present; returned secrets are intentionally absent. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Recover the prior container and blob protection settings and inspect any retention or immutability constraints.
+3. Confirm deletion outcome, soft-deleted container state, and available independent backups.
+4. Assess dependent workload failures and coordinate recovery; the container name does not establish its contents.
 
 ### Sample Event
 
-Adversarial. `draco@fantasticlogs.cloud` deletes the blob container `customers` from the production storage account `flcoccamy001`, destroying the customer dataset that fed downstream analytics. Container delete via the management plane fires this Activity Log event (separate from the data-plane `DeleteContainer` Storage Analytics log).
+**Synthetic scenario.** The sample records management-plane deletion of customers. It contains no data inventory, protection configuration, or recovery attempt.
+
+Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -58,7 +77,6 @@ Adversarial. `draco@fantasticlogs.cloud` deletes the blob container `customers` 
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T18:51:14.4218812Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Storage/storageAccounts/flcoccamy001/blobServices/default/containers/customers/events/90000000-0000-4000-8000-000100010011/ticks/638798264744218812",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100110110",
   "operationName": {
@@ -97,3 +115,9 @@ Adversarial. `draco@fantasticlogs.cloud` deletes the blob container `customers` 
   "relatedEvents": []
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/storagerp/blob-containers/delete?view=rest-storagerp-2024-01-01)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/storage/blobs/soft-delete-container-overview)
+- [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

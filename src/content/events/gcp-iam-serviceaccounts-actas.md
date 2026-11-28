@@ -1,35 +1,50 @@
 ---
 title: iam.serviceAccounts.actAs
-description: Records use of the actAs permission, where one identity impersonates and acts on behalf
-  of a GCP service account.
+description: "Records permission to attach a service account to a resource."
 tactics:
   - privilege-escalation
-  - stealth
 techniques:
   - T1548.005
-  - T1078.004
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Records use of the actAs permission, where one identity impersonates and acts on behalf of a GCP service account.
+An actAs audit record reports a service-account attachment authorization check. actAs alone does not grant direct short-lived token generation; resource deployment/update permissions are also needed for an attached workload.
 
 ### Security Context
 
-- Using valid cloud accounts allows adversaries to blend in with legitimate activity while accessing sensitive resources.
-- Abusing elevation control mechanisms allows adversaries to bypass intended access restrictions and operate with higher privileges.
-- Lateral movement techniques allow adversaries to expand their foothold by accessing additional systems and services within the environment.
+Unauthorized attachment to a controllable workload can enable T1548.005 when its service account provides greater authority. A successful check does not establish deployment completion, execution, token retrieval, or exfiltration.
 
 ### Log Source
 
-Cloud Audit Logs
+Cloud Audit Logs: `iam.googleapis.com`, method `iam.serviceAccounts.actAs`. Admin Activity. Inspect status and resulting state; granted permissions alone do not prove completion.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
+| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
+| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
+| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
+| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+
+### What to Investigate
+
+1. Confirm the actor, target, outcome, and timing against the approved workflow.
+2. Verify the caller, target service account, actAs result, and approved deployment.
+3. Correlate the separate resource create/update operation and its final runtime identity.
+4. Assess workload control, account permissions, and subsequent activity rather than inferring a malicious function from user-agent text.
 
 ### Sample Event
 
-Adversarial. Draco creates a new Cloud Function that, on invocation, dumps the runtime metadata-server token (and exfils it to his C2). To attach the high-privilege `phoenix-backup@` SA to this Cloud Function at deploy time, GCP runs an `actAs` permission check synchronously — emitting this audit log entry. The function deployment itself is a separate audit log event (`google.cloud.functions.v2.FunctionService.CreateFunction`), but the `actAs` check is the enabling step. Detection on `actAs` against high-privilege SAs catches the privesc attempt before the function is even live.
+**Synthetic scenario.** The documented CanActAsServiceAccountRequest/Response shape illustrates a successful check. The function-deployment user agent is context only; no function code, runtime token, or data transfer is shown.
+
+Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
 
 ```json
 {
@@ -77,9 +92,16 @@ Adversarial. Draco creates a new Cloud Function that, on invocation, dumps the r
       "service": "iam.googleapis.com"
     }
   },
-  "timestamp": "2026-04-15T16:51:08.123456789Z",
+  "timestamp": "2026-04-15T16:51:08.421987Z",
   "severity": "NOTICE",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Factivity",
-  "receiveTimestamp": "2026-04-15T16:51:08.567890123Z"
+  "receiveTimestamp": "2026-04-15T16:51:08.821987Z"
 }
 ```
+
+### Sources
+
+- [Google Cloud: examples-service-accounts](https://docs.cloud.google.com/iam/docs/audit-logging/examples-service-accounts)
+- [Google Cloud: service-account-permissions](https://docs.cloud.google.com/iam/docs/service-account-permissions)
+- [Google Cloud: audit-logging](https://docs.cloud.google.com/iam/docs/audit-logging)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

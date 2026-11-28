@@ -1,7 +1,6 @@
 ---
 title: UpdateDevEndpoint
-description: Updates a Glue development endpoint, potentially injecting SSH public keys for unauthorized
-  access.
+description: "Changes a Glue development endpoint\u2019s keys, arguments, or libraries."
 tactics:
   - privilege-escalation
 techniques:
@@ -9,24 +8,44 @@ techniques:
 csp: AWS
 service: AWS - Glue
 tags: ["AWS", "Glue"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Updates a Glue development endpoint, potentially injecting SSH public keys for unauthorized access.
+Updates an existing development endpoint, including adding/removing SSH public keys and supported argument/library changes. This API does not change its execution role. A submitted update does not prove a new connection or that a library was loaded.
 
 ### Security Context
 
-- Updating a dev endpoint's SSH public key grants the attacker direct SSH access to the endpoint with the Glue service role's credentials, bypassing normal authentication controls.
-- This technique allows an adversary to inject their own SSH key into an existing endpoint, gaining interactive access to a compute resource with broad data permissions.
+Unauthorized SSH-key addition can manipulate access (T1098). Approved key rotation uses the same operation. Using the key requires its matching private key, a reachable ready endpoint, and applicable access controls; role permissions bound subsequent AWS access.
 
 ### Log Source
 
-CloudTrail
+CloudTrail management event with `eventSource: glue.amazonaws.com` and `eventName: UpdateDevEndpoint`. Inspect errorCode/errorMessage and follow-up state. A missing or null response body does not alone establish success or failure.
+
+### Key Fields
+
+Fields below refer to requestParameters unless otherwise noted. Exact CloudTrail serialization should be checked against the original record.
+
+| Field | Investigation value |
+| --- | --- |
+| `endpointName` | Existing endpoint and its configured role/network. |
+| `addPublicKeys, deletePublicKeys, publicKey` | Key additions, removals, or replacement; compare fingerprints. |
+| `customLibraries, updateEtlLibraries, addArguments, deleteArguments` | Other requested changes where present. |
+| `userIdentity`, `eventTime`, `awsRegion`, `eventID` (top level) | Caller/session, timeline, Region, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
+2. Compare prior and new keys against approved owners and rotation records.
+3. Verify update completion, endpoint readiness, and network access without attempting a connection.
+4. Correlate subsequent connections and role activity; absence of a response body is not proof of failure.
 
 ### Sample Event
 
-**Adversarial.** Draco injects his SSH public key into the existing Glue dev endpoint `demiguise-glue-dev` via UpdateDevEndpoint. Glue dev endpoints provide a Jupyter / Zeppelin / SSH-accessible compute environment that runs with the Glue service role's IAM credentials — by adding his key to `addPublicKeys`, he gets an interactive session as if he were Newt (the legitimate user of DEMIGUISE/ML pipelines), with the role's broad data-lake permissions. T1098.
+**Synthetic scenario.** The request adds an illustrative RSA public key. It does not demonstrate a login, library execution, or changed role.
+
+Exact CloudTrail field presence, response nesting, redaction, and timestamp formatting remain unverified against captured logs. Illustrative names do not establish intent or downstream behavior.
 
 ```json
 {
@@ -54,7 +73,7 @@ CloudTrail
   "requestParameters": {
     "endpointName": "demiguise-glue-dev",
     "addPublicKeys": [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEdracoExfilKey203011366FantasticLogsExampleAAAAA draco@malfoy-manor"
+      "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC7jKZjbz9i7H+GAYLq2AyQN2G5axXRa6g+cvoXwHE7xxfK8VdIZG9TYIfBq82PsmKqLOWDuU3sOIwpMv5HdJZNvUARdgJC12URH+5JeLYlQ61mISA7SU2CdUVe8CPiR9YezvH71+u4LIVZqg4yID4rvhfdlwc1lB7aphrLGYjNoqw7Q0lyudCip2j0x7/9LDHZ2AY5l7KEYEsVTGAEtnHCet5RRV9S7OUyw2FsL6EVwep2P19nFbur25LmepVHslHLXJJzmlmYBscs//Fn/Hrbf91XxZ9MWE6KoWpsk5IKFqpa1jGNG67dyoe4lEA/gCIVo4RiYBMfD9NWHf7GX2lb synthetic-review-example"
     ]
   },
   "responseElements": null,
@@ -72,3 +91,10 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/glue/latest/webapi/API_UpdateDevEndpoint.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/glue/latest/dg/development.html)
+- [Related AWS guidance](https://docs.aws.amazon.com/glue/latest/dg/dev-endpoints.html)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

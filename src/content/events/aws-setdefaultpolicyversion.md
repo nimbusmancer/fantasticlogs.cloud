@@ -1,7 +1,6 @@
 ---
 title: SetDefaultPolicyVersion
-description: Sets the default version of an IAM managed policy, changing which version of the policy
-  is active for all attached entities.
+description: "Selects an existing customer-managed IAM policy version as the operative version."
 tactics:
   - privilege-escalation
   - persistence
@@ -10,24 +9,46 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
+reviewNote: "Documentation reviewed: September 29, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Sets the default version of an IAM managed policy, changing which version of the policy is active for all attached entities.
+Selects an existing version of a customer-managed policy as its default. It does not submit a new document. Permission attachments and uses as a boundary can be affected without a new attachment event.
 
 ### Security Context
 
-- Switching the default policy version activates a pre-staged set of permissions, allowing an attacker to escalate privileges by reverting to or activating a version with broader access.
-- This is a known IAM privilege escalation technique — an adversary creates a permissive policy version and then sets it as default to immediately gain elevated access across all attached principals.
+An attacker could select an older permissive document or a prepared version to change access. Version numbers alone reveal neither privilege level nor intent; approved rollback is common. Retain T1098 only as a contextual account-manipulation mapping, and evaluate the resulting permissions and restrictions.
 
 ### Log Source
 
-CloudTrail
+AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName: SetDefaultPolicyVersion`. Include IAM global-service events in collection. Check `errorCode` and `errorMessage`; `responseElements: null` alone does not establish failure.
+
+### Key Fields
+
+Request fields below are under `requestParameters` unless another path is shown.
+
+| Field | Investigation value |
+| --- | --- |
+| `userIdentity` | Caller and session context; distinguish the caller from the target. |
+| `policyArn` | Policy whose operative version is changing. |
+| `versionId` | Selected existing version; its document is absent from this request. |
+| `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
+| `sourceIPAddress`, `userAgent` | Supporting context; neither proves malicious intent. |
+| `errorCode`, `errorMessage` | Distinguish failed attempts from completed changes. |
+
+### What to Investigate
+
+1. Confirm the request outcome, calling identity, account, and approved change. A recorded attempt is not necessarily a completed change.
+2. Recover the previously default and selected version documents, using history if a version was subsequently deleted. Compare complete statements.
+3. Enumerate permission attachments and boundary uses, including group members at the time. Evaluate the change against all applicable controls.
+4. Correlate [CreatePolicyVersion](/events/aws-createpolicyversion/) and subsequent API activity. Confirm propagation and actual use; the request alone does not show prior default, recipients, or successful escalation.
 
 ### Sample Event
 
-**Adversarial.** Draco rolls a customer-managed policy back to a previously-permissive version: `arn:aws:iam::555123456789:policy/OccamyPipelinePolicy` version `v1` (which, before being patched in v2, granted `s3:*` on `*`). Because the policy is attached to multiple service roles, switching the default version v3 → v1 instantly re-grants permissive access across every attached principal — without any AttachPolicy / PutPolicy event firing. T1098.
+**Synthetic scenario.** Draco selects v1 of `OccamyPipelinePolicy`. The sample does not establish that v3 was previously active, that v1 allowed S3 access, or that any service roles used the policy.
+
+This is an illustrative CloudTrail-shaped record. Exact field presence, timestamp formatting, and policy-document serialization have not been verified against a captured event. Preserve raw records before decoding any nested policy documents.
 
 ```json
 {
@@ -71,3 +92,11 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [SetDefaultPolicyVersion API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_SetDefaultPolicyVersion.html)
+- [IAM CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [Policy evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html)
+- [Managed policy versioning](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_managed-versioning.html)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

@@ -1,33 +1,51 @@
 ---
-title: google.iam.admin.v1.SetIamPolicy
-description: Replaces the complete IAM policy for a GCP resource, controlling access for all principals.
+title: google.iam.admin.v1.SetIAMPolicy
+description: "Sets the IAM allow policy on a service account."
 tactics:
-  - privilege-escalation
   - persistence
+  - privilege-escalation
 techniques:
-  - T1098
-  - T1548
+  - T1098.003
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
+reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Replaces the complete IAM policy for a GCP resource, controlling access for all principals.
+SetIAMPolicy sets access to the service-account resource. The illustrated policy binds Service Account Token Creator to a principal; this governs impersonation authority, not the service account’s own roles on other resources. Preserve bindings and concurrency/version semantics required by the API.
 
 ### Security Context
 
-- Adversaries attach overly permissive policies to maintain persistent, elevated access even after initial credentials are rotated.
-- Abusing elevation control mechanisms allows adversaries to bypass intended access restrictions and operate with higher privileges.
+Unauthorized additional cloud roles can support T1098.003. The grant is constrained by policy conditions, organization restrictions, revocation, account state, and the target’s effective authority. It does not establish indefinite access or successful token use.
 
 ### Log Source
 
-Cloud Audit Logs
+Cloud Audit Logs: `iam.googleapis.com`, method `google.iam.admin.v1.SetIAMPolicy`. Admin Activity. Inspect status and resulting state; granted permissions alone do not prove completion.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
+| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
+| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
+| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
+| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+
+### What to Investigate
+
+1. Confirm the actor, target, outcome, and timing against the approved workflow.
+2. Compare the complete old/new policy, etag, conditions, and binding delta; identify any removed grants.
+3. Validate the recipient and effective impersonation permissions plus the target account’s access elsewhere.
+4. Correlate subsequent token generation and resource access; verify approval and revocation rather than inferring persistence from an email domain.
 
 ### Sample Event
 
-Adversarial. Draco grants `roles/iam.serviceAccountTokenCreator` on the high-privilege `occamy-pipeline@fantasticlogs-prod.iam.gserviceaccount.com` SA to his external attacker-controlled Google account (`draco-malfoy-666@gmail.com`). After this binding lands, Draco can call `GenerateAccessToken` against `occamy-pipeline@` from his personal-Gmail-authenticated session indefinitely — a stable persistence path that survives the deletion of his corp account. This is the canonical "backdoor an SA via its own IAM policy" technique.
+**Synthetic scenario.** The example sets a single-binding policy and illustrates an ADD delta for an external principal. It assumes no other prior bindings need preservation; it is not an append-only API request.
+
+Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
 
 ```json
 {
@@ -73,7 +91,7 @@ Adversarial. Draco grants `roles/iam.serviceAccountTokenCreator` on the high-pri
             ]
           }
         ],
-        "etag": "BwSAMPLEetag10100="
+        "etag": "QndTQU1QTEVldGFnMTAxMDA9"
       }
     },
     "response": {
@@ -87,7 +105,7 @@ Adversarial. Draco grants `roles/iam.serviceAccountTokenCreator` on the high-pri
           ]
         }
       ],
-      "etag": "BwSAMPLEetag10101="
+      "etag": "QndTQU1QTEVldGFnMTAxMDE9"
     },
     "serviceData": {
       "@type": "type.googleapis.com/google.iam.v1.logging.AuditData",
@@ -111,9 +129,16 @@ Adversarial. Draco grants `roles/iam.serviceAccountTokenCreator` on the high-pri
       "unique_id": "100000000000000000001"
     }
   },
-  "timestamp": "2026-04-15T13:35:42.123456789Z",
+  "timestamp": "2026-04-15T13:35:42.421987Z",
   "severity": "NOTICE",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Factivity",
-  "receiveTimestamp": "2026-04-15T13:35:42.567890123Z"
+  "receiveTimestamp": "2026-04-15T13:35:42.821987Z"
 }
 ```
+
+### Sources
+
+- [Google Cloud: setIamPolicy](https://docs.cloud.google.com/iam/docs/reference/rest/v1/projects.serviceAccounts/setIamPolicy)
+- [Google Cloud: service-account-permissions](https://docs.cloud.google.com/iam/docs/service-account-permissions)
+- [Google Cloud: audit-logging](https://docs.cloud.google.com/iam/docs/audit-logging)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

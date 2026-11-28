@@ -1,7 +1,6 @@
 ---
 title: Add Eligible Member To Role In Pim Completed
-description: Adds a user as an eligible member for a privileged role in Azure PIM, allowing them
-  to activate the role on demand.
+description: "Records completed creation of PIM role eligibility."
 tactics:
   - privilege-escalation
   - persistence
@@ -10,23 +9,40 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
+reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Adds a user as an eligible member for a privileged role in Azure PIM, allowing them to activate the role on demand.
+Creates eligibility for a Microsoft Entra role rather than an active role assignment. Permanent eligibility has no scheduled end, but activation remains subject to configured requirements such as approval, MFA, justification, and activation duration. Confirm role scope and schedule from PIM records.
 
 ### Security Context
 
-- Account manipulation is a primary persistence technique, allowing adversaries to maintain access through modified permissions or credentials.
+Unauthorized eligibility can support persistent or elevated access (T1098.003). Normal privileged-access administration uses the same workflow. Azure elevateAccess does not grant Privileged Role Administrator or Global Administrator in Entra, and eligibility does not prove activation or administrative use.
 
 ### Log Source
 
-Entra ID Audit Logs
+Microsoft Entra directory audit logs. The sample uses `activityDisplayName: Add eligible member to role in PIM completed (permanent)`. Match target IDs and result, not a display name alone; Microsoft Graph-style JSON and Azure Monitor exports use different wrappers/casing. Preserve PIM completion and permanent/timebound distinctions; exact category/service serialization remains unverified.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `targetResources[].modifiedProperties` | Principal, role, scope, eligibility, and expiration where recorded. |
+| `activityDisplayName, result, correlationId` | Completion versus request/approval/activation events; preserve permanent/timebound suffixes. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+2. Verify assignment approval and the actor’s actual directory-role authority.
+3. Resolve the role definition, target principal, scope, eligibility schedule, and activation policy.
+4. Correlate later activation and privileged actions; permanent eligibility is not a permanently active role.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` (already a Privileged Role Administrator following the elevateAccess chain) creates a permanent PIM eligible assignment of the **Global Administrator** role on his own account. This sets up an unprivileged baseline (no role active, low signal) plus the ability to JIT-activate Global Admin whenever needed — a stealthier persistence pattern than holding the role active. `loggedByService` is `PIM`, `category` is `RoleManagement`, `operationType` is `Add`. `targetResources` reflect both the user receiving the eligibility and the role template being made eligible.
+**Synthetic scenario.** The illustrative event records permanent Global Administrator eligibility for Draco. It does not establish prior elevation, activation, or successful privileged operations.
+
+Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -104,7 +120,7 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` (already a Privileged 
       ]
     },
     {
-      "id": "62e90394-69f5-4237-9190-012177145e10",
+      "id": "50000000-0000-4000-8000-000000000001",
       "displayName": "Global Administrator",
       "type": "Role",
       "userPrincipalName": null,
@@ -124,3 +140,9 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` (already a Privileged 
   ]
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/pim-how-to-add-role-to-user)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

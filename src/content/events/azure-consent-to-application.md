@@ -1,7 +1,6 @@
 ---
 title: Consent To Application
-description: Records an admin or user granting an Entra ID application permission to access resources
-  via an OAuth 2.0 consent grant.
+description: "Records consent to an application\u2019s requested permissions."
 tactics:
   - persistence
   - privilege-escalation
@@ -12,23 +11,40 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Records an admin or user granting an Entra ID application permission to access resources via an OAuth 2.0 consent grant.
+Records application consent; inspect the actual grants to distinguish delegated scopes from application permissions. Tenant-wide delegated admin consent removes the need for each user to consent to approved scopes. It does not convert delegated access into app-only access or create a signed-in session for every user.
 
 ### Security Context
 
-- Account manipulation is a primary persistence technique, allowing adversaries to maintain access through modified permissions or credentials.
+Illicit consent can enable application-token abuse (contextual T1528) or persistent permission manipulation (T1098). Legitimate onboarding uses the same event. Delegated access acts on behalf of an authenticated user and is bounded by the granted scopes, the user’s access, and applicable policies; this event is not proof of stolen tokens or data reads.
 
 ### Log Source
 
-Entra ID Audit Logs
+Microsoft Entra directory audit logs with `activityDisplayName: Consent to application` and `category: ApplicationManagement`. Check result/resultReason and correlate stable object IDs. The sample uses Microsoft Graph directoryAudit-style JSON; Azure Monitor AuditLogs exports use different field names and casing.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `targetResources[].modifiedProperties` | Consent flags and permission details where supplied; parse string-encoded values. |
+| `targetResources[].id` | Client service principal; resolve resource, scope, consentType, and principalId from actual grants. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and match the initiating identity, target, and timing to an approved change.
+2. Verify consent approval and the actor’s authority; Azure elevateAccess does not assign the Entra Global Administrator role.
+3. Inspect delegated oauth2PermissionGrants and application appRoleAssignments separately. AllPrincipals is tenant-wide consent, not a token for every user.
+4. Correlate user/workload sign-ins, token context where available, and resource audit evidence before claiming mailbox or file access.
 
 ### Sample Event
 
-Adversarial. Compromised user `draco@fantasticlogs.cloud` (Global Admin via the elevateAccess chain) grants admin consent to the `BoggartImpersonator` application for the `Mail.Read`, `Files.Read.All`, and `User.Read.All` Microsoft Graph delegated permissions. Tenant-wide admin consent means **every user** in the tenant is implicitly consenting — the application can now read mail/files/users for the whole organisation without further user interaction. This is the textbook T1528 illicit consent grant.
+**Synthetic scenario.** The sample illustrates tenant-wide admin consent for delegated Mail.Read, Files.Read.All, and User.Read.All. It does not demonstrate app-only permission, refresh-token issuance, or organization-wide unattended data access.
+
+Exact field presence, target ordering, modified-property names, and payload serialization remain unverified against captured logs. Treat these examples as illustrations, not guaranteed schemas or complete change histories.
 
 ```json
 {
@@ -99,3 +115,13 @@ Adversarial. Compromised user `draco@fantasticlogs.cloud` (Global Admin via the 
   ]
 }
 ```
+
+### Sources
+
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity-platform/permissions-consent-overview)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity-platform/delegated-access-primer)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/resources/oauth2permissiongrant?view=graph-rest-1.0)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
+- [MITRE ATT&CK T1528](https://attack.mitre.org/techniques/T1528/)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

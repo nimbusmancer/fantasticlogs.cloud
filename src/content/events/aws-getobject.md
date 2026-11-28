@@ -1,34 +1,49 @@
 ---
 title: GetObject
-description: Retrieves (downloads) an object from an S3 bucket; logged in CloudTrail only when
-  S3 data events are enabled.
+description: "Retrieves an S3 object or selected version, optionally as a byte range."
 tactics:
   - collection
-  - exfiltration
 techniques:
   - T1530
-  - T1537
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
+reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
 ---
 
 ### Event
 
-Retrieves (downloads) an object from an S3 bucket; logged in CloudTrail only when S3 data events are enabled.
+Reads an object subject to S3 authorization, applicable KMS permissions, and storage-class retrieval requirements. A range request may retrieve only part of an object. CloudTrail records request metadata rather than object contents.
 
 ### Security Context
 
-- Accessing cloud storage objects can expose sensitive data including backups, configuration files, application data, and customer information.
-- Transferring data to external cloud accounts or regions can bypass network-based data loss prevention controls and exfiltrate large volumes of data.
+Unauthorized reads can collect cloud data (T1530). The call alone does not identify a destination cloud account, so T1537 is not assigned here. Routine downloads and workload reads are common. An AWS Region field identifies service context, not the caller’s physical location.
 
 ### Log Source
 
-CloudTrail
+CloudTrail data event with `eventSource: s3.amazonaws.com` and `eventName: GetObject`. Object data events require configured collection, such as an appropriately selected trail or event data store. They are not included in Event history or default management-event collection. Check errors and resulting resource state; a null response does not by itself indicate failure.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.bucketName, key, versionId` | Object and optional version. |
+| `userIdentity, sourceIPAddress` | Caller/session evidence; do not invent a preceding federation exchange. |
+| `additionalEventData` | Transfer metrics if present; the sample alone does not establish bytes received. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID` | Timeline, service Region, account, and correlation identifiers. |
+
+### What to Investigate
+
+1. Confirm the recorded outcome and compare caller, target, and timing with the approved workflow.
+2. Confirm outcome, selected version/range, and whether archived data was available.
+3. Compare caller and access volume to expected workloads and classify actual object contents using approved metadata.
+4. Correlate client activity and [CopyObject](/events/aws-copyobject/) where relevant; distinguish read access from proven downstream transfer.
 
 ### Sample Event
 
-**Adversarial — exfiltration.** Draco — using federation-token credentials he obtained earlier (see `aws-getfederationtoken`) — downloads a NIFFLER PII parquet file (`pii/2026-04/customer-pii-export.parquet`) from `fantasticlogs-niffler-archive`. Cross-region read (`us-west-2` source bucket, caller in `us-east-1`) and adversary IP make this a high-fidelity exfil signal. T1530 + T1537.
+**Synthetic scenario.** Draco requests an archive object. The sample does not establish caller geography, a preceding GetFederationToken exchange, or a complete file download.
+
+Exact CloudTrail field presence, service-event details, response nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not establish content sensitivity, ownership intent, or downstream actions.
 
 ```json
 {
@@ -98,3 +113,9 @@ CloudTrail
   }
 }
 ```
+
+### Sources
+
+- [Operation documentation](https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html)
+- [S3 CloudTrail logging](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html)
+- [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)

@@ -43,9 +43,17 @@ and Markdown/MDX. Use npm and the committed `package-lock.json`.
 
 ## Editing content
 
+- Review events in batches of ten, then report changes before the next batch,
+  per the user's requested review cadence.
+
 - Follow nearby event files and the schema in `src/content.config.ts`.
   Required fields are `title`, `description`, and `tactics` (a string array).
-  Optional schema fields are `techniques`, `csp`, `service`, and `tags`.
+  Optional schema fields are `techniques`, `csp`, `service`, `tags`, and `reviewNote`.
+- Record each content-review batch in `CONTENT_REVIEW_LOG.md`: affected events,
+  substantive corrections, source references, validation performed, and unresolved
+  questions. Distinguish documentation review from captured-log lab validation.
+- Put review provenance in `reviewNote`; the event template renders it after
+  mappings and related events, at the bottom of the page.
 - Populate `csp` for catalog entries: some components assume it is present even
   though the schema marks it optional. Allowed values are `AWS`, `Azure`, `GCP`,
   `CSP`, and `Other`. Include the service when known.
