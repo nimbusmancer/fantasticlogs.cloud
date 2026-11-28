@@ -1,0 +1,383 @@
+---
+import { getCollection } from 'astro:content';
+import SkyLayout from '../../layouts/SkyLayout.astro';
+import { techniques, tactics as mitreTactics } from '../../data/mitre';
+import { normalizeSearch } from '../../utils/search';
+import { tacticPixelIcon } from '../../utils/pixelArt';
+
+const allEvents = await getCollection('events');
+
+const byTech = new Map<string, { aws: number; azure: number; gcp: number; total: number }>();
+for (const ev of allEvents) {
+  for (const tid of ev.data.techniques ?? []) {
+    if (!byTech.has(tid)) byTech.set(tid, { aws: 0, azure: 0, gcp: 0, total: 0 });
+    const entry = byTech.get(tid)!;
+    entry.total++;
+    if (ev.data.csp === 'AWS') entry.aws++;
+    else if (ev.data.csp === 'Azure') entry.azure++;
+    else if (ev.data.csp === 'GCP') entry.gcp++;
+  }
+}
+
+const rows = [...byTech.entries()]
+  .map(([tid, counts]) => {
+    const info = techniques[tid];
+    const clouds = [counts.aws > 0, counts.azure > 0, counts.gcp > 0].filter(Boolean).length;
+    const tacticList = (info?.tactics ?? []).map(slug => ({
+      slug,
+      name: mitreTactics[slug]?.name ?? slug,
+      icon: tacticPixelIcon(slug, 13),
+    }));
+    return {
+      tid,
+      name: info?.name ?? tid,
+      href: `/tags/${tid.toLowerCase().replace(/\./g, '-')}/`,
+      tactics: tacticList,
+      clouds,
+      ...counts,
+      search: normalizeSearch([tid, info?.name ?? '', ...tacticList.map(t => t.name)].join(' ')),
+    };
+  })
+  .sort((a, b) => b.clouds - a.clouds || b.total - a.total || a.tid.localeCompare(b.tid));
+
+const all3Count = rows.filter(r => r.clouds === 3).length;
+const multiCount = rows.filter(r => r.clouds >= 2).length;
+---
+
+<SkyLayout
+  title="MITRE ATT&CK Techniques"
+  description="Browse all MITRE ATT&CK v19.1 techniques covered across AWS, Azure, and GCP audit logs."
+  wide={true}
+>
+  <header class="tech-head">
+    <div class="tech-head-copy">
+      <h1>ATT&CK Techniques</h1>
+      <p>
+        <strong>{rows.length}</strong> techniques mapped across the catalog —
+        <strong>{all3Count}</strong> span all three clouds and <strong>{multiCount}</strong> cover multiple providers.
+        Pick any technique for its side-by-side AWS, Azure, and GCP audit log Rosetta Stone.
+      </p>
+    </div>
+    <a href="/explore/?view=compare" class="head-cta">Open Cross-Cloud Matrix →</a>
+  </header>
+
+  <div class="tech-controls">
+    <div class="tech-search">
+      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+        <circle cx="7" cy="7" r="4.75" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M10.75 10.75L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
+      </svg>
+      <input
+        id="tech-query"
+        type="search"
+        placeholder="Filter by T-code, technique name, or tactic…"
+        autocomplete="off"
+        spellcheck="false"
+        aria-label="Filter ATT&CK techniques"
+      />
+    </div>
+
+    <div class="scope-pills" role="group" aria-label="Filter by cloud coverage">
+      <button type="button" class="scope-btn" data-scope="all" aria-pressed="true">All ({rows.length})</button>
+      <button type="button" class="scope-btn" data-scope="all3" aria-pressed="false">All 3 clouds ({all3Count})</button>
+      <button type="button" class="scope-btn" data-scope="multi" aria-pressed="false">Multi-cloud ({multiCount})</button>
+      <button type="button" class="scope-btn" data-scope="aws" aria-pressed="false"><i class="sq sq-aws"></i>AWS</button>
+      <button type="button" class="scope-btn" data-scope="azure" aria-pressed="false"><i class="sq sq-azure"></i>Azure</button>
+      <button type="button" class="scope-btn" data-scope="gcp" aria-pressed="false"><i class="sq sq-gcp"></i>GCP</button>
+    </div>
+  </div>
+
+  <p class="tech-status" id="tech-status" role="status" aria-live="polite">
+    Showing {rows.length} of {rows.length} techniques
+  </p>
+
+  <div class="tech-table" id="tech-table">
+    <div class="t-row t-head" aria-hidden="true">
+      <span>ID</span>
+      <span>Technique &amp; tactics</span>
+      <span class="col-csp"><i class="sq sq-aws"></i>AWS</span>
+      <span class="col-csp"><i class="sq sq-azure"></i>Azure</span>
+      <span class="col-csp"><i class="sq sq-gcp"></i>GCP</span>
+      <span class="col-tot">Total</span>
+    </div>
+
+    {rows.map((r) => (
+      <a
+        href={r.href}
+        class="t-row t-link"
+        data-tech-row
+        data-search={r.search}
+        data-clouds={r.clouds}
+        data-aws={r.aws}
+        data-azure={r.azure}
+        data-gcp={r.gcp}
+      >
+        <span class="t-id">{r.tid}</span>
+        <span class="t-main">
+          <strong>{r.name}</strong>
+          <span class="t-tactics">
+            {r.tactics.map((t) => (
+              <span class="t-tac">
+                <span class="t-tac-ico" aria-hidden="true" set:html={t.icon} />
+                {t.name}
+              </span>
+            ))}
+          </span>
+        </span>
+        <span class:list={['col-csp', r.aws === 0 && 'is-zero']}>{r.aws || '—'}</span>
+        <span class:list={['col-csp', r.azure === 0 && 'is-zero']}>{r.azure || '—'}</span>
+        <span class:list={['col-csp', r.gcp === 0 && 'is-zero']}>{r.gcp || '—'}</span>
+        <span class="col-tot">{r.total}</span>
+      </a>
+    ))}
+  </div>
+</SkyLayout>
+
+<script>
+  import { matchesSearch } from '../../utils/search';
+
+  const input = document.getElementById('tech-query') as HTMLInputElement | null;
+  const scopeBtns = [...document.querySelectorAll<HTMLButtonElement>('[data-scope]')];
+  const rows = [...document.querySelectorAll<HTMLElement>('[data-tech-row]')];
+  const statusEl = document.getElementById('tech-status');
+  let scope = 'all';
+
+  function filter() {
+    const q = input?.value.trim() ?? '';
+    let shown = 0;
+    rows.forEach((row) => {
+      const clouds = Number(row.dataset.clouds ?? 0);
+      const aws = Number(row.dataset.aws ?? 0);
+      const azure = Number(row.dataset.azure ?? 0);
+      const gcp = Number(row.dataset.gcp ?? 0);
+      const scopeOk =
+        scope === 'all' ||
+        (scope === 'all3' && clouds === 3) ||
+        (scope === 'multi' && clouds >= 2) ||
+        (scope === 'aws' && aws > 0) ||
+        (scope === 'azure' && azure > 0) ||
+        (scope === 'gcp' && gcp > 0);
+      const match = scopeOk && matchesSearch(row.dataset.search ?? '', q);
+      row.hidden = !match;
+      if (match) shown++;
+    });
+    if (statusEl) statusEl.textContent = `Showing ${shown} of ${rows.length} techniques`;
+  }
+
+  scopeBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      scope = btn.dataset.scope ?? 'all';
+      scopeBtns.forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      filter();
+    });
+  });
+
+  input?.addEventListener('input', filter);
+</script>
+
+<style>
+  .tech-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 1rem 2rem;
+    padding-bottom: 1.5rem;
+    margin-bottom: 1.5rem;
+    border-bottom: 1px solid var(--sky-hairline);
+  }
+
+  .tech-head h1 {
+    margin: 0 0 0.45rem;
+    font-size: clamp(1.6rem, 3vw, 2.1rem);
+    letter-spacing: -0.03em;
+    color: var(--sl-color-white);
+  }
+
+  .tech-head p {
+    margin: 0;
+    font-size: 0.94rem;
+    line-height: 1.6;
+    color: var(--sl-color-gray-2);
+    max-width: 46rem;
+  }
+
+  .tech-head strong { color: var(--sl-color-white); }
+
+  .head-cta {
+    font-family: var(--sl-font-mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--sl-color-accent-high);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .head-cta:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+  .tech-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem 1rem;
+    margin-bottom: 0.85rem;
+  }
+
+  .tech-search {
+    flex: 1;
+    min-width: 15rem;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.45rem 0.75rem;
+    background: var(--fl-surface);
+    border: 1px solid var(--fl-border);
+    border-radius: 8px;
+    color: var(--sl-color-gray-3);
+  }
+
+  .tech-search:focus-within { border-color: var(--sl-color-accent-high); }
+
+  .tech-search input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--sl-color-white);
+    font-family: var(--sl-font-mono);
+    font-size: 0.82rem;
+    outline: none;
+  }
+
+  .tech-search input::placeholder { color: var(--sl-color-gray-3); }
+
+  .scope-pills { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+
+  .scope-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.4rem 0.68rem;
+    border-radius: 7px;
+    border: 1px solid var(--fl-border);
+    background: var(--fl-surface);
+    font-family: var(--sl-font-mono);
+    font-size: 0.74rem;
+    font-weight: 500;
+    color: var(--sl-color-gray-2);
+    cursor: pointer;
+    transition: border-color 0.14s ease, color 0.14s ease, background-color 0.14s ease;
+  }
+
+  .scope-btn:hover { color: var(--sl-color-white); border-color: var(--fl-border-strong); }
+
+  .scope-btn[aria-pressed='true'] {
+    background: var(--sl-color-accent-low);
+    border-color: var(--sl-color-accent-high);
+    color: var(--sl-color-accent-high);
+    font-weight: 600;
+  }
+
+  .sq { width: 7px; height: 7px; border-radius: 1px; display: inline-block; flex-shrink: 0; }
+  .sq-aws   { background: var(--csp-aws); }
+  .sq-azure { background: var(--csp-azure); }
+  .sq-gcp   { background: var(--csp-gcp); }
+
+  .tech-status {
+    margin: 0 0 0.75rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.74rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .tech-table {
+    border-top: 1px solid var(--fl-border);
+  }
+
+  .t-row {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr) 4.8rem 4.8rem 4.8rem 4.5rem;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.85rem 0.65rem;
+    border-bottom: 1px solid var(--sky-hairline);
+  }
+
+  .t-row[hidden] { display: none !important; }
+
+  .t-head {
+    font-family: var(--sl-font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--sl-color-gray-3);
+    border-bottom-color: var(--fl-border);
+  }
+
+  .t-link {
+    text-decoration: none;
+    border-radius: 6px;
+    transition: background-color 0.12s ease;
+  }
+
+  .t-link:hover { background: color-mix(in srgb, var(--fl-surface) 82%, transparent); }
+
+  .t-id {
+    font-family: var(--sl-font-mono);
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--fl-chip-technique-text);
+  }
+
+  .t-main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  .t-main strong {
+    font-size: 0.94rem;
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+
+  .t-link:hover .t-main strong { color: var(--sl-color-accent-high); }
+
+  .t-tactics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem 0.85rem;
+  }
+
+  .t-tac {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.7rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .t-tac-ico { display: inline-flex; color: var(--sl-color-accent-high); }
+
+  .col-csp,
+  .col-tot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.35rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+
+  .col-csp.is-zero { color: var(--sl-color-gray-4); font-weight: 400; }
+  .col-tot { color: var(--sl-color-accent-high); }
+
+  @media (max-width: 48rem) {
+    .t-row { grid-template-columns: 5.5rem minmax(0, 1fr) 3.5rem; gap: 0.5rem; }
+    .col-csp { display: none; }
+  }
+</style>

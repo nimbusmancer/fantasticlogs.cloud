@@ -1,0 +1,228 @@
+---
+import SkyLayout from '../../layouts/SkyLayout.astro';
+import { ATTACK_PATHS } from '../../data/attackPaths';
+import { tactics as mitreTactics } from '../../data/mitre';
+import { tacticPixelIcon, CLOUD_CROWNS } from '../../utils/pixelArt';
+
+const formatTactic = (slug: string) =>
+  mitreTactics[slug]?.name ?? slug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+---
+
+<SkyLayout
+  title="Cloud Attack Paths"
+  description="Chained cloud audit event sequences showing real AWS, Azure, and GCP attack paths across MITRE ATT&CK tactics."
+  wide={true}
+>
+  <header class="paths-head">
+    <h1>Cloud Attack Paths</h1>
+    <p>
+      Real cloud intrusions rarely show up as a single isolated log entry. Each attack path walks through a
+      sequence of chained audit events across AWS, Azure, or GCP — highlighting the exact log artifacts left
+      behind and the correlation pivot fields that stitch one event to the next.
+    </p>
+  </header>
+
+  <div class="paths-grid">
+    {ATTACK_PATHS.map((path, i) => {
+      const cls = path.csp.toLowerCase();
+      return (
+        <a href={`/attack-paths/${path.slug}/`} class={`path-card pc-${cls}`}>
+          <span class="pc-crown" aria-hidden="true" set:html={CLOUD_CROWNS[i % CLOUD_CROWNS.length]} />
+          <div class="pc-top">
+            <span class={`csp-tag csp-${cls}`}>{path.csp}</span>
+            <span class="pc-steps">{path.steps.length} chained events</span>
+          </div>
+
+          <h2>{path.title}</h2>
+          <p class="pc-summary">{path.summary}</p>
+
+          <ol class="pc-chain" aria-label="Chained events in this attack path">
+            {path.steps.map((s, idx) => (
+              <li>
+                <span class="pc-num">{String(idx + 1).padStart(2, '0')}</span>
+                <span class="pc-ev">{s.eventTitle}</span>
+              </li>
+            ))}
+          </ol>
+
+          <div class="pc-tactics">
+            {path.tactics.map((t) => (
+              <span class="pc-tac">
+                <span class="pc-ico" aria-hidden="true" set:html={tacticPixelIcon(t, 13)} />
+                {formatTactic(t)}
+              </span>
+            ))}
+          </div>
+
+          <span class="pc-open">Walk the attack path →</span>
+        </a>
+      );
+    })}
+  </div>
+
+  <p class="paths-note">
+    Attack paths are illustrative educational sequences linking synthetic documentation records in the catalog.
+    Exact field availability varies by cloud configuration and log ingestion pipeline.
+  </p>
+</SkyLayout>
+
+<style>
+  .paths-head {
+    padding-bottom: 1.5rem;
+    margin-bottom: 2rem;
+    border-bottom: 1px solid var(--sky-hairline);
+  }
+
+  .paths-head h1 {
+    margin: 0 0 0.5rem;
+    font-size: clamp(1.65rem, 3.2vw, 2.2rem);
+    letter-spacing: -0.03em;
+    color: var(--sl-color-white);
+  }
+
+  .paths-head p {
+    margin: 0;
+    font-size: 0.96rem;
+    line-height: 1.65;
+    color: var(--sl-color-gray-2);
+    max-width: 52rem;
+  }
+
+  .paths-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.5rem;
+    align-items: stretch;
+  }
+
+  .path-card {
+    --cloud-fill: var(--fl-surface);
+    --cloud-edge: var(--fl-border);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    padding: 1.35rem 1.35rem 1.25rem;
+    background: var(--cloud-fill);
+    border: 1px solid var(--cloud-edge);
+    border-radius: 4px 10px 10px 10px;
+    box-shadow: var(--sky-shadow-sm);
+    text-decoration: none;
+    transition: transform 0.14s steps(2), border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .pc-crown {
+    position: absolute;
+    top: -11px;
+    right: 18px;
+    display: inline-flex;
+    line-height: 0;
+    pointer-events: none;
+  }
+
+  .path-card:hover {
+    --cloud-edge: var(--sl-color-accent-high);
+    transform: translateY(-3px);
+    box-shadow: var(--sky-shadow-hover);
+  }
+
+  .pc-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .csp-tag {
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.18rem 0.52rem;
+    border-radius: 4px;
+  }
+  .csp-aws   { background: var(--csp-aws); color: var(--csp-aws-ink); }
+  .csp-azure { background: var(--csp-azure); color: var(--csp-azure-ink); }
+  .csp-gcp   { background: var(--csp-gcp); color: var(--csp-gcp-ink); }
+
+  .pc-steps {
+    font-family: var(--sl-font-mono);
+    font-size: 0.7rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .path-card h2 {
+    margin: 0;
+    font-size: 1.05rem;
+    line-height: 1.35;
+    letter-spacing: -0.015em;
+    color: var(--sl-color-white);
+  }
+
+  .pc-summary {
+    margin: 0;
+    font-size: 0.85rem;
+    line-height: 1.58;
+    color: var(--sl-color-gray-2);
+  }
+
+  .pc-chain {
+    list-style: none;
+    margin: 0;
+    padding: 0.75rem 0;
+    border-block: 1px dashed var(--sky-hairline);
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .pc-chain li {
+    display: flex;
+    align-items: baseline;
+    gap: 0.55rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.74rem;
+  }
+
+  .pc-num { color: var(--sl-color-accent-high); font-weight: 600; flex-shrink: 0; }
+  .pc-ev { color: var(--sl-color-gray-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .pc-tactics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .pc-tac {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    padding: 0.14rem 0.44rem;
+    border-radius: 4px;
+    background: var(--fl-chip-tactic-bg);
+    color: var(--fl-chip-tactic-text);
+    font-size: 0.68rem;
+  }
+  .pc-ico { display: inline-flex; }
+
+  .pc-open {
+    margin-top: auto;
+    padding-top: 0.35rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--sl-color-accent-high);
+  }
+
+  .paths-note {
+    margin: 2rem 0 0;
+    padding-top: 1rem;
+    border-top: 1px dashed var(--sky-hairline);
+    font-family: var(--sl-font-mono);
+    font-size: 0.74rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  @media (max-width: 68rem) {
+    .paths-grid { grid-template-columns: 1fr; }
+  }
+</style>

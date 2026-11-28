@@ -9,20 +9,11 @@ export interface Props {
 
 const { tactic, csp, tag } = Astro.props;
 
-// Get all events
 const allEvents = await getCollection('events');
-
-// Filter events by tactic, csp, or tag if provided
 let events = allEvents;
 
-if (tactic) {
-  events = events.filter(event => event.data.tactics.includes(tactic));
-}
-
-if (csp) {
-  events = events.filter(event => event.data.csp === csp);
-}
-
+if (tactic) events = events.filter(event => event.data.tactics.includes(tactic));
+if (csp) events = events.filter(event => event.data.csp === csp);
 if (tag) {
   events = events.filter(event =>
     (event.data.tags && event.data.tags.includes(tag)) ||
@@ -30,224 +21,158 @@ if (tag) {
   );
 }
 
-// Sort by title alphabetically
-const sortedEvents = events.sort((a, b) =>
-  a.data.title.localeCompare(b.data.title)
-);
+const sortedEvents = events.sort((a, b) => a.data.title.localeCompare(b.data.title));
 ---
 
-<div class="events-container">
+<div class="events-ledger not-content">
   {sortedEvents.length === 0 ? (
-    <p>No events found{tactic ? ` for this tactic` : ''}{csp ? ` for this cloud provider` : ''}{tag ? ` for this tag` : ''}.</p>
+    <p class="empty-msg">Clear skies — no events found{tactic ? ` for this tactic` : ''}{csp ? ` for this cloud provider` : ''}{tag ? ` for this tag` : ''}.</p>
   ) : (
-    <div class="events-grid">
-      {sortedEvents.map((event) => {
-        return (
-          <article class="event-card">
-            <header class="event-header">
-              <h3 class="event-title">
-                {event.data.csp && (
-                  <span class={`csp-tag csp-${event.data.csp.toLowerCase()}`}>
-                    {event.data.csp}
-                  </span>
-                )}
-                <a href={`/events/${event.slug}`}>{event.data.title}</a>
-              </h3>
-            </header>
+    <div class="events-rows">
+      {sortedEvents.map((event) => (
+        <article class="ev-row">
+          <div class="ev-row-head">
+            <h3 class="ev-row-title">
+              {event.data.csp && (
+                <span class={`csp-tag csp-${event.data.csp.toLowerCase()}`}>{event.data.csp}</span>
+              )}
+              <a href={`/events/${event.slug}/`}>{event.data.title}</a>
+            </h3>
+            {event.data.service && <span class="ev-row-svc">{event.data.service}</span>}
+          </div>
 
-            <p class="event-description">{event.data.description}</p>
+          <p class="ev-row-desc">{event.data.description}</p>
 
-            <div class="meta-item">
-              <strong>Cloud Service:</strong>
-              <span>{event.data.service}</span>
-            </div>
-
-            <div class="meta-item">
-              <strong>Tactics:</strong>
-              <div class="pill-list">
-                {event.data.tactics.map((tacticName) => (
-                  <a href={`/tactics/${tacticName}`} class="tactic-tag">
-                    {tacticName.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}
-                  </a>
-                ))}
-              </div>
-            </div>
-
-            {event.data.techniques && (
-              <div class="meta-item">
-                <strong>Techniques:</strong>
-                <div class="pill-list">
-                  {event.data.techniques.map((technique) => (
-                    <a href={`/tags/${technique.toLowerCase().replace(/\./g, '-')}`} class="technique-tag">{technique}</a>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {event.data.tags && (
-              <div class="meta-item">
-                <strong>Tags:</strong>
-                <div class="pill-list">
-                  {event.data.tags.map((tag) => (
-                    <a href={`/tags/${tag.toLowerCase().replace(/\s+/g, '-')}`} class="tag">
-                      {tag}
-                    </a>
-                  ))}
-                </div>
-              </div>
-            )}
-          </article>
-        );
-      })}
+          <div class="ev-row-chips">
+            {event.data.tactics.map((t) => (
+              <a href={`/tactics/${t}/`} class="tactic-tag">
+                {t.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}
+              </a>
+            ))}
+            {event.data.techniques?.map((tech) => (
+              <a href={`/tags/${tech.toLowerCase().replace(/\s+/g, '-').replace(/\./g, '-')}/`} class="technique-tag">
+                {tech}
+              </a>
+            ))}
+          </div>
+        </article>
+      ))}
     </div>
   )}
 </div>
 
 <style>
-  .events-container {
-    margin-top: 2rem;
+  .events-ledger { margin-top: 1.75rem; }
+
+  .empty-msg {
+    padding: 1.5rem 0;
+    color: var(--sl-color-gray-3);
+    font-size: 0.92rem;
   }
 
-  .events-grid {
-    display: grid;
-    gap: 1.5rem;
-    margin-bottom: 2rem;
+  .events-rows {
+    border-top: 1px solid var(--sky-hairline);
   }
 
-  .event-card {
-    background: var(--fl-surface);
-    border: 1px solid var(--sl-color-gray-5);
-    border-radius: 0.5rem;
-    padding: 1.5rem;
-    background: var(--sl-color-bg-nav);
-    transition: border-color 0.15s ease;
+  .ev-row {
+    padding: 1.15rem 0.5rem;
+    border-bottom: 1px solid var(--sky-hairline);
+    transition: background-color 0.12s ease;
+    border-radius: 6px;
   }
 
-  .event-card:hover {
-    border-color: var(--sl-color-gray-4);
+  .ev-row:hover {
+    background: color-mix(in srgb, var(--fl-surface) 72%, transparent);
   }
 
-  .event-header {
-    margin-bottom: 1rem;
-  }
-
-  .event-title {
-    margin: 0 0 0.5rem 0;
-    font-size: 1.125rem;
+  .ev-row-head {
     display: flex;
-    align-items: center;
-    gap: 0.75rem;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.45rem 1rem;
+    margin-bottom: 0.4rem;
   }
 
-  .event-title a {
+  .ev-row-title {
+    margin: 0;
+    font-size: 1rem;
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+  }
+
+  .ev-row-title a {
     font-family: var(--sl-font-mono);
     font-weight: 600;
     letter-spacing: -0.02em;
     color: var(--sl-color-white);
     text-decoration: none;
+    overflow-wrap: anywhere;
   }
 
-  .event-title a:hover {
+  .ev-row-title a:hover {
     color: var(--sl-color-accent-high);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
-  .csp-tag {
-    padding: 0.25rem 0.5rem;
-    border-radius: 0.25rem;
-    font-weight: bold;
-    font-size: 0.75rem;
-    flex-shrink: 0;
-  }
-
-  .csp-aws {
-    background-color: #fbbf24;
-    color: black;
-  }
-
-  .csp-azure {
-    background-color: #0078d4;
-    color: white;
-  }
-
-  .csp-gcp {
-    background-color: #34a853;
-    color: white;
-  }
-
-  .csp-csp {
-    background-color: #6b7280;
-    color: white;
-  }
-
-  .csp-generic {
-    background-color: #6b7280;
-    color: white;
-  }
-
-  .event-description {
-    margin-bottom: 1rem;
-    color: var(--sl-color-gray-1);
-  }
-
-  .meta-item {
-    display: flex;
-    align-items: baseline;
-    gap: 0.5rem;
-    margin-bottom: 0.75rem;
-    font-size: 0.875rem;
-  }
-
-  .meta-item:last-child {
-    margin-bottom: 0;
-  }
-
-  .meta-item strong {
-    flex-shrink: 0;
-    width: 120px;
+  .ev-row-svc {
     font-family: var(--sl-font-mono);
-    font-size: 0.6875rem;
-    font-weight: 500;
-    text-transform: lowercase;
-    letter-spacing: 0.02em;
+    font-size: 0.72rem;
     color: var(--sl-color-gray-3);
   }
 
-  .pill-list {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
+  .csp-tag {
+    font-family: var(--sl-font-mono);
+    padding: 0.15rem 0.44rem;
+    border-radius: 4px;
+    font-weight: 700;
+    font-size: 0.68rem;
+    flex-shrink: 0;
   }
 
-  .tactic-tag, .technique-tag, .tag {
-    display: inline-block;
-    padding: 0.2rem 0.5rem;
-    border-radius: 0.25rem;
-    font-size: 0.75rem;
+  .csp-aws   { background: var(--csp-aws); color: var(--csp-aws-ink); }
+  .csp-azure { background: var(--csp-azure); color: var(--csp-azure-ink); }
+  .csp-gcp   { background: var(--csp-gcp); color: var(--csp-gcp-ink); }
+  .csp-csp, .csp-generic, .csp-other { background: var(--sl-color-gray-4); color: #ffffff; }
+
+  .ev-row-desc {
+    margin: 0 0 0.7rem;
+    font-size: 0.9rem;
+    line-height: 1.55;
+    color: var(--sl-color-gray-2);
+    max-width: 56rem;
+  }
+
+  .ev-row-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.38rem;
+  }
+
+  .tactic-tag, .technique-tag {
+    padding: 0.14rem 0.45rem;
+    border-radius: 4px;
+    font-size: 0.72rem;
+    font-weight: 500;
     text-decoration: none;
     border: 1px solid transparent;
-    transition: border-color 0.15s ease;
+    transition: border-color 0.14s ease;
   }
-
-  .tactic-tag:hover, .technique-tag:hover, .tag:hover {
-    border-color: currentColor;
-  }
+  .tactic-tag:hover, .technique-tag:hover { border-color: currentColor; }
 
   .tactic-tag {
-    background-color: var(--fl-chip-tactic-bg);
+    background: var(--fl-chip-tactic-bg);
     border-color: var(--fl-chip-tactic-border);
     color: var(--fl-chip-tactic-text);
   }
 
   .technique-tag {
     font-family: var(--sl-font-mono);
-    background-color: var(--fl-chip-technique-bg);
+    background: var(--fl-chip-technique-bg);
     border-color: var(--fl-chip-technique-border);
     color: var(--fl-chip-technique-text);
-  }
-
-  .tag {
-    background-color: var(--fl-chip-tag-bg);
-    border-color: var(--fl-chip-tag-border);
-    color: var(--fl-chip-tag-text);
   }
 </style>

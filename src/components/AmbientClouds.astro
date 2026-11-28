@@ -1,0 +1,51 @@
+---
+import {
+  PIXEL_CLOUD_WIDE,
+  PIXEL_CLOUD_LG,
+  PIXEL_CLOUD_MD,
+  PIXEL_CLOUD_SM,
+  PIXEL_CLOUD_WISP,
+} from '../utils/pixelArt';
+---
+
+<div class="ambient-sky" aria-hidden="true">
+  <span class="amb amb-1" set:html={PIXEL_CLOUD_WIDE} />
+  <span class="amb amb-2" set:html={PIXEL_CLOUD_MD} />
+  <span class="amb amb-3" set:html={PIXEL_CLOUD_WISP} />
+  <span class="amb amb-4" set:html={PIXEL_CLOUD_LG} />
+  <span class="amb amb-5" set:html={PIXEL_CLOUD_SM} />
+  <span class="amb amb-6" set:html={PIXEL_CLOUD_WISP} />
+  <span class="amb amb-7" set:html={PIXEL_CLOUD_MD} />
+</div>
+
+<style>
+  .ambient-sky {
+    position: fixed;
+    inset: var(--sl-nav-height) 0 0 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+  }
+
+  .amb {
+    position: absolute;
+    display: inline-flex;
+  }
+
+  .amb-1 { top: 2.5rem;  left: 2%;   opacity: 0.52; animation: sky-drift-slow 28s ease-in-out infinite; }
+  .amb-2 { top: 6.5rem;  right: 4%;  opacity: 0.48; animation: sky-drift-reverse 24s ease-in-out infinite; }
+  .amb-3 { top: 14rem;   left: 9%;   opacity: 0.42; animation: sky-drift-slow 32s ease-in-out infinite; }
+  .amb-4 { top: 24rem;   right: 2%;  opacity: 0.40; animation: sky-drift-reverse 30s ease-in-out infinite; }
+  .amb-5 { bottom: 10rem; left: 4%;  opacity: 0.45; animation: sky-drift-slow 22s ease-in-out infinite; }
+  .amb-6 { bottom: 5rem;  right: 12%; opacity: 0.38; animation: sky-drift-reverse 26s ease-in-out infinite; }
+  .amb-7 { top: 44%;     left: 1%;   opacity: 0.32; animation: sky-drift-slow 34s ease-in-out infinite; }
+
+  @media (max-width: 72rem) {
+    .amb-1, .amb-2, .amb-4, .amb-7 { opacity: 0.24; }
+    .amb-3, .amb-5, .amb-6 { opacity: 0.22; }
+  }
+
+  @media (max-width: 48rem) {
+    .amb-3, .amb-4, .amb-7 { display: none; }
+  }
+</style>

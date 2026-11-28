@@ -1,75 +1,103 @@
 ---
 import { getCollection } from 'astro:content';
-import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import SkyLayout from '../../layouts/SkyLayout.astro';
 
-// Get all events
 const allEvents = await getCollection('events');
 
-// Extract all unique tags
-const tagsSet = new Set<string>();
+const tagCounts = new Map<string, number>();
 allEvents.forEach(event => {
-  if (event.data.tags) {
-    event.data.tags.forEach(tag => tagsSet.add(tag));
-  }
+  event.data.tags?.forEach(tag => tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1));
 });
 
-// Convert to array and sort alphabetically
-const tags = Array.from(tagsSet).sort();
+const tags = [...tagCounts.entries()].sort(([a], [b]) => a.localeCompare(b));
 ---
 
-<StarlightPage
-  frontmatter={{
-    title: 'Tags',
-    description: 'Browse all tags',
-  }}
->
-  <div class="tags-intro">
-    <p>Browse events by tag. Click on any tag to see all related events.</p>
-  </div>
+<SkyLayout title="Tags" description="Browse all service and category tags across TheCloud.Events">
+  <header class="tags-head">
+    <div class="tags-head-row">
+      <div>
+        <h1>Tags</h1>
+        <p>{tags.length} service and topic tags across {allEvents.length} cloud audit events.</p>
+      </div>
+      <a href="/techniques/" class="tech-dir-link">Browse ATT&CK Techniques →</a>
+    </div>
+  </header>
 
   <div class="tags-grid">
-    {tags.map(tag => (
-      <a href={`/tags/${tag.toLowerCase().replace(/\s+/g, '-')}`} class="tag-card">
-        <h3>{tag}</h3>
+    {tags.map(([tag, count]) => (
+      <a href={`/tags/${tag.toLowerCase().replace(/\s+/g, '-')}/`} class="tag-pill">
+        <span>#{tag}</span>
+        <strong>{count}</strong>
       </a>
     ))}
   </div>
-</StarlightPage>
+</SkyLayout>
 
 <style>
-  .tags-intro {
-    margin-bottom: 2rem;
-    color: var(--sl-color-gray-1);
+  .tags-head {
+    padding-bottom: 1.25rem;
+    margin-bottom: 1.75rem;
+    border-bottom: 1px solid var(--sky-hairline);
+  }
+
+  .tags-head-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+  }
+
+  .tech-dir-link {
+    font-family: var(--sl-font-mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--sl-color-accent-high);
+    text-decoration: none;
+  }
+  .tech-dir-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+  .tags-head h1 {
+    margin: 0 0 0.35rem;
+    font-size: 1.75rem;
+    letter-spacing: -0.03em;
+    color: var(--sl-color-white);
+  }
+
+  .tags-head p {
+    margin: 0;
+    font-size: 0.92rem;
+    color: var(--sl-color-gray-2);
   }
 
   .tags-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 1rem;
-    margin-top: 2rem;
-  }
-
-  .tag-card {
-    background: var(--sl-color-bg-nav);
-    border: 1px solid var(--sl-color-gray-5);
-    border-radius: 0.5rem;
-    padding: 1.5rem;
-    text-decoration: none;
-    transition: transform 0.2s, border-color 0.2s;
     display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+  }
+
+  .tag-pill {
+    display: inline-flex;
     align-items: center;
-    justify-content: center;
-  }
-
-  .tag-card:hover {
-    transform: translateY(-2px);
-    border-color: var(--sl-color-accent);
-  }
-
-  .tag-card h3 {
-    margin: 0;
-    font-size: 1rem;
+    gap: 0.5rem;
+    padding: 0.45rem 0.78rem;
+    border-radius: 7px;
+    background: var(--fl-surface);
+    border: 1px solid var(--fl-border);
+    font-family: var(--sl-font-mono);
+    font-size: 0.8rem;
     color: var(--sl-color-white);
-    text-align: center;
+    text-decoration: none;
+    transition: border-color 0.14s ease, transform 0.12s steps(2);
+  }
+
+  .tag-pill strong {
+    font-size: 0.7rem;
+    color: var(--sl-color-accent-high);
+  }
+
+  .tag-pill:hover {
+    border-color: var(--sl-color-accent-high);
+    transform: translateY(-1px);
   }
 </style>

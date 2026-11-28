@@ -12,17 +12,23 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'TheCloud.Events',
+			tableOfContents: false,
 			logo: {
 				src: './src/assets/tce-logo.svg',
 				alt: '',
+			},
+			components: {
+				Header: './src/components/SkyHeader.astro',
+				PageFrame: './src/components/SitePageFrame.astro',
 			},
 			customCss: [
 				'@fontsource/ibm-plex-sans/400.css',
 				'@fontsource/ibm-plex-sans/600.css',
 				'@fontsource/ibm-plex-sans/700.css',
-				'@fontsource/ibm-plex-mono/400.css',
-				'@fontsource/ibm-plex-mono/500.css',
-				'@fontsource/ibm-plex-mono/600.css',
+				'@fontsource/geist-mono/400.css',
+				'@fontsource/geist-mono/500.css',
+				'@fontsource/geist-mono/600.css',
+				'@fontsource/geist-mono/700.css',
 				'./src/styles/custom.css',
 			],
 			sidebar: [

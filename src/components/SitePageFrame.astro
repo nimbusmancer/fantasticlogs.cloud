@@ -1,0 +1,80 @@
+---
+import AmbientClouds from './AmbientClouds.astro';
+import { PIXEL_MINI_BADGE } from '../utils/pixelArt';
+---
+
+<div class="page sl-flex">
+  <AmbientClouds />
+  <header class="header"><slot name="header" /></header>
+  <div class="main-frame"><slot /></div>
+  <footer class="sky-doc-footer print:hidden">
+    <div class="sky-doc-footer-inner">
+      <div class="footer-left">
+        <span class="footer-badge" aria-hidden="true" set:html={PIXEL_MINI_BADGE} />
+        <span class="footer-tagline">Cirrusly good cloud logs.</span>
+      </div>
+      <nav class="footer-links" aria-label="Footer navigation">
+        <a href="/explore/">Explore</a>
+        <a href="/techniques/">Techniques</a>
+        <a href="/attack-paths/">Attack Paths</a>
+        <a href="/tags/">Tags</a>
+        <a href="/layers/combined.json" download>Navigator JSON</a>
+        <a href="/whats-new/">What's New</a>
+      </nav>
+    </div>
+  </footer>
+</div>
+
+<style>
+  @layer starlight.core {
+    .page {
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    .header {
+      z-index: var(--sl-z-index-navbar);
+      position: fixed;
+      inset-inline-start: 0;
+      inset-block-start: 0;
+      width: 100%;
+      height: var(--sl-nav-height);
+      border-bottom: 1px solid var(--sky-hairline);
+      padding: 0 var(--sl-nav-pad-x);
+      background-color: var(--sl-color-bg-nav);
+    }
+
+    .main-frame {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      padding-top: var(--sl-nav-height);
+      padding-inline-start: 0;
+    }
+  }
+
+  .sky-doc-footer {
+    position: relative;
+    z-index: 1;
+    margin-top: auto;
+    border-top: 1px solid var(--sky-hairline);
+    padding: 1.5rem clamp(1rem, 3vw, 2.25rem);
+  }
+
+  .sky-doc-footer-inner {
+    max-width: 86rem;
+    margin-inline: auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+
+  .footer-left { display: inline-flex; align-items: center; gap: 0.6rem; }
+  .footer-badge { display: inline-flex; }
+  .footer-tagline { font-family: var(--sl-font-mono); font-size: 0.76rem; color: var(--sl-color-gray-3); }
+  .footer-links { display: flex; flex-wrap: wrap; gap: 1.15rem; font-family: var(--sl-font-mono); font-size: 0.74rem; }
+  .footer-links a { color: var(--sl-color-gray-2); text-decoration: none; transition: color 0.15s ease; }
+  .footer-links a:hover { color: var(--sl-color-accent-high); }
+</style>

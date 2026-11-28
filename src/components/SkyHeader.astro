@@ -1,0 +1,854 @@
+---
+import logoSrc from '../assets/tce-logo.svg?url';
+import { PIXEL_SUN, PIXEL_MOON } from '../utils/pixelArt';
+
+const pathname = Astro.url.pathname;
+const isExplore = pathname.startsWith('/explore') || pathname.startsWith('/events') || pathname.startsWith('/tactics');
+const isTechniques = pathname.startsWith('/techniques') || /^\/tags\/t\d+/.test(pathname);
+const isPaths = pathname.startsWith('/attack-paths');
+const isProviders = pathname.startsWith('/csp');
+const isWhatsNew = pathname.startsWith('/whats-new');
+
+const PROVIDERS = [
+  { slug: 'aws',   label: 'AWS',   desc: 'CloudTrail, IAM, STS & services' },
+  { slug: 'azure', label: 'Azure', desc: 'Activity Log, Entra ID & RBAC' },
+  { slug: 'gcp',   label: 'GCP',   desc: 'Cloud Audit Logs & IAM' },
+];
+---
+
+<div class="sky-nav-inner">
+  <a href="/" class="sky-brand" aria-label="TheCloud.Events Home">
+    <img src={logoSrc} alt="" width="44" height="32" class="sky-logo" />
+    <span class="sky-wordmark">thecloud<span class="sky-dot">.</span>events</span>
+  </a>
+
+  <nav class="sky-links print:hidden" aria-label="Main navigation">
+    <a href="/explore/" class="sky-link" aria-current={isExplore ? 'page' : undefined}>Explore</a>
+    <a href="/techniques/" class="sky-link" aria-current={isTechniques ? 'page' : undefined}>Techniques</a>
+    <a href="/attack-paths/" class="sky-link" aria-current={isPaths ? 'page' : undefined}>Attack Paths</a>
+
+    <details class="sky-drop" data-sky-drop>
+      <summary class="sky-link sky-drop-btn" data-active={isProviders ? 'true' : undefined}>
+        <span>Providers</span>
+        <span class="sky-caret" aria-hidden="true">▾</span>
+      </summary>
+      <div class="sky-drop-menu" role="menu">
+        {PROVIDERS.map((p) => (
+          <a
+            href={`/csp/${p.slug}/`}
+            class="sky-drop-item"
+            role="menuitem"
+            aria-current={pathname.startsWith(`/csp/${p.slug}`) ? 'page' : undefined}
+          >
+            <span class={`csp-sq sq-${p.slug}`} aria-hidden="true"></span>
+            <span class="sky-drop-copy">
+              <strong>{p.label}</strong>
+              <span>{p.desc}</span>
+            </span>
+          </a>
+        ))}
+        <a href="/explore/?view=compare" class="sky-drop-all" role="menuitem">Cross-Cloud Rosetta Stone →</a>
+        <a href="/tags/" class="sky-drop-all sky-drop-sub" role="menuitem">Browse service tags →</a>
+      </div>
+    </details>
+
+    <a href="/whats-new/" class="sky-link" aria-current={isWhatsNew ? 'page' : undefined}>What's New</a>
+  </nav>
+
+  <div class="sky-actions print:hidden">
+    <button
+      type="button"
+      class="sky-search-btn"
+      data-open-spotlight
+      aria-label="Search catalog (Command+K)"
+    >
+      <svg class="search-ico" viewBox="0 0 16 16" width="14" height="14" fill="none" aria-hidden="true">
+        <circle cx="7" cy="7" r="4.75" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M10.75 10.75L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
+      </svg>
+      <span class="search-placeholder">Search logs…</span>
+      <kbd class="search-kbd">⌘K</kbd>
+    </button>
+
+    <button
+      type="button"
+      class="sky-theme-btn"
+      data-sky-theme-toggle
+      aria-label="Switch color theme"
+      title="Switch daylight / twilight sky"
+    >
+      <span class="theme-ico-day" aria-hidden="true" set:html={PIXEL_SUN} />
+      <span class="theme-ico-night" aria-hidden="true" set:html={PIXEL_MOON} />
+    </button>
+
+    <button
+      type="button"
+      class="sky-mob-btn"
+      data-mob-toggle
+      aria-expanded="false"
+      aria-controls="sky-mob-drawer"
+      aria-label="Toggle menu"
+    >
+      <span class="mob-bars" aria-hidden="true"></span>
+    </button>
+  </div>
+</div>
+
+<!-- Mobile Navigation Drawer -->
+<div id="sky-mob-drawer" class="sky-mob-drawer print:hidden" hidden>
+  <nav class="sky-mob-nav" aria-label="Mobile navigation">
+    <a href="/" class="mob-item" aria-current={pathname === '/' ? 'page' : undefined}>Home</a>
+    <a href="/explore/" class="mob-item" aria-current={isExplore ? 'page' : undefined}>Explore Catalog</a>
+    <a href="/techniques/" class="mob-item" aria-current={isTechniques ? 'page' : undefined}>ATT&CK Techniques</a>
+    <a href="/attack-paths/" class="mob-item" aria-current={isPaths ? 'page' : undefined}>Cloud Attack Paths</a>
+    <a href="/tags/" class="mob-item" aria-current={pathname === '/tags/' ? 'page' : undefined}>Tags</a>
+    <a href="/whats-new/" class="mob-item" aria-current={isWhatsNew ? 'page' : undefined}>What's New</a>
+    <div class="mob-csp-row">
+      {PROVIDERS.map((p) => (
+        <a href={`/csp/${p.slug}/`} class="mob-csp-chip">
+          <span class={`csp-sq sq-${p.slug}`} aria-hidden="true"></span>
+          {p.label}
+        </a>
+      ))}
+    </div>
+  </nav>
+</div>
+
+<!-- Instant Command-K Spotlight Modal -->
+<dialog id="sky-spotlight" class="sky-spotlight" aria-label="Search cloud events and ATT&CK techniques">
+  <div class="spot-card">
+    <div class="spot-input-row">
+      <svg class="search-ico" viewBox="0 0 16 16" width="15" height="15" fill="none" aria-hidden="true">
+        <circle cx="7" cy="7" r="4.75" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M10.75 10.75L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
+      </svg>
+      <input
+        id="spot-query"
+        type="search"
+        placeholder="Search events, log fields (MFAUsed, bindingDeltas), T-codes, or attack paths…"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button type="button" class="spot-esc" data-close-spotlight>esc</button>
+    </div>
+    <div id="spot-results" class="spot-results" role="listbox"></div>
+    <div class="spot-foot">
+      <span><kbd>↑</kbd><kbd>↓</kbd> navigate · <kbd>↵</kbd> open</span>
+      <a href="/explore/" class="spot-foot-link" data-spot-explore>Open full Explore →</a>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  import { matchesSearch, rankEventMatch, type SearchIndexPayload } from '../utils/search';
+
+  /* ── 1-Click Pixel Sun / Moon Theme Switcher ───────────── */
+  const applyTheme = (theme: 'light' | 'dark') => {
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem('starlight-theme', theme); } catch {}
+    document.querySelectorAll<HTMLButtonElement>('[data-sky-theme-toggle]').forEach((btn) => {
+      btn.setAttribute('aria-label', theme === 'light' ? 'Switch to twilight dark sky' : 'Switch to daylight light sky');
+    });
+  };
+
+  document.querySelectorAll<HTMLButtonElement>('[data-sky-theme-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const current = document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+      applyTheme(current === 'light' ? 'dark' : 'light');
+    });
+  });
+
+  /* ── Providers Dropdown & Mobile Drawer ────────────────── */
+  const drops = [...document.querySelectorAll<HTMLDetailsElement>('[data-sky-drop]')];
+  const mobToggle = document.querySelector<HTMLButtonElement>('[data-mob-toggle]');
+  const mobDrawer = document.getElementById('sky-mob-drawer');
+
+  const closeMob = () => {
+    if (!mobToggle || !mobDrawer) return;
+    mobToggle.setAttribute('aria-expanded', 'false');
+    mobDrawer.hidden = true;
+  };
+
+  mobToggle?.addEventListener('click', () => {
+    if (!mobDrawer) return;
+    const isOpen = mobToggle.getAttribute('aria-expanded') === 'true';
+    mobToggle.setAttribute('aria-expanded', String(!isOpen));
+    mobDrawer.hidden = isOpen;
+  });
+
+  mobDrawer?.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('a')) closeMob();
+  });
+
+  document.addEventListener('click', (e) => {
+    const t = e.target as Node;
+    drops.forEach((d) => { if (d.open && !d.contains(t)) d.open = false; });
+  });
+
+  /* ── Instant ⌘K Spotlight Search (3-Tier Ranked) ───────── */
+  const dialog = document.getElementById('sky-spotlight') as HTMLDialogElement | null;
+  const spotInput = document.getElementById('spot-query') as HTMLInputElement | null;
+  const spotResults = document.getElementById('spot-results');
+  const spotExplore = document.querySelector<HTMLAnchorElement>('[data-spot-explore]');
+  let cachedIndex: SearchIndexPayload | null = null;
+  let activeIdx = 0;
+
+  async function loadIndex(): Promise<SearchIndexPayload> {
+    if (cachedIndex) return cachedIndex;
+    const res = await fetch('/search-index.json');
+    cachedIndex = await res.json();
+    return cachedIndex!;
+  }
+
+  const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  function renderSpot(query: string) {
+    if (!spotResults || !cachedIndex) return;
+    const q = query.trim();
+    if (spotExplore) {
+      spotExplore.href = q ? `/explore/?q=${encodeURIComponent(q)}` : '/explore/';
+      spotExplore.textContent = q ? `Filter "${q}" in Explore →` : 'Open full Explore →';
+    }
+
+    const evHits = q
+      ? cachedIndex.events
+          .map((e) => rankEventMatch(e, q))
+          .filter((h): h is NonNullable<typeof h> => h !== null)
+          .sort((a, b) => b.score - a.score || a.item.t.localeCompare(b.item.t))
+          .slice(0, 8)
+      : cachedIndex.events
+          .filter((e) =>
+            ['AssumeRole', 'StopLogging', 'ConsoleLogin', 'CreateAccessKey', 'Microsoft.Authorization/roleAssignments/write', 'add-iam-policy-binding'].includes(e.t)
+          )
+          .slice(0, 6)
+          .map((item) => ({ item, score: 1000, tier: 1 as const, hint: null }));
+
+    const pathMatches = q
+      ? (cachedIndex.paths ?? []).filter((p) => matchesSearch(p.q, q)).slice(0, 3)
+      : [];
+
+    const techMatches = q
+      ? cachedIndex.techs.filter((t) => matchesSearch(t.q, q)).slice(0, 4)
+      : [];
+
+    if (evHits.length === 0 && pathMatches.length === 0 && techMatches.length === 0) {
+      spotResults.innerHTML = `<div class="spot-empty">Clear skies — no matching events, fields, or techniques for “${escHtml(q)}”.</div>`;
+      return;
+    }
+
+    const parts: string[] = [];
+    if (evHits.length > 0) {
+      parts.push(`<div class="spot-group-label">${q ? 'Matching events' : 'Popular cloud events'}</div>`);
+      evHits.forEach(({ item: e, hint }) => {
+        const cls = e.c.toLowerCase();
+        const tid = e.k[0] ? `<span class="spot-tid">${escHtml(e.k[0])}</span>` : '';
+        const hintBadge = hint ? `<span class="spot-hint">${escHtml(hint)}</span>` : '';
+        parts.push(
+          `<a class="spot-row" href="${e.u}" role="option">` +
+          `<span class="csp-sq sq-${cls}"></span>` +
+          `<span class="spot-main"><strong>${escHtml(e.t)}</strong><span>${escHtml(e.s)}${hintBadge}</span></span>` +
+          `${tid}</a>`
+        );
+      });
+    }
+    if (pathMatches.length > 0) {
+      parts.push(`<div class="spot-group-label">Cloud Attack Paths</div>`);
+      pathMatches.forEach((p) => {
+        const cls = p.c.toLowerCase();
+        parts.push(
+          `<a class="spot-row" href="${p.u}" role="option">` +
+          `<span class="csp-sq sq-${cls}"></span>` +
+          `<span class="spot-main"><strong>${escHtml(p.t)}</strong><span>${p.c} · ${p.steps} chained events</span></span>` +
+          `<span class="spot-path">Path</span></a>`
+        );
+      });
+    }
+    if (techMatches.length > 0) {
+      parts.push(`<div class="spot-group-label">MITRE ATT&CK techniques</div>`);
+      techMatches.forEach((t) => {
+        parts.push(
+          `<a class="spot-row" href="${t.u}" role="option">` +
+          `<span class="spot-tid">${escHtml(t.id)}</span>` +
+          `<span class="spot-main"><strong>${escHtml(t.n)}</strong><span>${t.cnt} catalog events</span></span>` +
+          `</a>`
+        );
+      });
+    }
+
+    spotResults.innerHTML = parts.join('');
+    activeIdx = 0;
+    highlightRow();
+  }
+
+  function highlightRow() {
+    if (!spotResults) return;
+    const rows = [...spotResults.querySelectorAll<HTMLAnchorElement>('.spot-row')];
+    rows.forEach((r, i) => r.toggleAttribute('data-active', i === activeIdx));
+    rows[activeIdx]?.scrollIntoView({ block: 'nearest' });
+  }
+
+  async function openSpotlight() {
+    if (!dialog || !spotInput) return;
+    closeMob();
+    if (!dialog.open) dialog.showModal();
+    spotInput.focus();
+    spotInput.select();
+    await loadIndex();
+    renderSpot(spotInput.value);
+  }
+
+  document.querySelectorAll('[data-open-spotlight]').forEach((el) => {
+    el.addEventListener('click', openSpotlight);
+  });
+
+  document.querySelector('[data-close-spotlight]')?.addEventListener('click', () => dialog?.close());
+
+  dialog?.addEventListener('click', (e) => {
+    if (e.target === dialog) dialog.close();
+  });
+
+  spotInput?.addEventListener('input', () => renderSpot(spotInput.value));
+
+  spotInput?.addEventListener('keydown', (e) => {
+    if (!spotResults) return;
+    const rows = [...spotResults.querySelectorAll<HTMLAnchorElement>('.spot-row')];
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (rows.length) { activeIdx = (activeIdx + 1) % rows.length; highlightRow(); }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (rows.length) { activeIdx = (activeIdx - 1 + rows.length) % rows.length; highlightRow(); }
+    } else if (e.key === 'Enter') {
+      if (rows[activeIdx]) {
+        e.preventDefault();
+        location.href = rows[activeIdx].href;
+      } else if (spotInput.value.trim()) {
+        e.preventDefault();
+        location.href = `/explore/?q=${encodeURIComponent(spotInput.value.trim())}`;
+      }
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (dialog?.open) dialog.close();
+      else openSpotlight();
+    } else if (e.key === 'Escape') {
+      drops.forEach((d) => { d.open = false; });
+      closeMob();
+    }
+  });
+</script>
+
+<style>
+  .sky-nav-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    max-width: 86rem;
+    height: 100%;
+    margin-inline: auto;
+  }
+
+  /* ── Brand ─────────────────────────────────────────────── */
+  .sky-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    text-decoration: none;
+    color: var(--sl-color-white);
+    flex-shrink: 0;
+  }
+
+  .sky-logo {
+    width: 38px;
+    height: auto;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+    transition: transform 0.16s steps(2);
+  }
+
+  .sky-brand:hover .sky-logo {
+    transform: translateY(-2px);
+  }
+
+  .sky-wordmark {
+    font-family: var(--sl-font-mono);
+    font-size: 0.94rem;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+  }
+
+  .sky-dot {
+    color: var(--sl-color-accent-high);
+  }
+
+  /* ── Borderless Airy Navigation Links ──────────────────── */
+  .sky-links {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-inline-end: auto;
+  }
+
+  .sky-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    padding: 0.35rem 0.68rem;
+    border-radius: 6px;
+    font-family: var(--sl-font-mono);
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--sl-color-gray-2);
+    text-decoration: none;
+    cursor: pointer;
+    transition: color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .sky-link:hover {
+    color: var(--sl-color-white);
+    background: color-mix(in srgb, var(--fl-surface) 70%, transparent);
+  }
+
+  .sky-link[aria-current='page'],
+  .sky-link[data-active='true'] {
+    color: var(--sl-color-accent-high);
+    font-weight: 600;
+  }
+
+  .sky-link[aria-current='page']::after,
+  .sky-link[data-active='true']::after {
+    content: '';
+    position: absolute;
+    left: 0.68rem;
+    right: 0.68rem;
+    bottom: 0.08rem;
+    height: 2px;
+    background: var(--sl-color-accent-high);
+    border-radius: 1px;
+  }
+
+  /* Providers Dropdown */
+  .sky-drop { position: relative; }
+  .sky-drop-btn { list-style: none; }
+  .sky-drop-btn::-webkit-details-marker { display: none; }
+  .sky-caret { font-size: 0.7rem; opacity: 0.7; transition: transform 0.14s ease; }
+  .sky-drop[open] .sky-caret { transform: rotate(180deg); }
+
+  .sky-drop-menu {
+    position: absolute;
+    top: calc(100% + 0.55rem);
+    left: 0;
+    min-width: 15.5rem;
+    padding: 0.4rem;
+    background: var(--fl-surface);
+    border: 1px solid var(--fl-border-strong);
+    border-radius: 10px;
+    box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.28), var(--sky-shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    z-index: 40;
+  }
+
+  .sky-drop-item {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.52rem 0.65rem;
+    border-radius: 7px;
+    text-decoration: none;
+    transition: background-color 0.12s ease;
+  }
+
+  .sky-drop-item:hover,
+  .sky-drop-item[aria-current='page'] {
+    background: var(--fl-surface-raised);
+  }
+
+  .sky-drop-copy { display: flex; flex-direction: column; gap: 0.06rem; }
+  .sky-drop-copy strong { font-family: var(--sl-font-mono); font-size: 0.78rem; color: var(--sl-color-white); }
+  .sky-drop-copy span { font-size: 0.72rem; color: var(--sl-color-gray-3); }
+
+  .sky-drop-all {
+    margin-top: 0.2rem;
+    padding: 0.48rem 0.65rem;
+    border-top: 1px dashed var(--fl-border);
+    font-family: var(--sl-font-mono);
+    font-size: 0.73rem;
+    font-weight: 600;
+    color: var(--sl-color-accent-high);
+    text-decoration: none;
+  }
+
+  .sky-drop-all:hover { text-decoration: underline; text-underline-offset: 2px; }
+  .sky-drop-sub { margin-top: 0; border-top: 0; padding-top: 0.2rem; color: var(--sl-color-gray-2); font-weight: 500; }
+
+  .csp-sq {
+    width: 8px;
+    height: 8px;
+    border-radius: 1px;
+    flex-shrink: 0;
+    display: inline-block;
+  }
+  .sq-aws   { background: var(--csp-aws); }
+  .sq-azure { background: var(--csp-azure); }
+  .sq-gcp   { background: var(--csp-gcp); }
+
+  /* ── Right Utilities: Spotlight Search + Pixel Sun/Moon ── */
+  .sky-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex-shrink: 0;
+  }
+
+  .sky-search-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.15rem;
+    padding: 0 0.6rem 0 0.72rem;
+    background: color-mix(in srgb, var(--fl-surface) 82%, transparent);
+    border: 1px solid var(--fl-border);
+    border-radius: 7px;
+    color: var(--sl-color-gray-2);
+    font-family: var(--sl-font-mono);
+    font-size: 0.76rem;
+    cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .sky-search-btn:hover {
+    border-color: var(--sl-color-accent-high);
+    color: var(--sl-color-white);
+    background: var(--fl-surface);
+  }
+
+  .search-placeholder { padding-right: 0.75rem; }
+
+  .search-kbd {
+    font-family: var(--sl-font-mono);
+    font-size: 0.66rem;
+    padding: 0.1rem 0.35rem;
+    border-radius: 4px;
+    background: var(--fl-surface-raised);
+    border: 1px solid var(--fl-border);
+    color: var(--sl-color-gray-3);
+  }
+
+  .sky-theme-btn {
+    display: grid;
+    place-items: center;
+    width: 2.15rem;
+    height: 2.15rem;
+    padding: 0;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s steps(2);
+  }
+
+  .sky-theme-btn:hover {
+    background: var(--fl-surface);
+    border-color: var(--fl-border);
+    transform: translateY(-1px);
+  }
+
+  .theme-ico-day :global(svg),
+  .theme-ico-night :global(svg) {
+    width: 22px;
+    height: 22px;
+    display: block;
+  }
+
+  .theme-ico-day { display: none; }
+  .theme-ico-night { display: inline-flex; }
+
+  :global([data-theme='light']) .theme-ico-day { display: inline-flex; }
+  :global([data-theme='light']) .theme-ico-night { display: none; }
+
+  .sky-mob-btn {
+    display: none;
+    place-items: center;
+    width: 2.15rem;
+    height: 2.15rem;
+    background: var(--fl-surface);
+    border: 1px solid var(--fl-border);
+    border-radius: 7px;
+    color: var(--sl-color-white);
+    cursor: pointer;
+  }
+
+  .mob-bars {
+    width: 14px;
+    height: 1.5px;
+    background: currentColor;
+    box-shadow: 0 -4px 0 currentColor, 0 4px 0 currentColor;
+  }
+
+  /* ── Mobile Drawer ─────────────────────────────────────── */
+  .sky-mob-drawer {
+    position: fixed;
+    top: var(--sl-nav-height);
+    left: 0;
+    right: 0;
+    background: var(--fl-surface);
+    border-bottom: 1px solid var(--fl-border-strong);
+    box-shadow: 0 14px 36px -14px rgba(0, 0, 0, 0.3);
+    z-index: 35;
+  }
+
+  .sky-mob-drawer[hidden] { display: none !important; }
+
+  .sky-mob-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.9rem var(--sl-nav-pad-x) 1.15rem;
+    max-width: 40rem;
+    margin-inline: auto;
+  }
+
+  .mob-item {
+    padding: 0.55rem 0.7rem;
+    border-radius: 6px;
+    font-family: var(--sl-font-mono);
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--sl-color-gray-1);
+    text-decoration: none;
+  }
+
+  .mob-item[aria-current='page'] {
+    background: var(--sl-color-accent-low);
+    color: var(--sl-color-accent-high);
+    font-weight: 600;
+  }
+
+  .mob-csp-row {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-top: 0.45rem;
+    padding-top: 0.7rem;
+    border-top: 1px dashed var(--fl-border);
+  }
+
+  .mob-csp-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.42rem 0.7rem;
+    border-radius: 6px;
+    background: var(--fl-surface-raised);
+    border: 1px solid var(--fl-border);
+    font-family: var(--sl-font-mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--sl-color-white);
+    text-decoration: none;
+  }
+
+  /* ── Spotlight Modal ───────────────────────────────────── */
+  .sky-spotlight {
+    padding: 0;
+    margin: min(12vh, 5.5rem) auto auto;
+    width: min(38rem, calc(100vw - 1.5rem));
+    background: transparent;
+    border: 0;
+    overflow: visible;
+  }
+
+  .sky-spotlight::backdrop {
+    background: rgba(11, 16, 26, 0.56);
+    backdrop-filter: blur(4px);
+  }
+
+  .spot-card {
+    background: var(--fl-surface);
+    border: 1px solid var(--fl-border-strong);
+    border-radius: 12px;
+    box-shadow: 0 22px 54px -18px rgba(0, 0, 0, 0.45), var(--sky-shadow);
+    overflow: hidden;
+  }
+
+  .spot-input-row {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid var(--fl-border);
+    color: var(--sl-color-gray-3);
+  }
+
+  .spot-input-row input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--sl-color-white);
+    font-family: var(--sl-font-mono);
+    font-size: 0.88rem;
+    outline: none;
+  }
+
+  .spot-input-row input::placeholder { color: var(--sl-color-gray-3); }
+
+  .spot-esc {
+    font-family: var(--sl-font-mono);
+    font-size: 0.68rem;
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
+    background: var(--fl-surface-raised);
+    border: 1px solid var(--fl-border);
+    color: var(--sl-color-gray-3);
+    cursor: pointer;
+  }
+
+  .spot-results {
+    max-height: min(56vh, 25rem);
+    overflow-y: auto;
+    padding: 0.45rem;
+  }
+
+  .spot-results :global(.spot-group-label) {
+    font-family: var(--sl-font-mono);
+    font-size: 0.66rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--sl-color-gray-3);
+    padding: 0.45rem 0.6rem 0.25rem;
+  }
+
+  .spot-results :global(.spot-row) {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.55rem 0.65rem;
+    border-radius: 7px;
+    text-decoration: none;
+    color: var(--sl-color-white);
+  }
+
+  .spot-results :global(.spot-row:hover),
+  .spot-results :global(.spot-row[data-active]) {
+    background: var(--sl-color-accent-low);
+  }
+
+  .spot-results :global(.spot-main) {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+
+  .spot-results :global(.spot-main strong) {
+    font-family: var(--sl-font-mono);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--sl-color-white);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .spot-results :global(.spot-main span) {
+    font-size: 0.72rem;
+    color: var(--sl-color-gray-3);
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+  }
+
+  .spot-results :global(.spot-hint) {
+    font-family: var(--sl-font-mono);
+    font-size: 0.65rem;
+    padding: 0.04rem 0.35rem;
+    border-radius: 3px;
+    background: var(--fl-surface-raised);
+    border: 1px solid var(--fl-border);
+    color: var(--sl-color-accent-high);
+  }
+
+  .spot-results :global(.spot-path) {
+    font-family: var(--sl-font-mono);
+    font-size: 0.66rem;
+    font-weight: 600;
+    padding: 0.12rem 0.42rem;
+    border-radius: 4px;
+    background: var(--fl-chip-tactic-bg);
+    color: var(--fl-chip-tactic-text);
+    flex-shrink: 0;
+  }
+
+  .spot-results :global(.spot-tid) {
+    font-family: var(--sl-font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    padding: 0.12rem 0.42rem;
+    border-radius: 4px;
+    background: var(--fl-chip-technique-bg);
+    color: var(--fl-chip-technique-text);
+    flex-shrink: 0;
+  }
+
+  .spot-results :global(.spot-empty) {
+    padding: 2rem 1rem;
+    text-align: center;
+    font-size: 0.84rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .spot-foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.9rem;
+    border-top: 1px solid var(--fl-border);
+    background: var(--fl-surface-raised);
+    font-family: var(--sl-font-mono);
+    font-size: 0.68rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .spot-foot kbd {
+    padding: 0.06rem 0.3rem;
+    border-radius: 3px;
+    background: var(--fl-surface);
+    border: 1px solid var(--fl-border);
+    margin-inline: 0.1rem;
+  }
+
+  .spot-foot-link {
+    color: var(--sl-color-accent-high);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .spot-foot-link:hover { text-decoration: underline; text-underline-offset: 2px; }
+
+  @media (max-width: 52rem) {
+    .sky-links,
+    .search-placeholder,
+    .search-kbd {
+      display: none;
+    }
+    .sky-search-btn {
+      width: 2.15rem;
+      padding: 0;
+      justify-content: center;
+    }
+    .sky-mob-btn {
+      display: grid;
+    }
+  }
+</style>

@@ -1,24 +1,19 @@
 ---
 import { getCollection } from 'astro:content';
-import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import SkyLayout from '../../layouts/SkyLayout.astro';
 import EventsList from '../../components/EventsList.astro';
-import { techniques } from '../../data/mitre';
+import { techniques, tactics as mitreTactics } from '../../data/mitre';
+import { cleanMitreDescription } from '../../utils/mitreText';
+import { tacticPixelIcon } from '../../utils/pixelArt';
 
 export async function getStaticPaths() {
   const allEvents = await getCollection('events');
-
-  // Extract all unique tags and techniques
   const tagsSet = new Set<string>();
   allEvents.forEach(event => {
-    if (event.data.tags) {
-      event.data.tags.forEach(tag => tagsSet.add(tag));
-    }
-    if (event.data.techniques) {
-      event.data.techniques.forEach(technique => tagsSet.add(technique));
-    }
+    event.data.tags?.forEach(tag => tagsSet.add(tag));
+    event.data.techniques?.forEach(technique => tagsSet.add(technique));
   });
 
-  // Create a path for each tag/technique
   return Array.from(tagsSet).map(tag => ({
     params: { tag: tag.toLowerCase().replace(/\s+/g, '-').replace(/\./g, '-') },
     props: { tagName: tag },
@@ -26,74 +21,361 @@ export async function getStaticPaths() {
 }
 
 const { tagName } = Astro.props;
-
-// Check if this is a technique ID (starts with T followed by digits)
 const isTechnique = /^T\d+/.test(tagName);
 const label = isTechnique ? 'Technique' : 'Tag';
-
-// Look up MITRE technique info
 const techniqueInfo = isTechnique ? techniques[tagName] : null;
-const pageTitle = techniqueInfo
-  ? `${tagName}: ${techniqueInfo.name}`
-  : `${label}: ${tagName}`;
+const cleanDesc = techniqueInfo ? cleanMitreDescription(techniqueInfo.description) : '';
+const pageTitle = techniqueInfo ? `${tagName}: ${techniqueInfo.name}` : `${label}: ${tagName}`;
+
+/* Cross-Cloud Rosetta Stone data for Technique pages */
+const allEvents = await getCollection('events');
+const techEvents = isTechnique
+  ? allEvents
+      .filter(e => e.data.techniques?.includes(tagName))
+      .sort((a, b) => a.data.title.localeCompare(b.data.title))
+  : [];
+
+const CSPS = [
+  { key: 'AWS',   cls: 'aws',   logName: 'CloudTrail & AWS services', href: '/csp/aws/' },
+  { key: 'Azure', cls: 'azure', logName: 'Activity Log & Entra ID',   href: '/csp/azure/' },
+  { key: 'GCP',   cls: 'gcp',   logName: 'Cloud Audit Logs',          href: '/csp/gcp/' },
+] as const;
+
+const byCloud = CSPS.map(c => ({
+  ...c,
+  events: techEvents.filter(e => e.data.csp === c.key),
+}));
+
+const techTactics = (techniqueInfo?.tactics ?? []).map(slug => ({
+  slug,
+  name: mitreTactics[slug]?.name ?? slug,
+  icon: tacticPixelIcon(slug, 14),
+}));
 ---
 
-<StarlightPage
-  frontmatter={{
-    title: pageTitle,
-    description: techniqueInfo
-      ? `${tagName} — ${techniqueInfo.name}. ${techniqueInfo.description}`
-      : `Events with ${label.toLowerCase()} ${tagName}`,
-  }}
+<SkyLayout
+  title={pageTitle}
+  description={techniqueInfo ? `${tagName} — ${techniqueInfo.name}. ${cleanDesc}` : `Events tagged ${tagName}`}
+  wide={isTechnique}
 >
-  <div class="tag-header">
+  <header class="tag-head">
+    <nav class="tag-crumb" aria-label="Breadcrumb">
+      <a href="/explore/">← Explore</a>
+      <span aria-hidden="true">/</span>
+      {isTechnique
+        ? <a href="/techniques/">Techniques</a>
+        : <a href="/tags/">Tags</a>}
+    </nav>
+
     {isTechnique && techniqueInfo ? (
       <>
-        <h1>{tagName}: {techniqueInfo.name}</h1>
-        <p class="technique-description">{techniqueInfo.description}</p>
-        <a href={techniqueInfo.url} target="_blank" rel="noopener" class="mitre-link">
-          View on MITRE ATT&CK &rarr;
-        </a>
+        <div class="tag-title-row">
+          <span class="tech-badge">{tagName}</span>
+          <h1>{techniqueInfo.name}</h1>
+        </div>
+
+        <p class="tag-desc">{cleanDesc}</p>
+
+        <div class="tech-meta-strip">
+          <div class="tech-tactics">
+            {techTactics.map((t) => (
+              <a href={`/tactics/${t.slug}/`} class="tactic-pill">
+                <span class="pill-ico" aria-hidden="true" set:html={t.icon} />
+                {t.name}
+              </a>
+            ))}
+          </div>
+          <a href={techniqueInfo.url} target="_blank" rel="noopener" class="mitre-ext">
+            View {tagName} on MITRE ATT&CK ↗
+          </a>
+        </div>
       </>
     ) : (
       <>
-        <h1>{tagName}</h1>
-        <p>All events with {label.toLowerCase()} <strong>{tagName}</strong>.</p>
+        <h1>#{tagName}</h1>
+        <p class="tag-desc">All catalog events tagged with <strong>{tagName}</strong>.</p>
       </>
     )}
-  </div>
+  </header>
 
-  <EventsList tag={tagName} />
-</StarlightPage>
+  {isTechnique ? (
+    <section class="rosetta" aria-label="Cross-cloud audit log comparison">
+      <div class="rosetta-bar">
+        <h2>Cross-Cloud Audit Log Rosetta Stone</h2>
+        <span>{techEvents.length} catalog {techEvents.length === 1 ? 'event' : 'events'} across {byCloud.filter(c => c.events.length > 0).length} of 3 clouds</span>
+      </div>
+
+      <div class="rosetta-grid">
+        {byCloud.map((col) => (
+          <div class={`cloud-col col-${col.cls}`}>
+            <header class="col-head">
+              <div class="col-head-left">
+                <i class={`sq sq-${col.cls}`}></i>
+                <a href={col.href} class="col-csp">{col.key}</a>
+                <span class="col-sub">{col.logName}</span>
+              </div>
+              <span class="col-cnt">{col.events.length}</span>
+            </header>
+
+            {col.events.length > 0 ? (
+              <ul class="col-list">
+                {col.events.map((ev) => (
+                  <li>
+                    <a href={`/events/${ev.slug}/`} class="col-event">
+                      <span class="ce-top">
+                        <strong>{ev.data.title}</strong>
+                        <span class="ce-go" aria-hidden="true">↗</span>
+                      </span>
+                      {ev.data.service && <span class="ce-svc">{ev.data.service}</span>}
+                      <span class="ce-desc">{ev.data.description}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div class="col-empty">
+                No {col.key} audit events cataloged for {tagName} yet.
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
+  ) : (
+    <EventsList tag={tagName} />
+  )}
+</SkyLayout>
 
 <style>
-  .tag-header {
-    margin-bottom: 2rem;
+  .tag-head {
+    padding-bottom: 1.5rem;
+    margin-bottom: 1.75rem;
+    border-bottom: 1px solid var(--sky-hairline);
   }
 
-  .tag-header h1 {
-    margin-bottom: 0.5rem;
+  .tag-crumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    margin-bottom: 0.9rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.74rem;
+    color: var(--sl-color-gray-3);
+  }
+  .tag-crumb a { color: var(--sl-color-gray-2); text-decoration: none; }
+  .tag-crumb a:hover { color: var(--sl-color-accent-high); }
+
+  .tag-title-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    margin-bottom: 0.65rem;
   }
 
-  .tag-header p {
-    color: var(--sl-color-gray-1);
+  .tech-badge {
+    font-family: var(--sl-font-mono);
+    font-size: 0.82rem;
+    font-weight: 700;
+    padding: 0.22rem 0.58rem;
+    border-radius: 5px;
+    background: var(--fl-chip-technique-bg);
+    border: 1px solid var(--fl-chip-technique-border);
+    color: var(--fl-chip-technique-text);
   }
 
-  .technique-description {
-    font-size: 1.05rem;
-    line-height: 1.6;
-    margin-bottom: 0.75rem;
+  .tag-head h1 {
+    margin: 0;
+    font-size: clamp(1.45rem, 3vw, 2.05rem);
+    letter-spacing: -0.028em;
+    color: var(--sl-color-white);
   }
 
-  .mitre-link {
-    display: inline-block;
-    color: #8b5cf6;
-    font-weight: 600;
+  .tag-desc {
+    margin: 0.5rem 0 1rem;
+    font-size: 0.96rem;
+    line-height: 1.66;
+    color: var(--sl-color-gray-2);
+    max-width: 56rem;
+  }
+
+  .tech-meta-strip {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.25rem;
+  }
+
+  .tech-tactics { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+
+  .tactic-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.55rem;
+    border-radius: 5px;
+    background: var(--fl-chip-tactic-bg);
+    border: 1px solid var(--fl-chip-tactic-border);
+    color: var(--fl-chip-tactic-text);
+    font-size: 0.76rem;
+    font-weight: 500;
     text-decoration: none;
-    margin-bottom: 0.5rem;
+  }
+  .tactic-pill:hover { border-color: currentColor; }
+  .pill-ico { display: inline-flex; }
+
+  .mitre-ext {
+    font-family: var(--sl-font-mono);
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--fl-chip-technique-text);
+    text-decoration: none;
+  }
+  .mitre-ext:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+  /* ── Cross-Cloud Rosetta Stone 3-Column Board ──────────── */
+  .rosetta-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.4rem 1rem;
+    margin-bottom: 1.1rem;
   }
 
-  .mitre-link:hover {
-    text-decoration: underline;
+  .rosetta-bar h2 {
+    margin: 0;
+    font-family: var(--sl-font-mono);
+    font-size: 0.84rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--sl-color-accent-high);
+  }
+
+  .rosetta-bar span {
+    font-family: var(--sl-font-mono);
+    font-size: 0.74rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .rosetta-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem;
+    align-items: start;
+  }
+
+  .cloud-col {
+    background: var(--fl-surface);
+    border: 1px solid var(--fl-border);
+    border-top: 2px solid var(--fl-border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .col-aws   { border-top-color: var(--csp-aws); }
+  .col-azure { border-top-color: var(--csp-azure); }
+  .col-gcp   { border-top-color: var(--csp-gcp); }
+
+  .col-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 0.95rem;
+    background: var(--fl-surface-raised);
+    border-bottom: 1px solid var(--sky-hairline);
+  }
+
+  .col-head-left {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+
+  .sq { width: 8px; height: 8px; border-radius: 1px; display: inline-block; flex-shrink: 0; }
+  .sq-aws   { background: var(--csp-aws); }
+  .sq-azure { background: var(--csp-azure); }
+  .sq-gcp   { background: var(--csp-gcp); }
+
+  .col-csp {
+    font-family: var(--sl-font-mono);
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--sl-color-white);
+    text-decoration: none;
+  }
+  .col-csp:hover { color: var(--sl-color-accent-high); }
+
+  .col-sub {
+    font-size: 0.72rem;
+    color: var(--sl-color-gray-3);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .col-cnt {
+    font-family: var(--sl-font-mono);
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--sl-color-accent-high);
+    flex-shrink: 0;
+  }
+
+  .col-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .col-list li { border-top: 1px solid var(--sky-hairline); }
+  .col-list li:first-child { border-top: 0; }
+
+  .col-event {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.82rem 0.95rem;
+    text-decoration: none;
+    transition: background-color 0.12s ease;
+  }
+
+  .col-event:hover { background: var(--fl-surface-raised); }
+
+  .ce-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+
+  .ce-top strong {
+    font-family: var(--sl-font-mono);
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--sl-color-white);
+    overflow-wrap: anywhere;
+  }
+
+  .col-event:hover .ce-top strong { color: var(--sl-color-accent-high); }
+  .ce-go { font-size: 0.74rem; color: var(--sl-color-gray-3); flex-shrink: 0; }
+  .col-event:hover .ce-go { color: var(--sl-color-accent-high); }
+  .ce-svc { font-family: var(--sl-font-mono); font-size: 0.68rem; color: var(--sl-color-gray-3); }
+  .ce-desc { font-size: 0.78rem; line-height: 1.48; color: var(--sl-color-gray-2); }
+
+  .col-empty {
+    padding: 1.75rem 1rem;
+    text-align: center;
+    font-size: 0.8rem;
+    color: var(--sl-color-gray-3);
+    font-style: italic;
+  }
+
+  @media (max-width: 64rem) {
+    .rosetta-grid { grid-template-columns: 1fr; }
   }
 </style>

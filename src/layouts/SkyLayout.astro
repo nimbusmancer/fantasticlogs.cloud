@@ -1,0 +1,186 @@
+---
+import '@fontsource/ibm-plex-sans/400.css';
+import '@fontsource/ibm-plex-sans/600.css';
+import '@fontsource/ibm-plex-sans/700.css';
+import '@fontsource/geist-mono/400.css';
+import '@fontsource/geist-mono/500.css';
+import '@fontsource/geist-mono/600.css';
+import '@fontsource/geist-mono/700.css';
+import '../styles/custom.css';
+import SkyHeader from '../components/SkyHeader.astro';
+import AmbientClouds from '../components/AmbientClouds.astro';
+import { PIXEL_MINI_BADGE } from '../utils/pixelArt';
+
+interface Props {
+  title: string;
+  description?: string;
+  wide?: boolean;
+  pagefind?: boolean;
+}
+
+const {
+  title,
+  description = 'Cloud security events mapped to MITRE ATT&CK tactics and techniques.',
+  wide = false,
+  pagefind = true,
+} = Astro.props;
+
+const fullTitle = title === 'TheCloud.Events' ? title : `${title} | TheCloud.Events`;
+---
+
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>
+      (() => {
+        const stored = typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');
+        const theme = stored === 'light' || stored === 'dark'
+          ? stored
+          : (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
+  </head>
+  <body class="sky-app-body">
+    <AmbientClouds />
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <header class="sky-header-bar">
+      <SkyHeader />
+    </header>
+
+    <main
+      id="main-content"
+      class:list={['sky-main', wide && 'sky-main-wide']}
+      data-pagefind-body={pagefind ? '' : undefined}
+    >
+      <slot />
+    </main>
+
+    <footer class="sky-site-footer">
+      <div class="sky-footer-inner">
+        <div class="footer-left">
+          <span class="footer-badge" aria-hidden="true" set:html={PIXEL_MINI_BADGE} />
+          <span class="footer-tagline">Cirrusly good cloud logs.</span>
+        </div>
+        <nav class="footer-links" aria-label="Footer navigation">
+          <a href="/explore/">Explore</a>
+          <a href="/techniques/">Techniques</a>
+          <a href="/attack-paths/">Attack Paths</a>
+          <a href="/tags/">Tags</a>
+          <a href="/layers/combined.json" download>Navigator JSON</a>
+          <a href="/whats-new/">What's New</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>
+
+<style>
+  .sky-app-body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    font-family: var(--sl-font);
+    color: var(--sl-color-text);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 0.5rem;
+    z-index: 60;
+    padding: 0.5rem 0.9rem;
+    background: var(--fl-action-bg);
+    color: var(--fl-action-text);
+    border-radius: 6px;
+    font-family: var(--sl-font-mono);
+    font-size: 0.8rem;
+    text-decoration: none;
+  }
+  .skip-link:focus { left: 0.75rem; }
+
+  .sky-header-bar {
+    position: fixed;
+    inset-block-start: 0;
+    inset-inline: 0;
+    z-index: 30;
+    height: var(--sl-nav-height);
+    padding: 0 var(--sl-nav-pad-x);
+    background: var(--sl-color-bg-nav);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--sky-hairline);
+  }
+
+  .sky-main {
+    position: relative;
+    z-index: 1;
+    flex: 1;
+    width: 100%;
+    max-width: 64rem;
+    margin-inline: auto;
+    padding: calc(var(--sl-nav-height) + 2rem) clamp(1rem, 3vw, 2.25rem) 4rem;
+    box-sizing: border-box;
+  }
+
+  .sky-main-wide {
+    max-width: 86rem;
+  }
+
+  .sky-site-footer {
+    position: relative;
+    z-index: 1;
+    margin-top: auto;
+    border-top: 1px solid var(--sky-hairline);
+    padding: 1.5rem clamp(1rem, 3vw, 2.25rem);
+  }
+
+  .sky-footer-inner {
+    max-width: 86rem;
+    margin-inline: auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+
+  .footer-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .footer-badge { display: inline-flex; }
+
+  .footer-tagline {
+    font-family: var(--sl-font-mono);
+    font-size: 0.76rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.15rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.74rem;
+  }
+
+  .footer-links a {
+    color: var(--sl-color-gray-2);
+    text-decoration: none;
+    transition: color 0.15s ease;
+  }
+
+  .footer-links a:hover {
+    color: var(--sl-color-accent-high);
+  }
+</style>

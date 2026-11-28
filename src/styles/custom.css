@@ -1,207 +1,371 @@
-/* TheCloud.Events theme — field guide
+/* TheCloud.Events — Weightless Pixel-Sky Design System
  *
- * Dark-first cool-gray palette, quiet teal accents, IBM Plex type.
- * Event names, technique IDs, and field labels render in mono — the
- * site's identity is "log-native": names look like the tokens they are.
- *
- * Chip colors are shared across components via --fl-chip-* variables;
- * component scoped styles reference these instead of hardcoding.
+ * Airy, low-chrome cloud aesthetic paired with crisp high-res 16-bit pixel art:
+ *   - Light ("Daylight Cirrus"): open pastel sky wash, pure cloud-white accents,
+ *     crisp hairline rules, muted cerulean ink.
+ *   - Dark ("Quiet Twilight"): restful low-chroma dusk slate, soft powder-sky
+ *     accents, whisper-subtle pixel starlight.
  */
 
-/* ── Type ─────────────────────────────────────────────────── */
+/* ── Typography & Open-Sky Layout Widths ───────────────────── */
 :root {
 	--sl-font: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
-	--sl-font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+	--sl-font-mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+	--sl-nav-height: 3.75rem;
+	--sl-nav-pad-x: clamp(1rem, 3vw, 2.25rem);
+	--sl-content-inline-start: 0rem;
+	--sl-content-width: 62rem;
+	--sl-mobile-toc-height: 0rem;
 }
 
-/* Site title reads as a domain — set it in mono */
-.site-title {
-	font-family: var(--sl-font-mono);
-	font-weight: 600;
-	letter-spacing: -0.02em;
+:root[data-has-sidebar] {
+	--sl-content-inline-start: 0rem !important;
+	--sl-content-width: 62rem;
 }
 
-/* ── Shell flattening ─────────────────────────────────────── *
- * Header, sidebar, and cards sit directly on the page
- * background — hairline borders do the separating, not
- * elevated surfaces. Kills the stock docs-site framing. */
+html {
+	scroll-padding-top: calc(var(--sl-nav-height) + 1.5rem);
+}
+
+.sl-container {
+	margin-inline: auto;
+}
+
+/* ── Dark theme ("Overcast Dusk") ─────────────────────────── */
 :root {
-	--sl-color-bg-nav: var(--sl-color-black);
-	--sl-color-bg-sidebar: var(--sl-color-black);
+	--sl-color-accent-low: #27323d;
+	--sl-color-accent: #7aa7c7;
+	--sl-color-accent-high: #9cc2dc;
+
+	--sl-color-white: #eceef1;
+	--sl-color-gray-1: #ced3da;
+	--sl-color-gray-2: #a2a9b4;
+	--sl-color-gray-3: #808894;
+	--sl-color-gray-4: #565d68;
+	--sl-color-gray-5: #353942;
+	--sl-color-gray-6: #24272e;
+	--sl-color-black: #16181c;
+
+	--sl-color-bg: #191b20;
+	--sl-color-bg-nav: rgba(24, 26, 31, 0.84);
+	--sl-color-bg-sidebar: rgba(24, 26, 31, 0.92);
+	--sl-color-bg-inline-code: #252830;
+	--sl-color-hairline: #2e323a;
+	--sl-color-hairline-light: #2e323a;
+	--sl-color-hairline-shade: #252830;
+	--sl-color-text: #d3d7de;
+	--sl-color-text-accent: #9cc2dc;
+
+	/* Shared surface & hairline tokens */
+	--fl-surface: #21242a;
+	--fl-surface-raised: #282c34;
+	--fl-surface-glass: rgba(33, 36, 42, 0.86);
+	--sky-hairline: rgba(180, 188, 200, 0.13);
+	--fl-border: #353a44;
+	--fl-border-strong: #4d5462;
+	--fl-action-bg: #9cc2dc;
+	--fl-action-text: #14171c;
+	--fl-action-shadow: #55748a;
+
+	/* Calm gray overcast atmosphere (no dot grid) */
+	--sky-top: #16181c;
+	--sky-mid: #1a1c21;
+	--sky-bottom: #1e2026;
+	--sky-shadow: 0 2px 0 #101216, 2px 2px 0 #101216;
+	--sky-shadow-sm: 0 2px 0 #111317;
+	--sky-shadow-hover: 0 3px 0 #0e1014, 3px 3px 0 #2e3540;
+
+	/* Pixel sprite theme variables — soft silver-gray dusk clouds */
+	--sky-cloud-outline: #484f5d;
+	--sky-cloud-body: #2a2e37;
+	--sky-cloud-hi: #343944;
+	--sky-cloud-mid: #252931;
+	--sky-cloud-shade: #20232a;
+	--sky-icon-fill: rgba(156, 194, 220, 0.2);
+
+	/* Weather-front accents */
+	--front-fair: #95bed9;
+	--front-fair-tint: #252c35;
+	--front-fog: #b8b2dc;
+	--front-fog-tint: #2a2936;
+	--front-storm: #dfb56c;
+	--front-storm-tint: #302b25;
+
+	/* Chip system */
+	--fl-chip-bg: rgba(40, 44, 52, 0.78);
+	--fl-chip-border: #3a404c;
+	--fl-chip-tactic-bg: rgba(68, 92, 112, 0.28);
+	--fl-chip-tactic-text: #9ec4de;
+	--fl-chip-tactic-border: #435a6e;
+	--fl-chip-technique-bg: rgba(84, 78, 114, 0.26);
+	--fl-chip-technique-text: #c2b9e8;
+	--fl-chip-technique-border: #555075;
+	--fl-chip-tag-bg: rgba(42, 46, 54, 0.7);
+	--fl-chip-tag-text: #b6bcc6;
+	--fl-chip-tag-border: #3a3f4a;
+
+	/* JSON Inspector syntax tones */
+	--json-key: #9cc2dc;
+	--json-str: #d8dce3;
+	--json-num: #e3be78;
+	--json-bool: #c2b9e8;
+	--json-punct: #6c7380;
+	--json-hl-bg: rgba(156, 194, 220, 0.16);
+	--json-hl-bar: #9cc2dc;
+
+	/* Provider anchors */
+	--csp-aws: #f0b83e;
+	--csp-aws-ink: #1f1604;
+	--csp-azure: #4a9de0;
+	--csp-azure-ink: #ffffff;
+	--csp-gcp: #45a862;
+	--csp-gcp-ink: #ffffff;
 }
 
-/* Sidebar group labels: same voice as the top-level links —
- * the caret alone signals expandability */
-#starlight__sidebar .group-label .large {
-	font-size: 0.875rem;
-	font-weight: 500;
-	color: var(--sl-color-gray-2);
-}
-
-#starlight__sidebar summary:hover .group-label .large {
-	color: var(--sl-color-white);
-}
-
-/* Current page: quiet fog pill instead of accent fill */
-#starlight__sidebar a[aria-current='page'],
-#starlight__sidebar a[aria-current='page']:hover,
-#starlight__sidebar a[aria-current='page']:focus {
-	background-color: var(--sl-color-gray-6);
-	color: var(--sl-color-white);
-}
-
-/* Sidebar links: quiet by default, white on hover */
-#starlight__sidebar a {
-	color: var(--sl-color-gray-2);
-	font-size: 0.84rem;
-}
-
-#starlight__sidebar a:hover {
-	color: var(--sl-color-white);
-}
-
-/* Top-level links: Starlight renders these large and bold — calm down */
-#starlight__sidebar a.large {
-	font-size: 0.875rem;
-	font-weight: 500;
-}
-
-/* Group caret */
-#starlight__sidebar summary .caret {
-	color: var(--sl-color-gray-4);
-}
-
-/* Provider entries get their brand dot, same as the homepage stat line */
-#starlight__sidebar a[href^='/csp/']::before {
-	content: '';
-	display: inline-block;
-	width: 7px;
-	height: 7px;
-	border-radius: 50%;
-	margin-inline-end: 0.5rem;
-	vertical-align: 1px;
-	background: var(--sl-color-gray-4);
-}
-
-#starlight__sidebar a[href^='/csp/aws']::before   { background: #fbbf24; }
-#starlight__sidebar a[href^='/csp/azure']::before { background: #0078d4; }
-#starlight__sidebar a[href^='/csp/gcp']::before   { background: #34a853; }
-
-/* ── Dark theme (default) ─────────────────────────────────── *
- * Fog: near-monochrome grays, accent is a pale mist — the same
- * family as the original hand-picked hsl(188, 14%, 68%).
- * Flat: color lives in text, not in washes or shadows.        */
-:root {
-	--sl-color-accent-low: #212629;
-	--sl-color-accent: #5c6b73;
-	--sl-color-accent-high: #a0b2ba;
-
-	--sl-color-white: #e9ecee;
-	--sl-color-gray-1: #ccd1d4;
-	--sl-color-gray-2: #a2a9ae;
-	--sl-color-gray-3: #757d83;
-	--sl-color-gray-4: #494f55;
-	--sl-color-gray-5: #2b3034;
-	--sl-color-gray-6: #181b1f;
-	--sl-color-black: #111418;
-
-	--sl-color-text-accent: var(--sl-color-accent-high);
-}
-
-/* ── Light theme ──────────────────────────────────────────── */
+/* ── Light theme ("Silver Overcast") ──────────────────────── */
 :root[data-theme='light'] {
-	--sl-color-accent-low: #e3e6e8;
-	--sl-color-accent: #55636b;
-	--sl-color-accent-high: #3a464d;
+	--sl-color-accent-low: #e4edf5;
+	--sl-color-accent: #3672a8;
+	--sl-color-accent-high: #235c91;
 
-	--sl-color-white: #14181b;
-	--sl-color-gray-1: #272c30;
-	--sl-color-gray-2: #3f454a;
-	--sl-color-gray-3: #5d646a;
-	--sl-color-gray-4: #8d9398;
-	--sl-color-gray-5: #c7cbce;
-	--sl-color-gray-6: #eaecee;
-	--sl-color-gray-7: #f4f5f6;
-	--sl-color-black: #fcfcfd;
+	--sl-color-white: #1b2028;
+	--sl-color-gray-1: #2f3742;
+	--sl-color-gray-2: #505a68;
+	--sl-color-gray-3: #6c7685;
+	--sl-color-gray-4: #99a3b1;
+	--sl-color-gray-5: #cfd6df;
+	--sl-color-gray-6: #e8ecf1;
+	--sl-color-gray-7: #f3f5f8;
+	--sl-color-black: #f8f9fb;
 
-	--sl-color-text-accent: var(--sl-color-accent);
+	--sl-color-bg: #eff2f5;
+	--sl-color-bg-nav: rgba(238, 241, 245, 0.86);
+	--sl-color-bg-sidebar: rgba(242, 244, 247, 0.92);
+	--sl-color-bg-inline-code: #e7ecf1;
+	--sl-color-hairline: #d4dbe3;
+	--sl-color-hairline-light: #d4dbe3;
+	--sl-color-hairline-shade: #dfe5ec;
+	--sl-color-text: #2a313c;
+	--sl-color-text-accent: #235c91;
+
+	/* Shared surface & hairline tokens */
+	--fl-surface: #ffffff;
+	--fl-surface-raised: #f4f6f9;
+	--fl-surface-glass: rgba(255, 255, 255, 0.88);
+	--sky-hairline: rgba(30, 42, 58, 0.11);
+	--fl-border: #ccd4de;
+	--fl-border-strong: #a7b4c4;
+	--fl-action-bg: #27649c;
+	--fl-action-text: #ffffff;
+	--fl-action-shadow: #184269;
+
+	/* Calm silver-gray overcast sky so crisp white pixel clouds pop */
+	--sky-top: #e3e7ed;
+	--sky-mid: #edf0f4;
+	--sky-bottom: #f6f8fa;
+	--sky-shadow: 0 2px 0 #d2d9e2, 2px 2px 0 #d2d9e2;
+	--sky-shadow-sm: 0 2px 0 #dbe1e9;
+	--sky-shadow-hover: 0 3px 0 #bbc5d2, 3px 3px 0 #c6cfdb;
+
+	/* Pixel sprite theme variables — crisp white clouds on silver sky */
+	--sky-cloud-outline: #a6b4c4;
+	--sky-cloud-body: #ffffff;
+	--sky-cloud-hi: #ffffff;
+	--sky-cloud-mid: #f2f5f9;
+	--sky-cloud-shade: #e2e8f0;
+	--sky-icon-fill: rgba(54, 114, 168, 0.16);
+
+	/* Weather-front accents */
+	--front-fair: #2b68a1;
+	--front-fair-tint: #ecf2f8;
+	--front-fog: #675aa3;
+	--front-fog-tint: #f2f0fa;
+	--front-storm: #b27018;
+	--front-storm-tint: #fbf5ea;
+
+	/* Chip system */
+	--fl-chip-bg: #f4f6f9;
+	--fl-chip-border: #cfd7e1;
+	--fl-chip-tactic-bg: #e9f0f7;
+	--fl-chip-tactic-text: #225a8f;
+	--fl-chip-tactic-border: #bfd1e3;
+	--fl-chip-technique-bg: #f1effa;
+	--fl-chip-technique-text: #594a9e;
+	--fl-chip-technique-border: #d5cfec;
+	--fl-chip-tag-bg: #f2f4f7;
+	--fl-chip-tag-text: #4c5664;
+	--fl-chip-tag-border: #d3dae3;
+
+	/* JSON Inspector syntax tones */
+	--json-key: #235c91;
+	--json-str: #28303b;
+	--json-num: #a66212;
+	--json-bool: #5e49a6;
+	--json-punct: #838e9c;
+	--json-hl-bg: #e5eff9;
+	--json-hl-bar: #27649c;
+
+	/* Provider anchors */
+	--csp-aws: #f5b82e;
+	--csp-aws-ink: #1f1604;
+	--csp-azure: #0078d4;
+	--csp-azure-ink: #ffffff;
+	--csp-gcp: #2f9e4f;
+	--csp-gcp-ink: #ffffff;
 }
 
-/* ── Chip system ──────────────────────────────────────────── *
- * Flat: every chip sits on the same neutral surface with a
- * hairline border. The TEXT color codes the edge type:
- *   tactic    — slate (accent family)
- *   technique — muted lavender, mono (T-codes are tokens)
- *   tag       — plain gray
- * CSP badges keep solid brand colors as recognizable anchors. */
-:root {
-	--fl-chip-bg: color-mix(in srgb, var(--sl-color-gray-5) 45%, transparent);
-	--fl-chip-border: color-mix(in srgb, var(--sl-color-gray-4) 35%, transparent);
-
-	--fl-chip-tactic-bg: var(--fl-chip-bg);
-	--fl-chip-tactic-text: var(--sl-color-accent-high);
-	--fl-chip-tactic-border: var(--fl-chip-border);
-
-	--fl-chip-technique-bg: var(--fl-chip-bg);
-	--fl-chip-technique-text: #a19aaf;
-	--fl-chip-technique-border: var(--fl-chip-border);
-
-	--fl-chip-tag-bg: var(--fl-chip-bg);
-	--fl-chip-tag-text: var(--sl-color-gray-2);
-	--fl-chip-tag-border: var(--fl-chip-border);
-}
-
-:root[data-theme='light'] {
-	--fl-chip-technique-text: #5c5570;
-}
-
-/* Subtle drafting-paper texture. Solid reading surfaces keep logs legible. */
-:root {
-  --fl-dot: #293238;
-  --fl-surface: #141a1e;
-  --fl-surface-raised: #1b2328;
-  --fl-border: #303c43;
-  --fl-action-bg: #b8ddd5;
-  --fl-action-text: #152b28;
-  --sl-color-accent-high: #b8ddd5;
-  --sl-color-accent-low: #223833;
-  --sl-color-gray-3: #929da5;
-}
-
-:root[data-theme='light'] {
-  --fl-dot: #d9e0df;
-  --fl-surface: #ffffff;
-  --fl-surface-raised: #f1f5f4;
-  --fl-border: #d5dfdc;
-  --fl-action-bg: #245c50;
-  --fl-action-text: #ffffff;
-  --sl-color-accent-high: #245c50;
-  --sl-color-accent-low: #e2efea;
-  --sl-color-gray-3: #596970;
-  --sl-color-text-accent: #245c50;
+/* ── Smooth Overcast Sky Canvas (Zero Dot Grid) ────────────── */
+html {
+	background-color: var(--sky-bottom);
 }
 
 body {
-  background-image: radial-gradient(circle, var(--fl-dot) 0.75px, transparent 0.85px);
-  background-size: 22px 22px;
+	background-color: var(--sky-bottom);
+	background-image: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 40%, var(--sky-bottom) 100%);
+	background-attachment: fixed;
 }
 
+header.header {
+	backdrop-filter: blur(14px);
+	-webkit-backdrop-filter: blur(14px);
+	border-bottom: 1px solid var(--sky-hairline);
+}
+
+/* ── Clean Content & Prose Styling ─────────────────────────── */
+.content-panel {
+	border-top-color: var(--sky-hairline);
+}
+
+.content-panel + .content-panel {
+	border-top-color: var(--sky-hairline);
+}
+
+.content-panel h1 {
+	letter-spacing: -0.03em;
+	text-wrap: balance;
+	color: var(--sl-color-white);
+}
+
+.sl-markdown-content {
+	overflow-wrap: break-word;
+	line-height: 1.72;
+}
+
+.sl-markdown-content :is(h2, h3):not(:where(.not-content, .not-content *)) {
+	color: var(--sl-color-white);
+	letter-spacing: -0.02em;
+}
+
+.sl-markdown-content a:not(:where(.not-content, .not-content *)) {
+	color: var(--sl-color-accent-high);
+	text-underline-offset: 3px;
+}
+
+.sl-markdown-content code:not(pre code):not(:where(.not-content, .not-content *)) {
+	font-family: var(--sl-font-mono);
+	font-size: 0.85em;
+	padding: 0.12rem 0.38rem;
+	border-radius: 4px;
+	background: var(--sl-color-bg-inline-code);
+	border: 1px solid var(--sky-hairline);
+}
+
+.sl-markdown-content :is(pre, .expressive-code):not(:where(.not-content, .not-content *)) {
+	background-color: var(--fl-surface);
+	border-radius: 8px;
+}
+
+.sl-markdown-content .expressive-code .frame {
+	border: 1px solid var(--fl-border) !important;
+	border-radius: 8px !important;
+	box-shadow: none !important;
+	overflow: hidden;
+}
+
+.sl-markdown-content table:not(:where(.not-content, .not-content *)) {
+	display: table;
+	width: 100%;
+	border-collapse: collapse;
+}
+
+.sl-markdown-content th:not(:where(.not-content, .not-content *)) {
+	text-align: left;
+	font-family: var(--sl-font-mono);
+	font-size: 0.7rem;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+	color: var(--sl-color-gray-3);
+	padding: 0.55rem 0.75rem;
+	border-bottom: 1px solid var(--fl-border);
+}
+
+.sl-markdown-content td:not(:where(.not-content, .not-content *)) {
+	padding: 0.65rem 0.75rem;
+	border-bottom: 1px solid var(--sky-hairline);
+	vertical-align: top;
+}
+
+.sl-markdown-content tr:last-child td:not(:where(.not-content, .not-content *)) {
+	border-bottom: 0;
+}
+
+@media (max-width: 48rem) {
+	.sl-markdown-content table:not(:where(.not-content, .not-content *)) {
+		display: block;
+		overflow-x: auto;
+	}
+}
+
+.sl-markdown-content hr:not(:where(.not-content, .not-content *)) {
+	border: 0;
+	border-top: 1px solid var(--sky-hairline);
+	margin-block: 2rem;
+}
+
+/* ── Focus, Selection, & Pixel Utilities ───────────────────── */
 :where(a, button, input, select, summary):focus-visible {
-  outline: 2px solid var(--sl-color-accent-high);
-  outline-offset: 4px;
+	outline: 2px solid var(--sl-color-accent-high);
+	outline-offset: 2px;
 }
 
-::selection { background: var(--sl-color-accent-low); color: var(--sl-color-white); }
-
-#starlight__sidebar a { border-radius: 0.4rem; }
-#starlight__sidebar a[aria-current='page'] {
-  box-shadow: inset 2px 0 var(--sl-color-accent-high);
+::selection {
+	background: var(--sl-color-accent-low);
+	color: var(--sl-color-white);
 }
 
-.content-panel h1 { letter-spacing: -0.035em; text-wrap: balance; }
-.sl-markdown-content { overflow-wrap: break-word; }
-.sl-markdown-content :is(pre, .expressive-code) { background-color: var(--fl-surface); }
+.px-tactic-icon,
+.px-cloud,
+.px-celestial,
+.px-raincloud,
+.px-mini-badge,
+.px-cloud-crown,
+.px-weather-icon {
+	display: inline-block;
+	shape-rendering: crispEdges;
+	image-rendering: pixelated;
+	flex-shrink: 0;
+}
+
+/* Subtle airy cloud drift & bob animations */
+@keyframes sky-bob {
+	0%, 100% { transform: translateY(0px); }
+	50%      { transform: translateY(-4px); }
+}
+
+@keyframes sky-drift-slow {
+	0%, 100% { transform: translateX(0px); }
+	50%      { transform: translateX(14px); }
+}
+
+@keyframes sky-drift-reverse {
+	0%, 100% { transform: translateX(0px); }
+	50%      { transform: translateX(-12px); }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
+	*, *::before, *::after {
+		scroll-behavior: auto !important;
+		transition: none !important;
+		animation: none !important;
+	}
 }

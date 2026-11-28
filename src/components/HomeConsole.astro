@@ -1,70 +1,116 @@
 ---
 import { getCollection } from 'astro:content';
+import {
+  tacticPixelIcon,
+  PIXEL_CLOUD_WIDE,
+  PIXEL_CLOUD_LG,
+  PIXEL_CLOUD_MD,
+  PIXEL_CLOUD_SM,
+  PIXEL_CLOUD_WISP,
+  PIXEL_SUN,
+  PIXEL_MOON,
+  PIXEL_MINI_BADGE,
+  CLOUD_CROWNS,
+  WEATHER_ZONES,
+} from '../utils/pixelArt';
 
 const events = await getCollection('events');
 const total = events.length;
 const count = (csp: string) => events.filter(e => e.data.csp === csp).length;
 const cspCounts = { AWS: count('AWS'), Azure: count('Azure'), GCP: count('GCP') };
 
-const TACTICS = [
-  { slug: 'initial-access',       label: 'Initial Access' },
-  { slug: 'execution',            label: 'Execution' },
-  { slug: 'persistence',          label: 'Persistence' },
-  { slug: 'privilege-escalation', label: 'Privilege Escalation' },
-  { slug: 'stealth',              label: 'Stealth' },
-  { slug: 'defense-impairment',   label: 'Defense Impairment' },
-  { slug: 'credential-access',    label: 'Credential Access' },
-  { slug: 'discovery',            label: 'Discovery' },
-  { slug: 'lateral-movement',     label: 'Lateral Movement' },
-  { slug: 'collection',           label: 'Collection' },
-  { slug: 'exfiltration',         label: 'Exfiltration' },
-  { slug: 'impact',               label: 'Impact' },
+type ZoneKey = 'fair' | 'fog' | 'storm';
+
+const SKY_ZONES: {
+  key: ZoneKey;
+  title: string;
+  forecast: string;
+  tactics: { slug: string; label: string }[];
+}[] = [
+  {
+    key: 'fair',
+    title: 'Entry',
+    forecast: 'first contact & foothold',
+    tactics: [
+      { slug: 'initial-access',       label: 'Initial Access' },
+      { slug: 'execution',            label: 'Execution' },
+      { slug: 'persistence',          label: 'Persistence' },
+      { slug: 'privilege-escalation', label: 'Privilege Escalation' },
+    ],
+  },
+  {
+    key: 'fog',
+    title: 'In the Fog',
+    forecast: 'evasion, creds & recon',
+    tactics: [
+      { slug: 'stealth',              label: 'Stealth' },
+      { slug: 'defense-impairment',   label: 'Defense Impairment' },
+      { slug: 'credential-access',    label: 'Credential Access' },
+      { slug: 'discovery',            label: 'Discovery' },
+    ],
+  },
+  {
+    key: 'storm',
+    title: 'Storm Front',
+    forecast: 'movement to impact',
+    tactics: [
+      { slug: 'lateral-movement',     label: 'Lateral Movement' },
+      { slug: 'collection',           label: 'Collection' },
+      { slug: 'exfiltration',         label: 'Exfiltration' },
+      { slug: 'impact',               label: 'Impact' },
+    ],
+  },
 ];
-const chain = TACTICS.map((t, i) => ({
-  ...t,
-  index: String(i + 1).padStart(2, '0'),
-  count: events.filter(e => e.data.tactics.includes(t.slug)).length,
+
+let globalIdx = 0;
+const zones = SKY_ZONES.map((zone) => ({
+  ...zone,
+  weatherSvg: WEATHER_ZONES[zone.key],
+  tactics: zone.tactics.map((t, localIdx) => {
+    const idx = globalIdx++;
+    const matching = events.filter(e => e.data.tactics.includes(t.slug));
+    const aws = matching.filter(e => e.data.csp === 'AWS').length;
+    const azure = matching.filter(e => e.data.csp === 'Azure').length;
+    const gcp = matching.filter(e => e.data.csp === 'GCP').length;
+    return {
+      ...t,
+      count: matching.length,
+      aws,
+      azure,
+      gcp,
+      icon: tacticPixelIcon(t.slug, 18),
+      crown: CLOUD_CROWNS[(idx + localIdx) % CLOUD_CROWNS.length],
+    };
+  }),
 }));
 
-/* ── Event of the day: rotating log specimen ───────────────── *
- * One real sample event per day in the hero panel, auto-
- * discovered from every event whose Sample Event JSON parses
- * and matches a schema preset (currently 256+ of 261). The JSON
- * is extracted at build time (single source of truth), trimmed
- * to the preset's field paths (+ per-event extras), and the
- * title field links into the catalog. */
+/* ── Compact daily log specimen pool (no massive DOM bloat!) ── */
 const PRESETS = {
   cloudtrail: {
-    source: 'cloudtrail', titlePath: 'eventName',
+    source: 'AWS CloudTrail', titlePath: 'eventName',
     paths: ['eventSource', 'eventName', 'userIdentity.type', 'userIdentity.userName', 'sourceIPAddress'],
   },
   'azure-activity': {
-    source: 'azure activity log', titlePath: 'authorization.action',
+    source: 'Azure Activity Log', titlePath: 'authorization.action',
     paths: ['authorization.action', 'authorization.scope', 'caller', 'claims.ipaddr'],
   },
   'entra-audit': {
-    source: 'entra id audit log', titlePath: 'activityDisplayName',
-    paths: ['category', 'operationType', 'activityDisplayName', 'initiatedBy.user.userPrincipalName', 'initiatedBy.user.ipAddress', 'result'],
+    source: 'Entra ID Audit', titlePath: 'activityDisplayName',
+    paths: ['category', 'operationType', 'activityDisplayName', 'initiatedBy.user.userPrincipalName', 'result'],
   },
   'gcp-audit': {
-    source: 'gcp cloud audit', titlePath: 'protoPayload.methodName',
+    source: 'GCP Cloud Audit', titlePath: 'protoPayload.methodName',
     paths: ['protoPayload.serviceName', 'protoPayload.methodName', 'protoPayload.authenticationInfo.principalEmail', 'protoPayload.requestMetadata.callerIp'],
   },
   'azure-storage': {
-    source: 'azure storage log', titlePath: 'OperationName',
+    source: 'Azure Storage Log', titlePath: 'OperationName',
     paths: ['OperationName', 'Category', 'AccountName', 'AuthenticationType', 'CallerIpAddress'],
   },
   'azure-resource': {
-    source: 'azure resource log', titlePath: 'operationName',
+    source: 'Azure Resource Log', titlePath: 'operationName',
     paths: ['operationName', 'category', 'resultType', 'callerIpAddress'],
   },
 } as const;
-
-/* Per-event fields worth showing beyond the schema preset */
-const EXTRAS: Record<string, string[]> = {
-  'aws-assumerole': ['requestParameters.roleArn'],
-  'aws-stoplogging': ['requestParameters.name'],
-};
 
 const getPath = (o: any, p: string) => p.split('.').reduce((a, k) => a?.[k], o);
 function setPath(o: any, p: string, v: any) {
@@ -73,37 +119,14 @@ function setPath(o: any, p: string, v: any) {
   for (const k of ks.slice(0, -1)) { cur[k] ??= {}; cur = cur[k]; }
   cur[ks[ks.length - 1]] = v;
 }
-const esc = (s: unknown) => String(s)
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-function renderNode(v: any, indent: number, path: string, titlePath: string, href: string): string {
-  if (v !== null && typeof v === 'object') return renderObj(v, indent, path, titlePath, href);
-  const text = typeof v === 'string' ? `"${esc(v)}"` : String(v);
-  if (path === titlePath) return `<a class="j-link" href="${href}" title="Open in the catalog">${text}</a>`;
-  return `<span class="j-val">${text}</span>`;
-}
-
-function renderObj(obj: any, indent: number, path: string, titlePath: string, href: string): string {
-  const entries = Object.entries(obj);
-  const entryHtml = ([k, v]: [string, any], pad: string) => {
-    const p = path ? `${path}.${k}` : k;
-    return `${pad}<span class="j-key">"${esc(k)}"</span>: ${renderNode(v, indent + 1, p, titlePath, href)}`;
-  };
-  const inline = entries.length <= 2 && entries.every(([, v]) => v === null || typeof v !== 'object');
-  if (inline) return `{ ${entries.map(e => entryHtml(e, '')).join(', ')} }`;
-  const pad = '  '.repeat(indent + 1);
-  return `{\n${entries.map(e => entryHtml(e, pad)).join(',\n')}\n${'  '.repeat(indent)}}`;
-}
 
 const specimens = [...events]
   .sort((a, b) => a.slug.localeCompare(b.slug))
-  .flatMap(ev => {
+  .flatMap((ev) => {
     const match = ev.body?.match(/```json\n([\s\S]*?)```/);
     if (!match) return [];
     let full;
     try { full = JSON.parse(match[1]); } catch { return []; }
-
-    // Best-scoring preset whose title field resolves
     let best: { preset: (typeof PRESETS)[keyof typeof PRESETS]; score: number } | undefined;
     for (const preset of Object.values(PRESETS)) {
       if (getPath(full, preset.titlePath) === undefined) continue;
@@ -111,354 +134,940 @@ const specimens = [...events]
       if (score >= 3 && score > (best?.score ?? 0)) best = { preset, score };
     }
     if (!best) return [];
-
-    const subset = {};
-    for (const p of [...best.preset.paths, ...(EXTRAS[ev.slug] ?? [])]) {
+    const subset: Record<string, any> = {};
+    for (const p of best.preset.paths) {
       const v = getPath(full, p);
       if (v !== undefined) setPath(subset, p, v);
     }
     return [{
       slug: ev.slug,
+      title: ev.data.title,
+      csp: ev.data.csp ?? '',
       source: best.preset.source,
       tactics: ev.data.tactics,
-      html: renderObj(subset, 0, '', best.preset.titlePath, `/events/${ev.slug}/`),
+      json: JSON.stringify(subset, null, 2),
     }];
   });
+
+const initialSpecimen = specimens[0];
 ---
 
-<div class="home-console not-content">
-  <section class="hero-grid">
-    <div class="hero-copy">
-      <p class="eyebrow"><span></span> A field guide to cloud evidence</p>
-      <h1>The cloud security<br />event catalog</h1>
-      <p class="lede">
-        {total} audit events across AWS, Azure, and GCP, mapped to MITRE
-        ATT&CK — what each one means, how adversaries use it, and how to
-        read it in the log.
-      </p>
-      <div class="hero-actions">
-        <a class="btn btn-primary" href="/explore/">Explore the catalog</a>
+<div class="sky-home not-content">
+  <!-- ── Open-Sky Instant Lookup Stage ─────────────────────── -->
+  <section class="open-sky-hero">
+    <div class="sky-panorama" aria-hidden="true">
+      <div class="sky-prop prop-celestial">
+        <span class="cel-day" set:html={PIXEL_SUN} />
+        <span class="cel-night" set:html={PIXEL_MOON} />
       </div>
-      <p class="stat-line">
-        <span class="stat"><i class="dot dot-aws"></i>aws {cspCounts.AWS}</span>
-        <span class="stat"><i class="dot dot-azure"></i>azure {cspCounts.Azure}</span>
-        <span class="stat"><i class="dot dot-gcp"></i>gcp {cspCounts.GCP}</span>
-        <span class="stat stat-quiet">12 tactics</span>
-      </p>
+      <div class="sky-prop prop-c1" set:html={PIXEL_CLOUD_WIDE} />
+      <div class="sky-prop prop-c2" set:html={PIXEL_CLOUD_MD} />
+      <div class="sky-prop prop-c3" set:html={PIXEL_CLOUD_SM} />
+      <div class="sky-prop prop-c4" set:html={PIXEL_CLOUD_LG} />
+      <div class="sky-prop prop-c5" set:html={PIXEL_CLOUD_WISP} />
+      <div class="sky-prop prop-c6" set:html={PIXEL_CLOUD_WISP} />
+      <div class="sky-prop prop-c7" set:html={PIXEL_CLOUD_SM} />
     </div>
 
-    <div class="hero-log" id="log-specimens">
-      {specimens.map((s, i) => (
-        <div class="log-variant" hidden={i > 0}>
-          <div class="log-head">
-            <span>{s.source}</span>
-            <span class="log-hint">event of the day</span>
-          </div>
-          <pre class="log-json" set:html={s.html} />
-          <div class="log-foot">
-            <span class="foot-label">mapped</span>
-            <div class="foot-chips">
-              {s.tactics.map((t: string) => (
-                <a class="foot-chip" href={`/tactics/${t}`}>{t}</a>
-              ))}
+    <div class="hero-center">
+      <p class="hero-kicker">
+        <span class="kicker-icon" aria-hidden="true" set:html={PIXEL_MINI_BADGE} />
+        <span>Partly cloudy with a chance of persistence</span>
+      </p>
+
+      <h1>Cloud security events,<br />mapped to <span class="sky-hl">ATT&CK</span>.</h1>
+
+      <p class="hero-sub">
+        {total} audit events across AWS, Azure, and GCP — key fields, analyst context, and interactive sample logs.
+      </p>
+
+      <!-- Instant Search Bar right in the open sky -->
+      <div class="sky-search-wrap" data-hero-search>
+        <div class="sky-search-bar">
+          <svg class="bar-ico" viewBox="0 0 16 16" width="16" height="16" fill="none" aria-hidden="true">
+            <circle cx="7" cy="7" r="4.75" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M10.75 10.75L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/>
+          </svg>
+          <input
+            id="hero-query"
+            type="search"
+            placeholder="Lookup AssumeRole, MFAUsed, bindingDeltas, T1685.002, or mfa bypass…"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="Search cloud security events, log fields, attack paths, and ATT&CK techniques"
+          />
+          <a href="/explore/" class="bar-go" id="hero-go-btn">Explore →</a>
+        </div>
+        <div id="hero-results" class="hero-results" role="listbox" hidden></div>
+      </div>
+
+      <div class="hero-quick-row">
+        <div class="csp-quick" aria-label="Filter catalog by cloud provider">
+          <a href="/explore/?csp=AWS" class="csp-link"><i class="sq sq-aws"></i>AWS <span>{cspCounts.AWS}</span></a>
+          <a href="/explore/?csp=Azure" class="csp-link"><i class="sq sq-azure"></i>Azure <span>{cspCounts.Azure}</span></a>
+          <a href="/explore/?csp=GCP" class="csp-link"><i class="sq sq-gcp"></i>GCP <span>{cspCounts.GCP}</span></a>
+        </div>
+        <span class="quick-sep" aria-hidden="true">·</span>
+        <div class="mode-quick">
+          <a href="/explore/?view=compare" class="mode-link">Cross-cloud matrix →</a>
+          <a href="/techniques/" class="mode-link">41 techniques →</a>
+          <a href="/attack-paths/" class="mode-link">Attack paths →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Weightless 12-Tactic Cloud Flight Line ────────────── -->
+  <section class="flight-line" aria-labelledby="flight-heading">
+    <div class="section-cap">
+      <h2 id="flight-heading">Hop the cloud trail</h2>
+      <span>12 MITRE ATT&CK v19 tactics — click any cloud to jump straight into its logs</span>
+    </div>
+
+    <div class="weather-rows">
+      {zones.map((zone) => (
+        <div class={`weather-row row-${zone.key}`}>
+          <div class="weather-label">
+            <span class="weather-sprite" aria-hidden="true" set:html={zone.weatherSvg} />
+            <div>
+              <strong>{zone.title}</strong>
+              <span>{zone.forecast}</span>
             </div>
           </div>
+
+          <ol class="cloud-strip">
+            {zone.tactics.map((t) => {
+              const sum = Math.max(t.aws + t.azure + t.gcp, 1);
+              return (
+                <li>
+                  <a
+                    href={`/explore/?tactic=${t.slug}`}
+                    class="cloud-pill"
+                    title={`${t.label}: ${t.count} events (AWS ${t.aws}, Azure ${t.azure}, GCP ${t.gcp})`}
+                  >
+                    <span class="pill-crown" aria-hidden="true" set:html={t.crown} />
+                    <span class="pill-row">
+                      <span class="pill-ico" set:html={t.icon} />
+                      <span class="pill-name">{t.label}</span>
+                      <span class="pill-count">{t.count}</span>
+                    </span>
+                    <span class="pill-meter" aria-hidden="true">
+                      {t.aws > 0 && <i class="seg-aws" style={`flex: ${t.aws / sum}`} />}
+                      {t.azure > 0 && <i class="seg-azure" style={`flex: ${t.azure / sum}`} />}
+                      {t.gcp > 0 && <i class="seg-gcp" style={`flex: ${t.gcp / sum}`} />}
+                    </span>
+                  </a>
+                </li>
+              );
+            })}
+          </ol>
         </div>
       ))}
     </div>
   </section>
 
-  <section class="killchain">
-    <div class="section-heading"><h2 class="section-label">Explore by tactic</h2><span>Follow the evidence across the attack lifecycle</span></div>
-    <ol class="chain">
-      {chain.map((t) => (
-        <li>
-          <a href={`/explore/?tactic=${t.slug}`} class="chain-item">
-            <span class="chain-index">{t.index}</span>
-            <span class="chain-name">{t.label}</span>
-            <span class="chain-count">{t.count}</span>
+  <!-- ── Quiet Below-the-Fold Daily Cloud Log ──────────────── -->
+  {initialSpecimen && (
+    <section class="daily-log-section" aria-labelledby="daily-log-title">
+      <div class="daily-copy">
+        <span class="daily-kicker" id="daily-log-title" data-daily-label>Event of the day</span>
+        <h3>Peek inside a real cloud log</h3>
+        <p>
+          Every event page pairs analyst investigation guidance with an interactive JSON log inspector.
+        </p>
+        <div class="daily-controls">
+          <a href={`/events/${initialSpecimen.slug}/`} class="daily-open" data-daily-open>
+            Inspect <span data-daily-name>{initialSpecimen.title}</span> →
           </a>
-        </li>
-      ))}
-    </ol>
-  </section>
+          <button type="button" class="daily-drift" data-daily-drift>↻ Drift to another log</button>
+        </div>
+      </div>
+
+      <div class="daily-window">
+        <div class="daily-head">
+          <span class="daily-source">
+            <i class={`sq sq-${initialSpecimen.csp.toLowerCase()}`} data-daily-dot></i>
+            <span data-daily-source>{initialSpecimen.source}</span>
+          </span>
+          <div class="daily-tactics" data-daily-tactics>
+            {initialSpecimen.tactics.map((t) => (
+              <a href={`/tactics/${t}/`} class="daily-chip">{t}</a>
+            ))}
+          </div>
+        </div>
+        <pre class="daily-pre" data-daily-pre>{initialSpecimen.json}</pre>
+      </div>
+    </section>
+  )}
 </div>
 
+<script type="application/json" id="daily-specimens-data" set:html={JSON.stringify(specimens)} />
+
 <script>
-  // Deterministic daily pick: everyone sees the same event on the same
-  // UTC day, no rebuild needed. Multiplying the day number by a prime
-  // scatters the sequence (otherwise consecutive days would walk the
-  // pool alphabetically) while still visiting every event once per
-  // full cycle — the prime is coprime with any pool size.
-  const variants = document.querySelectorAll('.log-variant');
-  if (variants.length > 1) {
-    const day = Math.floor(Date.now() / 86400000);
-    const idx = (day * 104729) % variants.length;
-    variants.forEach((v, i) => { (v as HTMLElement).hidden = i !== idx; });
+  import { matchesSearch, rankEventMatch, type SearchIndexPayload } from '../utils/search';
+
+  /* ── Instant Open-Sky Hero Search (3-Tier Ranked) ──────── */
+  const wrap = document.querySelector<HTMLElement>('[data-hero-search]');
+  const input = document.getElementById('hero-query') as HTMLInputElement | null;
+  const results = document.getElementById('hero-results');
+  const goBtn = document.getElementById('hero-go-btn') as HTMLAnchorElement | null;
+
+  let indexPromise: Promise<SearchIndexPayload> | null = null;
+  let active = -1;
+
+  const getIndex = () => (indexPromise ??= fetch('/search-index.json').then(r => r.json()));
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+  async function updateHeroSearch() {
+    if (!input || !results) return;
+    const q = input.value.trim();
+    if (goBtn) {
+      goBtn.href = q ? `/explore/?q=${encodeURIComponent(q)}` : '/explore/';
+      goBtn.textContent = q ? 'Search →' : 'Explore →';
+    }
+    if (!q) {
+      results.hidden = true;
+      results.innerHTML = '';
+      active = -1;
+      return;
+    }
+
+    const data = await getIndex();
+    const rankedEvents = data.events
+      .map(e => rankEventMatch(e, q))
+      .filter((h): h is NonNullable<typeof h> => h !== null)
+      .sort((a, b) => b.score - a.score || a.item.t.localeCompare(b.item.t))
+      .slice(0, 6);
+    const techs = data.techs.filter(t => matchesSearch(t.q, q)).slice(0, 2);
+    const paths = (data.paths ?? []).filter(p => matchesSearch(p.q, q)).slice(0, 2);
+
+    if (rankedEvents.length === 0 && techs.length === 0 && paths.length === 0) {
+      results.innerHTML = `<div class="hr-empty">Clear skies — no matches for “${esc(q)}”.</div>`;
+      results.hidden = false;
+      active = -1;
+      return;
+    }
+
+    const html: string[] = [];
+    rankedEvents.forEach(({ item: e, hint }) => {
+      const tid = e.k[0] ? `<span class="hr-tid">${esc(e.k[0])}</span>` : '';
+      const hintBadge = hint ? `<span class="hr-hint">${esc(hint)}</span>` : '';
+      html.push(
+        `<a class="hr-row" href="${e.u}" role="option">` +
+        `<i class="sq sq-${e.c.toLowerCase()}"></i>` +
+        `<span class="hr-main"><strong>${esc(e.t)}</strong><span>${esc(e.s)}${hintBadge}</span></span>` +
+        `${tid}</a>`
+      );
+    });
+    paths.forEach((p) => {
+      html.push(
+        `<a class="hr-row" href="${p.u}" role="option">` +
+        `<i class="sq sq-${p.c.toLowerCase()}"></i>` +
+        `<span class="hr-main"><strong>${esc(p.t)}</strong><span>${p.c} Attack Path · ${p.steps} chained events</span></span>` +
+        `<span class="hr-path">Path</span></a>`
+      );
+    });
+    techs.forEach((t) => {
+      html.push(
+        `<a class="hr-row" href="${t.u}" role="option">` +
+        `<span class="hr-tid">${esc(t.id)}</span>` +
+        `<span class="hr-main"><strong>${esc(t.n)}</strong><span>${t.cnt} catalog events</span></span>` +
+        `</a>`
+      );
+    });
+    html.push(`<a class="hr-all" href="/explore/?q=${encodeURIComponent(q)}">See all matches in Explore →</a>`);
+
+    results.innerHTML = html.join('');
+    results.hidden = false;
+    active = -1;
+  }
+
+  input?.addEventListener('focus', () => { getIndex(); });
+  input?.addEventListener('input', updateHeroSearch);
+  input?.addEventListener('keydown', (e) => {
+    if (!results) return;
+    const rows = [...results.querySelectorAll<HTMLAnchorElement>('.hr-row, .hr-all')];
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (rows.length) {
+        active = (active + 1) % rows.length;
+        rows.forEach((r, i) => r.toggleAttribute('data-active', i === active));
+      }
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (rows.length) {
+        active = (active - 1 + rows.length) % rows.length;
+        rows.forEach((r, i) => r.toggleAttribute('data-active', i === active));
+      }
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      if (active >= 0 && rows[active]) location.href = rows[active].href;
+      else if (input.value.trim()) location.href = `/explore/?q=${encodeURIComponent(input.value.trim())}`;
+      else location.href = '/explore/';
+    } else if (e.key === 'Escape') {
+      results.hidden = true;
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    if (wrap && results && !wrap.contains(e.target as Node)) results.hidden = true;
+  });
+
+  /* ── Daily Cloud Log Specimen (compact JSON pool) ──────── */
+  interface Specimen { slug: string; title: string; csp: string; source: string; tactics: string[]; json: string; }
+  const dataEl = document.getElementById('daily-specimens-data');
+  if (dataEl) {
+    const pool: Specimen[] = JSON.parse(dataEl.textContent ?? '[]');
+    if (pool.length > 0) {
+      const day = Math.floor(Date.now() / 86400000);
+      let idx = (day * 104729) % pool.length;
+
+      const labelEl = document.querySelector<HTMLElement>('[data-daily-label]');
+      const openEl = document.querySelector<HTMLAnchorElement>('[data-daily-open]');
+      const nameEl = document.querySelector<HTMLElement>('[data-daily-name]');
+      const dotEl = document.querySelector<HTMLElement>('[data-daily-dot]');
+      const srcEl = document.querySelector<HTMLElement>('[data-daily-source]');
+      const tacticsEl = document.querySelector<HTMLElement>('[data-daily-tactics]');
+      const preEl = document.querySelector<HTMLElement>('[data-daily-pre]');
+
+      const renderDaily = (s: Specimen, isDaily: boolean) => {
+        if (labelEl) labelEl.textContent = isDaily ? 'Event of the day' : 'Drifting cloud log';
+        if (openEl) openEl.href = `/events/${s.slug}/`;
+        if (nameEl) nameEl.textContent = s.title;
+        if (dotEl) dotEl.className = `sq sq-${s.csp.toLowerCase()}`;
+        if (srcEl) srcEl.textContent = s.source;
+        if (tacticsEl) {
+          tacticsEl.innerHTML = s.tactics
+            .map(t => `<a href="/tactics/${t}/" class="daily-chip">${esc(t)}</a>`)
+            .join('');
+        }
+        if (preEl) {
+          preEl.innerHTML = esc(s.json)
+            .replace(/(&quot;[^&]+?&quot;)(\s*:)/g, '<span class="jk">$1</span>$2')
+            .replace(/:\s*(&quot;[^&]*?&quot;)/g, ': <span class="jv">$1</span>');
+        }
+      };
+
+      renderDaily(pool[idx], true);
+
+      document.querySelector('[data-daily-drift]')?.addEventListener('click', () => {
+        idx = (idx + 37) % pool.length;
+        renderDaily(pool[idx], false);
+      });
+    }
   }
 </script>
 
 <style>
-  .eyebrow {
-    display: flex; align-items: center; gap: 0.6rem;
-    font: 0.6875rem var(--sl-font-mono); text-transform: uppercase;
-    letter-spacing: 0.09em; color: var(--sl-color-accent-high); margin: 0 0 1.25rem;
-  }
-  .eyebrow span { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-  .section-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 1rem; margin-bottom: 1rem; }
-  .section-heading .section-label { font-size: 0.875rem; color: var(--sl-color-white); text-transform: none; margin: 0; }
-  .section-heading > span { font-size: 0.8125rem; color: var(--sl-color-gray-3); }
-
-  .home-console {
+  .sky-home {
     display: flex;
     flex-direction: column;
-    gap: 4rem;
-    padding-block: 2.5rem 1rem;
+    gap: 4.5rem;
+    padding-bottom: 2.5rem;
   }
 
-  /* ── Hero ───────────────────────────────────────────────── */
-  .hero-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
-    gap: 3rem;
-    align-items: center;
+  /* ── Open-Sky Instant Lookup Stage ─────────────────────── */
+  .open-sky-hero {
+    position: relative;
+    padding: clamp(2.5rem, 6vw, 4.75rem) 0 clamp(1.5rem, 3vw, 2.5rem);
   }
 
-  .hero-copy h1 {
-    font-size: clamp(2.5rem, 4.5vw, 3.75rem);
-    line-height: 1.1;
-    letter-spacing: -0.045em;
-    color: var(--sl-color-white);
-    margin: 0 0 1.25rem 0;
-  }
-
-  .lede {
-    font-size: 1.0625rem;
-    line-height: 1.6;
-    color: var(--sl-color-gray-2);
-    margin: 0 0 1.75rem 0;
-    max-width: 34rem;
-  }
-
-  .hero-actions {
-    display: flex;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-    margin-bottom: 1.75rem;
-  }
-
-  .btn {
-    font-family: var(--sl-font-mono);
-    font-size: 0.8125rem;
-    padding: 0.8rem 1.2rem;
-    border-radius: 0.5rem;
-    background: var(--fl-surface);
-    border: 1px solid var(--sl-color-gray-4);
-    color: var(--sl-color-gray-1);
-    text-decoration: none;
-    transition: border-color 0.15s ease;
-  }
-
-  .btn:hover {
-    border-color: var(--sl-color-accent-high);
-  }
-
-  .btn-primary {
-    background: var(--fl-action-bg);
-    border-color: var(--fl-action-bg);
-    color: var(--fl-action-text);
-  }
-
-  .btn-primary:hover {
-    border-color: var(--sl-color-accent-high);
-  }
-
-  .stat-line {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1.25rem;
-    font-family: var(--sl-font-mono);
-    font-size: 0.75rem;
-    color: var(--sl-color-gray-2);
-    margin: 0;
-  }
-
-  .stat {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-  }
-
-  .stat-quiet {
-    color: var(--sl-color-gray-3);
-  }
-
-  .dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    display: inline-block;
-  }
-
-  .dot-aws   { background: #fbbf24; }
-  .dot-azure { background: #0078d4; }
-  .dot-gcp   { background: #34a853; }
-
-  /* ── Sample log panel ───────────────────────────────────── */
-  .hero-log {
-    border: 1px solid var(--sl-color-gray-5);
-    border-radius: 0.875rem;
-    background: var(--fl-surface);
-    box-shadow: 0 16px 48px -28px #0005;
-    min-width: 0;
+  .sky-panorama {
+    position: absolute;
+    inset: -1rem -2rem 0;
+    pointer-events: none;
     overflow: hidden;
   }
 
-  .log-head {
-    display: flex;
-    justify-content: space-between;
-    padding: 0.85rem 1rem;
-    background: var(--fl-surface-raised);
-    border-bottom: 1px solid var(--sl-color-gray-5);
-    font-family: var(--sl-font-mono);
-    font-size: 0.6875rem;
-    letter-spacing: 0.04em;
-    color: var(--sl-color-gray-3);
+  .sky-prop { position: absolute; }
+
+  .prop-celestial {
+    top: 0.75rem;
+    right: 6%;
+    animation: sky-bob 8s ease-in-out infinite;
+    opacity: 0.9;
   }
 
-  .log-json {
-    margin: 0;
-    padding: 1.5rem 1.25rem;
+  .cel-day :global(svg),
+  .cel-night :global(svg) { width: 42px; height: 42px; }
+  .cel-day { display: none; }
+  .cel-night { display: inline-flex; }
+  :global([data-theme='light']) .cel-day { display: inline-flex; }
+  :global([data-theme='light']) .cel-night { display: none; }
+
+  .prop-c1 { top: 0.6rem; left: 2%; animation: sky-drift-slow 22s ease-in-out infinite; }
+  .prop-c1 :global(svg) { width: 152px; height: auto; opacity: 0.85; }
+
+  .prop-c2 { top: 4.5rem; right: 11%; animation: sky-drift-reverse 24s ease-in-out infinite; }
+  .prop-c2 :global(svg) { width: 88px; height: auto; opacity: 0.78; }
+
+  .prop-c3 { bottom: 3rem; left: 10%; animation: sky-drift-slow 16s ease-in-out infinite; }
+  .prop-c3 :global(svg) { width: 60px; height: auto; opacity: 0.72; }
+
+  .prop-c4 { bottom: 1.2rem; right: 3%; animation: sky-drift-reverse 20s ease-in-out infinite; }
+  .prop-c4 :global(svg) { width: 128px; height: auto; opacity: 0.68; }
+
+  .prop-c5 { top: 1.4rem; left: 28%; animation: sky-drift-slow 26s ease-in-out infinite; }
+  .prop-c5 :global(svg) { width: 92px; height: auto; opacity: 0.65; }
+
+  .prop-c6 { top: 9.5rem; left: 4%; animation: sky-drift-reverse 29s ease-in-out infinite; }
+  .prop-c6 :global(svg) { width: 92px; height: auto; opacity: 0.58; }
+
+  .prop-c7 { top: 0.9rem; right: 24%; animation: sky-drift-slow 18s ease-in-out infinite; }
+  .prop-c7 :global(svg) { width: 60px; height: auto; opacity: 0.62; }
+
+  .hero-center {
+    position: relative;
+    z-index: 2;
+    max-width: 44rem;
+    margin-inline: auto;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .hero-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.74rem;
+    font-weight: 500;
+    color: var(--sl-color-accent-high);
+    margin: 0 0 1.25rem;
+  }
+
+  .kicker-icon { display: inline-flex; }
+
+  .hero-center h1 {
+    font-size: clamp(2.35rem, 5vw, 3.65rem);
+    font-weight: 700;
+    line-height: 1.08;
+    letter-spacing: -0.04em;
+    color: var(--sl-color-white);
+    margin: 0 0 1rem;
+    text-wrap: balance;
+  }
+
+  .sky-hl { color: var(--sl-color-accent-high); }
+
+  .hero-sub {
+    font-size: 1.02rem;
+    line-height: 1.6;
+    color: var(--sl-color-gray-2);
+    max-width: 34rem;
+    margin: 0 0 2rem;
+  }
+
+  /* ── Instant Open-Sky Search Bar ───────────────────────── */
+  .sky-search-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 39rem;
+    margin-bottom: 1.35rem;
+  }
+
+  .sky-search-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.35rem 0.38rem 0.35rem 0.95rem;
+    background: var(--fl-surface);
+    border: 1px solid var(--fl-border-strong);
+    border-radius: 10px;
+    box-shadow: 0 10px 30px -16px rgba(0, 0, 0, 0.22), var(--sky-shadow-sm);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .sky-search-bar:focus-within {
+    border-color: var(--sl-color-accent-high);
+    box-shadow: 0 12px 34px -14px rgba(0, 0, 0, 0.25), 0 0 0 3px color-mix(in srgb, var(--sl-color-accent-high) 18%, transparent);
+  }
+
+  .bar-ico { color: var(--sl-color-gray-3); flex-shrink: 0; }
+
+  .sky-search-bar input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--sl-color-white);
+    font-family: var(--sl-font-mono);
+    font-size: 0.86rem;
+    padding: 0.55rem 0;
+    outline: none;
+  }
+
+  .sky-search-bar input::placeholder { color: var(--sl-color-gray-3); }
+
+  .sky-search-bar .bar-go,
+  .sky-search-bar .bar-go:visited {
+    flex-shrink: 0;
+    padding: 0.58rem 0.95rem;
+    border-radius: 7px;
+    background: var(--fl-action-bg);
+    color: var(--fl-action-text);
     font-family: var(--sl-font-mono);
     font-size: 0.78rem;
-    line-height: 1.65;
-    color: var(--sl-color-gray-3);
-    overflow-x: auto;
-    tab-size: 2;
+    font-weight: 600;
+    text-decoration: none;
+    transition: opacity 0.15s ease, transform 0.12s steps(2);
   }
 
-  .log-json :global(.j-key) {
-    color: var(--sl-color-gray-2);
+  .sky-search-bar .bar-go:hover {
+    color: var(--fl-action-text);
+    opacity: 0.92;
+    transform: translateY(-1px);
   }
 
-  .log-json :global(.j-val) {
-    color: var(--sl-color-gray-1);
+  .hero-results {
+    position: absolute;
+    top: calc(100% + 0.45rem);
+    left: 0;
+    right: 0;
+    text-align: left;
+    padding: 0.4rem;
+    background: var(--fl-surface);
+    border: 1px solid var(--fl-border-strong);
+    border-radius: 10px;
+    box-shadow: 0 18px 44px -16px rgba(0, 0, 0, 0.35), var(--sky-shadow-sm);
+    z-index: 20;
   }
 
-  .log-json :global(.j-link) {
-    color: var(--sl-color-accent-high);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
+  .hero-results[hidden] { display: none !important; }
 
-  .log-foot {
+  .hero-results :global(.hr-row) {
     display: flex;
-    align-items: baseline;
-    gap: 0.75rem;
-    padding: 0.6rem 1rem;
-    border-top: 1px solid var(--sl-color-gray-5);
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.52rem 0.65rem;
+    border-radius: 7px;
+    text-decoration: none;
+    color: var(--sl-color-white);
   }
 
-  .foot-label {
+  .hero-results :global(.hr-row:hover),
+  .hero-results :global(.hr-row[data-active]) {
+    background: var(--sl-color-accent-low);
+  }
+
+  .hero-results :global(.hr-main) {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .hero-results :global(.hr-main strong) {
     font-family: var(--sl-font-mono);
-    font-size: 0.6875rem;
-    letter-spacing: 0.04em;
+    font-size: 0.8rem;
+    color: var(--sl-color-white);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hero-results :global(.hr-main span) {
+    font-size: 0.72rem;
     color: var(--sl-color-gray-3);
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-wrap: wrap;
+  }
+
+  .hero-results :global(.hr-hint) {
+    font-family: var(--sl-font-mono);
+    font-size: 0.65rem;
+    padding: 0.04rem 0.35rem;
+    border-radius: 3px;
+    background: var(--fl-surface-raised);
+    border: 1px solid var(--fl-border);
+    color: var(--sl-color-accent-high);
+  }
+
+  .hero-results :global(.hr-path) {
+    font-family: var(--sl-font-mono);
+    font-size: 0.66rem;
+    font-weight: 600;
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    background: var(--fl-chip-tactic-bg);
+    color: var(--fl-chip-tactic-text);
     flex-shrink: 0;
   }
 
-  .foot-chips {
+  .hero-results :global(.hr-tid) {
+    font-family: var(--sl-font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    padding: 0.1rem 0.4rem;
+    border-radius: 4px;
+    background: var(--fl-chip-technique-bg);
+    color: var(--fl-chip-technique-text);
+    flex-shrink: 0;
+  }
+
+  .hero-results :global(.hr-all) {
+    display: block;
+    margin-top: 0.25rem;
+    padding: 0.5rem 0.65rem;
+    border-top: 1px dashed var(--fl-border);
+    font-family: var(--sl-font-mono);
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: var(--sl-color-accent-high);
+    text-decoration: none;
+  }
+
+  .hero-results :global(.hr-all:hover),
+  .hero-results :global(.hr-all[data-active]) {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .hero-results :global(.hr-empty) {
+    padding: 1.25rem;
+    text-align: center;
+    font-size: 0.84rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  /* ── Quiet Inline Quick Strip ──────────────────────────── */
+  .hero-quick-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem 1rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.76rem;
   }
 
-  .foot-chip {
-    font-family: var(--sl-font-mono);
-    font-size: 0.6875rem;
-    padding: 0.15rem 0.45rem;
-    border-radius: 0.25rem;
-    background: var(--fl-chip-tactic-bg);
-    border: 1px solid var(--fl-chip-tactic-border);
-    color: var(--fl-chip-tactic-text);
+  .csp-quick,
+  .mode-quick {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.85rem;
+  }
+
+  .csp-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+    color: var(--sl-color-gray-1);
     text-decoration: none;
-    transition: border-color 0.15s ease;
+    transition: color 0.14s ease;
   }
 
-  .foot-chip:hover {
-    border-color: currentColor;
-  }
+  .csp-link span { color: var(--sl-color-gray-3); }
+  .csp-link:hover { color: var(--sl-color-accent-high); }
 
-  /* ── Kill chain ─────────────────────────────────────────── */
-  .section-label {
-    font-family: var(--sl-font-mono);
-    font-size: 0.6875rem;
+  .quick-sep { color: var(--sl-color-gray-4); }
+
+  .mode-link {
+    color: var(--sl-color-accent-high);
+    text-decoration: none;
     font-weight: 500;
-    text-transform: lowercase;
-    letter-spacing: 0.04em;
-    color: var(--sl-color-gray-3);
-    margin: 0 0 0.75rem 0;
   }
 
-  .chain {
+  .mode-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+  .sq {
+    width: 7px;
+    height: 7px;
+    border-radius: 1px;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+  .sq-aws   { background: var(--csp-aws); }
+  .sq-azure { background: var(--csp-azure); }
+  .sq-gcp   { background: var(--csp-gcp); }
+
+  /* ── Weightless 12-Tactic Cloud Flight Line ────────────── */
+  .flight-line {
+    display: flex;
+    flex-direction: column;
+    gap: 1.75rem;
+    padding-top: 2rem;
+    border-top: 1px solid var(--sky-hairline);
+  }
+
+  .section-cap {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.35rem 1.25rem;
+  }
+
+  .section-cap h2 {
+    margin: 0;
+    font-family: var(--sl-font-mono);
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--sl-color-white);
+  }
+
+  .section-cap span {
+    font-size: 0.84rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .weather-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 1.6rem;
+  }
+
+  .weather-row {
+    display: grid;
+    grid-template-columns: 11.5rem minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem 1.5rem;
+  }
+
+  .row-fair  { --zone-accent: var(--front-fair);  --zone-tint: var(--front-fair-tint);  --sky-icon-fill: color-mix(in srgb, var(--front-fair) 20%, transparent); }
+  .row-fog   { --zone-accent: var(--front-fog);   --zone-tint: var(--front-fog-tint);   --sky-icon-fill: color-mix(in srgb, var(--front-fog) 20%, transparent); }
+  .row-storm { --zone-accent: var(--front-storm); --zone-tint: var(--front-storm-tint); --sky-icon-fill: color-mix(in srgb, var(--front-storm) 20%, transparent); }
+
+  .weather-label {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+  }
+
+  .weather-sprite { display: inline-flex; flex-shrink: 0; }
+
+  .weather-label strong {
+    display: block;
+    font-family: var(--sl-font-mono);
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--zone-accent);
+  }
+
+  .weather-label span {
+    display: block;
+    font-size: 0.72rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .cloud-strip {
     list-style: none;
     margin: 0;
-    padding: 0;
+    padding: 0.55rem 0 0;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.5rem;
+    gap: 0.85rem;
   }
 
-  .chain-item {
+  .cloud-pill {
+    --cloud-fill: var(--fl-surface);
+    --cloud-edge: var(--fl-border);
+    position: relative;
     display: flex;
-    align-items: baseline;
-    gap: 0.6rem;
-    padding: 1rem;
-    background: var(--fl-surface);
-    border: 1px solid var(--sl-color-gray-5);
-    border-radius: 0.5rem;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 0.55rem;
+    padding: 0.72rem 0.82rem 0.6rem;
+    background: var(--cloud-fill);
+    border: 1px solid var(--cloud-edge);
+    border-radius: 4px 9px 9px 9px;
     text-decoration: none;
-    transition: border-color 0.15s ease;
+    transition: transform 0.14s steps(2), border-color 0.15s ease, box-shadow 0.15s ease;
   }
 
-  .chain-item:hover {
-    border-color: var(--sl-color-accent-high);
+  .pill-crown {
+    position: absolute;
+    top: -11px;
+    right: 12px;
+    display: inline-flex;
+    line-height: 0;
+    pointer-events: none;
   }
 
-  .chain-index {
-    font-family: var(--sl-font-mono);
-    font-size: 0.6875rem;
-    color: var(--sl-color-gray-4);
+  .cloud-pill:hover {
+    --cloud-edge: var(--zone-accent);
+    transform: translateY(-3px);
+    box-shadow: var(--sky-shadow-hover);
   }
 
-  .chain-name {
-    font-size: 0.8125rem;
-    color: var(--sl-color-gray-1);
+  .pill-row {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+
+  .pill-ico {
+    display: inline-flex;
+    color: var(--zone-accent);
+    flex-shrink: 0;
+  }
+
+  .pill-name {
     flex: 1;
+    min-width: 0;
+    font-size: 0.83rem;
+    font-weight: 600;
+    color: var(--sl-color-white);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  .chain-count {
+  .pill-count {
     font-family: var(--sl-font-mono);
-    font-size: 0.6875rem;
+    font-size: 0.7rem;
     color: var(--sl-color-gray-3);
+    flex-shrink: 0;
   }
 
-  /* ── Responsive ─────────────────────────────────────────── */
-  @media (max-width: 48rem) {
-    .chain { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pill-meter {
+    display: flex;
+    gap: 2px;
+    height: 3px;
+    opacity: 0.85;
   }
 
-  @media (max-width: 30rem) {
-    .chain { grid-template-columns: 1fr; }
+  .pill-meter i { display: block; height: 100%; border-radius: 1px; }
+  .seg-aws   { background: var(--csp-aws); }
+  .seg-azure { background: var(--csp-azure); }
+  .seg-gcp   { background: var(--csp-gcp); }
+
+  /* ── Quiet Daily Cloud Log Band ────────────────────────── */
+  .daily-log-section {
+    display: grid;
+    grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+    gap: 2.25rem;
+    align-items: center;
+    padding-top: 2.5rem;
+    border-top: 1px solid var(--sky-hairline);
   }
 
+  .daily-kicker {
+    display: inline-block;
+    font-family: var(--sl-font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--sl-color-accent-high);
+    margin-bottom: 0.5rem;
+  }
+
+  .daily-copy h3 {
+    margin: 0 0 0.65rem;
+    font-size: 1.35rem;
+    letter-spacing: -0.025em;
+    color: var(--sl-color-white);
+  }
+
+  .daily-copy p {
+    margin: 0 0 1.25rem;
+    font-size: 0.92rem;
+    line-height: 1.65;
+    color: var(--sl-color-gray-2);
+  }
+
+  .daily-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.1rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.78rem;
+  }
+
+  .daily-open {
+    color: var(--sl-color-accent-high);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .daily-open:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+  .daily-drift {
+    background: none;
+    border: 0;
+    padding: 0;
+    font: 500 0.76rem var(--sl-font-mono);
+    color: var(--sl-color-gray-3);
+    cursor: pointer;
+    transition: color 0.14s ease;
+  }
+  .daily-drift:hover { color: var(--sl-color-white); }
+
+  .daily-window {
+    background: var(--fl-surface);
+    border: 1px solid var(--fl-border);
+    border-radius: 10px;
+    box-shadow: var(--sky-shadow-sm);
+    overflow: hidden;
+    min-width: 0;
+  }
+
+  .daily-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.6rem 0.9rem;
+    border-bottom: 1px solid var(--sky-hairline);
+    background: var(--fl-surface-raised);
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+  }
+
+  .daily-source {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--sl-color-gray-1);
+    font-weight: 600;
+  }
+
+  .daily-tactics { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+
+  .daily-tactics :global(.daily-chip) {
+    font-family: var(--sl-font-mono);
+    font-size: 0.66rem;
+    padding: 0.12rem 0.45rem;
+    border-radius: 4px;
+    background: var(--fl-chip-tactic-bg);
+    color: var(--fl-chip-tactic-text);
+    text-decoration: none;
+  }
+  .daily-tactics :global(.daily-chip:hover) { text-decoration: underline; }
+
+  .daily-pre {
+    margin: 0;
+    padding: 1.1rem 1.15rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.76rem;
+    line-height: 1.65;
+    color: var(--json-punct);
+    overflow-x: auto;
+    background: transparent;
+  }
+
+  .daily-pre :global(.jk) { color: var(--json-key); }
+  .daily-pre :global(.jv) { color: var(--json-str); }
+
+  /* ── Responsive ────────────────────────────────────────── */
   @media (max-width: 64rem) {
-    .hero-grid {
-      grid-template-columns: 1fr;
-      gap: 2rem;
-    }
+    .weather-row { grid-template-columns: 1fr; gap: 0.75rem; }
+    .cloud-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 0.85rem; }
+    .daily-log-section { grid-template-columns: 1fr; gap: 1.5rem; }
+    .prop-c2, .prop-c4 { opacity: 0.35; }
+  }
+
+  @media (max-width: 34rem) {
+    .cloud-strip { grid-template-columns: 1fr; }
+    .bar-go { display: none; }
+    .prop-c1, .prop-c3 { opacity: 0.35; }
   }
 </style>
