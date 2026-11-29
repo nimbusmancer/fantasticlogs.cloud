@@ -37,7 +37,7 @@ AWS CloudTrail management event with `eventSource: signin.amazonaws.com`, `event
 ### What to Investigate
 
 1. Confirm the request with the root-account owner through an out-of-band channel and inspect the root email inbox for password-reset notifications or signs of inbox compromise.
-2. Search `us-east-1` CloudTrail immediately after `eventTime` for `PasswordRecoveryCompleted`, MFA changes, and successful or failed root [ConsoleLogin](/events/aws-consolelogin/) events.
+2. Search `us-east-1` CloudTrail immediately after `eventTime` for [PasswordRecoveryCompleted](/events/aws-passwordrecoverycompleted/), MFA changes, and successful or failed root [ConsoleLogin](/events/aws-consolelogin/) events.
 3. Verify whether root MFA is enforced and whether AWS Organizations centralized root-access management should be enabled for member accounts.
 4. Pivot on `sourceIPAddress` across all accounts for probing or credential-stuffing activity; do not treat the IP alone as actor attribution.
 

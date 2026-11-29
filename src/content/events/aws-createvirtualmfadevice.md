@@ -38,7 +38,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazo
 ### What to Investigate
 
 1. Confirm the outcome and compare the caller, device name, and timing with approved MFA enrollment.
-2. Search for a subsequent `EnableMFADevice` referencing `responseElements.virtualMFADevice.serialNumber` to identify which IAM user was bound to the device.
+2. Search for a subsequent [EnableMFADevice](/events/aws-enablemfadevice/) referencing `responseElements.virtualMFADevice.serialNumber` to identify which IAM user was bound to the device.
 3. Check for nearby [DeactivateMFADevice](/events/aws-deactivatemfadevice/) or [DeleteVirtualMFADevice](/events/aws-deletevirtualmfadevice/) activity and correlate [ConsoleLogin](/events/aws-consolelogin/) (`additionalEventData.MFAIdentifier`).
 
 ### Sample Event

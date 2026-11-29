@@ -2294,3 +2294,74 @@ All 144 AWS samples remain synthetic documentation-reviewed records (no live AWS
 - **DynamoDB Exfiltration/Impact:** `dynamodb:ExportTableToPointInTime` (`T1530`), `dynamodb:DeleteTable` / `dynamodb:DeleteBackup` (`T1485`, `T1490`).
 - **Generative AI / Bedrock Security:** `bedrock:DeleteModelInvocationLoggingConfiguration` (`T1685.002` — blinding LLM audit logs), `bedrock:InvokeModel` / `bedrock:CreateModelCustomizationJob` (`T1530` / model & training-data abuse).
 - **IAM Access Analyzer & Macie Impairment:** `access-analyzer:DeleteAnalyzer`, `macie2:DisableMacie` (`T1685`).
+
+---
+
+## 2026-11-28 — AWS Tier-1 Catalog Expansion (30 new events: Batches A, B, C)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Added 30 new AWS CloudTrail events closing the Tier-1 gaps (plus high-priority Tier-2 reconnaissance, credential-access, account-level S3 BPA, KMS grant, and Security Hub signals) identified in the 2026-11-27 AWS Gap-Analysis Report, organized in 3 batches of 10 per `AGENTS.md`.
+- **Review level:** Authored directly to Pass-2 forensic standards against AWS primary API and CloudTrail documentation and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). All 30 samples are synthetic documentation-reviewed illustrations; no live lab captures were run.
+
+### New AWS Batch A — Discovery, Credential Access & Root/MFA Identity (10 events)
+
+| Event (`eventSource`) | Tactics / MITRE v19.1 | Notes & Key CloudTrail Nuances |
+| --- | --- | --- |
+| [GetCallerIdentity](src/content/events/aws-getcalleridentity.md) (`sts.amazonaws.com`) | `discovery` / `T1087.004` | Read-only (`readOnly: true`) management event; works even with zero IAM permissions. First AWS Discovery signal. |
+| [GetAccountAuthorizationDetails](src/content/events/aws-getaccountauthorizationdetails.md) (`iam.amazonaws.com`) | `discovery` / `T1087.004`, `T1069.003` | Global IAM read-only event logged in `us-east-1`; full IAM policy/user/role/group snapshot used by recon frameworks. |
+| [ListSecrets](src/content/events/aws-listsecrets.md) (`secretsmanager.amazonaws.com`) | `discovery` / `T1526` | Read-only Secrets Manager metadata enumeration precursor before `GetSecretValue` bursts. |
+| [ListBuckets](src/content/events/aws-listbuckets.md) (`s3.amazonaws.com`) | `discovery` / `T1580` | Read-only S3 account bucket inventory (`ListAllMyBuckets`) typically logged in `us-east-1`. |
+| [DescribeInstances](src/content/events/aws-describeinstances.md) (`ec2.amazonaws.com`) | `discovery` / `T1580` | Read-only EC2 instance inventory enumeration; high volume normally, high signal from anomalous callers or multi-Region sweeps. |
+| [GetParameter](src/content/events/aws-getparameter.md) (`ssm.amazonaws.com`) | `credential-access` / `T1555.006` | Read-only single SSM parameter read; plaintext value omitted from CloudTrail; correlate `withDecryption` and `kms:Decrypt`. |
+| [GetParametersByPath](src/content/events/aws-getparametersbypath.md) (`ssm.amazonaws.com`) | `credential-access` / `T1555.006` | Read-only recursive/hierarchical bulk parameter retrieval; key credential-dumping companion to `GetParameters`. |
+| [GetConsoleOutput](src/content/events/aws-getconsoleoutput.md) (`ec2.amazonaws.com`) | `credential-access` / `T1552` | Read-only EC2 serial boot log retrieval; console output is omitted from CloudTrail but frequently contains leaked bootstrap secrets. |
+| [EnableMFADevice](src/content/events/aws-enablemfadevice.md) (`iam.amazonaws.com`) | `persistence`, `privilege-escalation` / `T1098.005` | Global IAM write event (`us-east-1`) binding a virtual/hardware MFA device to an IAM user (completes `CreateVirtualMFADevice`). Redacted TOTP codes flagged for lab capture. |
+| [AssumeRoot](src/content/events/aws-assumeroot.md) (`sts.amazonaws.com`) | `initial-access`, `persistence`, `privilege-escalation`, `stealth` / `T1078.004` | Regional STS (`readOnly: false`) AWS Organizations centralized root-session API (max 900s, task-policy scoped). Flagged HIGH for lab capture. |
+
+### New AWS Batch B — Root Recovery, Compute, Containers & Serverless (10 events)
+
+| Event (`eventSource`) | Tactics / MITRE v19.1 | Notes & Key CloudTrail Nuances |
+| --- | --- | --- |
+| [PasswordRecoveryCompleted](src/content/events/aws-passwordrecoverycompleted.md) (`signin.amazonaws.com`) | `persistence`, `privilege-escalation`, `impact` / `T1098`, `T1531` | `AwsConsoleSignIn` event in `us-east-1` confirming completion of root password reset after `PasswordRecoveryRequested`. Flagged HIGH for lab capture. |
+| [RunInstances](src/content/events/aws-runinstances.md) (`ec2.amazonaws.com`) | `defense-impairment`, `impact` / `T1578.002`, `T1496.001` | Standalone EC2 instance launch event (cryptojacking, rogue jump hosts, `iamInstanceProfile` / `userData` abuse). |
+| [ModifyInstanceMetadataOptions](src/content/events/aws-modifyinstancemetadataoptions.md) (`ec2.amazonaws.com`) | `defense-impairment`, `credential-access` / `T1685`, `T1552.005` | Downgrading IMDSv2 (`httpTokens: required`) → IMDSv1 (`optional`) or raising `httpPutResponseHopLimit` to expose role credentials. Flagged HIGH for lab capture. |
+| [AssociateAccessPolicy](src/content/events/aws-associateaccesspolicy.md) (`eks.amazonaws.com`) | `persistence`, `privilege-escalation` / `T1098.006` | Essential companion to `CreateAccessEntry` that binds AWS-managed Kubernetes policies (e.g., `AmazonEKSClusterAdminPolicy`) with cluster/namespace scope. |
+| [ExecuteCommand](src/content/events/aws-executecommand.md) (`ecs.amazonaws.com`) | `execution`, `lateral-movement` / `T1609`, `T1021.008` | First ECS event; interactive ECS Exec container shell via SSM agent. Session transcripts live in CloudWatch/S3, not CloudTrail. |
+| [RegisterTaskDefinition](src/content/events/aws-registertaskdefinition.md) (`ecs.amazonaws.com`) | `execution`, `privilege-escalation` / `T1610`, `T1548` | Registers ECS task definitions with `taskRoleArn`/`executionRoleArn` (`iam:PassRole`) and container image/command overrides. |
+| [RunTask](src/content/events/aws-runtask.md) (`ecs.amazonaws.com`) | `execution` / `T1610` | Launches standalone ECS/Fargate tasks; inspect `overrides.containerOverrides` (`command`, `environment`) and `enableExecuteCommand`. |
+| [CreateFunction20150331](src/content/events/aws-createfunction20150331.md) (`lambda.amazonaws.com`) | `execution`, `privilege-escalation`, `persistence` / `T1648`, `T1548`, `T1546` | Creates a new Lambda function with an execution role (`iam:PassRole`); CloudTrail omits `environment` variables. |
+| [CreateFunctionUrlConfig](src/content/events/aws-createfunctionurlconfig.md) (`lambda.amazonaws.com`) | `persistence` / `T1546` | Exposes a Lambda function via dedicated HTTPS endpoint; high-signal when `authType: NONE` is paired with `AddPermission20150331v2`. |
+| [GetFunction20150331v2](src/content/events/aws-getfunction20150331v2.md) (`lambda.amazonaws.com`) | `credential-access`, `collection` / `T1552`, `T1530` | Read-only Lambda inspection returning a pre-signed code download URL and plaintext environment variables to the caller (omitted from CloudTrail). |
+
+### New AWS Batch C — IAM Identity Center (SSO), Organizations SCPs, Backup, S3 Account BPA, KMS & Security Hub (10 events)
+
+| Event (`eventSource`) | Tactics / MITRE v19.1 | Notes & Key CloudTrail Nuances |
+| --- | --- | --- |
+| [CreateAccountAssignment](src/content/events/aws-createaccountassignment.md) (`sso.amazonaws.com`) | `persistence`, `privilege-escalation` / `T1098.003` | First IAM Identity Center event; assigns a Permission Set to an Identity Store user/group in a target AWS account (logged in Identity Center home Region). |
+| [PutInlinePolicyToPermissionSet](src/content/events/aws-putinlinepolicytopermissionset.md) (`sso.amazonaws.com`) | `persistence`, `privilege-escalation` / `T1098.003` | Attaches/replaces an inline IAM policy on an Identity Center Permission Set; takes effect across assigned accounts after `ProvisionPermissionSet`. |
+| [AttachManagedPolicyToPermissionSet](src/content/events/aws-attachmanagedpolicytopermissionset.md) (`sso.amazonaws.com`) | `persistence`, `privilege-escalation` / `T1098.003` | Attaches AWS-managed policies (such as `AdministratorAccess`) to an Identity Center Permission Set. |
+| [DetachPolicy](src/content/events/aws-detachpolicy.md) (`organizations.amazonaws.com`) | `defense-impairment` / `T1685` | Global Organizations event (`us-east-1`) detaching an SCP or RCP from an account, OU, or organization root. |
+| [UpdatePolicy](src/content/events/aws-updatepolicy.md) (`organizations.amazonaws.com`) | `defense-impairment` / `T1685` | Global Organizations event (`us-east-1`) modifying an SCP/RCP policy document in place to weaken guardrails without triggering `DetachPolicy`. |
+| [DeleteRecoveryPoint](src/content/events/aws-deleterecoverypoint.md) (`backup.amazonaws.com`) | `impact` / `T1490`, `T1485` | First AWS Backup event; permanently deletes a backup recovery point unless blocked by Backup Vault Lock (Compliance mode) or vault access policy. |
+| [DeleteBackupVault](src/content/events/aws-deletebackupvault.md) (`backup.amazonaws.com`) | `impact` / `T1490`, `T1485` | Deletes an emptied AWS Backup vault; typically follows bulk `DeleteRecoveryPoint` calls during ransomware recovery inhibition. |
+| [PutAccountPublicAccessBlock](src/content/events/aws-putaccountpublicaccessblock.md) (`s3.amazonaws.com`) | `collection`, `defense-impairment` / `T1530`, `T1685` | REST API `s3control:PutPublicAccessBlock`, logged in CloudTrail as `PutAccountPublicAccessBlock`; weakens/disables account-wide S3 Block Public Access. Flagged MEDIUM for lab capture (`eventSource` and `PublicAccessBlockConfiguration` casing). |
+| [CreateGrant](src/content/events/aws-creategrant.md) (`kms.amazonaws.com`) | `persistence`, `privilege-escalation` / `T1098` | Delegates KMS cryptographic/management permissions to another principal or external account without modifying the KMS key policy. |
+| [DisableSecurityHub](src/content/events/aws-disablesecurityhub.md) (`securityhub.amazonaws.com`) | `defense-impairment` / `T1685` | First Security Hub event; disables AWS Security Hub CSPM and automated security standards/finding aggregation in a Region. |
+
+### Companion Cross-Links Updated (4 existing AWS events)
+
+- [CreateVirtualMFADevice](src/content/events/aws-createvirtualmfadevice.md) → linked `[EnableMFADevice](/events/aws-enablemfadevice/)`.
+- [CreateAccessEntry](src/content/events/aws-createaccessentry.md) → linked `[AssociateAccessPolicy](/events/aws-associateaccesspolicy/)`.
+- [PasswordRecoveryRequested](src/content/events/aws-passwordrecoveryrequested.md) → linked `[PasswordRecoveryCompleted](/events/aws-passwordrecoverycompleted/)`.
+- [PutBucketPublicAccessBlock](src/content/events/aws-putbucketpublicaccessblock.md) → linked `[PutAccountPublicAccessBlock](/events/aws-putaccountpublicaccessblock/)`.
+
+### Additional Lab-Capture Verification Items (from New Tier-1 Events)
+
+- **HIGH:** `AssumeRoot` (`sts.amazonaws.com` — confirm exact `requestParameters.taskPolicyArn` structure and `responseElements.credentials` fields), `PasswordRecoveryCompleted` (`signin.amazonaws.com` — confirm `responseElements` and `additionalEventData` schema), `ModifyInstanceMetadataOptions` (`ec2.amazonaws.com` — confirm EC2 Query-style wrapper vs. flat keys).
+- **MEDIUM:** `PutAccountPublicAccessBlock` (`s3.amazonaws.com` vs. `s3control.amazonaws.com` `eventSource` and `PublicAccessBlockConfiguration` XML wrapper), `EnableMFADevice` (`authenticationCode1`/`2` omission vs. `HIDDEN_DUE_TO_SECURITY_REASONS`), `ExecuteCommand` (`responseElements.session` redaction of `tokenValue`), `AssociateAccessPolicy` (EKS timestamp/ARN format), `CreateAccountAssignment` / `PutInlinePolicyToPermissionSet` / `AttachManagedPolicyToPermissionSet` (`sso.amazonaws.com` `requestParameters` casing and async `accountAssignmentCreationStatus`).
+
+### Validation & Updated AWS Coverage Snapshot
+
+- Ran `ASTRO_TELEMETRY_DISABLED=1 XDG_CONFIG_HOME=/tmp npm run build` — **441 static pages built** (Pagefind indexed 438 pages / 10,200 words). Note: `npm run build` validates content collection schemas, Astro builds, and route generation, but is **not** a full standalone TypeScript check.
+- Ran `validate_aws_audit.mjs --html` across **all 174 AWS events** (144 Pass-2 audited + 30 new Tier-1 events) — **0 errors, 0 warnings** (including all generated HTML pages, 5-tab Quick Hunt bars, MITRE ATT&CK v19.1 mappings, AWS ID realism, and internal `/events/` cross-links).
+- Updated AWS coverage: **174 AWS events** (total catalog: **292 events** — 174 AWS, 39 GCP, 79 Azure) spanning **30 AWS services** (+4 new: AWS Backup, Amazon ECS, IAM Identity Center, Security Hub) and **46 unique ATT&CK v19.1 techniques** (+9 new), with **all 12 tactics covered** (Discovery: 0 → 5; Credential Access: 3 → 8; Execution: 8 → 12; Persistence: 47 → 57; Privilege Escalation: 46 → 56; Defense Impairment: 49 → 55; Impact: 21 → 25; Collection: 11 → 13; Stealth: 9 → 10; Initial Access: 8 → 9; Lateral Movement: 8 → 9; Exfiltration: 9).

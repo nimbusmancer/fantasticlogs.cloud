@@ -36,7 +36,7 @@ CloudTrail management event with `eventSource: s3.amazonaws.com` and `eventName:
 ### What to Investigate
 
 1. Confirm the recorded outcome and compare caller, target bucket, and timing with the approved workflow.
-2. Compare all four old and new boolean values and verify resulting effective restrictions including account-level S3 Block Public Access.
+2. Compare all four old and new boolean values and verify resulting effective restrictions including account-level S3 Block Public Access ([PutAccountPublicAccessBlock](/events/aws-putaccountpublicaccessblock/)).
 3. Inspect actual ACL/policy grants and Object Ownership; determine whether exposure changed at all.
 4. Correlate [PutBucketAcl](/events/aws-putbucketacl/), [PutBucketPolicy](/events/aws-putbucketpolicy/), and subsequent access without assuming every external grant was previously blocked.
 

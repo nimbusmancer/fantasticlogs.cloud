@@ -37,7 +37,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: eks.amazo
 ### What to Investigate
 
 1. Confirm the recorded outcome and compare caller, `principalArn`, cluster, and timing with approved cluster onboarding or IaC runs.
-2. Check for an immediate follow-up `AssociateAccessPolicy` call granting `AmazonEKSClusterAdminPolicy` or `AmazonEKSAdminPolicy` (and inspect its `accessScope`).
+2. Check for an immediate follow-up [AssociateAccessPolicy](/events/aws-associateaccesspolicy/) call granting `AmazonEKSClusterAdminPolicy` or `AmazonEKSAdminPolicy` (and inspect its `accessScope`).
 3. Resolve any `kubernetesGroups` against Kubernetes `ClusterRoleBinding`/`RoleBinding` manifests (watch for `system:masters`).
 4. Correlate EKS control-plane Kubernetes audit logs for subsequent API calls made as the mapped principal.
 
