@@ -40,7 +40,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazo
 1. Confirm the operation outcome and compare caller, target volume, and timing with approved backup automation (e.g., AWS Backup / DLM).
 2. Resolve the EC2 instance attached to `requestParameters.volumeId`, its data sensitivity, and its KMS encryption key.
 3. Correlate [ModifySnapshotAttribute](/events/aws-modifysnapshotattribute/), [SharedSnapshotCopyInitiated](/events/aws-sharedsnapshotcopyinitiated/), [SharedSnapshotVolumeCreated](/events/aws-sharedsnapshotvolumecreated/), and KMS `PutKeyPolicy` / `CreateGrant` events for external sharing.
-4. Check for EBS Direct APIs (`ebs:ListSnapshotBlocks` / `ebs:GetSnapshotBlock`) if investigating direct block-level exfiltration without mounting a volume.
+4. Check for EBS Direct APIs (`ebs:ListSnapshotBlocks` / [GetSnapshotBlock](/events/aws-getsnapshotblock/)) if investigating direct block-level exfiltration without mounting a volume.
 
 ### Sample Event
 

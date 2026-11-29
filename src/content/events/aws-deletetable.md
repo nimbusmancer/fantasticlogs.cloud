@@ -1,0 +1,98 @@
+---
+title: DeleteTable
+description: "Permanently deletes an Amazon DynamoDB table and all of its items, indexes, and Point-in-Time Recovery (PITR) history."
+tactics:
+  - impact
+techniques:
+  - T1485
+  - T1490
+csp: AWS
+service: AWS - DynamoDB
+tags: ["AWS", "DynamoDB", "Impact"]
+reviewNote: "Full audit reviewed: November 29, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+---
+
+### Event
+
+Permanently deletes an Amazon DynamoDB table (`tableName`) along with all stored items, local/global secondary indexes, and active Point-in-Time Recovery (PITR) continuous backup state (unless deletion protection is enabled via `deletionProtectionEnabled: true`, which requires a prior `UpdateTable` call to disable). Companion `DeleteBackup` calls destroy on-demand DynamoDB backups.
+
+### Security Context
+
+Deleting production DynamoDB tables—often preceded by `ExportTableToPointInTime` for extortion, `UpdateTable` disabling deletion protection, and `DeleteBackup` / `DeleteRecoveryPoint` wiping snapshots—is a high-impact destructive/ransomware operation (`T1485`, `T1490`). While ephemeral dev/test environments regularly tear down tables via Terraform/CloudFormation, any `DeleteTable` or `DeleteBackup` call in a production account outside an approved release pipeline is a critical alert.
+
+### Log Source
+
+AWS CloudTrail management event (`managementEvent: true`) with `eventSource: dynamodb.amazonaws.com` and `eventName: DeleteTable` (also monitor `DeleteBackup` and `UpdateTable` toggling `deletionProtectionEnabled: false`).
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `requestParameters.tableName` | Name of the deleted DynamoDB table. |
+| `responseElements.tableDescription.itemCount` | Approximate item count and `tableSizeBytes` destroyed at deletion time. |
+| `responseElements.tableDescription.tableStatus` | Transitions to `DELETING` upon accepted destruction request. |
+| `userIdentity.arn` | IAM principal deleting the table; distinguish IaC pipelines from unexpected interactive actors. |
+| `sourceIPAddress` | Source IP issuing the deletion; correlate with `userAgent`. |
+| `awsRegion` | Affected AWS Region (watch for multi-Region Global Table replica wipes). |
+
+### What to Investigate
+
+1. Check immediately for preceding `UpdateTable` (`deletionProtectionEnabled: false`), [ExportTableToPointInTime](/events/aws-exporttabletopointintime/) (extortion staging), and companion `dynamodb:DeleteBackup` calls.
+2. Correlate across other destructive impact signals by the same caller: [DeleteRecoveryPoint](/events/aws-deleterecoverypoint/), [DeleteBackupVault](/events/aws-deletebackupvault/), [DeleteDBInstance](/events/aws-deletedbinstance/), [DeleteObjects](/events/aws-deleteobjects/), and [ScheduleKeyDeletion](/events/aws-schedulekeydeletion/).
+3. Check whether DynamoDB automatically captured a system backup (if PITR was enabled at deletion time, AWS creates a 35-day system backup—verify quickly whether `DeleteBackup` was also called against it!) or whether AWS Backup vaults retain recoverable copies.
+4. Enable `deletionProtectionEnabled: true` on all production DynamoDB tables and restrict `dynamodb:DeleteTable` / `DeleteBackup` via SCPs.
+
+### Sample Event
+
+**Synthetic scenario.** Draco deletes the `prod-customer-sessions` DynamoDB table (`itemCount: 418920`) via AWS CLI immediately after exporting its contents. Exact CloudTrail `responseElements` serialization remains unverified against a live lab capture.
+
+```json
+{
+  "eventVersion": "1.09",
+  "userIdentity": {
+    "type": "IAMUser",
+    "principalId": "AIDADRACOMALFOYBADGY2",
+    "arn": "arn:aws:iam::555123456789:user/draco",
+    "accountId": "555123456789",
+    "accessKeyId": "AKIADRACOMALFOYEXMP5",
+    "userName": "draco"
+  },
+  "eventTime": "2026-04-15T20:56:02Z",
+  "eventSource": "dynamodb.amazonaws.com",
+  "eventName": "DeleteTable",
+  "awsRegion": "us-east-1",
+  "sourceIPAddress": "203.0.113.66",
+  "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/dynamodb.delete-table",
+  "requestParameters": {
+    "tableName": "prod-customer-sessions"
+  },
+  "responseElements": {
+    "tableDescription": {
+      "tableName": "prod-customer-sessions",
+      "tableStatus": "DELETING",
+      "itemCount": 418920,
+      "tableSizeBytes": 289406976,
+      "tableArn": "arn:aws:dynamodb:us-east-1:555123456789:table/prod-customer-sessions"
+    }
+  },
+  "requestID": "90000000-0000-4000-8000-000300000131",
+  "eventID": "90000000-0000-4000-8000-000300000132",
+  "readOnly": false,
+  "eventType": "AwsApiCall",
+  "managementEvent": true,
+  "recipientAccountId": "555123456789",
+  "eventCategory": "Management",
+  "tlsDetails": {
+    "tlsVersion": "TLSv1.3",
+    "cipherSuite": "TLS_AES_128_GCM_SHA256",
+    "clientProvidedHostHeader": "dynamodb.us-east-1.amazonaws.com"
+  }
+}
+```
+
+### Sources
+
+- [Amazon DynamoDB API: DeleteTable](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_DeleteTable.html)
+- [Logging Amazon DynamoDB API calls with AWS CloudTrail](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/logging-using-cloudtrail.html)
+- [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)
+- [MITRE ATT&CK T1490](https://attack.mitre.org/techniques/T1490/)

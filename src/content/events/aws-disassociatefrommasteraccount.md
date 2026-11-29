@@ -40,7 +40,7 @@ CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eve
 1. Identify the member account, Region, and previous administrator from retained relationship records; the request does not name the administrator.
 2. Check whether the relationship was invitation-based or Organizations-managed and inspect rejection errors.
 3. Confirm the relationship changed and separately verify detector status and local finding access.
-4. Correlate with [DisassociateMembers](/events/aws-disassociatemembers/) and [DeleteDetector](/events/aws-deletedetector/); restore approved oversight and review the gap.
+4. Correlate with the current [DisassociateFromAdministratorAccount](/events/aws-disassociatefromadministratoraccount/), [DisassociateMembers](/events/aws-disassociatemembers/), and [DeleteDetector](/events/aws-deletedetector/); restore approved oversight and review the gap.
 
 ### Sample Event
 

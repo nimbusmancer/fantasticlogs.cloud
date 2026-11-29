@@ -40,7 +40,7 @@ AWS CloudTrail management event with `eventSource: eks.amazonaws.com` and `event
 
 1. Confirm the outcome and match the caller, `principalArn`, `policyArn`, and `accessScope` against approved cluster administration records.
 2. Correlate the preceding [CreateAccessEntry](/events/aws-createaccessentry/) call for `principalArn` on `clusterName`.
-3. Inspect EKS Control Plane Audit Logs (CloudWatch `/aws/eks/<clusterName>/cluster`) immediately after `eventTime` for Kubernetes secret reads, pod execs, or privileged DaemonSet deployments by `principalArn`.
+3. Inspect EKS Control Plane Audit Logs (CloudWatch `/aws/eks/<clusterName>/cluster`) immediately after `eventTime` for Kubernetes secret reads, [EKS pods/exec](/events/aws-eks-kube-audit-pods-exec/), [EKS ClusterRoleBinding creation](/events/aws-eks-kube-audit-clusterrolebindings-create/), or companion [UpdateClusterConfig](/events/aws-updateclusterconfig/) exposure changes.
 4. Verify current cluster bindings with `ListAssociatedAccessPolicies` and revoke unauthorized grants via `DisassociateAccessPolicy` / `DeleteAccessEntry`.
 
 ### Sample Event

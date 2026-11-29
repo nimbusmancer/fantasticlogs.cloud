@@ -3212,3 +3212,47 @@ Because Pass 2 is a **primary-documentation forensic audit** (synthetic samples 
 - Ran `validate_azure_audit.mjs --html` across **all 109 Azure events** (79 Pass-2 audited + 30 new Tier-1 events) — **0 errors** (including Quick Hunt bars across all 4 newly supported diagnostic schemas and Pass-2 `reviewNote` rendering).
 - Re-ran `validate_aws_audit.mjs --html` (**174 / 174 AWS events**, **0 errors**) and `validate_gcp_audit.mjs --html` (**69 / 69 GCP events**, **0 errors**). Confirmed **0 broken `/events/` hrefs** across all **352** built event HTML pages.
 - Updated Azure coverage: **109 Azure events** (total catalog: **352 events** — 174 AWS, 109 Azure, 69 GCP) spanning **30 Azure services** (+7 new: Bastion, Container Instances, Logic Apps, Microsoft Sentinel, Policy, Resource Graph, Resource Manager) and **43 unique ATT&CK v19.1 techniques** (+11 new, from 32 → 43), with **all 12 tactics now covered** (Defense Impairment: 25 → 37; Persistence: 25 → 32; Privilege Escalation: 19 → 27; Credential Access: 12 → 16; Impact: 12 → 13; Execution: 5 → 10; Collection: 4 → 7; Discovery: 3 → 6; Lateral Movement: 1 → 4; Stealth: 0 → 4; Initial Access: 0 → 3; Exfiltration: 2 → 3).
+
+
+---
+
+## 2026-11-29 — AWS Tier-2 & Tier-3 Catalog Expansion (20 new events: Batches D, E)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Added all 20 remaining Tier-2 & Tier-3 AWS events (including EBS Direct APIs, Aurora cluster snapshots, EC2 Instance Connect Endpoint, GuardDuty/Security Hub/Access Analyzer/Macie defense impairment, EKS control-plane & Kubernetes API audit parity, S3 Object Lock WORM bypass, Route 53 DNS, VPC peering/routing, DynamoDB export/delete, and Amazon Bedrock GenAI security), extended `src/utils/logInspector.ts` with 5-tab Quick Hunt support for **EKS Kubernetes Audit Logs** (and **Azure DevOps Audit Logs** for the upcoming Azure T2/T3 pass), and added companion cross-links on 4 existing AWS pages.
+- **Review level:** Authored directly to Pass-2 forensic standards against AWS API/CloudTrail docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). All 20 samples are synthetic documentation-reviewed records; no live AWS lab captures were run.
+
+### New AWS Batch D — EBS Direct, Aurora Snapshots, EICE, GuardDuty, Security Hub, EKS Config, S3 Object Lock & Route 53 (10 events)
+
+| Event (`eventSource`) | Tactics / MITRE v19.1 | Notes & Key CloudTrail Nuances |
+| --- | --- | --- |
+| [GetSnapshotBlock](src/content/events/aws-getsnapshotblock.md) (`ebs.amazonaws.com`) | `collection` / `T1530` | First EBS Direct APIs event; CloudTrail Data Event (disabled by default); serverless 512 KiB raw snapshot block extraction (`ListSnapshotBlocks` companion noted). |
+| [CreateDBClusterSnapshot](src/content/events/aws-createdbclustersnapshot.md) (`rds.amazonaws.com`) | `collection`, `defense-impairment` / `T1530`, `T1578.001` | Aurora cluster manual snapshot parity with standalone `CreateDBSnapshot`. |
+| [ModifyDBClusterSnapshotAttribute](src/content/events/aws-modifydbclustersnapshotattribute.md) (`rds.amazonaws.com`) | `exfiltration`, `collection` / `T1537`, `T1530` | Sharing Aurora cluster snapshots to external AWS accounts or `"all"`. |
+| [OpenTunnel](src/content/events/aws-opentunnel.md) (`ec2-instance-connect.amazonaws.com`) | `lateral-movement` / `T1021.008` | EC2 Instance Connect Endpoint private TCP SSH/RDP tunneling (parity with Azure Bastion & GCP IAP). |
+| [DisassociateFromAdministratorAccount](src/content/events/aws-disassociatefromadministratoraccount.md) (`guardduty.amazonaws.com`) | `defense-impairment` / `T1685` | Current non-deprecated replacement for `DisassociateFromMasterAccount`. |
+| [BatchUpdateFindings](src/content/events/aws-batchupdatefindings.md) (`securityhub.amazonaws.com`) | `defense-impairment` / `T1685` | Bulk suppressing active GuardDuty/CSPM Security Hub findings (`workflow.status: SUPPRESSED`). |
+| [UpdateClusterConfig](src/content/events/aws-updateclusterconfig.md) (`eks.amazonaws.com`) | `defense-impairment` / `T1685.002`, `T1686.001` | Exposing EKS Kubernetes API publicly (`0.0.0.0/0`) or disabling `audit`/`authenticator` logs. |
+| [PutObjectLockRetention](src/content/events/aws-putobjectlockretention.md) (`s3.amazonaws.com`) | `impact`, `defense-impairment` / `T1490`, `T1685` | S3 Data Event for `PutObjectRetention` Governance-mode WORM override (`x-amz-bypass-governance-retention: true`); clarifies there is no standalone `DeleteObjectRetention` API. |
+| [PutObjectLegalHold](src/content/events/aws-putobjectlegalhold.md) (`s3.amazonaws.com`) | `impact`, `defense-impairment` / `T1490`, `T1685` | S3 Data Event clearing Object Lock Legal Hold (`LegalHold.Status: OFF`) prior to ransomware wiping. |
+| [ChangeResourceRecordSets](src/content/events/aws-changeresourcerecordsets.md) (`route53.amazonaws.com`) | `impact`, `credential-access`, `collection` / `T1565`, `T1557` | First Route 53 event (global service logged in `us-east-1`); DNS hijacking, AiTM repointing, and ACME DNS-01 abuse. |
+
+### New AWS Batch E — VPC Peering/Routes, DynamoDB, Amazon Bedrock GenAI, Access Analyzer, Macie & EKS Kubernetes Audit (10 events)
+
+| Event (`eventSource` / Stream) | Tactics / MITRE v19.1 | Notes & Key Forensic Nuances |
+| --- | --- | --- |
+| [CreateVpcPeeringConnection](src/content/events/aws-createvpcpeeringconnection.md) (`ec2.amazonaws.com`) | `defense-impairment`, `exfiltration` / `T1599`, `T1537` | Cross-account VPC peering bridge bypassing perimeter egress controls. |
+| [CreateRoute](src/content/events/aws-createroute.md) (`ec2.amazonaws.com`) | `defense-impairment` / `T1599`, `T1686.001` | Static VPC route-table hijacking to bypass Network Firewall / inspection appliances. |
+| [ExportTableToPointInTime](src/content/events/aws-exporttabletopointintime.md) (`dynamodb.amazonaws.com`) | `collection`, `exfiltration` / `T1530`, `T1537` | First DynamoDB event; single-API bulk table export directly into internal or external (`s3BucketOwner`) S3 buckets. |
+| [DeleteTable](src/content/events/aws-deletetable.md) (`dynamodb.amazonaws.com`) | `impact` / `T1485`, `T1490` | Destructive DynamoDB table and PITR deletion (`DeleteBackup` & `deletionProtectionEnabled` toggle noted). |
+| [DeleteModelInvocationLoggingConfiguration](src/content/events/aws-deletemodelinvocationloggingconfiguration.md) (`bedrock.amazonaws.com`) | `defense-impairment` / `T1685.002` | First Amazon Bedrock event; blinds GenAI prompt/response invocation logs in S3/CloudWatch. |
+| [InvokeModel](src/content/events/aws-invokemodel.md) (`bedrock.amazonaws.com`) | `impact`, `collection` / `T1496.004`, `T1530` | Management event by default (metadata only, no prompt text); detects LLMjacking (`T1496.004`) and private custom-model abuse. |
+| [DeleteAnalyzer](src/content/events/aws-deleteanalyzer.md) (`access-analyzer.amazonaws.com`) | `defense-impairment` / `T1685` | First IAM Access Analyzer event; deletes external-access monitoring and wipes existing findings. |
+| [DisableMacie](src/content/events/aws-disablemacie.md) (`macie2.amazonaws.com`) | `defense-impairment` / `T1685` | First Amazon Macie event; disables S3 sensitive-data DLP and posture alerts. |
+| [EKS Kubernetes Audit: pods/exec (create)](src/content/events/aws-eks-kube-audit-pods-exec.md) (CloudWatch `/aws/eks/<cluster>/cluster`) | `execution` / `T1609` | First EKS Kubernetes API audit event (`audit.k8s.io/v1`); interactive `kubectl exec` with `user.extra.arn` IAM attribution; unlocks 5-tab EKS Quick Hunt. |
+| [EKS Kubernetes Audit: clusterrolebindings (create)](src/content/events/aws-eks-kube-audit-clusterrolebindings-create.md) (CloudWatch `/aws/eks/<cluster>/cluster`) | `persistence`, `privilege-escalation` / `T1098.006` | In-cluster `cluster-admin` RBAC backdoor surviving AWS IAM/Access Entry cleanup; completes 3-cloud Kubernetes audit parity with GKE & AKS. |
+
+### AWS T2/T3 Validation & Lab-Capture Priorities
+
+- **Lab-capture priorities:** `PutObjectLockRetention` (confirm exact CloudTrail `eventName` and `x-amz-bypass-governance-retention` / `Retention` nesting), `GetSnapshotBlock` (EBS Data Event `blockToken` redaction), `InvokeModel` (`modelId` & `bedrock-runtime` host header), `OpenTunnel` (`remotePort` type), and EKS CloudWatch `audit.k8s.io/v1` (`user.extra` keys & `requestObject` depth under default EKS audit policy).
+- **Validation:** `validate_aws_audit.mjs --html` across **all 194 AWS events** — **0 errors** (including 5-tab Quick Hunt bars on both new EKS Kubernetes Audit pages).

@@ -35,7 +35,7 @@ AWS CloudTrail management event with `eventSource: securityhub.amazonaws.com` an
 ### What to Investigate
 
 1. Confirm authorization immediately and verify current status via `DescribeHub` across all Regions.
-2. Check for companion Security Hub tampering (`BatchUpdateFindings`, `DeleteInsight`, `DisassociateFromAdministratorAccount`, `DisableSecurityHubV2`) and cross-service defense impairment ([DeleteDetector](/events/aws-deletedetector/), [StopLogging](/events/aws-stoplogging/), [StopConfigurationRecorder](/events/aws-stopconfigurationrecorder/), [DeleteAlarms](/events/aws-deletealarms/)).
+2. Check for companion Security Hub tampering ([BatchUpdateFindings](/events/aws-batchupdatefindings/), `DeleteInsight`, `DisassociateFromAdministratorAccount`, `DisableSecurityHubV2`) and cross-service defense impairment ([DeleteDetector](/events/aws-deletedetector/), [StopLogging](/events/aws-stoplogging/), [StopConfigurationRecorder](/events/aws-stopconfigurationrecorder/), [DeleteAlarms](/events/aws-deletealarms/)).
 3. Trace the caller's preceding [AssumeRole](/events/aws-assumerole/) or authentication session and inspect all API calls made during the disabled interval.
 4. Re-enable Security Hub (`EnableSecurityHub`) and confirm CIS/FSBP standards, product integrations, and SIEM EventBridge routing resume.
 

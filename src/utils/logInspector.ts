@@ -79,12 +79,18 @@ const ENTRA_SIGNIN_TABLES: Record<string, string> = {
 
 function detectLogLabel(parsed: any, csp?: string): string {
   if (parsed?.eventSource && parsed?.eventName) return 'AWS CloudTrail';
+  if (parsed?.kind === 'Event' && typeof parsed?.apiVersion === 'string' && parsed.apiVersion.startsWith('audit.k8s.io/') && parsed?.verb) {
+    return 'EKS Kubernetes Audit';
+  }
   if (parsed?.protoPayload?.methodName) return 'GCP Cloud Audit';
   if (parsed?.activityDisplayName) return 'Entra ID Audit';
   if (typeof parsed?.category === 'string' && parsed.category in ENTRA_SIGNIN_TABLES) return 'Entra ID Sign-In';
   if (parsed?.Category === 'MicrosoftGraphActivityLogs') return 'Microsoft Graph Log';
   if ((parsed?.Category === 'kube-audit-admin' || parsed?.Category === 'kube-audit') && parsed?.Verb) return 'AKS Kubernetes Audit';
   if (parsed?.Category === 'BastionAuditLogs' && parsed?.OperationName) return 'Azure Bastion Log';
+  if (typeof parsed?.actionId === 'string' && typeof parsed?.area === 'string' && typeof parsed?.actorUPN === 'string') {
+    return 'Azure DevOps Audit';
+  }
   if (parsed?.authorization?.action || parsed?.operationName?.value) return 'Azure Activity Log';
   if (parsed?.OperationName && parsed?.AccountName) return 'Azure Storage Log';
   if (parsed?.operationName) return 'Azure Resource Log';
@@ -102,6 +108,41 @@ function buildHuntQueries(parsed: any): HuntQuery[] {
       { id: 'spl', label: 'Splunk', query: `sourcetype=aws:cloudtrail eventSource="${src}" eventName="${name}"` },
       { id: 'kql', label: 'Sentinel KQL', query: `AWSCloudTrail\n| where EventSource == "${src}" and EventName == "${name}"` },
       { id: 'sigma', label: 'Sigma', query: `logsource:\n  product: aws\n  service: cloudtrail\ndetection:\n  selection:\n    eventSource: '${src}'\n    eventName: '${name}'\n  condition: selection` },
+    ];
+  }
+
+  // 1b. AWS EKS Kubernetes Audit Logs (CloudWatch /aws/eks/<cluster>/cluster)
+  if (
+    parsed?.kind === 'Event' &&
+    typeof parsed?.apiVersion === 'string' &&
+    parsed.apiVersion.startsWith('audit.k8s.io/') &&
+    typeof parsed?.verb === 'string' &&
+    parsed?.objectRef?.resource
+  ) {
+    const verb = parsed.verb;
+    const res = parsed.objectRef.resource;
+    const sub = parsed.objectRef.subresource ? String(parsed.objectRef.subresource) : '';
+    const fieldsQ = sub
+      ? `verb: ${verb}  AND  objectRef.resource: ${res}  AND  objectRef.subresource: ${sub}`
+      : `verb: ${verb}  AND  objectRef.resource: ${res}`;
+    const cwQ = sub
+      ? `fields @timestamp, user.username, sourceIPs.0, verb, objectRef.namespace, objectRef.name\n| filter verb = "${verb}" and objectRef.resource = "${res}" and objectRef.subresource = "${sub}"`
+      : `fields @timestamp, user.username, sourceIPs.0, verb, objectRef.namespace, objectRef.name\n| filter verb = "${verb}" and objectRef.resource = "${res}"`;
+    const splQ = sub
+      ? `sourcetype=aws:eks:audit verb="${verb}" objectRef.resource="${res}" objectRef.subresource="${sub}"`
+      : `sourcetype=aws:eks:audit verb="${verb}" objectRef.resource="${res}"`;
+    const kqlQ = sub
+      ? `AWSCloudWatch\n| where Message has '"verb":"${verb}"' and Message has '"resource":"${res}"' and Message has '"subresource":"${sub}"'`
+      : `AWSCloudWatch\n| where Message has '"verb":"${verb}"' and Message has '"resource":"${res}"'`;
+    const sigmaSel = sub
+      ? `    verb: '${verb}'\n    objectRef.resource: '${res}'\n    objectRef.subresource: '${sub}'`
+      : `    verb: '${verb}'\n    objectRef.resource: '${res}'`;
+    return [
+      { id: 'fields', label: 'Fields', query: fieldsQ },
+      { id: 'native', label: 'CloudWatch Insights', query: cwQ },
+      { id: 'spl', label: 'Splunk', query: splQ },
+      { id: 'kql', label: 'Sentinel KQL', query: kqlQ },
+      { id: 'sigma', label: 'Sigma', query: `logsource:\n  product: kubernetes\n  service: audit\ndetection:\n  selection:\n${sigmaSel}\n  condition: selection` },
     ];
   }
 
@@ -212,6 +253,18 @@ function buildHuntQueries(parsed: any): HuntQuery[] {
       { id: 'fields', label: 'Fields', query: `Category: BastionAuditLogs  AND  OperationName: ${op}` },
       { id: 'kql', label: 'Sentinel KQL', query: `MicrosoftAzureBastionAuditLogs\n| where OperationName =~ "${op}"` },
       { id: 'spl', label: 'Splunk', query: `sourcetype=azure:diagnostics Category="BastionAuditLogs" OperationName="${op}"` },
+    ];
+  }
+
+  // 3f. Azure DevOps Audit Logs
+  if (typeof parsed?.actionId === 'string' && typeof parsed?.area === 'string' && typeof parsed?.actorUPN === 'string') {
+    const area = parsed.area;
+    const actionId = parsed.actionId;
+    return [
+      { id: 'fields', label: 'Fields', query: `area: ${area}  AND  actionId: ${actionId}` },
+      { id: 'kql', label: 'Sentinel KQL', query: `AzureDevOpsAuditing\n| where Area == "${area}" and OperationName == "${actionId}"` },
+      { id: 'spl', label: 'Splunk', query: `sourcetype=azure:devops:audit area="${area}" actionId="${actionId}"` },
+      { id: 'sigma', label: 'Sigma', query: `logsource:\n  product: azure\n  service: devops\ndetection:\n  selection:\n    area: '${area}'\n    actionId: '${actionId}'\n  condition: selection` },
     ];
   }
 
