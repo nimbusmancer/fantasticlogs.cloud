@@ -34,7 +34,6 @@ export default defineConfig({
 			sidebar: [
 				{ label: 'Home', slug: 'index' },
 				{ label: 'Explore', slug: 'explore' },
-				{ label: 'What\'s New', slug: 'whats-new' },
 			],
 		}),
 	],

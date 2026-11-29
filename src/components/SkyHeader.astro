@@ -7,7 +7,6 @@ const isExplore = pathname.startsWith('/explore') || pathname.startsWith('/event
 const isTechniques = pathname.startsWith('/techniques') || /^\/tags\/t\d+/.test(pathname);
 const isPaths = pathname.startsWith('/attack-paths');
 const isProviders = pathname.startsWith('/csp');
-const isWhatsNew = pathname.startsWith('/whats-new');
 
 const PROVIDERS = [
   { slug: 'aws',   label: 'AWS',   desc: 'CloudTrail, IAM, STS & services' },
@@ -51,8 +50,6 @@ const PROVIDERS = [
         <a href="/tags/" class="sky-drop-all sky-drop-sub" role="menuitem">Browse service tags →</a>
       </div>
     </details>
-
-    <a href="/whats-new/" class="sky-link" aria-current={isWhatsNew ? 'page' : undefined}>What's New</a>
   </nav>
 
   <div class="sky-actions print:hidden">
@@ -102,7 +99,6 @@ const PROVIDERS = [
     <a href="/techniques/" class="mob-item" aria-current={isTechniques ? 'page' : undefined}>ATT&CK Techniques</a>
     <a href="/attack-paths/" class="mob-item" aria-current={isPaths ? 'page' : undefined}>Cloud Attack Paths</a>
     <a href="/tags/" class="mob-item" aria-current={pathname === '/tags/' ? 'page' : undefined}>Tags</a>
-    <a href="/whats-new/" class="mob-item" aria-current={isWhatsNew ? 'page' : undefined}>What's New</a>
     <div class="mob-csp-row">
       {PROVIDERS.map((p) => (
         <a href={`/csp/${p.slug}/`} class="mob-csp-chip">

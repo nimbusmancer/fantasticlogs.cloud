@@ -25,8 +25,8 @@ and Markdown/MDX. Use npm and the committed `package-lock.json`.
 - `astro.config.mjs`: site URL, Starlight integration, sidebar, fonts, redirects.
 - `src/content.config.ts`: event frontmatter schema and docs collection setup.
 - `src/content/events/*.md`: individual event records.
-- `src/content/docs/`: home, the unified Explore page, provider and tactic reference pages,
-  and changelog; MDX pages compose Astro components.
+- `src/content/docs/`: home, the unified Explore page, and provider and tactic
+  reference pages; MDX pages compose Astro components.
 - `src/components/`: home console, reference-page event lists, and `CatalogExplorer.astro`
   (shared search and filters for Map and Event list views).
 - `/explore/` is the main catalog entry point; `?view=list` selects the flat list.

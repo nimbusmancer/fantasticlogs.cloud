@@ -16,6 +16,7 @@ import {
 
 const events = await getCollection('events');
 const total = events.length;
+const techniqueCount = new Set(events.flatMap(e => e.data.techniques ?? [])).size;
 const count = (csp: string) => events.filter(e => e.data.csp === csp).length;
 const cspCounts = { AWS: count('AWS'), Azure: count('Azure'), GCP: count('GCP') };
 
@@ -210,7 +211,7 @@ const initialSpecimen = specimens[0];
         <span class="quick-sep" aria-hidden="true">·</span>
         <div class="mode-quick">
           <a href="/explore/?view=compare" class="mode-link">Cross-cloud matrix →</a>
-          <a href="/techniques/" class="mode-link">41 techniques →</a>
+          <a href="/techniques/" class="mode-link">{techniqueCount} techniques →</a>
           <a href="/attack-paths/" class="mode-link">Attack paths →</a>
         </div>
       </div>
