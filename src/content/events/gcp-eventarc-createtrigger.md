@@ -1,0 +1,128 @@
+---
+title: Eventarc.CreateTrigger
+description: "Creates a Google Cloud Eventarc trigger that automatically invokes a Cloud Run service, Cloud Function, or Workflow in response to Cloud Audit Log events."
+tactics:
+  - persistence
+  - privilege-escalation
+  - execution
+techniques:
+  - T1546
+  - T1648
+csp: GCP
+service: GCP - Eventarc
+tags: ["GCP", "Eventarc", "Serverless", "Persistence"]
+reviewNote: "Full audit reviewed: November 29, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; Eventarc.CreateTrigger eventFilters and destination request serialization await lab capture."
+---
+
+### Event
+
+Creates a Google Cloud Eventarc trigger (`google.cloud.eventarc.v1.Eventarc.CreateTrigger`) routing matching Cloud Audit Log events (`google.cloud.audit.log.v1.written`, filtered by `serviceName` and `methodName`) or Pub/Sub/GCS events directly to a Cloud Run service, Cloud Function (2nd gen), or Cloud Workflow using a designated trigger `serviceAccount`.
+
+### Security Context
+
+Eventarc triggers create stealthy, self-healing, event-triggered serverless persistence (`T1546`, `T1648`)—GCP's modern equivalent of AWS EventBridge `PutRule` + `PutTargets`! An adversary can register an Eventarc trigger watching for remediation events (for example, `SetIamPolicy` or `DeleteServiceAccountKey`) or routine admin activity that automatically fires a backdoor Cloud Run service or Cloud Function to re-grant IAM permissions, re-create keys, or beacon out newly created secrets. Legitimate event-driven apps and Cloud Functions 2nd gen deployments create Eventarc triggers frequently, so inspect `eventFilters` (especially Cloud Audit Log triggers watching `iam.googleapis.com` or `cloudresourcemanager.googleapis.com`), `destination`, and interactive callers.
+
+### Log Source
+
+Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: eventarc.googleapis.com` and `protoPayload.methodName: google.cloud.eventarc.v1.Eventarc.CreateTrigger` (monitor `UpdateTrigger` as well).
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `protoPayload.methodName` | Creates an event-driven trigger (`google.cloud.eventarc.v1.Eventarc.CreateTrigger`). |
+| `protoPayload.request.trigger.eventFilters` | Exact event type, `serviceName`, and `methodName` that fires the payload (watch IAM/AuditLog triggers!). |
+| `protoPayload.request.trigger.destination` | Target Cloud Run service, Cloud Function, or Workflow executed whenever the filter matches. |
+| `protoPayload.request.trigger.serviceAccount` | Service account authorizing Eventarc delivery; check for `actAs` escalation. |
+| `protoPayload.authenticationInfo.principalEmail` | Principal registering the trigger; verify against IaC/CI deployment identities. |
+| `protoPayload.requestMetadata.callerIp` | Source IP submitting the trigger; correlate with `callerSuppliedUserAgent`. |
+
+### What to Investigate
+
+1. Inspect `request.trigger.eventFilters`—triggers listening on `google.cloud.audit.log.v1.written` for IAM, KMS, or Secret Manager events are a prime indicator of self-healing persistence or credential interception.
+2. Inspect the target Cloud Run service ([run.Services.CreateService](/events/gcp-run-services-create/)) or Cloud Function ([FunctionService.CreateFunction](/events/gcp-cloudfunctions-createfunction/)) referenced in `destination`, plus its own attached runtime service account.
+3. Check for companion event/cron persistence: [CloudScheduler.CreateJob](/events/gcp-cloudscheduler-createjob/) and [Pub/Sub CreateSubscription](/events/gcp-pubsub-createsubscription/).
+4. Delete unauthorized triggers (`DeleteTrigger`) and inspect the backing auto-provisioned Pub/Sub topic/subscription before cleaning up IAM backdoors so the trigger cannot re-establish access during remediation!
+
+### Sample Event
+
+**Synthetic scenario.** `draco@fantasticlogs.cloud` registers an Eventarc trigger (`trg-rehydrate-iam`) firing Cloud Run service `ops-helper-svc` whenever `SetIamPolicy` runs on `cloudresourcemanager.googleapis.com`. Exact `eventFilters` serialization remains unverified against a live lab capture.
+
+```json
+{
+  "protoPayload": {
+    "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
+    "authenticationInfo": {
+      "principalEmail": "draco@fantasticlogs.cloud"
+    },
+    "requestMetadata": {
+      "callerIp": "203.0.113.66",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/515.0.0 command/gcloud.eventarc.triggers.create python/3.12.7 Linux/6.8.0-1015-gcp",
+      "requestAttributes": {
+        "time": "2026-04-16T10:47:19.120000000Z",
+        "auth": {}
+      },
+      "destinationAttributes": {}
+    },
+    "serviceName": "eventarc.googleapis.com",
+    "methodName": "google.cloud.eventarc.v1.Eventarc.CreateTrigger",
+    "authorizationInfo": [
+      {
+        "resource": "projects/fantasticlogs-prod/locations/us-central1",
+        "permission": "eventarc.triggers.create",
+        "granted": true
+      }
+    ],
+    "resourceName": "projects/fantasticlogs-prod/locations/us-central1/triggers/trg-rehydrate-iam",
+    "request": {
+      "@type": "type.googleapis.com/google.cloud.eventarc.v1.CreateTriggerRequest",
+      "parent": "projects/fantasticlogs-prod/locations/us-central1",
+      "triggerId": "trg-rehydrate-iam",
+      "trigger": {
+        "serviceAccount": "ops-helper-sa@fantasticlogs-prod.iam.gserviceaccount.com",
+        "eventFilters": [
+          {
+            "attribute": "type",
+            "value": "google.cloud.audit.log.v1.written"
+          },
+          {
+            "attribute": "serviceName",
+            "value": "cloudresourcemanager.googleapis.com"
+          },
+          {
+            "attribute": "methodName",
+            "value": "SetIamPolicy"
+          }
+        ],
+        "destination": {
+          "cloudRun": {
+            "service": "ops-helper-svc",
+            "region": "us-central1"
+          }
+        }
+      }
+    },
+    "status": {}
+  },
+  "insertId": "evt030000000015",
+  "resource": {
+    "type": "audited_resource",
+    "labels": {
+      "project_id": "fantasticlogs-prod",
+      "method": "google.cloud.eventarc.v1.Eventarc.CreateTrigger",
+      "service": "eventarc.googleapis.com"
+    }
+  },
+  "timestamp": "2026-04-16T10:47:19.360000Z",
+  "severity": "NOTICE",
+  "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Factivity",
+  "receiveTimestamp": "2026-04-16T10:47:19.890000Z"
+}
+```
+
+### Sources
+
+- [Google Cloud Eventarc API: projects.locations.triggers.create](https://cloud.google.com/eventarc/docs/reference/rest/v1/projects.locations.triggers/create)
+- [Eventarc Audit Logging](https://cloud.google.com/eventarc/docs/audit-logging)
+- [MITRE ATT&CK T1546](https://attack.mitre.org/techniques/T1546/)
+- [MITRE ATT&CK T1648](https://attack.mitre.org/techniques/T1648/)

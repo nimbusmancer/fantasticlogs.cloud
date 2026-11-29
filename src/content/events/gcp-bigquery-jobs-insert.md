@@ -43,7 +43,7 @@ Google Cloud Audit Logs (**Data Access**, `cloudaudit.googleapis.com%2Fdata_acce
 1. Confirm the job completed by correlating `protoPayload.metadata.jobInsertion.job.jobName` with its `JobChange` (`DONE`) and `TableDataRead` audit entries; inspect `totalBilledBytes` / `totalProcessedBytes` and any error state.
 2. Inspect the SQL query or extract destination URI (`gs://...`), verifying whether the destination Cloud Storage bucket belongs to your organization or an external GCP project (and check VPC Service Controls perimeters).
 3. Review `principalEmail` and `serviceAccountDelegationInfo`; if impersonation is present, pivot to [GenerateAccessToken](/events/gcp-generateaccesstoken/) or [iam.serviceAccounts.actAs](/events/gcp-iam-serviceaccounts-actas/) for the upstream caller.
-4. Check Cloud Storage Data Access logs (if enabled) on the destination bucket for object writes and subsequent external reads before concluding exfiltration.
+4. Check Cloud Storage Data Access logs (if enabled) on the destination bucket for object writes and subsequent external reads, plus companion [bigquery.tables.setIamPolicy](/events/gcp-bigquery-tables-setiampolicy/) external table shares, before concluding exfiltration.
 
 ### Sample Event
 

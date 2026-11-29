@@ -10,7 +10,7 @@ techniques:
   - T1552
 csp: Azure
 service: Azure - Azure DevOps
-tags: ["Azure", "Azure DevOps", "CI/CD", "Supply Chain"]
+tags: ["Azure", "Azure DevOps", "CI-CD", "Supply Chain"]
 reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; AzureDevOpsAuditing actionId exact naming for Service Connection & Variable Group modifications awaits lab capture."
 ---
 

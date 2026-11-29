@@ -3300,3 +3300,51 @@ Because Pass 2 is a **primary-documentation forensic audit** (synthetic samples 
 
 - **Lab-capture priorities:** `AzureDevOpsAuditing` (`Library.ServiceEndpoint.Modified` / `Library.VariableGroup.Modified` `data` schema), `Add agent` (PTA/Provisioning agent `loggedByService` & `modifiedProperties` keys), `Update authorization policy` (`modifiedProperties` keys), `KeyDecrypt` & `SecretPurge` (`AuditEvent` `httpStatusCode: 204` / `properties.id`), and `Microsoft.Management/managementGroups/subscriptions/write` (tenant vs. subscription Activity Log routing).
 - **Validation:** `validate_azure_audit.mjs` across **all 129 Azure events** — **0 errors** (including `ADO_AUDIT` Quick Hunt verification on build).
+
+
+---
+
+## 2026-11-29 — GCP Tier-2 & Tier-3 Catalog Expansion (20 new events: Batches D, E) & Final 412-Event Verification
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Added all 20 Tier-2 & Tier-3 GCP & Google Workspace / Cloud Identity events (closing the human-identity Initial Access front door, Cloud Scheduler, Artifact Registry supply chain, Cloud KMS IAM, Cloud SQL exposure/backup wipes, BigQuery table sharing, `SignBlob` signed-URL forging, Service Usage API tampering, Vertex AI Notebooks & Custom Jobs, Pub/Sub push teeing, Eventarc persistence, Cloud DNS, VPC routes/peering, GCS soft-delete weakening, and Backup and DR destruction), updated 4 existing GCP companion pages with reciprocal cross-links, and fixed slash-in-tag URL routing (`CI/CD` → `CI-CD` on `azure-devops-serviceconnection-modified.md`; `PubSub` on `gcp-pubsub-createsubscription.md`) caught by the full static build.
+- **Review level:** Authored directly to Pass-2 forensic standards against Google Cloud & Google Workspace primary docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). All 20 samples are synthetic documentation-reviewed records; no live GCP/Workspace lab captures were run.
+
+### New GCP Batch D — Cloud Identity / Google Workspace, Cloud Scheduler, Artifact Registry, Cloud KMS, Cloud SQL, BigQuery & IAM SignBlob (10 events)
+
+| Event (`serviceName`) | Tactics / MITRE v19.1 | Notes & Key Cloud Audit Nuances |
+| --- | --- | --- |
+| [Google Workspace / Cloud Identity: login_success](src/content/events/gcp-workspace-login-success.md) (`login.googleapis.com`) | `initial-access`, `stealth` / `T1078.004` | First Cloud Identity human sign-in event (org-level `data_access` via Workspace Audit Log Sharing); flags `is_suspicious` & `is_second_factor: false`. |
+| [Google Workspace / Cloud Identity: GRANT_ADMIN_PRIVILEGE](src/content/events/gcp-workspace-admin-grant-privilege.md) (`admin.googleapis.com`) | `privilege-escalation`, `persistence` / `T1098.003` | Org-level Admin Activity; Super Admin (`_SEED_ADMIN_ROLE`) grant conveying implicit root authority over the entire GCP Organization. |
+| [Google Workspace / Cloud Identity: 2SV Disablement & Domain-Wide Delegation](src/content/events/gcp-workspace-admin-2sv-and-dwd.md) (`admin.googleapis.com`) | `defense-impairment`, `persistence`, `credential-access` / `T1556.006`, `T1528` | Authorizing Domain-Wide Delegation (`AUTHORIZE_API_CLIENT_ACCESS` mapping `CLIENT_ID` to GCP SA `uniqueId`) or weakening 2SV enforcement. |
+| [CloudScheduler.CreateJob](src/content/events/gcp-cloudscheduler-createjob.md) (`cloudscheduler.googleapis.com`) | `persistence`, `execution`, `privilege-escalation` / `T1053`, `T1548` | First Cloud Scheduler event; cron persistence and `httpTarget.oauthToken` bearer-token beaconing to external URLs. |
+| [ArtifactRegistry: Docker-PutManifest / UploadArtifact](src/content/events/gcp-artifactregistry-uploadartifact.md) (`artifactregistry.googleapis.com`) | `persistence` / `T1525` | First Artifact Registry event; `DATA_WRITE` (disabled by default); container image supply-chain implantation (3-cloud parity with ECR & ACR). |
+| [KeyManagementService.SetIamPolicy](src/content/events/gcp-cloudkms-setiampolicy.md) (`cloudkms.googleapis.com`) | `persistence`, `privilege-escalation` / `T1098.003` | Granting `roles/cloudkms.cryptoKeyDecrypter` or `cloudkms.admin` to external identities on CMEK keys. |
+| [cloudsql.instances.update](src/content/events/gcp-cloudsql-instances-update.md) (`cloudsql.googleapis.com`) | `defense-impairment` / `T1686.001` | Adding `0.0.0.0/0` to `authorizedNetworks`, enabling public IP, or setting `requireSsl: false` (3-cloud parity with RDS & Azure SQL). |
+| [cloudsql.backupRuns.delete](src/content/events/gcp-cloudsql-backupruns-delete.md) (`cloudsql.googleapis.com`) | `impact` / `T1490`, `T1485` | Manual Cloud SQL backup destruction (`cloudsql.instances.delete` & `deletionProtectionEnabled` noted). |
+| [bigquery.tables.setIamPolicy](src/content/events/gcp-bigquery-tables-setiampolicy.md) (`bigquery.googleapis.com`) | `persistence`, `privilege-escalation`, `exfiltration` / `T1098.003`, `T1537` | Sharing BigQuery tables directly with external Google accounts or `allUsers` (`DatasetService.PatchDataset` ACL companion noted). |
+| [iamcredentials.SignBlob](src/content/events/gcp-iamcredentials-signblob.md) (`iamcredentials.googleapis.com`) | `credential-access`, `privilege-escalation`, `exfiltration` / `T1528`, `T1548.005`, `T1537` | `DATA_READ` (disabled by default); signing arbitrary bytes / forging unauthenticated 7-day GCS V4 Signed URLs without creating SA keys. |
+
+### New GCP Batch E — Service Usage, Vertex AI, Pub/Sub Push, Eventarc, Cloud DNS, VPC Routes/Peering, GCS Soft-Delete & Backup and DR (10 events)
+
+| Event (`serviceName`) | Tactics / MITRE v19.1 | Notes & Key Cloud Audit Nuances |
+| --- | --- | --- |
+| [ServiceUsage.DisableService](src/content/events/gcp-serviceusage-disableservice.md) (`serviceusage.googleapis.com`) | `defense-impairment` / `T1685` | First Service Usage event; disabling `binaryauthorization`/`securitycenter`/`accesscontextmanager` (`EnableService` staging noted). |
+| [Vertex AI: NotebookService.CreateInstance](src/content/events/gcp-aiplatform-createinstance.md) (`notebooks.googleapis.com`) | `impact`, `privilege-escalation`, `execution` / `T1496.001`, `T1548`, `T1651` | First Vertex AI event; Workbench GPU cryptojacking, custom `post-startup-script`, and `actAs` service-account escalation. |
+| [Vertex AI: JobService.CreateCustomJob](src/content/events/gcp-aiplatform-createcustomjob.md) (`aiplatform.googleapis.com`) | `execution`, `privilege-escalation`, `collection` / `T1610`, `T1548`, `T1530` | Serverless custom training container execution under privileged SA (`EndpointService.DeployModel` companion noted). |
+| [Pub/Sub: Subscriber.CreateSubscription](src/content/events/gcp-pubsub-createsubscription.md) (`pubsub.googleapis.com`) | `collection`, `exfiltration` / `T1119`, `T1567` | First Pub/Sub event; attaching shadow `pushEndpoint` subscriptions to silently tee sensitive topics/log sinks to external HTTPS webhooks. |
+| [Eventarc.CreateTrigger](src/content/events/gcp-eventarc-createtrigger.md) (`eventarc.googleapis.com`) | `persistence`, `privilege-escalation`, `execution` / `T1546`, `T1648` | First Eventarc event; event-driven Cloud Run/Functions persistence firing automatically on Cloud Audit Log events (`ModifyPushConfig` / self-healing IAM). |
+| [dns.changes.create](src/content/events/gcp-dns-changes-create.md) (`dns.googleapis.com`) | `impact`, `credential-access`, `collection` / `T1565`, `T1557` | First Cloud DNS event; DNS hijacking, AiTM repointing, and ACME DNS-01 abuse (parity with AWS Route 53). |
+| [compute.routes.insert](src/content/events/gcp-compute-routes-insert.md) (`compute.googleapis.com`) | `defense-impairment` / `T1599`, `T1686.001` | High-priority static VPC route bypassing NVA egress inspection (3-cloud parity with AWS `CreateRoute` & Azure UDR). |
+| [compute.networks.addPeering](src/content/events/gcp-compute-networks-addpeering.md) (`compute.googleapis.com`) | `defense-impairment`, `exfiltration` / `T1599`, `T1537` | Cross-project/cross-org VPC network peering bridge (3-cloud parity with AWS VPC Peering & Azure VNet Peering). |
+| [storage.buckets.update](src/content/events/gcp-storage-buckets-update.md) (`storage.googleapis.com`) | `impact`, `defense-impairment` / `T1490`, `T1685` | Disabling `softDeletePolicy` (`retentionDurationSeconds: 0`), `versioning`, or unlocked retention prior to ransomware wipes. |
+| [BackupDR.DeleteBackup](src/content/events/gcp-backupdr-deletebackup.md) (`backupdr.googleapis.com`) | `impact` / `T1490`, `T1485` | First Backup and DR event; destroying backups/vaults (`DeleteBackupVault` noted — 3-cloud backup ransomware parity). |
+
+### Final 412-Event Cross-Cloud Build & Validation Summary
+
+- Ran `ASTRO_TELEMETRY_DISABLED=1 XDG_CONFIG_HOME=/tmp npm run build` — **663 static pages built** in 14.17s (Pagefind indexed **660 pages / 15,564 words**). Note: `npm run build` validates content schemas and static site generation, not a standalone TypeScript check.
+- Validated **all 412 catalog events** with `--html` checks and **0 errors**:
+  - **AWS:** `validate_aws_audit.mjs --html` — **194 / 194 events**, **36 services**, **50** ATT&CK v19.1 techniques (`dist/layers/aws.json`), **12 / 12 tactics**, **0 errors**.
+  - **Azure:** `validate_azure_audit.mjs --html` — **129 / 129 events**, **35 services**, **46** ATT&CK v19.1 techniques (`dist/layers/azure.json`), **12 / 12 tactics**, **0 errors**.
+  - **GCP:** `validate_gcp_audit.mjs --html` — **89 / 89 events**, **29 services**, **48** ATT&CK v19.1 techniques (`dist/layers/gcp.json`), **12 / 12 tactics**, **0 errors**.
+- Combined ATT&CK Navigator layer (`dist/layers/combined.json`): **59 unique ATT&CK v19.1 techniques** across **100 cloud services** and **412 events**, with **0 broken `/events/` hrefs** across all 412 built HTML pages and **0 whitespace/EOF issues** (`git diff --check`).

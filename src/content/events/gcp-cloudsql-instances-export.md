@@ -42,7 +42,7 @@ Google Cloud Audit Logs (**Data Access — `DATA_READ`**, `cloudaudit.googleapis
 
 1. Confirm the export succeeded by correlating `operation.id` through the completion record (`operation.last: true` / `DONE`) and checking for Cloud SQL operation errors; `PENDING` does not prove data was written.
 2. Inspect `exportContext.uri`, `databases`, and `fileType`, and verify who owns the destination Cloud Storage bucket (internal project vs. external account) and whether VPC Service Controls applied.
-3. Review the Cloud SQL instance's service account permissions on the target bucket — an attacker often pairs this with a prior [storage.setIamPermissions](/events/gcp-storage-setiampermissions/) grant on an external bucket.
+3. Review the Cloud SQL instance's service account permissions on the target bucket and check companion [cloudsql.instances.update](/events/gcp-cloudsql-instances-update/) (firewall opening), [cloudsql.backupRuns.delete](/events/gcp-cloudsql-backupruns-delete/), or prior [storage.setIamPermissions](/events/gcp-storage-setiampermissions/) grants.
 4. Trace `principalEmail` and `serviceAccountDelegationInfo` back to approved backup schedules or upstream impersonation ([GenerateAccessToken](/events/gcp-generateaccesstoken/)).
 
 ### Sample Event
