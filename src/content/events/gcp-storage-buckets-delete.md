@@ -1,6 +1,6 @@
 ---
 title: storage.buckets.delete
-description: "Deletes a Cloud Storage bucket, subject to contents and soft-delete policy."
+description: "Deletes an empty Cloud Storage bucket, subject to soft-delete retention policy."
 tactics:
   - impact
 techniques:
@@ -8,43 +8,42 @@ techniques:
 csp: GCP
 service: GCP - Cloud Storage
 tags: ["GCP", "Cloud Storage"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact storage.buckets.delete optional fields await lab capture."
 ---
 
 ### Event
 
-The JSON API deletes a bucket only when it has no live or noncurrent objects. Soft-deleted objects and incomplete uploads do not prevent this request. A configured soft-delete policy can retain the deleted bucket for recovery; there is no force=true parameter on this API.
+`storage.buckets.delete` deletes a Cloud Storage bucket once it contains no live or noncurrent objects (soft-deleted objects and incomplete multipart uploads do not block bucket deletion; the JSON API has no `force=true` flag — CLI tools like `gcloud storage rm -r` delete objects first). If the bucket had a soft-delete policy enabled (7-day default on new buckets), the deleted bucket and its soft-deleted objects may remain recoverable until the retention duration expires.
 
 ### Security Context
 
-Unauthorized removal can cause T1485 impact, but deletion is not always immediate permanent loss. Inspect recoverability, name conflicts, independent copies, and actual workload dependencies; a bucket-delete record does not prove earlier object purging.
+Unauthorized bucket deletion disrupts application storage, log archives, Terraform state, or ML pipelines (`T1485`), and often follows bulk [storage.objects.delete](/events/gcp-storage-objects-delete/) calls during ransomware or wiper impact. Verify soft-delete policy status immediately — a deleted bucket with active soft-delete retention can be restored before permanent purge. Routine environment teardown invokes the same API.
 
 ### Log Source
 
-Cloud Audit Logs: `storage.googleapis.com`, method `storage.buckets.delete`. Admin Activity. Inspect status and resulting state; a granted permission alone does not establish success. Optional request/response detail depends on logging configuration; the minimal sample is not the only supported shape.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: storage.googleapis.com` and `protoPayload.methodName: storage.buckets.delete`. Admin Activity logs are always enabled in `_Required`. Because GCS bucket deletion logs are relatively minimal by default, inspect `resource.labels.bucket_name`, `protoPayload.resourceName`, and `protoPayload.status` for failures.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo, requestMetadata` | Effective caller, delegation where present, and request context. |
-| `protoPayload.methodName, resourceName` | Operation and exact target; distinguish versions/generations and resource scope. |
-| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
-| `protoPayload.request, response, serviceData` | Settings, returned state, or policy deltas where present; compare old state separately. |
-| `timestamp, logName` | Timing, owning resource, and audit stream. |
+| `protoPayload.authenticationInfo.principalEmail` | Identity deleting the Cloud Storage bucket. |
+| `protoPayload.resourceName`, `resource.labels.bucket_name` | Deleted bucket path (`projects/_/buckets/{bucket}`) and bucket name. |
+| `resource.labels.location`, `protoPayload.resourceLocation.currentLocations` | Bucket region/multi-region location. |
+| `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `storage.buckets.delete` permission and any failure status (such as non-empty bucket or retention lock). |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
+| `resource.labels.project_id`, `timestamp`, `logName`, `insertId` | Owning project, deletion time, Admin Activity stream, and deduplication ID. |
 
 ### What to Investigate
 
-1. Confirm the observed change and compare it with the approved workflow.
-2. Confirm the bucket, deletion result, actor, approval, and any metageneration preconditions.
-3. Inspect soft-delete policy and retention at deletion time, retained resources, and restore eligibility.
-4. Correlate object deletions and workload failures separately; do not assume a fixed seven-day name-reuse prohibition.
+1. Confirm the deletion succeeded (`protoPayload.status` empty/OK) and compare actor, bucket, and timing against approved decommissioning or Terraform runs.
+2. Check immediately whether the bucket is recoverable via Cloud Storage soft-delete (`gcloud storage buckets list --soft-deleted`) before the retention window lapses.
+3. Search Data Access logs **before** `timestamp` for bulk [storage.objects.delete](/events/gcp-storage-objects-delete/) or `storage.objects.get` (exfiltration-then-wipe) calls by the same principal or IP, and inspect prior [storage.setIamPermissions](/events/gcp-storage-setiampermissions/) changes.
+4. Check whether the bucket was a Cloud Logging sink destination ([logging.sinks.delete](/events/gcp-logging-sinks-delete/)), backup repository, or Terraform state backend, and assess downstream impact.
 
 ### Sample Event
 
-**Synthetic scenario.** The example records a delete request for fantasticlogs-occamy-ingest. It provides no previous contents, retention configuration, purge sequence, or downstream outage evidence.
-
-Exact optional fields, payload disclosure, and protobuf serialization remain unverified against captured logs. These synthetic examples do not establish an attack chain and are not parser fixtures.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` deletes `fantasticlogs-occamy-ingest` in `us-central1`. Prior object deletions, soft-delete retention policy, and application outage impact are not shown in this record alone. Exact optional field presence remains unverified against a live lab capture.
 
 ```json
 {
@@ -55,7 +54,7 @@ Exact optional fields, payload disclosure, and protobuf serialization remain unv
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.storage.buckets.delete invocation-id/90000000000000000000010000000110 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws),gzip(gfe)",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/505.0.0 command/gcloud.storage.buckets.delete invocation-id/90000000000000000000010000000110 environment/None environment-version/None client-os/LINUX client-os-ver/(6,1,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.9 term/xterm-256color (Linux 6.1.0-25-cloud-amd64),gzip(gfe)",
       "requestAttributes": {
         "time": "2026-04-15T18:09:18.221987654Z",
         "auth": {}
@@ -101,8 +100,8 @@ Exact optional fields, payload disclosure, and protobuf serialization remain unv
 
 ### Sources
 
-- [Google Cloud: delete](https://docs.cloud.google.com/storage/docs/json_api/v1/buckets/delete)
-- [Google Cloud: soft-delete](https://docs.cloud.google.com/storage/docs/soft-delete)
-- [Google Cloud: buckets](https://docs.cloud.google.com/storage/docs/buckets)
-- [Google Cloud: audit-logging](https://docs.cloud.google.com/storage/docs/audit-logging)
+- [Cloud Storage JSON API: buckets.delete](https://docs.cloud.google.com/storage/docs/json_api/v1/buckets/delete)
+- [Cloud Storage: Soft Delete Overview](https://docs.cloud.google.com/storage/docs/soft-delete)
+- [Cloud Storage: Buckets Overview](https://docs.cloud.google.com/storage/docs/buckets)
+- [Cloud Storage Audit Logging](https://docs.cloud.google.com/storage/docs/audit-logging)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

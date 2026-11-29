@@ -1,50 +1,51 @@
 ---
 title: compute.projects.setCommonInstanceMetadata
-description: "Replaces project-wide Compute Engine metadata."
+description: "Replaces project-wide Compute Engine metadata inherited by eligible VMs across the project."
 tactics:
   - persistence
+  - privilege-escalation
 techniques:
   - T1098.004
 csp: GCP
 service: GCP - Compute Engine
 tags: ["GCP", "Compute Engine"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; GceProjectAuditMetadata delta schema awaits lab capture."
 ---
 
 ### Event
 
-Sets the project metadata collection using a fingerprint for concurrency control. Project SSH keys can apply across eligible VMs, but instance settings and the guest environment determine their effect.
+`v1.compute.projects.setCommonInstanceMetadata` replaces the project-wide Compute Engine metadata dictionary (using a `fingerprint` for concurrency control). Keys such as `ssh-keys`, `enable-oslogin`, `serial-port-enable`, and `startup-script` propagate across every VM in the project that does not override them (for example via `block-project-ssh-keys: TRUE` or OS Login).
 
 ### Security Context
 
-Unauthorized authorized-key changes can support persistence (T1098.004). OS Login and block-project-ssh-keys can prevent project metadata keys from authorizing SSH. Reachability, a working guest agent, key validity, and guest authentication still matter; this event does not prove lateral movement.
+Adding an unauthorized public key to project-wide `ssh-keys` can grant persistent SSH and `google-sudoers` root access across an entire project's VM fleet in a single API call (`T1098.004`). Similarly, toggling project-wide `enable-oslogin: FALSE` weakens SSH governance where not locked by `constraints/compute.requireOsLogin`. VMs with OS Login enabled or `block-project-ssh-keys: TRUE` ignore project metadata SSH keys, and actual login still requires network reachability and a functioning guest agent.
 
 ### Log Source
 
-Cloud Audit Logs: `compute.googleapis.com`, method `v1.compute.projects.setCommonInstanceMetadata`. Admin Activity. This operation.first/RUNNING record does not prove completion; correlate final status/errors.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: compute.googleapis.com` and `protoPayload.methodName: v1.compute.projects.setCommonInstanceMetadata`. Admin Activity logs are always enabled in `_Required`. As with [compute.instances.setMetadata](/events/gcp-compute-instances-setmetadata/), Compute Engine omits raw metadata values from `protoPayload.request` and logs changed key names in `protoPayload.metadata` (verify exact `GceProjectAuditMetadata` / delta field names against a captured log). Correlate `operation.id` to `operation.last: true` (`DONE`).
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
-| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
-| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
-| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
-| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+| `protoPayload.authenticationInfo.principalEmail` | Identity modifying project-wide Compute Engine metadata. |
+| `protoPayload.resourceName` | Target GCP project (`projects/{project}`). |
+| `protoPayload.metadata.commonInstanceMetadataDelta.addedMetadataKeys` | Changed project metadata key names (`ssh-keys`, `enable-oslogin`, `serial-port-enable`, `startup-script`); inspect `modifiedMetadataKeys` / `deletedMetadataKeys` too. |
+| `protoPayload.authorizationInfo` | Checked `compute.projects.setCommonInstanceMetadata` permission. |
+| `operation.id`, `operation.first`, `protoPayload.response.status` | LRO correlation ID and lifecycle state (`RUNNING` is not final completion). |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
+| `resource.labels.project_id`, `timestamp`, `logName` | Project ID, event time, and Admin Activity stream. |
 
 ### What to Investigate
 
-1. Confirm the actor, target, outcome, and timing against the approved workflow.
-2. Compare the complete metadata before and after the change, preserving entries that should remain.
-3. Identify VMs accepting project SSH keys; check effective OS Login, block-project-ssh-keys, guest configuration, and network access.
-4. Follow the operation to completion, inspect errors, and correlate guest key changes and SSH logins.
+1. Confirm completion (`operation.last: true` / `DONE`) and compare caller, project, and timing against approved infrastructure or fleet-management workflows.
+2. Fetch current project metadata (`gcloud compute project-info describe`) and Cloud Asset Inventory history to recover the exact added/modified `ssh-keys`, usernames, or `enable-oslogin` values omitted from the audit log.
+3. Enumerate which VMs in the project accept project metadata SSH keys (neither OS Login enforced nor `block-project-ssh-keys: TRUE`) and check per-VM overrides via [compute.instances.setMetadata](/events/gcp-compute-instances-setmetadata/) or OS Login keys via [users.importSshPublicKey](/events/gcp-users-importsshpublickey/).
+4. Correlate guest SSH logs and VPC Flow Logs across eligible VMs for logins using the newly added key or username.
 
 ### Sample Event
 
-**Synthetic scenario.** The example starts a project metadata update and illustrates ssh-keys as an added metadata property. No key value, appended key entry, prior custom-role grant, or successful login is shown. The metadata delta wrapper is unverified; universal request redaction is not assumed.
-
-Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` starts updating project-wide metadata on `fantasticlogs-prod`, adding the `ssh-keys` key. Because Compute Engine omits raw metadata values, neither the public key content nor subsequent VM logins appear in this `RUNNING` start record. Exact `GceProjectAuditMetadata` delta field names and `operationType` remain unverified against a live lab capture.
 
 ```json
 {
@@ -55,7 +56,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.compute.project-info.add-metadata invocation-id/90000000000000000000001111101110 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws),gzip(gfe)",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/505.0.0 command/gcloud.compute.project-info.add-metadata invocation-id/90000000000000000000001111101110 environment/None environment-version/None client-os/LINUX client-os-ver/(6,1,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.9 term/xterm-256color (Linux 6.1.0-25-cloud-amd64),gzip(gfe)",
       "requestAttributes": {
         "time": "2026-04-15T15:14:51.221987654Z",
         "auth": {}
@@ -82,11 +83,11 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
     "response": {
       "@type": "type.googleapis.com/operation",
       "id": "8200000000000000030",
-      "name": "operation-1776269691000-62fa30c92e201-ab001110-cd001110",
-      "operationType": "setMetadata",
+      "name": "operation-1776266091301-62fa30c92e201-ab001110-cd001110",
+      "operationType": "setCommonInstanceMetadata",
       "targetId": "555123456789",
       "targetLink": "https://www.googleapis.com/compute/v1/projects/fantasticlogs-prod",
-      "selfLink": "https://www.googleapis.com/compute/v1/projects/fantasticlogs-prod/global/operations/operation-1776269691000-62fa30c92e201-ab001110-cd001110",
+      "selfLink": "https://www.googleapis.com/compute/v1/projects/fantasticlogs-prod/global/operations/operation-1776266091301-62fa30c92e201-ab001110-cd001110",
       "user": "draco@fantasticlogs.cloud",
       "status": "RUNNING",
       "progress": 0,
@@ -118,7 +119,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
   "severity": "NOTICE",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Factivity",
   "operation": {
-    "id": "operation-1776269691000-62fa30c92e201-ab001110-cd001110",
+    "id": "operation-1776266091301-62fa30c92e201-ab001110-cd001110",
     "producer": "compute.googleapis.com",
     "first": true
   },
@@ -128,9 +129,9 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
 
 ### Sources
 
-- [Google Cloud: setting-custom-metadata](https://docs.cloud.google.com/compute/docs/metadata/setting-custom-metadata)
-- [Google Cloud: restrict-ssh-keys](https://docs.cloud.google.com/compute/docs/connect/restrict-ssh-keys)
-- [Google Cloud: set-up-oslogin](https://docs.cloud.google.com/compute/docs/oslogin/set-up-oslogin)
-- [Google Cloud: audit-logging](https://docs.cloud.google.com/compute/docs/logging/audit-logging)
-- [Google Cloud: api-requests-responses](https://docs.cloud.google.com/compute/docs/api/how-tos/api-requests-responses)
+- [Compute Engine: Setting Custom Metadata](https://docs.cloud.google.com/compute/docs/metadata/setting-custom-metadata)
+- [Compute Engine: Restricting Project SSH Keys](https://docs.cloud.google.com/compute/docs/connect/restrict-ssh-keys)
+- [Compute Engine: Set Up OS Login](https://docs.cloud.google.com/compute/docs/oslogin/set-up-oslogin)
+- [Compute Engine Audit Logging](https://docs.cloud.google.com/compute/docs/logging/audit-logging)
+- [Compute Engine API Long-Running Operations](https://docs.cloud.google.com/compute/docs/api/how-tos/api-requests-responses)
 - [MITRE ATT&CK T1098.004](https://attack.mitre.org/techniques/T1098/004/)

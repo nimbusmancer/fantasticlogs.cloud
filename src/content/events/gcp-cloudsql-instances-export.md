@@ -1,6 +1,6 @@
 ---
 title: cloudsql.instances.export
-description: "Requests a Cloud SQL export to Cloud Storage."
+description: "Starts an asynchronous Cloud SQL database export to a Cloud Storage bucket."
 tactics:
   - exfiltration
   - collection
@@ -10,43 +10,44 @@ techniques:
 csp: GCP
 service: GCP - Cloud SQL
 tags: ["GCP", "Cloud SQL"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; v1beta4 vs v1 Cloud SQL audit payload wrappers await lab capture."
 ---
 
 ### Event
 
-The management API starts an asynchronous export. The initiating identity needs export authority, and the Cloud SQL instance’s own service account needs destination-object permissions. MySQL SQL export can select databases; it is not a guarantee of a complete instance backup with every database object.
+`cloudsql.instances.export` initiates an asynchronous server-side export of Cloud SQL databases (`SQL`, `CSV`, `BAK`, or `TDE`) into a Cloud Storage object URI. The caller must hold `cloudsql.instances.export` on the instance, and the Cloud SQL instance's own Google-managed service account must hold object-write permissions (`roles/storage.objectCreator`) on the target Cloud Storage bucket. Selecting specific databases in a MySQL SQL export does not guarantee a complete instance dump.
 
 ### Security Context
 
-Unauthorized export can collect database contents (T1213.006) and transfer them to another cloud account (T1537) if ownership and completion support that conclusion. This is a separately authorized server-side export path, not an unconditional bypass of IAM or all security controls.
+An unauthorized Cloud SQL export lets an attacker collect database contents without directly connecting to the SQL port (`T1213.006`) and, when directed to an attacker-controlled external Cloud Storage bucket, transfer data to another cloud account (`T1537`). Because it requires both Cloud SQL IAM authorization and destination bucket write access for the instance service account, it is a separately authorized server-side data path rather than an unconditional IAM or network bypass. Legitimate backups, migrations, and analytics feeds invoke the same operation.
 
 ### Log Source
 
-Google Cloud Audit Logs with `protoPayload.serviceName: cloudsql.googleapis.com` and `protoPayload.methodName: cloudsql.instances.export`. This is a DATA_READ Data Access operation. Enable the applicable Cloud SQL Data Access logging and verify exemptions, routing, and retention. Long-running operation start and completion records must be correlated.
+Google Cloud Audit Logs (**Data Access — `DATA_READ`**, `cloudaudit.googleapis.com%2Fdata_access`) with `protoPayload.serviceName: cloudsql.googleapis.com` and `protoPayload.methodName: cloudsql.instances.export`. **Critical blind spot:** unlike Admin Activity or BigQuery logs, Cloud SQL `DATA_READ` Data Access logs are **disabled by default** — you must explicitly enable `DATA_READ` for `cloudsql.googleapis.com` in IAM Audit Log configuration, and analysts need `roles/logging.privateLogViewer` to read them in `_Default`. This is a long-running operation (LRO); correlate `operation.first: true` with the completion record (`operation.last: true` / `DONE`).
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo` | Effective principal and delegation information where present. |
-| `protoPayload.methodName, resourceName` | Service method and resource scope. |
-| `protoPayload.authorizationInfo, status` | Reported authorization and outcome; a granted permission is not completion evidence. |
-| `protoPayload.request, response, metadata, serviceData` | Policy or job details and deltas, where logged; field presence varies. |
-| `operation, timestamp, logName` | Long-running correlation, timing, and audit stream. |
+| `protoPayload.authenticationInfo.principalEmail` | Calling identity (and inspect `serviceAccountDelegationInfo` if impersonated via [GenerateAccessToken](/events/gcp-generateaccesstoken/)). |
+| `protoPayload.resourceName` | Source Cloud SQL instance (`projects/{project}/instances/{instance}`). |
+| `protoPayload.request.body.exportContext.uri` | Destination Cloud Storage URI (`gs://bucket/path`); primary exfiltration pivot. |
+| `protoPayload.request.body.exportContext.databases`, `protoPayload.request.body.exportContext.fileType`, `protoPayload.request.body.exportContext.offload` | Targeted databases, dump format (`SQL`/`CSV`/`BAK`), and whether serverless offload was requested. |
+| `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `cloudsql.instances.export` permission and immediate request error status. |
+| `operation.id`, `operation.first`, `protoPayload.response.status` | Long-running operation correlation ID and initial `PENDING` state (must correlate to `DONE`). |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and client string. |
+| `timestamp`, `logName` | Export start time and Data Access audit stream. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify selected databases/tables, file type, offload setting, approved purpose, and caller authority.
-3. Resolve the instance service account and destination bucket permissions, owner, and applicable perimeter restrictions.
-4. Follow the operation to DONE and inspect errors plus destination objects; PENDING or operation.first is not successful completion.
+1. Confirm the export succeeded by correlating `operation.id` through the completion record (`operation.last: true` / `DONE`) and checking for Cloud SQL operation errors; `PENDING` does not prove data was written.
+2. Inspect `exportContext.uri`, `databases`, and `fileType`, and verify who owns the destination Cloud Storage bucket (internal project vs. external account) and whether VPC Service Controls applied.
+3. Review the Cloud SQL instance's service account permissions on the target bucket — an attacker often pairs this with a prior [storage.setIamPermissions](/events/gcp-storage-setiampermissions/) grant on an external bucket.
+4. Trace `principalEmail` and `serviceAccountDelegationInfo` back to approved backup schedules or upstream impersonation ([GenerateAccessToken](/events/gcp-generateaccesstoken/)).
 
 ### Sample Event
 
-**Synthetic scenario.** The sample requests customers and billing from a MySQL instance, with offload false and a PENDING response. It does not export an evidenced entire instance or show completed object creation. The unsupported response.user attribution and premature startTime were removed.
-
-Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
+**Synthetic scenario.** `occamy-pipeline@fantasticlogs-prod.iam.gserviceaccount.com` (delegated from `draco@fantasticlogs.cloud`) starts a `PENDING` SQL export of `customers` and `billing` from `niffler-archive-mysql` to `gs://draco-exfil-bucket-666/`. Neither export completion nor destination bucket ownership is proven by this start record alone. Exact `v1beta4` vs. `v1` protobuf wrappers remain unverified against a live lab capture.
 
 ```json
 {
@@ -66,7 +67,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.sql.export.sql invocation-id/90000000000000000000001111101001 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws),gzip(gfe)",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/505.0.0 command/gcloud.sql.export.sql invocation-id/90000000000000000000001111101001 environment/None environment-version/None client-os/LINUX client-os-ver/(6,1,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.9 term/xterm-256color (Linux 6.1.0-25-cloud-amd64),gzip(gfe)",
       "requestAttributes": {
         "time": "2026-04-15T17:09:42.221987654Z",
         "auth": {}
@@ -108,14 +109,14 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
     "response": {
       "@type": "type.googleapis.com/google.cloud.sql.v1beta4.Operation",
       "kind": "sql#operation",
-      "name": "operation-1776278982-export-001111101001",
+      "name": "operation-1776272982-export-001111101001",
       "operationType": "EXPORT",
       "status": "PENDING",
       "insertTime": "2026-04-15T17:09:42.300000000Z",
       "targetId": "niffler-archive-mysql",
       "targetProject": "fantasticlogs-prod",
-      "targetLink": "https://sqladmin.googleapis.com/sql/v1/projects/fantasticlogs-prod/instances/niffler-archive-mysql",
-      "selfLink": "https://sqladmin.googleapis.com/sql/v1/projects/fantasticlogs-prod/operations/operation-1776278982-export-001111101001"
+      "targetLink": "https://sqladmin.googleapis.com/sql/v1beta4/projects/fantasticlogs-prod/instances/niffler-archive-mysql",
+      "selfLink": "https://sqladmin.googleapis.com/sql/v1beta4/projects/fantasticlogs-prod/operations/operation-1776272982-export-001111101001"
     }
   },
   "insertId": "evt001111101001",
@@ -131,7 +132,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
   "severity": "INFO",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Fdata_access",
   "operation": {
-    "id": "operation-1776278982-export-001111101001",
+    "id": "operation-1776272982-export-001111101001",
     "producer": "cloudsql.googleapis.com",
     "first": true
   },
@@ -141,8 +142,8 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Google Cloud documentation](https://docs.cloud.google.com/sql/docs/mysql/import-export/import-export-sql)
-- [Google Cloud documentation](https://docs.cloud.google.com/sql/docs/mysql/audit-logging)
-- [Google Cloud documentation](https://docs.cloud.google.com/logging/docs/audit/configure-data-access)
+- [Cloud SQL: Export Data in SQL Format](https://docs.cloud.google.com/sql/docs/mysql/import-export/import-export-sql)
+- [Cloud SQL Audit Logging](https://docs.cloud.google.com/sql/docs/mysql/audit-logging)
+- [Configure Data Access Audit Logs](https://docs.cloud.google.com/logging/docs/audit/configure-data-access)
 - [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)
 - [MITRE ATT&CK T1213.006](https://attack.mitre.org/techniques/T1213/006/)

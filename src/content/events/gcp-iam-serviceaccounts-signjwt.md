@@ -1,6 +1,6 @@
 ---
 title: iam.serviceAccounts.signJwt
-description: "Signs a JWT using a service account\u2019s Google-managed key."
+description: "Signs an arbitrary JWT claim payload using a service account's Google-managed private key."
 tactics:
   - privilege-escalation
 techniques:
@@ -8,43 +8,43 @@ techniques:
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; SignJwt request.payload logging vs redaction awaits lab capture."
 ---
 
 ### Event
 
-SignJwt signs a supplied JWT payload after authorization. A suitably formed signed assertion can be exchanged for an OAuth token, but signing and token exchange are distinct operations.
+`SignJwt` on the IAM Service Account Credentials API (`iamcredentials.googleapis.com`) signs a caller-supplied JSON Web Token (JWT) payload using a target service account's Google-managed signing key (requiring `iam.serviceAccounts.signJwt`, included in `roles/iam.serviceAccountTokenCreator`). Unlike [generateAccessToken](/events/gcp-generateaccesstoken/), `SignJwt` returns a signed JWT directly — which the caller can either exchange at `https://oauth2.googleapis.com/token` for an OAuth access token (including with Google Workspace Domain-Wide Delegation `sub` impersonation claims if configured) or present directly to IAP / self-signed JWT APIs.
 
 ### Security Context
 
-Abusing signing authority can support T1548.005. This is a documented credential capability, not proof that IAM was bypassed or an existing token was stolen. Effective target permissions and successful subsequent use determine impact.
+Abusing `SignJwt` provides an alternate impersonation and privilege-escalation path (`T1548.005`) — and is especially dangerous on service accounts granted Google Workspace Domain-Wide Delegation, where signing a JWT with a `sub` claim lets an attacker impersonate Workspace Super Admins or arbitrary users without holding a downloaded service-account key. Legitimate workload authentication and custom token brokers call the same API; signing alone does not prove a subsequent token exchange succeeded.
 
 ### Log Source
 
-Cloud Audit Logs: `iamcredentials.googleapis.com`, method `SignJwt`. Data Access; enable the relevant IAM Credentials audit logging and check exemptions, routing, retention, and viewer access.
+Google Cloud Audit Logs (**Data Access — `DATA_READ`**, `cloudaudit.googleapis.com%2Fdata_access`) with `protoPayload.serviceName: iamcredentials.googleapis.com` and `protoPayload.methodName: SignJwt`. **Critical blind spot:** `iamcredentials.googleapis.com` Data Access logs (`DATA_READ`) are **disabled by default** — enable `DATA_READ` for `iamcredentials.googleapis.com` and hold `roles/logging.privateLogViewer` to inspect `_Default`. Verify in your environment whether `protoPayload.request.payload` is logged verbatim or redacted; the returned `signedJwt` signature is omitted from audit logs.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
-| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
-| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
-| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
-| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+| `protoPayload.authenticationInfo.principalEmail` | Caller requesting the JWT signature. |
+| `protoPayload.request.name`, `resource.labels.email_id` | Target service account whose Google-managed key signed the JWT. |
+| `protoPayload.request.payload` | Submitted JWT claims when logged (`iss`, `aud`, `scope`, `sub` for Workspace Domain-Wide Delegation, `iat`, `exp`). |
+| `protoPayload.response.keyId` | 40-character hexadecimal ID of the Google-managed signing key used. |
+| `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `iam.serviceAccounts.signJwt` permission and any failure status. |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
+| `timestamp`, `logName`, `insertId` | Signing time, Data Access stream, and deduplication ID. |
 
 ### What to Investigate
 
-1. Confirm the actor, target, outcome, and timing against the approved workflow.
-2. Confirm caller, target, signing authority, delegation, and approved purpose.
-3. Inspect issuer, audience, requested scopes, and iat/exp where logged; payload availability must be validated.
-4. Correlate token exchange or downstream resource access without assuming every SignJwt call yields a usable OAuth token.
+1. Confirm the outcome and verify whether the caller is authorized to sign JWTs as `resource.labels.email_id`; check recent [google.iam.admin.v1.SetIAMPolicy](/events/gcp-google-iam-admin-v1-setiampolicy-or-setiampolicy/) grants of `roles/iam.serviceAccountTokenCreator`.
+2. Inspect `protoPayload.request.payload` (when present) for `aud: "https://oauth2.googleapis.com/token"`, broad `scope` values, or a `sub` claim targeting a Google Workspace user (Domain-Wide Delegation abuse).
+3. Check whether the target service account has Domain-Wide Delegation enabled in Google Workspace Admin Console and review Workspace Audit Logs if so.
+4. Pivot on `resource.labels.email_id` in subsequent Cloud Audit Logs (and compare with [generateAccessToken](/events/gcp-generateaccesstoken/) or [iam.serviceAccountKeys.implicitDelegation](/events/gcp-iam-serviceaccountkeys-implicitdelegation/)) across the JWT's `iat`–`exp` window.
 
 ### Sample Event
 
-**Synthetic scenario.** The sample contains an inert JSON claim set with corrected issuance/expiry timestamps and no signed JWT. It does not show token exchange, missing getAccessToken authority, or downstream access.
-
-Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` calls `SignJwt` on `demiguise-inference@fantasticlogs-prod.iam.gserviceaccount.com` with an inert OAuth token-exchange claim set (`iat`/`exp` aligned to `timestamp`). The returned `signedJwt` string is omitted, and neither token exchange nor downstream API calls are shown. Exact `request.payload` disclosure vs. redaction remains unverified against a live lab capture.
 
 ```json
 {
@@ -56,7 +56,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.iam.service-accounts.sign-jwt invocation-id/90000000000000000000001111111101 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws),gzip(gfe)",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/505.0.0 command/gcloud.iam.service-accounts.sign-jwt invocation-id/90000000000000000000001111111101 environment/None environment-version/None client-os/LINUX client-os-ver/(6,1,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.9 term/xterm-256color (Linux 6.1.0-25-cloud-amd64),gzip(gfe)",
       "requestAttributes": {
         "time": "2026-04-15T17:01:18.221987654Z",
         "auth": {}
@@ -81,7 +81,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
     },
     "response": {
       "@type": "type.googleapis.com/google.iam.credentials.v1.SignJwtResponse",
-      "keyId": "60000000000000000000000000000111"
+      "keyId": "c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6"
     }
   },
   "insertId": "evt001111111101",
@@ -102,7 +102,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
 
 ### Sources
 
-- [Google Cloud: signJwt](https://docs.cloud.google.com/iam/docs/reference/credentials/rest/v1/projects.serviceAccounts/signJwt)
-- [Google Cloud: service-account-permissions](https://docs.cloud.google.com/iam/docs/service-account-permissions)
-- [Google Cloud: audit-logging-iamcreds](https://docs.cloud.google.com/iam/docs/audit-logging/audit-logging-iamcreds)
+- [IAM Credentials API: signJwt](https://docs.cloud.google.com/iam/docs/reference/credentials/rest/v1/projects.serviceAccounts/signJwt)
+- [Managing Access to Service Accounts](https://docs.cloud.google.com/iam/docs/service-account-permissions)
+- [IAM Service Account Credentials API Audit Logging](https://docs.cloud.google.com/iam/docs/audit-logging/audit-logging-iamcreds)
 - [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

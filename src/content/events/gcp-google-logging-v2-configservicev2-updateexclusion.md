@@ -1,6 +1,6 @@
 ---
 title: google.logging.v2.ConfigServiceV2.UpdateExclusion
-description: "Updates an exclusion in a resource\u2019s _Default logging sink."
+description: "Modifies an existing Cloud Logging exclusion filter on the _Default log sink."
 tactics:
   - defense-impairment
 techniques:
@@ -8,43 +8,43 @@ techniques:
 csp: GCP
 service: GCP - Cloud Logging
 tags: ["GCP", "Cloud Logging"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact UpdateExclusion audit fields await lab capture."
 ---
 
 ### Event
 
-UpdateExclusion changes selected properties of an existing _Default sink exclusion. Matching entries can stop being routed through that sink; the update does not delete stored history.
+`google.logging.v2.ConfigServiceV2.UpdateExclusion` modifies an existing exclusion filter on a resource's `_Default` Cloud Logging sink (controlled by `updateMask`, e.g., `filter`, `disabled`, `description`). Matching future log entries are dropped from `_Default` ingestion; existing stored logs are not deleted, and Admin Activity / System Event / Access Transparency logs routed to the protected `_Required` bucket remain unaffected.
 
 ### Security Context
 
-Unauthorized exclusion changes can impair cloud logging (T1685.002). They do not suppress every independent route or disable protected _Required storage. Establish the affected coverage instead of claiming the actor becomes invisible.
+Appending an `OR` clause matching an attacker's `principalEmail`, `callerIp`, or target service (such as `cloudaudit.googleapis.com%2Fdata_access`) to an existing benign cost-optimization exclusion is a stealthy cloud-logging impairment technique (`T1685.002`). Unlike [logging.projects.exclusions.create](/events/gcp-logging-projects-exclusions-create/), modifying an existing exclusion avoids creating a suspicious new exclusion name — though independent organization-level aggregated sinks and `_Required` logs still capture activity.
 
 ### Log Source
 
-Cloud Audit Logs: `logging.googleapis.com`, method `google.logging.v2.ConfigServiceV2.UpdateExclusion`. Admin Activity. Inspect status and resulting state; granted permissions alone do not prove completion.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: logging.googleapis.com` and `protoPayload.methodName: google.logging.v2.ConfigServiceV2.UpdateExclusion`. Admin Activity logs are always enabled in `_Required` and cannot be suppressed by `_Default` exclusions. Note that sink-level exclusions on custom sinks are modified via [logging.sinks.update](/events/gcp-logging-sinks-update/) rather than `UpdateExclusion`.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
-| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
-| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
-| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
-| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+| `protoPayload.authenticationInfo.principalEmail` | Identity modifying the `_Default` log exclusion. |
+| `protoPayload.resourceName` | Target exclusion path (`projects|folders|organizations/{id}/exclusions/{name}`). |
+| `protoPayload.request.exclusion.filter`, `protoPayload.response.filter` | Updated Logging Query Language exclusion filter — inspect for `OR` clauses referencing users, IPs, or `cloudaudit.googleapis.com`. |
+| `protoPayload.request.updateMask`, `protoPayload.request.exclusion.disabled` | Which exclusion properties changed and whether the exclusion is active (`disabled: false`). |
+| `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `logging.exclusions.update` permission and any failure status. |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
+| `timestamp`, `logName`, `insertId` | Event time, Admin Activity stream, and deduplication ID. |
 
 ### What to Investigate
 
-1. Confirm the actor, target, outcome, and timing against the approved workflow.
-2. Compare old/new filter, updateMask, disabled state, and affected resource.
-3. Evaluate the Boolean filter against representative entries, including entries without principalEmail.
-4. Inspect independent sinks, retained copies, and downstream detections to measure the actual coverage gap.
+1. Confirm the outcome and diff the new `filter` against the previous exclusion definition (from IaC, Cloud Asset Inventory, or prior `CreateExclusion`/`UpdateExclusion` logs).
+2. Evaluate the Boolean logic in `filter` closely — attackers hide principal or audit-log suppression behind `OR` clauses tacked onto routine debug-log exclusions.
+3. Check for companion logging tampering by the same caller: [logging.projects.exclusions.create](/events/gcp-logging-projects-exclusions-create/), [logging.sinks.update](/events/gcp-logging-sinks-update/), [logging.sinks.delete](/events/gcp-logging-sinks-delete/), and [google.logging.v2.LoggingServiceV2.DeleteLog](/events/gcp-google-logging-v2-loggingservicev2-deletelog/).
+4. Inspect organization/folder aggregated sinks and the `_Required` bucket to confirm what telemetry survived and what Data Access or application logs were dropped while the modified filter was active.
 
 ### Sample Event
 
-**Synthetic scenario.** The example uses OR to match low-severity Cloud Function entries or entries attributed to Draco. The earlier filter is not present; neither a benign origin nor total audit suppression is established.
-
-Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` updates an existing Cloud Functions cost-optimization exclusion by appending `OR protoPayload.authenticationInfo.principalEmail="draco@fantasticlogs.cloud"`. Prior filter text and independent org sinks are not shown, so total logging blindness is not established by this event alone. Exact field presence remains unverified against a live lab capture.
 
 ```json
 {
@@ -55,7 +55,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.logging.exclusions.update invocation-id/90000000000000000000001111110110 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws),gzip(gfe)",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/505.0.0 command/gcloud.logging.exclusions.update invocation-id/90000000000000000000001111110110 environment/None environment-version/None client-os/LINUX client-os-ver/(6,1,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.9 term/xterm-256color (Linux 6.1.0-25-cloud-amd64),gzip(gfe)",
       "requestAttributes": {
         "time": "2026-04-15T15:55:24.221987654Z",
         "auth": {}
@@ -116,7 +116,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
 
 ### Sources
 
-- [Google Cloud: patch](https://docs.cloud.google.com/logging/docs/reference/v2/rest/v2/projects.exclusions/patch)
-- [Google Cloud: overview](https://docs.cloud.google.com/logging/docs/routing/overview)
-- [Google Cloud: audit-logging](https://docs.cloud.google.com/logging/docs/audit-logging)
+- [Cloud Logging API: projects.exclusions.patch](https://docs.cloud.google.com/logging/docs/reference/v2/rest/v2/projects.exclusions/patch)
+- [Cloud Logging: Log Routing and Exclusions Overview](https://docs.cloud.google.com/logging/docs/routing/overview)
+- [Cloud Logging Audit Logging](https://docs.cloud.google.com/logging/docs/audit-logging)
 - [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

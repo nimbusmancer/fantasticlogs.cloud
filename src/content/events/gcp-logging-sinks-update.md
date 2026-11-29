@@ -1,6 +1,6 @@
 ---
 title: logging.sinks.update
-description: "Updates a Cloud Logging sink\u2019s configuration."
+description: "Updates a Cloud Logging sink's filter, exclusions, destination, or disabled state."
 tactics:
   - defense-impairment
 techniques:
@@ -8,43 +8,43 @@ techniques:
 csp: GCP
 service: GCP - Cloud Logging
 tags: ["GCP", "Cloud Logging"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact UpdateSink audit fields await lab capture."
 ---
 
 ### Event
 
-UpdateSink changes sink properties selected by updateMask. The sample updates only filter to exclude entries attributed to one principal from that route.
+`google.logging.v2.ConfigServiceV2.UpdateSink` modifies an existing Cloud Logging sink's `filter`, `exclusions`, `destination`, `disabled` flag, or `includeChildren` setting according to `updateMask`. Modifying a sink alters only future routed logs — it does not erase data already written to the destination or affect `_Required` storage or independent parent sinks.
 
 ### Security Context
 
-Unauthorized selective routing changes can impair collection (T1685.002) while other entries continue arriving. Existing destination data is not erased, and independent routing remains a separate source of evidence.
+Quietly adding a `NOT protoPayload.authenticationInfo.principalEmail="..."` clause, adding a sink-level exclusion, toggling `disabled: true`, or redirecting `destination` impairs SIEM collection without triggering the sudden volume-drop alert caused by [logging.sinks.delete](/events/gcp-logging-sinks-delete/) (`T1685.002`). Routine observability tuning invokes the exact same API, so compare the prior and updated filter/destination carefully.
 
 ### Log Source
 
-Cloud Audit Logs: `logging.googleapis.com`, method `google.logging.v2.ConfigServiceV2.UpdateSink`. Admin Activity. Inspect status and resulting state; granted permissions alone do not prove completion.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: logging.googleapis.com` and `protoPayload.methodName: google.logging.v2.ConfigServiceV2.UpdateSink`. Admin Activity logs are always enabled in `_Required`. Inspect `protoPayload.request.updateMask` alongside the resulting `sink.filter`, `sink.exclusions`, `sink.destination`, and `sink.disabled` values.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
-| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
-| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
-| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
-| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+| `protoPayload.authenticationInfo.principalEmail` | Identity modifying the Cloud Logging sink. |
+| `protoPayload.request.sinkName`, `protoPayload.resourceName` | Updated sink path (`projects|folders|organizations/{id}/sinks/{sink}`). |
+| `protoPayload.request.sink.filter`, `protoPayload.response.filter` | Updated inclusion filter (watch for `NOT` clauses filtering out specific principals, IPs, or `cloudaudit.googleapis.com`). |
+| `protoPayload.request.sink.destination`, `protoPayload.request.sink.disabled`, `protoPayload.request.updateMask` | Destination URI, disabled state, and modified field mask (`filter`, `exclusions`, `destination`, `disabled`). |
+| `protoPayload.response.writerIdentity` | Service account writing routed logs to the destination. |
+| `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `logging.sinks.update` permission and any failure status. |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent`, `timestamp` | Source IP, client string, and modification time. |
 
 ### What to Investigate
 
-1. Confirm the actor, target, outcome, and timing against the approved workflow.
-2. Compare prior/resulting filter and updateMask, along with destination, exclusions, disabled state, and scope.
-3. Test the filter on representative records, including absent identity fields; check content coverage as well as ingestion volume.
-4. Identify other routes and compare destination gaps with actual activity before attributing deliberate concealment.
+1. Confirm the outcome and diff `filter`, `exclusions`, `destination`, and `disabled` against the prior sink configuration in IaC or Cloud Asset Inventory.
+2. Evaluate any new `NOT` clauses or sink-level exclusions against representative audit logs to see whose events or which services stopped forwarding to your SIEM.
+3. Check for companion logging tampering from the same caller: [logging.sinks.delete](/events/gcp-logging-sinks-delete/), [logging.projects.exclusions.create](/events/gcp-logging-projects-exclusions-create/), [google.logging.v2.ConfigServiceV2.UpdateExclusion](/events/gcp-google-logging-v2-configservicev2-updateexclusion/), and [google.logging.v2.LoggingServiceV2.DeleteLog](/events/gcp-google-logging-v2-loggingservicev2-deletelog/).
+4. Query `_Required` Admin Activity logs and independent parent sinks for activity occurring after `timestamp` that was filtered out of this sink.
 
 ### Sample Event
 
-**Synthetic scenario.** The example updates a BigQuery sink filter. The previous filter is absent, so a new omission requires comparison with earlier configuration. No claim of guaranteed alert evasion is made.
-
-Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` updates `niffler-archive-bigquery-export` (`updateMask: "filter"`) to exclude events attributed to `draco@fantasticlogs.cloud` while keeping other audit logs flowing. Prior filter text and independent organization sinks are absent, so total alert suppression is not proven by this event alone. Exact field presence remains unverified against a live lab capture.
 
 ```json
 {
@@ -55,7 +55,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.logging.sinks.update invocation-id/90000000000000000000010000000000 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws),gzip(gfe)",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/505.0.0 command/gcloud.logging.sinks.update invocation-id/90000000000000000000010000000000 environment/None environment-version/None client-os/LINUX client-os-ver/(6,1,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.9 term/xterm-256color (Linux 6.1.0-25-cloud-amd64),gzip(gfe)",
       "requestAttributes": {
         "time": "2026-04-15T16:00:48.221987654Z",
         "auth": {}
@@ -118,7 +118,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
 
 ### Sources
 
-- [Google Cloud: update](https://docs.cloud.google.com/logging/docs/reference/v2/rest/v2/projects.sinks/update)
-- [Google Cloud: overview](https://docs.cloud.google.com/logging/docs/routing/overview)
-- [Google Cloud: audit-logging](https://docs.cloud.google.com/logging/docs/audit-logging)
+- [Cloud Logging API: projects.sinks.update](https://docs.cloud.google.com/logging/docs/reference/v2/rest/v2/projects.sinks/update)
+- [Cloud Logging: Log Routing and Sinks Overview](https://docs.cloud.google.com/logging/docs/routing/overview)
+- [Cloud Logging Audit Logging](https://docs.cloud.google.com/logging/docs/audit-logging)
 - [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

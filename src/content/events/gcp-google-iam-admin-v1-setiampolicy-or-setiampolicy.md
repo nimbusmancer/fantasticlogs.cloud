@@ -1,6 +1,6 @@
 ---
 title: google.iam.admin.v1.SetIAMPolicy
-description: "Sets the IAM allow policy on a service account."
+description: "Replaces the IAM allow policy governing who can impersonate or manage a GCP service account."
 tactics:
   - persistence
   - privilege-escalation
@@ -9,43 +9,43 @@ techniques:
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact service-account SetIAMPolicy serviceData nesting awaits lab capture."
 ---
 
 ### Event
 
-SetIAMPolicy sets access to the service-account resource. The illustrated policy binds Service Account Token Creator to a principal; this governs impersonation authority, not the service account’s own roles on other resources. Preserve bindings and concurrency/version semantics required by the API.
+`google.iam.admin.v1.SetIAMPolicy` replaces the resource-level IAM allow policy attached directly to a **service account** (unlike Resource Manager `SetIamPolicy` / [add-iam-policy-binding](/events/gcp-add-iam-policy-binding/), which modifies project/folder/org policies). A service account's IAM policy controls **who can act as, impersonate, or manage that service account** — such as `roles/iam.serviceAccountTokenCreator`, `roles/iam.serviceAccountUser`, `roles/iam.serviceAccountKeyAdmin`, or `roles/iam.workloadIdentityUser`.
 
 ### Security Context
 
-Unauthorized additional cloud roles can support T1098.003. The grant is constrained by policy conditions, organization restrictions, revocation, account state, and the target’s effective authority. It does not establish indefinite access or successful token use.
+Granting `roles/iam.serviceAccountTokenCreator`, `roles/iam.serviceAccountUser`, or `roles/iam.workloadIdentityUser` on a high-privilege service account to an external Google account, attacker-controlled service account, or external Workload Identity Pool establishes quiet cross-account persistence and privilege escalation (`T1098.003`) without editing project-level IAM policies. Effective access depends on the target service account's own roles elsewhere, IAM Conditions, `constraints/iam.allowedPolicyMemberDomains`, and whether the account stays enabled.
 
 ### Log Source
 
-Cloud Audit Logs: `iam.googleapis.com`, method `google.iam.admin.v1.SetIAMPolicy`. Admin Activity. Inspect status and resulting state; granted permissions alone do not prove completion.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: iam.googleapis.com` and `protoPayload.methodName: google.iam.admin.v1.SetIAMPolicy`. Admin Activity logs are always enabled in `_Required`. Inspect `protoPayload.serviceData.policyDelta.bindingDeltas` alongside full submitted and returned `bindings`.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
-| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
-| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
-| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
-| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+| `protoPayload.authenticationInfo.principalEmail` | Identity modifying the service account's IAM allow policy. |
+| `resource.labels.email_id`, `protoPayload.request.resource` | Target service account whose trust/impersonation policy was changed. |
+| `protoPayload.serviceData.policyDelta.bindingDeltas` | Concise `ADD`/`REMOVE` deltas (`role`, `member`, `condition`) — watch for `serviceAccountTokenCreator`, `serviceAccountUser`, `workloadIdentityUser`. |
+| `protoPayload.request.policy.bindings`, `protoPayload.response.bindings` | Full submitted and returned policy bindings; verify no existing controls were overwritten. |
+| `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `iam.serviceAccounts.setIamPolicy` permission and any failure status. |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
+| `timestamp`, `logName`, `insertId` | Event time, Admin Activity stream, and deduplication ID. |
 
 ### What to Investigate
 
-1. Confirm the actor, target, outcome, and timing against the approved workflow.
-2. Compare the complete old/new policy, etag, conditions, and binding delta; identify any removed grants.
-3. Validate the recipient and effective impersonation permissions plus the target account’s access elsewhere.
-4. Correlate subsequent token generation and resource access; verify approval and revocation rather than inferring persistence from an email domain.
+1. Confirm the outcome and verify caller, target service account, and timing against approved IAM/IaC workflows; inspect `bindingDeltas` for external domains, personal `@gmail.com` accounts, or `principalSet://` Workload Identity subjects.
+2. Audit the target service account's (`resource.labels.email_id`) effective IAM roles across all projects, folders, and organizations to measure blast radius.
+3. Search after `timestamp` for [generateAccessToken](/events/gcp-generateaccesstoken/), [iam.serviceAccounts.signJwt](/events/gcp-iam-serviceaccounts-signjwt/), [google.iam.admin.v1.CreateServiceAccountKey](/events/gcp-google-iam-admin-v1-createserviceaccountkey/), or [compute.instances.setServiceAccount](/events/gcp-compute-instances-setserviceaccount/) calls from the newly added principal.
+4. Check whether `constraints/iam.allowedPolicyMemberDomains` should have blocked external domain principals on this project or organization.
 
 ### Sample Event
 
-**Synthetic scenario.** The example sets a single-binding policy and illustrates an ADD delta for an external principal. It assumes no other prior bindings need preservation; it is not an append-only API request.
-
-Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` grants `roles/iam.serviceAccountTokenCreator` on `occamy-pipeline@fantasticlogs-prod.iam.gserviceaccount.com` to external account `user:draco-malfoy-666@gmail.com`. Because `SetIAMPolicy` replaces the full policy, this single-binding illustration assumes no prior bindings existed; no subsequent impersonation or token use is shown. Exact field presence remains unverified against a live lab capture.
 
 ```json
 {
@@ -56,7 +56,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.iam.service-accounts.add-iam-policy-binding invocation-id/90000000000000000000001111110100 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws),gzip(gfe)",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/505.0.0 command/gcloud.iam.service-accounts.add-iam-policy-binding invocation-id/90000000000000000000001111110100 environment/None environment-version/None client-os/LINUX client-os-ver/(6,1,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.9 term/xterm-256color (Linux 6.1.0-25-cloud-amd64),gzip(gfe)",
       "requestAttributes": {
         "time": "2026-04-15T13:35:42.221987654Z",
         "auth": {}
@@ -138,7 +138,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
 
 ### Sources
 
-- [Google Cloud: setIamPolicy](https://docs.cloud.google.com/iam/docs/reference/rest/v1/projects.serviceAccounts/setIamPolicy)
-- [Google Cloud: service-account-permissions](https://docs.cloud.google.com/iam/docs/service-account-permissions)
-- [Google Cloud: audit-logging](https://docs.cloud.google.com/iam/docs/audit-logging)
+- [IAM API: projects.serviceAccounts.setIamPolicy](https://docs.cloud.google.com/iam/docs/reference/rest/v1/projects.serviceAccounts/setIamPolicy)
+- [Managing Access to Service Accounts](https://docs.cloud.google.com/iam/docs/service-account-permissions)
+- [IAM Audit Logging](https://docs.cloud.google.com/iam/docs/audit-logging)
 - [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

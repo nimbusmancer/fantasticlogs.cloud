@@ -1,6 +1,6 @@
 ---
 title: secretmanager.secrets.delete
-description: "Deletes a Secret Manager secret and all its versions."
+description: "Irreversibly deletes a Secret Manager secret resource and all of its versions."
 tactics:
   - impact
 techniques:
@@ -8,43 +8,42 @@ techniques:
 csp: GCP
 service: GCP - Secret Manager
 tags: ["GCP", "Secret Manager"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact DeleteSecret audit fields await lab capture."
 ---
 
 ### Event
 
-DeleteSecret irreversibly deletes the secret resource and its versions from Secret Manager. Delayed destruction of individual versions is a separate feature and should not be treated as recovery protection for deletion of the whole secret.
+`google.cloud.secretmanager.v1.SecretManagerService.DeleteSecret` immediately and irreversibly deletes a Secret Manager secret resource along with **all** of its versions and IAM policy. Note that Secret Manager's delayed-destruction feature (`versionDestroyTtl`) protects individual versions during [SecretManagerService.DestroySecretVersion](/events/gcp-secretmanagerservice-destroysecretversion/), not whole-secret deletion via `DeleteSecret`.
 
 ### Security Context
 
-Unauthorized deletion can cause destructive impact (T1485). Applications that subsequently fetch the deleted secret receive Not Found; cached values and independent copies can remain. Deletion neither rotates the credential in its target system nor erases prior audit records.
+Unauthorized deletion of production database passwords, API tokens, or signing keys causes immediate service disruption when applications fetch the secret and receive `NOT_FOUND` (`T1485`). Attackers sometimes delete secrets after harvesting them to impede recovery or disrupt responders. Deletion does not revoke or rotate the underlying credential on target systems, nor does it erase prior audit logs.
 
 ### Log Source
 
-Cloud Audit Logs: `secretmanager.googleapis.com`, method `google.cloud.secretmanager.v1.SecretManagerService.DeleteSecret`. Admin Activity. Inspect status and resulting state; a granted permission alone does not establish success.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: secretmanager.googleapis.com` and `protoPayload.methodName: google.cloud.secretmanager.v1.SecretManagerService.DeleteSecret`. Admin Activity logs are always enabled in `_Required`. Check `protoPayload.status` for failures and compare with Data Access reads prior to deletion.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo, requestMetadata` | Effective caller, delegation where present, and request context. |
-| `protoPayload.methodName, resourceName` | Operation and exact target; distinguish versions/generations and resource scope. |
-| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
-| `protoPayload.request, response, serviceData` | Settings, returned state, or policy deltas where present; compare old state separately. |
-| `timestamp, logName` | Timing, owning resource, and audit stream. |
+| `protoPayload.authenticationInfo.principalEmail` | Identity permanently deleting the secret resource. |
+| `protoPayload.resourceName`, `protoPayload.request.name` | Deleted secret path (`projects/{project}/secrets/{secret}` or regional `locations/{loc}/secrets/{secret}`). |
+| `protoPayload.request.etag` | Optional concurrency control etag supplied on deletion. |
+| `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `secretmanager.secrets.delete` permission and any failure status. |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
+| `resource.labels.project_id`, `timestamp`, `logName`, `insertId` | Project ID, deletion time, Admin Activity stream, and deduplication ID. |
 
 ### What to Investigate
 
-1. Confirm the observed change and compare it with the approved workflow.
-2. Confirm the exact secret, optional etag, actor, approval, and operation outcome.
-3. Identify clients that fetch the secret and inspect observed failures, cached values, and separately retained recovery material.
-4. Correlate prior accesses and later credential rotation independently; do not infer theft or an outage from the secret’s name.
+1. Confirm the outcome and verify caller, deleted secret, and timing against approved secret decommissioning or Terraform teardown.
+2. Search Data Access logs **before** `timestamp` for [SecretManagerService.AccessSecretVersion](/events/gcp-secretmanagerservice-accesssecretversion/) by the same caller or IP — read-then-delete indicates credential theft followed by sabotage, requiring credential rotation on the downstream service.
+3. Check for companion destructive calls ([SecretManagerService.DestroySecretVersion](/events/gcp-secretmanagerservice-destroysecretversion/), [storage.buckets.delete](/events/gcp-storage-buckets-delete/), [google.iam.admin.v1.DeleteServiceAccount](/events/gcp-google-iam-admin-v1-deleteserviceaccount/)).
+4. Identify dependent workloads encountering `NOT_FOUND` errors and coordinate recovery from backup vaults or credential regeneration.
 
 ### Sample Event
 
-**Synthetic scenario.** The example deletes bowtruckle-prod-db-master-pass. It does not establish its actual contents, dependent database, prior exfiltration, or application outage.
-
-Exact optional fields, payload disclosure, and protobuf serialization remain unverified against captured logs. These synthetic examples do not establish an attack chain and are not parser fixtures.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` permanently deletes `bowtruckle-prod-db-master-pass` from `fantasticlogs-prod`. Neither the secret's value, prior reads, nor actual application outage is shown in this record alone. Exact field presence remains unverified against a live lab capture.
 
 ```json
 {
@@ -55,7 +54,7 @@ Exact optional fields, payload disclosure, and protobuf serialization remain unv
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.secrets.delete invocation-id/90000000000000000000010000000001 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws),gzip(gfe)",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/505.0.0 command/gcloud.secrets.delete invocation-id/90000000000000000000010000000001 environment/None environment-version/None client-os/LINUX client-os-ver/(6,1,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.9 term/xterm-256color (Linux 6.1.0-25-cloud-amd64),gzip(gfe)",
       "requestAttributes": {
         "time": "2026-04-15T17:39:51.221987654Z",
         "auth": {}
@@ -104,7 +103,7 @@ Exact optional fields, payload disclosure, and protobuf serialization remain unv
 
 ### Sources
 
-- [Google Cloud: delete-secrets](https://docs.cloud.google.com/secret-manager/docs/delete-secrets)
-- [Google Cloud: delay-destruction-of-secret-versions](https://docs.cloud.google.com/secret-manager/docs/delay-destruction-of-secret-versions)
-- [Google Cloud: audit-logging](https://docs.cloud.google.com/secret-manager/docs/audit-logging)
+- [Secret Manager: Delete Secrets](https://docs.cloud.google.com/secret-manager/docs/delete-secrets)
+- [Secret Manager: Delayed Destruction of Secret Versions](https://docs.cloud.google.com/secret-manager/docs/delay-destruction-of-secret-versions)
+- [Secret Manager Audit Logging](https://docs.cloud.google.com/secret-manager/docs/audit-logging)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

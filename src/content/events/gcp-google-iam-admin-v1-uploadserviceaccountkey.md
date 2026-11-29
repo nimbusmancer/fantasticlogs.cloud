@@ -1,50 +1,51 @@
 ---
 title: google.iam.admin.v1.UploadServiceAccountKey
-description: "Uploads a public key certificate for a service account."
+description: "Uploads an externally generated X.509 public key certificate to a GCP service account."
 tactics:
   - persistence
+  - privilege-escalation
 techniques:
   - T1098.001
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; UploadServiceAccountKey request.publicKeyData logging/omission awaits lab capture."
 ---
 
 ### Event
 
-Associates an externally generated RSA public key, packaged as a base64-encoded X.509 v3 certificate, with a service account. The corresponding private key remains with its holder.
+`google.iam.admin.v1.UploadServiceAccountKey` binds an externally generated RSA public key (wrapped as a base64-encoded X.509 v3 certificate) to an existing GCP service account. Because the private key never touches Google Cloud, whoever generated the key pair offline can immediately exchange signed JWTs for Google OAuth access tokens as that service account. Organizations created on or after May 3, 2024 enforce `constraints/iam.disableServiceAccountKeyUpload` by default.
 
 ### Security Context
 
-Unauthorized credential addition can support T1098.001. UploadServiceAccountKey is audited; it is not invisible because key generation occurred elsewhere. Expiry, key/account disablement, deletion, and organization restrictions limit use.
+Uploading an attacker-controlled public key adds a stealthy `USER_PROVIDED` persistence credential (`T1098.001`) that can slip past naive detections monitoring only [google.iam.admin.v1.CreateServiceAccountKey](/events/gcp-google-iam-admin-v1-createserviceaccountkey/) or policies enforcing only `disableServiceAccountKeyCreation` without `disableServiceAccountKeyUpload`. The upload itself is still recorded in Admin Activity logs; certificate expiry, key deletion, and service-account disablement still limit use.
 
 ### Log Source
 
-Cloud Audit Logs: `iam.googleapis.com`, method `google.iam.admin.v1.UploadServiceAccountKey`. Admin Activity. Inspect status and resulting state; granted permissions alone do not prove completion.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: iam.googleapis.com` and `protoPayload.methodName: google.iam.admin.v1.UploadServiceAccountKey`. Admin Activity logs are always enabled in `_Required`. Both `CreateServiceAccountKey` and `UploadServiceAccountKey` check the same `iam.serviceAccountKeys.create` permission, so detections should alert on **both** `methodName` values.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
-| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
-| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
-| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
-| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+| `protoPayload.authenticationInfo.principalEmail` | Identity uploading the external public certificate to the service account. |
+| `protoPayload.request.name`, `resource.labels.email_id` | Target service account whose privileges the uploaded key inherits. |
+| `protoPayload.response.name` | Full key resource path ending in the 40-hex key ID (correlate with `authenticationInfo.serviceAccountKeyName`). |
+| `protoPayload.response.keyOrigin`, `protoPayload.response.keyType`, `protoPayload.response.validBeforeTime` | Distinguishes `USER_PROVIDED` uploaded keys from `GOOGLE_PROVIDED` keys and shows certificate expiration. |
+| `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `iam.serviceAccountKeys.create` permission and any org-policy denial status. |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
+| `timestamp`, `logName`, `insertId` | Event time, Admin Activity stream, and deduplication ID. |
 
 ### What to Investigate
 
-1. Confirm the actor, target, outcome, and timing against the approved workflow.
-2. Validate approval, target, uploader, key ID, and key-upload organization policy.
-3. Inspect USER_PROVIDED origin, certificate validity, and disabled state; identify who controls the corresponding private key.
-4. Correlate later authentication and key-specific usage where available; do not assume rotation of another credential revokes this key.
+1. Confirm the outcome and verify why `constraints/iam.disableServiceAccountKeyUpload` did not block the upload; `USER_PROVIDED` keys are rare in modern GCP estates and warrant immediate verification.
+2. Inspect the target service account's IAM bindings across projects, folders, and organizations, and check certificate validity (`validAfterTime` / `validBeforeTime`).
+3. Pivot on `protoPayload.response.name` (`authenticationInfo.serviceAccountKeyName`) and `resource.labels.email_id` in subsequent Cloud Audit Logs for external API usage.
+4. During containment, delete the uploaded key ([google.iam.admin.v1.DeleteServiceAccountKey](/events/gcp-google-iam-admin-v1-deleteserviceaccountkey/)) — rotating other keys on the service account does not revoke an uploaded `USER_PROVIDED` key.
 
 ### Sample Event
 
-**Synthetic scenario.** The sample illustrates a USER_PROVIDED key with a one-year validity interval. Certificate bytes are omitted, so the sample is not a replayable upload request. No detection bypass or subsequent authentication is shown.
-
-Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` uploads an external RSA-2048 X.509 certificate (`keyOrigin: USER_PROVIDED`, 1-year validity, key ID `b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5`) to `demiguise-inference@fantasticlogs-prod.iam.gserviceaccount.com`. Base64 certificate bytes (`publicKeyData`) are omitted in this illustration, and no subsequent authentication is shown. Exact `publicKeyData` inclusion/redaction in Cloud Audit Logs remains unverified against a live lab capture.
 
 ```json
 {
@@ -55,7 +56,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.iam.service-accounts.keys.upload invocation-id/90000000000000000000001111110101 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws),gzip(gfe)",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/505.0.0 command/gcloud.iam.service-accounts.keys.upload invocation-id/90000000000000000000001111110101 environment/None environment-version/None client-os/LINUX client-os-ver/(6,1,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.9 term/xterm-256color (Linux 6.1.0-25-cloud-amd64),gzip(gfe)",
       "requestAttributes": {
         "time": "2026-04-15T13:48:17.221987654Z",
         "auth": {}
@@ -83,7 +84,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
     },
     "response": {
       "@type": "type.googleapis.com/google.iam.admin.v1.ServiceAccountKey",
-      "name": "projects/fantasticlogs-prod/serviceAccounts/demiguise-inference@fantasticlogs-prod.iam.gserviceaccount.com/keys/60000000000000000001111110101",
+      "name": "projects/fantasticlogs-prod/serviceAccounts/demiguise-inference@fantasticlogs-prod.iam.gserviceaccount.com/keys/b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5",
       "validAfterTime": "2026-04-15T13:48:17Z",
       "validBeforeTime": "2027-04-15T13:48:17Z",
       "keyAlgorithm": "KEY_ALG_RSA_2048",
@@ -109,6 +110,6 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
 
 ### Sources
 
-- [Google Cloud: keys-upload](https://docs.cloud.google.com/iam/docs/keys-upload)
-- [Google Cloud: audit-logging](https://docs.cloud.google.com/iam/docs/audit-logging)
+- [IAM: Upload Public Key for Service Account](https://docs.cloud.google.com/iam/docs/keys-upload)
+- [IAM Audit Logging](https://docs.cloud.google.com/iam/docs/audit-logging)
 - [MITRE ATT&CK T1098.001](https://attack.mitre.org/techniques/T1098/001/)

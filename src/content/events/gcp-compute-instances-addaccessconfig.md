@@ -1,49 +1,50 @@
 ---
 title: compute.instances.addAccessConfig
-description: "Adds an external IPv4 access configuration to a VM network interface."
-tactics: []
-techniques: []
+description: "Adds an external IPv4 NAT access configuration to a Compute Engine VM network interface."
+tactics:
+  - defense-impairment
+techniques:
+  - T1578.005
 csp: GCP
 service: GCP - Compute Engine
 tags: ["GCP", "Compute Engine"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; Compute Engine addAccessConfig request wrapper awaits lab capture."
 ---
 
 ### Event
 
-Adds an access configuration to the selected VM network interface. With ONE_TO_ONE_NAT and no natIP, Compute Engine assigns an ephemeral external IPv4 address if the operation succeeds.
+`v1.compute.instances.addAccessConfig` attaches an external IPv4 access configuration (`ONE_TO_ONE_NAT`) to a VM network interface (such as `nic0`). If `natIP` is omitted, Compute Engine allocates an ephemeral external IPv4 address upon completion; if `natIP` is supplied, it binds that reserved static external IP.
 
 ### Security Context
 
-An unexpected external IP can create a new network path, but firewall policies, routing, listening services, and host authentication still apply. This configuration event does not show use of an external remote service, so the standalone T1133 mapping has been removed.
+Attaching an unauthorized external IP to a previously private-only VM modifies cloud compute infrastructure network exposure (`T1578.005`), potentially bypassing bastion/IAP-only access paths or direct egress restrictions (when not blocked by the `constraints/compute.vmExternalIpAccess` Organization Policy). However, adding an access configuration alone does not prove inbound connectivity or external service login — effective VPC firewall rules, firewall policies, routing, listening services, and host authentication must be evaluated separately.
 
 ### Log Source
 
-Google Cloud Audit Logs, Admin Activity, for `compute.googleapis.com` and `v1.compute.instances.addAccessConfig`. Check logging scope, access, routing, and retention. Correlate long-running operation records by operation ID. This first record with a RUNNING response is not completion evidence; a last record or DONE status must still be checked for errors and the resulting resource state.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: compute.googleapis.com` and `protoPayload.methodName: v1.compute.instances.addAccessConfig`. Admin Activity logs are always enabled in `_Required`. Correlate `operation.id` from `operation.first: true` (`RUNNING`) to `operation.last: true` (`DONE`) and check the resulting VM interface to see the assigned ephemeral IP.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo, requestMetadata` | Principal, delegation where present, caller context, and request timing. |
-| `protoPayload.methodName, resourceName` | Exact service method and target resource. |
-| `protoPayload.authorizationInfo` | Recorded permission checks; granted does not establish operation completion. |
-| `protoPayload.request, response, metadata` | Requested settings and available operation/delta details; presence and serialization vary. |
-| `operation.id, first, last; protoPayload.status` | Correlate start/completion records and inspect errors. |
-| `protoPayload.response.status, error` | RUNNING is incomplete; DONE must still be checked for operation errors. |
+| `protoPayload.authenticationInfo.principalEmail` | Identity adding external IP connectivity to the VM. |
+| `protoPayload.resourceName` | Target VM path (`projects/{project}/zones/{zone}/instances/{instance}`). |
+| `protoPayload.request.networkInterface`, `protoPayload.request.accessConfig` | Target NIC (`nic0`), NAT type (`ONE_TO_ONE_NAT`), `networkTier`, and static `natIP` if specified. |
+| `protoPayload.authorizationInfo` | Checked `compute.instances.addAccessConfig` and `compute.subnetworks.useExternalIp` permissions. |
+| `operation.id`, `operation.first`, `protoPayload.response.status` | LRO correlation ID and lifecycle state (`RUNNING` is not completion). |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
+| `resource.labels.instance_id`, `resource.labels.zone`, `timestamp`, `logName` | Numeric VM ID, zone, event time, and Admin Activity stream. |
 
 ### What to Investigate
 
-1. Confirm the actor, target, timing, and outcome against the approved change.
-2. Confirm the VM, interface, requested access configuration, external-IP organization policy, and approved need for public addressing.
-3. Inspect final operation outcome and the resulting interface address; distinguish ephemeral allocation from a requested static address.
-4. Evaluate effective ingress controls and service exposure, then correlate actual connection and authentication logs before claiming initial access.
+1. Confirm the operation completed (`operation.last: true` / `DONE`) and compare caller, VM, and timing with approved change requests; check whether `constraints/compute.vmExternalIpAccess` should have blocked external IP assignment.
+2. Inspect the VM's live network interface configuration or Cloud Asset Inventory to identify the assigned ephemeral or static external IPv4 address.
+3. Correlate nearby [compute.firewalls.patch](/events/gcp-compute-firewalls-patch/) and [compute.firewalls.delete](/events/gcp-compute-firewalls-delete/) events to see whether ingress rules were opened simultaneously.
+4. Review VPC Flow Logs and guest SSH/application authentication logs for traffic hitting the newly attached public IP.
 
 ### Sample Event
 
-**Synthetic scenario.** The sample starts adding an access configuration to nic0 on demiguise-infer-001. It omits natIP and shows no assigned address or successful connection. The networkInterface/accessConfig request wrapper is illustrative, not a verified native export.
-
-Exact field presence, protobuf wrappers, and request/response serialization require captured-log validation. Numeric IDs and timing are illustrative; these examples are not parser fixtures.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` starts adding a `ONE_TO_ONE_NAT` external access configuration to `nic0` on `demiguise-infer-001` without specifying a static `natIP`. Because this is a `RUNNING` start record, neither the allocated external IP nor any inbound connection is shown. Exact `networkInterface`/`accessConfig` request nesting remains unverified against a live lab capture.
 
 ```json
 {
@@ -54,7 +55,7 @@ Exact field presence, protobuf wrappers, and request/response serialization requ
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.compute.instances.add-access-config invocation-id/90000000000000000000001111101100 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws),gzip(gfe)",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/505.0.0 command/gcloud.compute.instances.add-access-config invocation-id/90000000000000000000001111101100 environment/None environment-version/None client-os/LINUX client-os-ver/(6,1,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.9 term/xterm-256color (Linux 6.1.0-25-cloud-amd64),gzip(gfe)",
       "requestAttributes": {
         "time": "2026-04-15T14:33:18.221987654Z",
         "auth": {}
@@ -96,11 +97,11 @@ Exact field presence, protobuf wrappers, and request/response serialization requ
     "response": {
       "@type": "type.googleapis.com/operation",
       "id": "8200000000000000022",
-      "name": "operation-1776267198000-62fa274d8e201-ab001100-cd001100",
+      "name": "operation-1776263598301-62fa274d8e201-ab001100-cd001100",
       "operationType": "addAccessConfig",
       "targetId": "6100000000000000011",
       "targetLink": "https://www.googleapis.com/compute/v1/projects/fantasticlogs-prod/zones/us-central1-a/instances/demiguise-infer-001",
-      "selfLink": "https://www.googleapis.com/compute/v1/projects/fantasticlogs-prod/zones/us-central1-a/operations/operation-1776267198000-62fa274d8e201-ab001100-cd001100",
+      "selfLink": "https://www.googleapis.com/compute/v1/projects/fantasticlogs-prod/zones/us-central1-a/operations/operation-1776263598301-62fa274d8e201-ab001100-cd001100",
       "zone": "https://www.googleapis.com/compute/v1/projects/fantasticlogs-prod/zones/us-central1-a",
       "user": "draco@fantasticlogs.cloud",
       "status": "RUNNING",
@@ -127,7 +128,7 @@ Exact field presence, protobuf wrappers, and request/response serialization requ
   "severity": "NOTICE",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Factivity",
   "operation": {
-    "id": "operation-1776267198000-62fa274d8e201-ab001100-cd001100",
+    "id": "operation-1776263598301-62fa274d8e201-ab001100-cd001100",
     "producer": "compute.googleapis.com",
     "first": true
   },
@@ -137,7 +138,8 @@ Exact field presence, protobuf wrappers, and request/response serialization requ
 
 ### Sources
 
-- [Google Cloud: addAccessConfig](https://docs.cloud.google.com/compute/docs/reference/rest/v1/instances/addAccessConfig)
-- [Google Cloud: firewalls](https://docs.cloud.google.com/firewall/docs/firewalls)
-- [Google Cloud: audit-logging](https://docs.cloud.google.com/compute/docs/logging/audit-logging)
-- [Google Cloud: api-requests-responses](https://docs.cloud.google.com/compute/docs/api/how-tos/api-requests-responses)
+- [Compute Engine API: instances.addAccessConfig](https://docs.cloud.google.com/compute/docs/reference/rest/v1/instances/addAccessConfig)
+- [VPC Firewall Rules Overview](https://docs.cloud.google.com/firewall/docs/firewalls)
+- [Compute Engine Audit Logging](https://docs.cloud.google.com/compute/docs/logging/audit-logging)
+- [Compute Engine API Long-Running Operations](https://docs.cloud.google.com/compute/docs/api/how-tos/api-requests-responses)
+- [MITRE ATT&CK T1578.005](https://attack.mitre.org/techniques/T1578/005/)

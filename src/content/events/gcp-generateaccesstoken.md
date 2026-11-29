@@ -1,6 +1,6 @@
 ---
 title: generateAccessToken
-description: "Requests a short-lived OAuth access token for a service account."
+description: "Generates a short-lived OAuth 2.0 access token by impersonating a GCP service account."
 tactics:
   - privilege-escalation
 techniques:
@@ -8,43 +8,43 @@ techniques:
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact GenerateAccessToken request/response and delegates logging awaits lab capture."
 ---
 
 ### Event
 
-GenerateAccessToken issues service-account credentials under authorized impersonation. Requested scopes and lifetime constrain the token; the target account’s effective permissions determine accessible resources.
+`GenerateAccessToken` on the IAM Service Account Credentials API (`iamcredentials.googleapis.com`) mints a short-lived OAuth 2.0 access token for a target service account via impersonation (requiring `iam.serviceAccounts.getAccessToken`, typically via `roles/iam.serviceAccountTokenCreator`). Default lifetime is 1 hour (up to 12 hours if permitted by `constraints/iam.allowServiceAccountCredentialLifetimeExtension`). The token grants the target service account's IAM permissions constrained by the requested OAuth `scope`.
 
 ### Security Context
 
-Unauthorized token issuance can support temporary elevated cloud access (T1548.005) if the target has greater authority. Issuance is not evidence of stealing an existing token or using it against another service. Actor/target differences also occur in approved automation.
+Unauthorized service account impersonation is GCP's primary short-lived privilege-escalation mechanism (`T1548.005`), analogous to AWS `sts:AssumeRole`. Because no downloadable JSON key is created, it bypasses `constraints/iam.disableServiceAccountKeyCreation`. Legitimate CI/CD pipelines, Terraform runs, and developers using `--impersonate-service-account` call this API routinely; token issuance alone does not prove credential theft or downstream abuse.
 
 ### Log Source
 
-Cloud Audit Logs: `iamcredentials.googleapis.com`, method `GenerateAccessToken`. Data Access; enable the relevant IAM Credentials audit logging and check exemptions, routing, retention, and viewer access.
+Google Cloud Audit Logs (**Data Access — `DATA_READ`**, `cloudaudit.googleapis.com%2Fdata_access`) with `protoPayload.serviceName: iamcredentials.googleapis.com` and `protoPayload.methodName: GenerateAccessToken`. **Critical blind spot:** `iamcredentials.googleapis.com` Data Access logs (`DATA_READ`) are **disabled by default** — teams must explicitly enable `DATA_READ` for `iamcredentials.googleapis.com` (and hold `roles/logging.privateLogViewer` to inspect `_Default`) or impersonation requests go completely unlogged. The minted bearer token is never logged.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
-| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
-| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
-| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
-| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+| `protoPayload.authenticationInfo.principalEmail` | Impersonating caller requesting the short-lived access token. |
+| `protoPayload.request.name`, `resource.labels.email_id` | Target service account whose privileges are being assumed. |
+| `protoPayload.request.scope`, `protoPayload.request.lifetime` | Requested OAuth scopes (watch for `cloud-platform`) and token duration (watch for extended lifetimes >`3600s`). |
+| `protoPayload.response.expireTime` | Window during which the minted token can be used for downstream API calls. |
+| `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `iam.serviceAccounts.getAccessToken` permission and any failure status. |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context (`gcloud.auth.print-access-token` or SDK). |
+| `timestamp`, `logName`, `insertId` | Issuance time, Data Access stream, and deduplication ID. |
 
 ### What to Investigate
 
-1. Confirm the actor, target, outcome, and timing against the approved workflow.
-2. Verify the initiating principal, target account, delegation, and authority to generate tokens.
-3. Review requested scopes and lifetime against the target’s effective permissions and approved workflow.
-4. Correlate issuance with downstream API logs and delegation attribution; establish actual privilege gain and use separately.
+1. Confirm the outcome and verify whether the caller (`principalEmail`) is authorized to impersonate `resource.labels.email_id`; check recent [google.iam.admin.v1.SetIAMPolicy](/events/gcp-google-iam-admin-v1-setiampolicy-or-setiampolicy/) grants of `roles/iam.serviceAccountTokenCreator`.
+2. Check if `protoPayload.request.delegates` is present (chained impersonation — see [iam.serviceAccountKeys.implicitDelegation](/events/gcp-iam-serviceaccountkeys-implicitdelegation/)) or if the caller also invoked [iam.serviceAccounts.signJwt](/events/gcp-iam-serviceaccounts-signjwt/).
+3. Pivot on `resource.labels.email_id` as `authenticationInfo.principalEmail` (and `principalEmail` inside `serviceAccountDelegationInfo`) between `timestamp` and `response.expireTime` across Admin Activity and Data Access logs (e.g., [bigquery.jobs.insert](/events/gcp-bigquery-jobs-insert/), [cloudsql.instances.export](/events/gcp-cloudsql-instances-export/), [SecretManagerService.AccessSecretVersion](/events/gcp-secretmanagerservice-accesssecretversion/)).
+4. Review whether the target service account holds broader permissions than the caller and whether shorter lifetimes or VPC Service Controls should restrict impersonation.
 
 ### Sample Event
 
-**Synthetic scenario.** The sample requests a one-hour token for occamy-pipeline. Token material is omitted; neither theft nor downstream activity is shown. The unverified identityDelegationChain field was removed.
-
-Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` calls `GenerateAccessToken` to mint a 1-hour `cloud-platform` OAuth token for `occamy-pipeline@fantasticlogs-prod.iam.gserviceaccount.com`. Token material is omitted by Cloud Audit Logs, and no downstream API calls are shown. Exact field presence remains unverified against a live lab capture.
 
 ```json
 {
@@ -56,7 +56,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.auth.print-access-token invocation-id/90000000000000000000000000000101 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws),gzip(gfe)",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/505.0.0 command/gcloud.auth.print-access-token invocation-id/90000000000000000000000000000101 environment/None environment-version/None client-os/LINUX client-os-ver/(6,1,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.9 term/xterm-256color (Linux 6.1.0-25-cloud-amd64),gzip(gfe)",
       "requestAttributes": {
         "time": "2026-04-15T16:24:57.998877665Z",
         "auth": {}
@@ -105,7 +105,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
 
 ### Sources
 
-- [Google Cloud: generateAccessToken](https://docs.cloud.google.com/iam/docs/reference/credentials/rest/v1/projects.serviceAccounts/generateAccessToken)
-- [Google Cloud: service-account-impersonation](https://docs.cloud.google.com/iam/docs/service-account-impersonation)
-- [Google Cloud: audit-logging-iamcreds](https://docs.cloud.google.com/iam/docs/audit-logging/audit-logging-iamcreds)
+- [IAM Credentials API: generateAccessToken](https://docs.cloud.google.com/iam/docs/reference/credentials/rest/v1/projects.serviceAccounts/generateAccessToken)
+- [Service Account Impersonation](https://docs.cloud.google.com/iam/docs/service-account-impersonation)
+- [IAM Service Account Credentials API Audit Logging](https://docs.cloud.google.com/iam/docs/audit-logging/audit-logging-iamcreds)
 - [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

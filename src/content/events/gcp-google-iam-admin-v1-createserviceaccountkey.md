@@ -1,6 +1,6 @@
 ---
 title: google.iam.admin.v1.CreateServiceAccountKey
-description: "Creates a user-managed service-account key."
+description: "Creates a downloadable user-managed private key for a GCP service account."
 tactics:
   - persistence
   - privilege-escalation
@@ -9,43 +9,43 @@ techniques:
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact ServiceAccountKey response fields await lab capture."
 ---
 
 ### Event
 
-Creates a key for a service account. The illustrated privateKeyType requests a Google credentials file; key creation is an IAM Admin Activity operation, not an alternate Data Access format of the create permission.
+`google.iam.admin.v1.CreateServiceAccountKey` creates a new Google-generated user-managed RSA key pair for a service account and returns the private key (`TYPE_GOOGLE_CREDENTIALS_FILE` JSON or `TYPE_PKCS12_FILE`) once to the caller. By default, user-managed keys remain valid until manually disabled, deleted, or expired by `constraints/iam.serviceAccountKeyExpiryHours` (organizations created on or after May 3, 2024 enforce `constraints/iam.disableServiceAccountKeyCreation` by default).
 
 ### Security Context
 
-An unauthorized extra credential can support T1098.001. Access depends on key validity, account state, and permissions. A key is not inherently permanent or immune to revocation; inspect organization policy and configured expiry.
+Minting an unauthorized service account JSON key creates long-lived, portable off-GCP credentials (`T1098.001`) that survive human password resets and MFA changes, and can grant elevated privileges if the target service account holds broader roles than the caller. Private key creation is a top cloud persistence signal (GCP equivalent of AWS `iam:CreateAccessKey`); legitimate legacy workloads still use keys where Workload Identity Federation has not yet been adopted.
 
 ### Log Source
 
-Cloud Audit Logs: `iam.googleapis.com`, method `google.iam.admin.v1.CreateServiceAccountKey`. Admin Activity. Inspect status and resulting state; granted permissions alone do not prove completion.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: iam.googleapis.com` and `protoPayload.methodName: google.iam.admin.v1.CreateServiceAccountKey`. Admin Activity logs are always enabled in `_Required`. Cloud Audit Logs record the 40-character hexadecimal key ID in `protoPayload.response.name` while omitting private key material (`privateKeyData`).
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
-| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
-| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
-| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
-| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+| `protoPayload.authenticationInfo.principalEmail` | Identity minting the service account key. |
+| `protoPayload.request.name`, `resource.labels.email_id` | Target service account whose privileges the new key inherits. |
+| `protoPayload.response.name` | Full key resource path ending in the 40-hex key ID (correlate with `authenticationInfo.serviceAccountKeyName` in subsequent audit logs). |
+| `protoPayload.response.keyOrigin`, `protoPayload.response.keyType`, `protoPayload.response.validBeforeTime` | Confirms `USER_MANAGED` / `GOOGLE_PROVIDED` origin and key expiry (`9999-12-31T23:59:59Z` indicates no org-policy expiry). |
+| `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `iam.serviceAccountKeys.create` permission and any failure status (such as org-policy denial). |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
+| `timestamp`, `logName`, `insertId` | Event time, Admin Activity stream, and deduplication ID. |
 
 ### What to Investigate
 
-1. Confirm the actor, target, outcome, and timing against the approved workflow.
-2. Verify target account, key ID, creator, approval, and applicable key-creation constraints.
-3. Inspect key type/origin, validity, disabled state, and the account’s effective permissions.
-4. Correlate key-specific usage where available; investigate exposure and subsequent activity separately from creation.
+1. Confirm the outcome and verify whether `constraints/iam.disableServiceAccountKeyCreation` should have blocked user-managed key creation; compare actor, target service account, and timing against approved exceptions.
+2. Evaluate the target service account's IAM roles across projects, folders, and organizations, and inspect whether the caller also tried [google.iam.admin.v1.UploadServiceAccountKey](/events/gcp-google-iam-admin-v1-uploadserviceaccountkey/) or [google.iam.admin.v1.SetIAMPolicy](/events/gcp-google-iam-admin-v1-setiampolicy-or-setiampolicy/).
+3. Pivot on `protoPayload.response.name` (matching `authenticationInfo.serviceAccountKeyName`) and `resource.labels.email_id` across Admin Activity and Data Access logs to detect immediate use of the newly minted key from external IPs.
+4. During containment, disable/delete the key ([google.iam.admin.v1.DeleteServiceAccountKey](/events/gcp-google-iam-admin-v1-deleteserviceaccountkey/)), keeping in mind that short-lived OAuth tokens already exchanged using the key remain valid until expiration (typically up to 1 hour).
 
 ### Sample Event
 
-**Synthetic scenario.** The sample illustrates a USER_MANAGED, GOOGLE_PROVIDED key for occamy-pipeline. Private key material is intentionally absent and must not be used as a detection field.
-
-Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` creates a `USER_MANAGED`, `GOOGLE_PROVIDED` RSA-2048 JSON key (`a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4`) with no expiration for `occamy-pipeline@fantasticlogs-prod.iam.gserviceaccount.com`. Private key bytes are omitted by Cloud Audit Logs, and no subsequent key use is shown. Exact field presence remains unverified against a live lab capture.
 
 ```json
 {
@@ -57,7 +57,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.iam.service-accounts.keys.create invocation-id/90000000000000000000000000000001 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws),gzip(gfe)",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/505.0.0 command/gcloud.iam.service-accounts.keys.create invocation-id/90000000000000000000000000000001 environment/None environment-version/None client-os/LINUX client-os-ver/(6,1,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.9 term/xterm-256color (Linux 6.1.0-25-cloud-amd64),gzip(gfe)",
       "requestAttributes": {
         "time": "2026-04-15T13:42:11.123456789Z",
         "auth": {}
@@ -87,7 +87,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
     },
     "response": {
       "@type": "type.googleapis.com/google.iam.admin.v1.ServiceAccountKey",
-      "name": "projects/fantasticlogs-prod/serviceAccounts/occamy-pipeline@fantasticlogs-prod.iam.gserviceaccount.com/keys/60000000000000000000000000000001",
+      "name": "projects/fantasticlogs-prod/serviceAccounts/occamy-pipeline@fantasticlogs-prod.iam.gserviceaccount.com/keys/a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4",
       "validAfterTime": "2026-04-15T13:42:11Z",
       "validBeforeTime": "9999-12-31T23:59:59Z",
       "keyAlgorithm": "KEY_ALG_RSA_2048",
@@ -113,7 +113,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
 
 ### Sources
 
-- [Google Cloud: keys-create-delete](https://docs.cloud.google.com/iam/docs/keys-create-delete)
-- [Google Cloud: examples-service-accounts](https://docs.cloud.google.com/iam/docs/audit-logging/examples-service-accounts)
-- [Google Cloud: audit-logging](https://docs.cloud.google.com/iam/docs/audit-logging)
+- [IAM: Create and Delete Service Account Keys](https://docs.cloud.google.com/iam/docs/keys-create-delete)
+- [IAM Audit Logging Examples: Service Accounts](https://docs.cloud.google.com/iam/docs/audit-logging/examples-service-accounts)
+- [IAM Audit Logging](https://docs.cloud.google.com/iam/docs/audit-logging)
 - [MITRE ATT&CK T1098.001](https://attack.mitre.org/techniques/T1098/001/)

@@ -1,6 +1,6 @@
 ---
 title: iam.serviceAccounts.implicitDelegation
-description: "Identifies delegated service-account token generation."
+description: "Chained multi-hop service account impersonation via GenerateAccessToken with delegates."
 tactics:
   - privilege-escalation
 techniques:
@@ -8,43 +8,43 @@ techniques:
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact chained delegates authorizationInfo entries await lab capture."
 ---
 
 ### Event
 
-iam.serviceAccounts.implicitDelegation is a permission, not a separate token-exchange API method. This page illustrates GenerateAccessToken with an intermediate service account in delegates.
+`iam.serviceAccounts.implicitDelegation` is an IAM **permission** (not a standalone API method) checked during chained service-account impersonation calls (`GenerateAccessToken`, `GenerateIdToken`, `SignBlob`, `SignJwt`) on `iamcredentials.googleapis.com` when `request.delegates` is populated. In an `A → B → C` delegation chain, `A` needs `iam.serviceAccounts.implicitDelegation` on intermediate service account `B`, and `B` needs `iam.serviceAccounts.getAccessToken` (or the target method permission) on final service account `C` — letting `A` obtain a token for `C` even without direct permissions on `C`.
 
 ### Security Context
 
-An unauthorized delegation chain can support T1548.005. Every hop needs appropriate authorization; implicit delegation is not an IAM bypass. The sample uses a service-account caller to illustrate the documented A-to-B-to-C permission model.
+Abusing multi-hop delegation chains lets an attacker pivot across intermediate service accounts to reach a privileged target they cannot impersonate directly (`T1548.005`). Every hop still requires explicit IAM bindings (often via `roles/iam.serviceAccountTokenCreator`), so implicit delegation is a transitive privilege-escalation path rather than an IAM bypass. Multi-project CI/CD and cross-team automation occasionally use delegation chains legitimately.
 
 ### Log Source
 
-Cloud Audit Logs: `iamcredentials.googleapis.com`, method `GenerateAccessToken`. Data Access; enable the relevant IAM Credentials audit logging and check exemptions, routing, retention, and viewer access.
+Google Cloud Audit Logs (**Data Access — `DATA_READ`**, `cloudaudit.googleapis.com%2Fdata_access`) with `protoPayload.serviceName: iamcredentials.googleapis.com` and `protoPayload.methodName: GenerateAccessToken` (or `GenerateIdToken`/`SignJwt`/`SignBlob`) where `protoPayload.request.delegates` is non-empty. **Critical blind spot:** `iamcredentials.googleapis.com` Data Access logs are **disabled by default** — enable `DATA_READ` for `iamcredentials.googleapis.com` across both intermediate and target service accounts' projects and hold `roles/logging.privateLogViewer` to inspect them.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
-| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
-| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
-| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
-| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+| `protoPayload.authenticationInfo.principalEmail` | Origin identity (`A`) initiating the chained impersonation call. |
+| `protoPayload.request.delegates` | Ordered list of intermediate service accounts (`B`, ...) traversed in the delegation chain. |
+| `protoPayload.request.name`, `resource.labels.email_id` | Terminal target service account (`C`) whose OAuth token is minted. |
+| `protoPayload.authorizationInfo` | Checked `iam.serviceAccounts.implicitDelegation` and `iam.serviceAccounts.getAccessToken` permissions across hops. |
+| `protoPayload.request.scope`, `protoPayload.request.lifetime`, `protoPayload.response.expireTime` | Requested OAuth scopes, token lifetime, and expiration window for downstream correlation. |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and SDK/client string. |
+| `timestamp`, `logName`, `insertId` | Issuance time, Data Access stream, and deduplication ID. |
 
 ### What to Investigate
 
-1. Confirm the actor, target, outcome, and timing against the approved workflow.
-2. Resolve the original caller, ordered delegates, and terminal target; preserve service-account IDs.
-3. Verify authorization at every hop, using Token Creator bindings or the documented required permissions; do not treat authorizationInfo as a complete policy evaluation trace.
-4. Review scopes, lifetime, and actual downstream use to establish whether the chain increased access.
+1. Reconstruct the full trust chain (`principalEmail` → `request.delegates[]` → `resource.labels.email_id`) and verify whether every hop's service-account IAM policy ([google.iam.admin.v1.SetIAMPolicy](/events/gcp-google-iam-admin-v1-setiampolicy-or-setiampolicy/)) was intentionally authorized.
+2. Compare the caller's permissions against the terminal target's effective roles to determine whether the chain bypassed least-privilege boundaries.
+3. Pivot on `resource.labels.email_id` as `authenticationInfo.principalEmail` (and inspect `serviceAccountDelegationInfo`) between `timestamp` and `response.expireTime` across Admin Activity and Data Access logs.
+4. Check for related direct impersonation ([generateAccessToken](/events/gcp-generateaccesstoken/)) or signing calls ([iam.serviceAccounts.signJwt](/events/gcp-iam-serviceaccounts-signjwt/)) from the same caller or IP.
 
 ### Sample Event
 
-**Synthetic scenario.** The example uses pipeline-runner as caller, bowtruckle-secrets as delegate, and phoenix-backup as target. Unverified identityDelegationChain metadata was removed; request.delegates expresses the requested chain.
-
-Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
+**Synthetic scenario.** `pipeline-runner@fantasticlogs-prod.iam.gserviceaccount.com` calls `GenerateAccessToken` with `delegates` pointing through `bowtruckle-secrets` to mint a 1-hour `cloud-platform` token for `phoenix-backup`. Token material is omitted and no downstream API calls are shown. Exact multi-hop `authorizationInfo` logging remains unverified against a live lab capture.
 
 ```json
 {
@@ -55,7 +55,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "synthetic-client/1.0",
+      "callerSuppliedUserAgent": "google-api-python-client/2.154.0 (gzip)",
       "requestAttributes": {
         "time": "2026-04-15T16:42:11.221987654Z",
         "auth": {}
@@ -113,7 +113,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
 
 ### Sources
 
-- [Google Cloud: create-short-lived-credentials-delegated](https://docs.cloud.google.com/iam/docs/create-short-lived-credentials-delegated)
-- [Google Cloud: generateAccessToken](https://docs.cloud.google.com/iam/docs/reference/credentials/rest/v1/projects.serviceAccounts/generateAccessToken)
-- [Google Cloud: audit-logging-iamcreds](https://docs.cloud.google.com/iam/docs/audit-logging/audit-logging-iamcreds)
+- [IAM: Create Short-Lived Credentials via Delegated Impersonation](https://docs.cloud.google.com/iam/docs/create-short-lived-credentials-delegated)
+- [IAM Credentials API: generateAccessToken](https://docs.cloud.google.com/iam/docs/reference/credentials/rest/v1/projects.serviceAccounts/generateAccessToken)
+- [IAM Service Account Credentials API Audit Logging](https://docs.cloud.google.com/iam/docs/audit-logging/audit-logging-iamcreds)
 - [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

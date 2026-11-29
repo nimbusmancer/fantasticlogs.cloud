@@ -1,6 +1,6 @@
 ---
 title: EnableServiceAccount
-description: "Enables a disabled service account."
+description: "Re-enables a previously disabled Google Cloud service account."
 tactics:
   - persistence
   - privilege-escalation
@@ -9,43 +9,42 @@ techniques:
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact EnableServiceAccount audit fields await lab capture."
 ---
 
 ### Event
 
-Re-enables a service account so it can be used again subject to its current credentials, permissions, and applicable controls. This is not recovery of a deleted account.
+`google.iam.admin.v1.EnableServiceAccount` re-enables a disabled service account so its existing active credentials, workload attachments, and impersonation paths can authenticate again. Enabling a disabled service account is distinct from undeleting a deleted service account (`UndeleteServiceAccount`, available for up to 30 days).
 
 ### Security Context
 
-Unauthorized reactivation can support account manipulation (T1098). Enabling the account does not recreate deleted keys or restore revoked IAM grants; independently disabled or expired credentials require separate inspection.
+Re-enabling a previously quarantined, decommissioned, or dormant service account can re-open persistent access or dormant high-privilege bindings (`T1098`) — especially if an incident responder disabled the account during containment without deleting its keys or revoking IAM roles. Enabling the account does not recreate deleted keys or restore revoked IAM bindings; independently disabled or expired keys remain unusable.
 
 ### Log Source
 
-Cloud Audit Logs: `iam.googleapis.com`, method `google.iam.admin.v1.EnableServiceAccount`. Admin Activity. Inspect status and resulting state; granted permissions alone do not prove completion.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: iam.googleapis.com` and `protoPayload.methodName: google.iam.admin.v1.EnableServiceAccount`. Admin Activity logs are always enabled in `_Required`. Check `protoPayload.status` for failures and resolve the target identity using `resource.labels.email_id` and `resource.labels.unique_id`.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
-| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
-| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
-| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
-| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+| `protoPayload.authenticationInfo.principalEmail` | Identity re-enabling the service account. |
+| `protoPayload.request.name`, `resource.labels.email_id` | Target service account email being re-enabled. |
+| `protoPayload.resourceName`, `resource.labels.unique_id` | Immutable numeric unique ID of the service account. |
+| `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `iam.serviceAccounts.enable` permission and any error status. |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
+| `timestamp`, `logName`, `insertId` | Event time, Admin Activity stream, and deduplication ID. |
 
 ### What to Investigate
 
-1. Confirm the actor, target, outcome, and timing against the approved workflow.
-2. Establish why and when the account was disabled and whether reactivation was approved.
-3. Inspect current keys, impersonation grants, attached workloads, and effective permissions.
-4. Confirm enabled state and subsequent authentication/API use; do not infer a specific prior incident or immediate workload recovery.
+1. Confirm the outcome and determine why and when the service account was originally disabled (`DisableServiceAccount`) — reactivating an account disabled during an active incident is high-severity.
+2. Inventory active user-managed keys, impersonation policies ([google.iam.admin.v1.SetIAMPolicy](/events/gcp-google-iam-admin-v1-setiampolicy-or-setiampolicy/)), attached VMs ([compute.instances.setServiceAccount](/events/gcp-compute-instances-setserviceaccount/)), and project/folder/org IAM roles held by this service account.
+3. Check immediately following `timestamp` for [google.iam.admin.v1.CreateServiceAccountKey](/events/gcp-google-iam-admin-v1-createserviceaccountkey/), [google.iam.admin.v1.UploadServiceAccountKey](/events/gcp-google-iam-admin-v1-uploadserviceaccountkey/), or [generateAccessToken](/events/gcp-generateaccesstoken/) calls targeting the reactivated account.
+4. Pivot on `resource.labels.email_id` as `protoPayload.authenticationInfo.principalEmail` across Admin Activity and Data Access logs to see what actions the account took after reactivation.
 
 ### Sample Event
 
-**Synthetic scenario.** The example enables phoenix-backup. Its earlier disablement reason, key state, role history, and later use are not shown.
-
-Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` re-enables `phoenix-backup@fantasticlogs-prod.iam.gserviceaccount.com`. Its earlier disablement reason, active keys, IAM bindings, and subsequent API activity are not shown. Exact field presence remains unverified against a live lab capture.
 
 ```json
 {
@@ -56,7 +55,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.iam.service-accounts.enable invocation-id/90000000000000000000001111110000 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws),gzip(gfe)",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/505.0.0 command/gcloud.iam.service-accounts.enable invocation-id/90000000000000000000001111110000 environment/None environment-version/None client-os/LINUX client-os-ver/(6,1,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.9 term/xterm-256color (Linux 6.1.0-25-cloud-amd64),gzip(gfe)",
       "requestAttributes": {
         "time": "2026-04-15T15:41:33.221987654Z",
         "auth": {}
@@ -104,6 +103,6 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
 
 ### Sources
 
-- [Google Cloud: service-accounts-disable-enable](https://docs.cloud.google.com/iam/docs/service-accounts-disable-enable)
-- [Google Cloud: audit-logging](https://docs.cloud.google.com/iam/docs/audit-logging)
+- [IAM: Disabling and Enabling Service Accounts](https://docs.cloud.google.com/iam/docs/service-accounts-disable-enable)
+- [IAM Audit Logging](https://docs.cloud.google.com/iam/docs/audit-logging)
 - [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

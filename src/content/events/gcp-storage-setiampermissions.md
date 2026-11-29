@@ -1,6 +1,6 @@
 ---
 title: storage.setIamPermissions
-description: "Records a Cloud Storage access-policy change; this example changes bucket IAM."
+description: "Modifies the IAM allow policy on a Cloud Storage bucket (including public or cross-project grants)."
 tactics:
   - persistence
   - privilege-escalation
@@ -9,43 +9,42 @@ techniques:
 csp: GCP
 service: GCP - Cloud Storage
 tags: ["GCP", "Cloud Storage"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact storage.setIamPermissions policyDelta nesting awaits lab capture."
 ---
 
 ### Event
 
-The sample uses storage.setIamPermissions with storage.buckets.setIamPolicy to change bucket access. The added roles/storage.objectViewer binding to allUsers can grant public object read/list access when applicable controls permit it. Object ACL changes are a separate access-control surface.
+Cloud Storage records bucket IAM policy changes (`buckets.setIamPolicy` in the JSON API or `gcloud storage buckets add-iam-policy-binding`) under `protoPayload.methodName: storage.setIamPermissions` (checking permission `storage.buckets.setIamPolicy`). Binding `roles/storage.objectViewer` or `roles/storage.admin` to `allUsers`, `allAuthenticatedUsers`, or an external service account exposes bucket objects unless blocked by Public Access Prevention (`constraints/storage.publicAccessPrevention`) or VPC Service Controls. Legacy object/bucket ACL modifications emit separate events when Uniform Bucket-Level Access is not enforced.
 
 ### Security Context
 
-Unauthorized role grants can support T1098.003. Public access prevention can reject new public grants or override existing ones, so a public member string alone is not proof of exposure. The change does not demonstrate collection; T1530 was removed.
+Granting unauthorized bucket IAM roles to external accounts or public principals (`allUsers` / `allAuthenticatedUsers`) establishes persistent data access (`T1098.003`) and is a common staging step for anonymous download or cross-project exfiltration (for example, granting a Cloud SQL instance service account write access before [cloudsql.instances.export](/events/gcp-cloudsql-instances-export/)). **Critical visibility caveat:** Cloud Audit Logs do **not** log anonymous/unauthenticated reads by `allUsers`, so making a bucket public creates a major exfiltration blind spot unless Cloud Storage usage logs or Cloud Monitoring egress metrics are configured.
 
 ### Log Source
 
-Cloud Audit Logs: `storage.googleapis.com`, method `storage.setIamPermissions`. Admin Activity. Inspect status and resulting state; a granted permission alone does not establish success. Optional request/response detail depends on logging configuration; the minimal sample is not the only supported shape.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: storage.googleapis.com` and `protoPayload.methodName: storage.setIamPermissions`. Admin Activity logs are always enabled in `_Required`. Binding changes typically appear under `protoPayload.serviceData.policyDelta.bindingDeltas` (some log pipelines or schema versions map `policyDelta` directly under `protoPayload`).
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo, requestMetadata` | Effective caller, delegation where present, and request context. |
-| `protoPayload.methodName, resourceName` | Operation and exact target; distinguish versions/generations and resource scope. |
-| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
-| `protoPayload.request, response, serviceData` | Settings, returned state, or policy deltas where present; compare old state separately. |
-| `timestamp, logName` | Timing, owning resource, and audit stream. |
+| `protoPayload.authenticationInfo.principalEmail` | Identity modifying the Cloud Storage bucket's IAM policy. |
+| `protoPayload.resourceName`, `resource.labels.bucket_name` | Target bucket path (`projects/_/buckets/{bucket}`) and bucket name. |
+| `protoPayload.serviceData.policyDelta.bindingDeltas` | Added/removed bindings (`action`, `role`, `member` — high alert for `allUsers`, `allAuthenticatedUsers`, or external principals). |
+| `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `storage.buckets.setIamPolicy` permission and any failure status (such as Public Access Prevention denial). |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
+| `resource.labels.project_id`, `resource.labels.location`, `timestamp`, `logName` | Project ID, bucket location, event time, and Admin Activity stream. |
 
 ### What to Investigate
 
-1. Confirm the observed change and compare it with the approved workflow.
-2. Inspect the complete resulting policy, delta, caller, outcome, conditions, and approved purpose.
-3. Check effective bucket/inherited public access prevention and other applicable access restrictions.
-4. Assess actual exposure and access evidence. Cloud Audit Logs does not track public-object access; consider configured Cloud Storage usage logs and other telemetry.
+1. Confirm the policy update succeeded (`protoPayload.status` empty/OK) and inspect `bindingDeltas` for `allUsers`, `allAuthenticatedUsers`, personal `@gmail.com` accounts, or external service accounts.
+2. Verify whether Public Access Prevention (`enforced` vs. `inherited`) and Uniform Bucket-Level Access are enabled on the bucket and organization (`constraints/storage.publicAccessPrevention`).
+3. If `allUsers` was briefly granted, check GCS usage logs (if configured) and Cloud Monitoring `storage.googleapis.com/network/sent_bytes_count` spikes — standard Cloud Audit Logs will **not** show unauthenticated downloads.
+4. Correlate nearby [add-iam-policy-binding](/events/gcp-add-iam-policy-binding/), [storage.hmacKeys.create](/events/gcp-storage-hmackeys-create/), [cloudsql.instances.export](/events/gcp-cloudsql-instances-export/), and [bigquery.jobs.insert](/events/gcp-bigquery-jobs-insert/) events.
 
 ### Sample Event
 
-**Synthetic scenario.** The synthetic ADD delta grants Object Viewer to allUsers on fantasticlogs-demiguise-models. No object contents or anonymous download is shown. Absence of request/response in this illustration is not a universal Storage audit schema rule.
-
-Exact optional fields, payload disclosure, and protobuf serialization remain unverified against captured logs. These synthetic examples do not establish an attack chain and are not parser fixtures.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` adds `roles/storage.objectViewer` for `allUsers` on `fantasticlogs-demiguise-models`. Effective Public Access Prevention state and any anonymous downloads are not shown in this record alone. Exact `serviceData.policyDelta` vs. `policyDelta` nesting and optional `request`/`response` disclosure remain unverified against a live lab capture.
 
 ```json
 {
@@ -56,7 +55,7 @@ Exact optional fields, payload disclosure, and protobuf serialization remain unv
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.storage.buckets.add-iam-policy-binding invocation-id/90000000000000000000010000001001 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws),gzip(gfe)",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/505.0.0 command/gcloud.storage.buckets.add-iam-policy-binding invocation-id/90000000000000000000010000001001 environment/None environment-version/None client-os/LINUX client-os-ver/(6,1,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.9 term/xterm-256color (Linux 6.1.0-25-cloud-amd64),gzip(gfe)",
       "requestAttributes": {
         "time": "2026-04-15T17:25:47.221987654Z",
         "auth": {}
@@ -114,7 +113,7 @@ Exact optional fields, payload disclosure, and protobuf serialization remain unv
 
 ### Sources
 
-- [Google Cloud: setIamPolicy](https://docs.cloud.google.com/storage/docs/json_api/v1/buckets/setIamPolicy)
-- [Google Cloud: public-access-prevention](https://docs.cloud.google.com/storage/docs/public-access-prevention)
-- [Google Cloud: audit-logging](https://docs.cloud.google.com/storage/docs/audit-logging)
+- [Cloud Storage JSON API: buckets.setIamPolicy](https://docs.cloud.google.com/storage/docs/json_api/v1/buckets/setIamPolicy)
+- [Cloud Storage: Public Access Prevention](https://docs.cloud.google.com/storage/docs/public-access-prevention)
+- [Cloud Storage Audit Logging](https://docs.cloud.google.com/storage/docs/audit-logging)
 - [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

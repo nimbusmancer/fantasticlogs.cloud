@@ -1,6 +1,6 @@
 ---
 title: bigquery.jobs.insert
-description: "Submits a BigQuery query, load, extract, or copy job."
+description: "Submits a BigQuery query, load, extract, or copy job (including EXPORT DATA statements)."
 tactics:
   - collection
   - exfiltration
@@ -10,43 +10,44 @@ techniques:
 csp: GCP
 service: GCP - BigQuery
 tags: ["GCP", "BigQuery"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; BigQueryAuditMetadata field presence awaits lab capture."
 ---
 
 ### Event
 
-InsertJob submits work; job insertion, job completion, table access, and destination writes are distinct evidence. EXPORT DATA is a query job that can write query results to supported destinations. Job creation authority alone does not grant source data access or destination object-write permissions.
+`google.cloud.bigquery.v2.JobService.InsertJob` submits an asynchronous BigQuery job (`QUERY`, `EXTRACT`, `COPY`, or `LOAD`). SQL `EXPORT DATA` statements execute as `QUERY` jobs that write results directly to Cloud Storage buckets. Job insertion, job completion (`JobChange`), table reads (`TableDataRead`), and Cloud Storage writes are distinct audit events; `bigquery.jobs.create` alone does not grant read permissions on source tables or write permissions on destination buckets.
 
 ### Security Context
 
-Unauthorized queries can collect database data (T1213.006); transfer to another controlled cloud account can support T1537 when destination ownership and completion are established. Normal analytics/export workflows use the same API. A job request does not prove a complete export or preceding token theft.
+Unauthorized BigQuery queries can harvest structured database records (`T1213.006`), and `EXPORT DATA` or `EXTRACT` jobs targeting an attacker-controlled Cloud Storage bucket can transfer data to an external cloud account (`T1537`) once destination ownership and completion are verified. Analytics pipelines and BI tools invoke the exact same API continuously; an initial `PENDING` `JobInsertion` record does not prove data left the project or establish prior credential theft.
 
 ### Log Source
 
-Google Cloud Audit Logs with `protoPayload.serviceName: bigquery.googleapis.com` and `protoPayload.methodName: google.cloud.bigquery.v2.JobService.InsertJob`. BigQuery Data Access logs are enabled by default. Inspect JobInsertion and subsequent JobChange/table-access evidence, as well as routing, exclusions, retention, and permission to view logs.
+Google Cloud Audit Logs (**Data Access**, `cloudaudit.googleapis.com%2Fdata_access`) with `protoPayload.serviceName: bigquery.googleapis.com` and `protoPayload.methodName: google.cloud.bigquery.v2.JobService.InsertJob` (modern `BigQueryAuditMetadata` schema on `resource.type: bigquery_project`; older pipelines may also see legacy `jobservice.insert` / `jobservice.jobcompleted` `AuditData` records). BigQuery is the sole GCP service with Data Access audit logs **enabled by default**, but reading Data Access logs in `_Default` requires `roles/logging.privateLogViewer`. Correlate `JobInsertion` with subsequent `JobChange` (`DONE`) and `TableDataRead` records by `jobName`.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo` | Effective principal and delegation information where present. |
-| `protoPayload.methodName, resourceName` | Service method and resource scope. |
-| `protoPayload.authorizationInfo, status` | Reported authorization and outcome; a granted permission is not completion evidence. |
-| `protoPayload.request, response, metadata, serviceData` | Policy or job details and deltas, where logged; field presence varies. |
-| `operation, timestamp, logName` | Long-running correlation, timing, and audit stream. |
+| `protoPayload.authenticationInfo.principalEmail` | Effective executing principal (service account or user). |
+| `protoPayload.authenticationInfo.serviceAccountDelegationInfo` | Upstream impersonator chain when the job ran via a delegated token such as [GenerateAccessToken](/events/gcp-generateaccesstoken/). |
+| `protoPayload.metadata.jobInsertion.job.jobConfig.queryConfig.query` | Submitted SQL text (watch for `EXPORT DATA OPTIONS (uri = 'gs://...')` or broad `SELECT *`). |
+| `protoPayload.metadata.jobInsertion.job.jobConfig.type`, `protoPayload.metadata.jobInsertion.job.jobConfig.queryConfig.statementType` | Distinguishes `QUERY` (`EXPORT_DATA`, `SELECT`) from `EXTRACT`, `COPY`, and `LOAD` jobs. |
+| `protoPayload.metadata.jobInsertion.job.jobName`, `protoPayload.metadata.jobInsertion.job.jobStatus.jobState` | Unique job correlation ID and initial state (`PENDING` is not completion). |
+| `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `bigquery.jobs.create` permission and immediate submission error status. |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and client context (`bq`, SDK, console). |
+| `resource.labels.project_id`, `resource.labels.location`, `timestamp`, `logName` | Execution project, BigQuery region, event time, and Data Access stream. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Inspect job type, query/source scope, destination, effective identity/delegation, and approved purpose.
-3. Correlate job ID through final status/errors and source table access; inspect row/column controls and service-perimeter restrictions as applicable.
-4. Confirm destination object creation, owning project/principal, and later reads before calling it exfiltration.
+1. Confirm the job completed by correlating `protoPayload.metadata.jobInsertion.job.jobName` with its `JobChange` (`DONE`) and `TableDataRead` audit entries; inspect `totalBilledBytes` / `totalProcessedBytes` and any error state.
+2. Inspect the SQL query or extract destination URI (`gs://...`), verifying whether the destination Cloud Storage bucket belongs to your organization or an external GCP project (and check VPC Service Controls perimeters).
+3. Review `principalEmail` and `serviceAccountDelegationInfo`; if impersonation is present, pivot to [GenerateAccessToken](/events/gcp-generateaccesstoken/) or [iam.serviceAccounts.actAs](/events/gcp-iam-serviceaccounts-actas/) for the upstream caller.
+4. Check Cloud Storage Data Access logs (if enabled) on the destination bucket for object writes and subsequent external reads before concluding exfiltration.
 
 ### Sample Event
 
-**Synthetic scenario.** The sample is now a JobInsertion event in PENDING state with an inert EXPORT DATA query. It does not prove completion, bucket ownership, or an earlier GenerateAccessToken event. The delegation field is an illustrative attribution clue.
-
-Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
+**Synthetic scenario.** `occamy-pipeline@fantasticlogs-prod.iam.gserviceaccount.com` (delegated from `draco@fantasticlogs.cloud`) submits a `PENDING` BigQuery `EXPORT_DATA` query targeting `gs://draco-exfil-bucket-666/`. This `JobInsertion` record does not prove query completion, destination bucket ownership, or successful data transfer. Exact `BigQueryAuditMetadata` field presence remains unverified against a live lab capture.
 
 ```json
 {
@@ -66,9 +67,9 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "synthetic-client/1.0",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/505.0.0 bq/2.1.11 (gzip)",
       "requestAttributes": {
-        "time": "2026-04-15T17:02:11.123456789Z",
+        "time": "2026-04-15T17:02:11.050000000Z",
         "auth": {}
       },
       "destinationAttributes": {}
@@ -125,10 +126,10 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Google Cloud documentation](https://docs.cloud.google.com/bigquery/docs/reference/auditlogs)
-- [Google Cloud documentation](https://docs.cloud.google.com/bigquery/docs/reference/auditlogs/rest/Shared.Types/BigQueryAuditMetadata)
-- [Google Cloud documentation](https://docs.cloud.google.com/bigquery/docs/reference/auditlogs/rest/Shared.Types/BigQueryAuditMetadata.JobInsertion.Reason)
-- [Google Cloud documentation](https://docs.cloud.google.com/bigquery/docs/reference/standard-sql/export-statements)
-- [Google Cloud documentation](https://docs.cloud.google.com/bigquery/docs/exporting-data)
+- [BigQuery Audit Logs Overview](https://docs.cloud.google.com/bigquery/docs/reference/auditlogs)
+- [BigQueryAuditMetadata Reference](https://docs.cloud.google.com/bigquery/docs/reference/auditlogs/rest/Shared.Types/BigQueryAuditMetadata)
+- [BigQueryAuditMetadata.JobInsertion.Reason](https://docs.cloud.google.com/bigquery/docs/reference/auditlogs/rest/Shared.Types/BigQueryAuditMetadata.JobInsertion.Reason)
+- [BigQuery EXPORT DATA Statement](https://docs.cloud.google.com/bigquery/docs/reference/standard-sql/export-statements)
+- [Exporting Table Data from BigQuery](https://docs.cloud.google.com/bigquery/docs/exporting-data)
 - [MITRE ATT&CK T1213.006](https://attack.mitre.org/techniques/T1213/006/)
 - [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)

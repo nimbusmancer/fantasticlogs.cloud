@@ -1,48 +1,51 @@
 ---
 title: CreateRole
-description: "Creates a custom IAM role definition."
-tactics: []
-techniques: []
+description: "Creates a custom IAM role definition at the project or organization level."
+tactics:
+  - persistence
+  - privilege-escalation
+techniques:
+  - T1098.003
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact CreateRole audit fields await lab capture."
 ---
 
 ### Event
 
-Creates a project or organization custom role with selected supported permissions. Creating the definition does not bind it to a principal.
+`google.iam.admin.v1.CreateRole` defines a new custom IAM role at project or organization scope with an explicit `includedPermissions` list. Creating the custom role definition does **not** bind it to any principal; a subsequent policy write (such as Resource Manager `SetIamPolicy` / [add-iam-policy-binding](/events/gcp-add-iam-policy-binding/)) is required before any identity receives those permissions.
 
 ### Security Context
 
-A sensitive role can prepare a later privilege grant, but its name does not establish intent. No account permission change is shown until a binding or other effective access path is established; the standalone account-manipulation mapping has been removed.
+Creating a custom role bundling sensitive permissions (such as `iam.roles.update`, `iam.serviceAccounts.actAs`, `iam.serviceAccountKeys.create`, or `logging.logs.delete`) can stage stealthy privilege escalation or persistence (`T1098.003`) without invoking easily monitored predefined roles like `roles/owner`. However, creation alone grants zero effective access until bound, and security/platform teams routinely author least-privilege custom roles.
 
 ### Log Source
 
-Cloud Audit Logs: `iam.googleapis.com`, method `google.iam.admin.v1.CreateRole`. Admin Activity. Inspect status and resulting state; granted permissions alone do not prove completion.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: iam.googleapis.com` and `protoPayload.methodName: google.iam.admin.v1.CreateRole`. Admin Activity logs are always enabled in `_Required`. Check `protoPayload.status` for failures and inspect `protoPayload.request.parent` to see whether the role was created at project or organization scope (organization-scoped logs land in the organization's audit log stream).
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
-| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
-| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
-| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
-| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+| `protoPayload.authenticationInfo.principalEmail` | Identity creating the custom IAM role. |
+| `protoPayload.resourceName`, `protoPayload.request.parent`, `protoPayload.request.roleId` | Created custom role resource name and project/organization parent scope. |
+| `protoPayload.request.role.includedPermissions`, `protoPayload.response.includedPermissions` | Exact IAM permissions bundled into the custom role; primary triage signal. |
+| `protoPayload.request.role.title`, `protoPayload.request.role.stage` | Role display title and launch stage (`ALPHA`, `BETA`, `GA`). |
+| `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `iam.roles.create` permission and any failure status. |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
+| `timestamp`, `logName`, `insertId` | Event time, Admin Activity stream, and deduplication ID. |
 
 ### What to Investigate
 
-1. Confirm the actor, target, outcome, and timing against the approved workflow.
-2. Check role scope, included permissions, launch stage, creator authority, and approved purpose.
-3. Find actual bindings and recipients, including later SetIamPolicy events; distinguish role creation from granting it.
-4. Assess effective access and subsequent use rather than assuming a later grant or reduced detection.
+1. Confirm the outcome and compare creator, scope (`projects/*` vs. `organizations/*`), and timing against approved IAM/IaC changes.
+2. Audit `includedPermissions` for privilege-escalation primitives (`iam.roles.update`, `iam.serviceAccounts.actAs`, `iam.serviceAccounts.getAccessToken`, `iam.serviceAccountKeys.create`, `resourcemanager.*.setIamPolicy`) and logging-impairment permissions (`logging.logs.delete`, `logging.exclusions.create`, `logging.sinks.delete`).
+3. Search immediately after `timestamp` for `SetIamPolicy` ([add-iam-policy-binding](/events/gcp-add-iam-policy-binding/)) or [google.iam.admin.v1.SetIAMPolicy](/events/gcp-google-iam-admin-v1-setiampolicy-or-setiampolicy/) binding the new role to a principal, or follow-on [iam.roles.update](/events/gcp-iam-roles-update/) permission expansions.
+4. Assess effective access only after verifying active bindings, IAM Conditions, Deny policies, and actual API use by bound principals.
 
 ### Sample Event
 
-**Synthetic scenario.** The sample defines pipeline_break_glass with several sensitive permissions. It shows no binding or later use.
-
-Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` creates project custom role `pipeline_break_glass` bundling IAM escalation, key-creation, logging-deletion, and VM-metadata permissions. No IAM policy binding or subsequent API use is shown in this event alone. Exact field presence remains unverified against a live lab capture.
 
 ```json
 {
@@ -53,7 +56,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.iam.roles.create invocation-id/90000000000000000000001111101111 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws),gzip(gfe)",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/505.0.0 command/gcloud.iam.roles.create invocation-id/90000000000000000000001111101111 environment/None environment-version/None client-os/LINUX client-os-ver/(6,1,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.9 term/xterm-256color (Linux 6.1.0-25-cloud-amd64),gzip(gfe)",
       "requestAttributes": {
         "time": "2026-04-15T15:32:08.221987654Z",
         "auth": {}
@@ -128,5 +131,6 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
 
 ### Sources
 
-- [Google Cloud: creating-custom-roles](https://docs.cloud.google.com/iam/docs/creating-custom-roles)
-- [Google Cloud: audit-logging](https://docs.cloud.google.com/iam/docs/audit-logging)
+- [IAM: Creating and Managing Custom Roles](https://docs.cloud.google.com/iam/docs/creating-custom-roles)
+- [IAM Audit Logging](https://docs.cloud.google.com/iam/docs/audit-logging)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

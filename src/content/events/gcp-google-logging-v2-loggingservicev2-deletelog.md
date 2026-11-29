@@ -1,6 +1,6 @@
 ---
 title: google.logging.v2.LoggingServiceV2.DeleteLog
-description: "Deletes a named log\u2019s entries from the global _Default log bucket."
+description: "Deletes a named log stream's entries from the global _Default Cloud Logging bucket."
 tactics:
   - defense-impairment
 techniques:
@@ -8,43 +8,41 @@ techniques:
 csp: GCP
 service: GCP - Cloud Logging
 tags: ["GCP", "Cloud Logging"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact DeleteLog audit fields await lab capture."
 ---
 
 ### Event
 
-The documented DeleteLog operation applies to the global _Default log bucket. New entries can recreate the log; recent and late-arriving entries have documented deletion timing caveats.
+`google.logging.v2.LoggingServiceV2.DeleteLog` deletes all stored log entries matching a specific `logName` inside the global `_Default` log bucket (for example, `cloudaudit.googleapis.com%2Fdata_access`). New entries arriving afterward recreate the log stream, and entries written immediately before or after deletion have documented timing caveats. `DeleteLog` cannot erase Admin Activity, System Event, or Access Transparency records protected in `_Required`, nor entries already routed to custom buckets, BigQuery, Cloud Storage, or external SIEM sinks.
 
 ### Security Context
 
-Unauthorized deletion can impair cloud-log evidence (T1685.002), but it does not purge every copy in other buckets, projects, or external destinations. Protected _Required records remain a separate evidence source.
+Deleting `data_access` or application logs in `_Default` is a classic cloud anti-forensics action intended to remove evidence of secret reads, BigQuery queries, or impersonation (`T1685.002`). However, the `DeleteLog` call itself is always recorded in the immutable `_Required` Admin Activity stream, turning attempted log wiping into a high-fidelity intrusion alarm.
 
 ### Log Source
 
-Cloud Audit Logs: `logging.googleapis.com`, method `google.logging.v2.LoggingServiceV2.DeleteLog`. Admin Activity. Inspect status and resulting state; granted permissions alone do not prove completion.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: logging.googleapis.com` and `protoPayload.methodName: google.logging.v2.LoggingServiceV2.DeleteLog`. Admin Activity logs are always enabled in `_Required` and cannot be deleted via `DeleteLog`. Inspect `protoPayload.request.logName` (URL-encoded) to identify which log stream was targeted.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
-| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
-| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
-| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
-| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+| `protoPayload.authenticationInfo.principalEmail` | Identity deleting the Cloud Logging stream. |
+| `protoPayload.request.logName`, `protoPayload.resourceName` | URL-encoded target log stream (high alert for `%2Fdata_access` or security/application logs). |
+| `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `logging.logs.delete` permission and any failure status. |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
+| `resource.labels.project_id`, `timestamp`, `logName`, `insertId` | Project ID, deletion time, Admin Activity stream, and deduplication ID. |
 
 ### What to Investigate
 
-1. Confirm the actor, target, outcome, and timing against the approved workflow.
-2. Verify the URL-encoded log name, caller authority, outcome, and applicable bucket/location.
-3. Assess deletion timing and query surviving records; do not equate an empty API response with universal erasure.
-4. Find routed copies and preserved Admin Activity records; investigate the actual missing interval and future ingestion separately.
+1. Confirm the outcome and verify whether the caller was authorized to delete logs — deleting `cloudaudit.googleapis.com%2Fdata_access` in production is almost never legitimate.
+2. Pivot immediately to surviving log copies stored in custom log buckets, organization/folder aggregated sinks, BigQuery/GCS exports, or your external SIEM to recover the entries erased from `_Default`.
+3. Investigate everything the caller did in `_Required` Admin Activity logs **before** `timestamp` (for example, [google.iam.admin.v1.CreateServiceAccountKey](/events/gcp-google-iam-admin-v1-createserviceaccountkey/), [add-iam-policy-binding](/events/gcp-add-iam-policy-binding/), or [SecretManagerService.AccessSecretVersion](/events/gcp-secretmanagerservice-accesssecretversion/)).
+4. Check for parallel logging-impairment actions: [logging.projects.exclusions.create](/events/gcp-logging-projects-exclusions-create/), [google.logging.v2.ConfigServiceV2.UpdateExclusion](/events/gcp-google-logging-v2-configservicev2-updateexclusion/), [logging.sinks.update](/events/gcp-logging-sinks-update/), and [logging.sinks.delete](/events/gcp-logging-sinks-delete/).
 
 ### Sample Event
 
-**Synthetic scenario.** The example targets the project’s data_access log. It does not establish prior secret/snapshot reads or destruction of all forensic evidence.
-
-Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` deletes `projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Fdata_access` from the global `_Default` bucket. Prior Data Access events and external sink copies are not shown, so complete evidence destruction is not established by this record alone. Exact field presence remains unverified against a live lab capture.
 
 ```json
 {
@@ -55,7 +53,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.logging.logs.delete invocation-id/90000000000000000000000000000100 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws),gzip(gfe)",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/505.0.0 command/gcloud.logging.logs.delete invocation-id/90000000000000000000000000000100 environment/None environment-version/None client-os/LINUX client-os-ver/(6,1,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.9 term/xterm-256color (Linux 6.1.0-25-cloud-amd64),gzip(gfe)",
       "requestAttributes": {
         "time": "2026-04-15T15:48:02.778899100Z",
         "auth": {}
@@ -103,7 +101,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
 
 ### Sources
 
-- [Google Cloud: delete](https://docs.cloud.google.com/logging/docs/reference/v2/rest/v2/projects.logs/delete)
-- [Google Cloud: store-log-entries](https://docs.cloud.google.com/logging/docs/store-log-entries)
-- [Google Cloud: audit-logging](https://docs.cloud.google.com/logging/docs/audit-logging)
+- [Cloud Logging API: projects.logs.delete](https://docs.cloud.google.com/logging/docs/reference/v2/rest/v2/projects.logs/delete)
+- [Cloud Logging: Log Buckets and Storage](https://docs.cloud.google.com/logging/docs/store-log-entries)
+- [Cloud Logging Audit Logging](https://docs.cloud.google.com/logging/docs/audit-logging)
 - [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

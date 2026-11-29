@@ -1,50 +1,52 @@
 ---
 title: users.sshPublicKeys.patch
-description: "Updates an existing OS Login SSH public-key record; the method is not audit-logged."
+description: "Updates an existing OS Login SSH public-key record (such as extending expiration); unlogged by Cloud Audit Logs."
 tactics:
   - persistence
+  - privilege-escalation
 techniques:
   - T1098.004
 csp: GCP
 service: GCP - OS Login
 tags: ["GCP", "OS Login"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). No native Cloud Audit Log sample included; Google documents UpdateSshPublicKey as unlogged."
 ---
 
 ### Event
 
-users.sshPublicKeys.patch invokes UpdateSshPublicKey on a key identified by its SHA-256 fingerprint. The update mask selects changed fields; an expiry change can matter even when the fingerprint is unchanged.
+`users.sshPublicKeys.patch` (`google.cloud.oslogin.v1.OsLoginService.UpdateSshPublicKey`) modifies an existing SSH public-key entry on an OS Login profile (addressed by its SHA-256 `fingerprint`) using an `updateMask`. Attackers or users can extend `expirationTimeUsec` (or remove expiration) without changing the key material or fingerprint.
 
 ### Security Context
 
-Unauthorized key-lifetime changes can support persistence (T1098.004). A key update does not grant new VM permissions or prove SSH use. Requiring OS Login alone does not restrict key registration to an approved workflow; the former unspecified organization-policy recommendation was removed.
+Extending or removing the expiration of an ephemeral or expiring SSH key in OS Login quietly turns temporary access into long-lived persistence — including root/sudo access where `roles/compute.osAdminLogin` is bound (`T1098.004`). Because this method produces **no native Cloud Audit Log**, unauthorized key-lifetime extensions go undetected unless defenders monitor both key fingerprints **and** `expirationTimeUsec` in authorized inventories alongside guest SSH telemetry.
 
 ### Log Source
 
-Google explicitly lists google.cloud.oslogin.v1.OsLoginService.UpdateSshPublicKey among methods that do not generate Cloud Audit Logs. Enabling Data Access logging does not create coverage for an explicitly unlogged method. Use authorized profile snapshots, workflow records, and guest authentication logs as complementary evidence.
+**Native Cloud Audit Log blind spot:** Google explicitly lists `google.cloud.oslogin.v1.OsLoginService.UpdateSshPublicKey` (alongside [users.importSshPublicKey](/events/gcp-users-importsshpublickey/)) under OS Login methods that **do not generate Cloud Audit Logs**. Enabling `oslogin.googleapis.com` Data Access logging does not produce records for explicitly unlogged methods. Compensate with guest `sshd` / PAM authentication logs, IAP tunnel logs, and periodic authorized OS Login profile snapshots.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `Key resource/fingerprint` | Profile data identifies the key under users/{user}/sshPublicKeys/{fingerprint}; this is not a native audit field. |
-| `expirationTimeUsec` | Compare the key lifetime even when its fingerprint is unchanged. |
-| `Snapshot collection time and guest authentication` | Bound the observed change interval and investigate use; snapshots alone do not identify the caller. |
+| `users/{user}/sshPublicKeys/{fingerprint}` | Profile key identifier captured in periodic inventories (fingerprint stays unchanged when only expiration is modified; not a native audit field). |
+| `expirationTimeUsec` | Key expiration timestamp in microseconds — compare across snapshots to detect unauthorized lifetime extensions. |
+| `updateMask` | API mask specifying modified fields (`expirationTimeUsec`, `key`); absent from Cloud Audit Logs because the call is unlogged. |
+| `sshd` | Guest OS authentication logs (`/var/log/auth.log` / `journalctl -u sshd`) proving whether the extended key authenticated to VMs. |
 
 ### What to Investigate
 
-1. Confirm the observed change and compare it with the approved workflow.
-2. Compare authorized profile snapshots for key material, fingerprints, and expiration times, not fingerprints alone.
-3. Confirm that collection has permission to read the relevant profiles; do not assume arbitrary cross-user polling is allowed.
-4. Correlate VM authentication and approved key-management records; assess IAM, key expiry, and authentication controls separately.
+1. Compare authorized before/after OS Login profile snapshots for both SSH fingerprints **and** `expirationTimeUsec` changes (diffing fingerprints alone misses expiration extensions).
+2. Review guest `sshd` and PAM OS Login logs (collected via Ops Agent) alongside IAP TCP tunnel logs to detect logins using keys that should have expired.
+3. Audit `roles/compute.osLogin` and `roles/compute.osAdminLogin` bindings ([add-iam-policy-binding](/events/gcp-add-iam-policy-binding/)) and verify whether OS Login 2FA (`enable-oslogin-2fa`) is enforced.
+4. Check companion SSH persistence vectors: [users.importSshPublicKey](/events/gcp-users-importsshpublickey/), [compute.instances.setMetadata](/events/gcp-compute-instances-setmetadata/), and [compute.projects.setCommonInstanceMetadata](/events/gcp-compute-projects-setcommoninstancemetadata/).
 
 ### Sample Event
 
-No native Cloud Audit Log example is provided because Google explicitly lists UpdateSshPublicKey as not generating audit logs. An expiry extension can be investigated through authorized before/after profile snapshots and guest evidence, but snapshots do not identify the API caller or exact change time.
+No native Cloud Audit Log sample is provided because Google explicitly lists `google.cloud.oslogin.v1.OsLoginService.UpdateSshPublicKey` as not generating Cloud Audit Logs. Detect unauthorized expiry extensions through authorized OS Login profile inventories (tracking `expirationTimeUsec`), OS Login 2FA enforcement, and guest `sshd` authentication telemetry.
 
 ### Sources
 
-- [Google Cloud: patch](https://docs.cloud.google.com/compute/docs/oslogin/rest/v1/users.sshPublicKeys/patch)
-- [Google Cloud: view-audit-logs](https://docs.cloud.google.com/compute/docs/oslogin/view-audit-logs)
-- [Google Cloud: set-up-oslogin](https://docs.cloud.google.com/compute/docs/oslogin/set-up-oslogin)
+- [OS Login API: users.sshPublicKeys.patch](https://docs.cloud.google.com/compute/docs/oslogin/rest/v1/users.sshPublicKeys/patch)
+- [OS Login: View Audit Logs](https://docs.cloud.google.com/compute/docs/oslogin/view-audit-logs)
+- [Compute Engine: Set Up OS Login](https://docs.cloud.google.com/compute/docs/oslogin/set-up-oslogin)
 - [MITRE ATT&CK T1098.004](https://attack.mitre.org/techniques/T1098/004/)

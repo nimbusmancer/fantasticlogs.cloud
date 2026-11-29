@@ -1,6 +1,6 @@
 ---
 title: add-iam-policy-binding
-description: "Adds a role binding through a resource-specific IAM policy update."
+description: "Adds a role binding via Resource Manager SetIamPolicy (gcloud add-iam-policy-binding command pattern)."
 tactics:
   - privilege-escalation
   - persistence
@@ -9,43 +9,43 @@ techniques:
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact SetIamPolicy request/response/serviceData field presence awaits lab capture."
 ---
 
 ### Event
 
-add-iam-policy-binding is a gcloud command pattern, not an audit method name. The project example uses Resource Manager SetIamPolicy, which applies the submitted policy fields rather than appending a single binding automatically. Preserve intended existing bindings and use etag concurrency control; conditional policies require compatible policy versions.
+`add-iam-policy-binding` is a `gcloud` CLI command pattern (`gcloud projects|folders|organizations add-iam-policy-binding`), not a Cloud Audit Log `methodName`. Under the hood, `gcloud` reads the existing IAM allow policy, merges the new binding locally, and calls Resource Manager `SetIamPolicy` (`cloudresourcemanager.googleapis.com`) with an `etag` for concurrency control. Resource-level bindings on other services emit service-specific methods such as [google.iam.admin.v1.SetIAMPolicy](/events/gcp-google-iam-admin-v1-setiampolicy-or-setiampolicy/), [compute.disks.setIamPolicy](/events/gcp-compute-disks-setiampolicy/), or [storage.setIamPermissions](/events/gcp-storage-setiampermissions/).
 
 ### Security Context
 
-Unauthorized additional roles can support T1098.003. Actual access depends on role, resource scope, conditions, inherited policy, and other applicable restrictions. The actor already needs policy-write authority; self-assignment is not proof of how that authority was obtained.
+Unauthorized project-, folder-, or organization-level role bindings establish persistent access or elevate privileges (`T1098.003`). Effective permissions depend on the bound role, resource hierarchy scope, IAM Conditions (policy version `3`), Deny policies, and Organization Policies. Calling `SetIamPolicy` requires existing policy-write authority (`resourcemanager.*.setIamPolicy`); self-assignment alone does not explain how that authority was initially obtained. Routine IaC pipelines and admin onboarding invoke the same API.
 
 ### Log Source
 
-Google Cloud Audit Logs with `protoPayload.serviceName: cloudresourcemanager.googleapis.com` and `protoPayload.methodName: SetIamPolicy`. Policy writes are Admin Activity records. The CLI command label is not necessarily the service method name; API versions can change the method’s prefix. Inspect status and target, not just a user-agent string.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: cloudresourcemanager.googleapis.com` and `protoPayload.methodName: SetIamPolicy` (API version prefixes can vary by Resource Manager API version). Admin Activity logs are enabled by default in the `_Required` log bucket and cannot be disabled, though `_Default` exclusions and external SIEM sinks still affect downstream visibility. Inspect `protoPayload.status` and `serviceData.policyDelta.bindingDeltas` rather than relying on `callerSuppliedUserAgent`.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo` | Effective principal and delegation information where present. |
-| `protoPayload.methodName, resourceName` | Service method and resource scope. |
-| `protoPayload.authorizationInfo, status` | Reported authorization and outcome; a granted permission is not completion evidence. |
-| `protoPayload.request, response, metadata, serviceData` | Policy or job details and deltas, where logged; field presence varies. |
-| `operation, timestamp, logName` | Long-running correlation, timing, and audit stream. |
+| `protoPayload.authenticationInfo.principalEmail` | Effective caller identity (and inspect `serviceAccountDelegationInfo` if impersonated). |
+| `protoPayload.serviceData.policyDelta.bindingDeltas` | Concise `ADD`/`REMOVE` deltas (`action`, `role`, `member`, and `condition` if conditional) applied by the policy write. |
+| `protoPayload.resourceName` | Target hierarchy resource (`projects/*`, `folders/*`, or `organizations/*`). |
+| `protoPayload.request.policy.bindings`, `protoPayload.response.bindings` | Full submitted and returned IAM allow policies; check for silent removals or overwritten conditions. |
+| `protoPayload.authorizationInfo`, `protoPayload.status` | Checked permission (`resourcemanager.projects.setIamPolicy`) and non-empty error status on failure. |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and client string; useful context, not proof of intent. |
+| `timestamp`, `logName`, `insertId` | Event timeline, Admin Activity stream, and log deduplication identifier. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify the actual service, method, project/resource, actor, and policy-write authorization.
-3. Compare complete before/after policy or recorded binding deltas, checking unintended removals as well as additions.
-4. Evaluate effective access and subsequent resource use; confirm organizational constraints and legitimate provisioning context.
+1. Confirm the outcome (`protoPayload.status` empty/OK) and compare actor, target project/folder/organization, and timing against approved change tickets or Terraform/IaC runs.
+2. Inspect `protoPayload.serviceData.policyDelta.bindingDeltas` for high-privilege roles (`roles/owner`, `roles/editor`, `roles/iam.securityAdmin`, `roles/resourcemanager.*Admin`) and external domains, personal `@gmail.com` accounts, or `allUsers`/`allAuthenticatedUsers`.
+3. Compare complete before/after policy bindings and `etag` values to catch accidental or malicious removals of existing bindings or IAM Conditions.
+4. Pivot on every newly added `member` across Admin Activity and Data Access audit logs (for example, [SecretManagerService.AccessSecretVersion](/events/gcp-secretmanagerservice-accesssecretversion/) or [google.logging.v2.LoggingServiceV2.DeleteLog](/events/gcp-google-logging-v2-loggingservicev2-deletelog/)).
 
 ### Sample Event
 
-**Synthetic scenario.** The corrected sample adds Draco to roles/editor while retaining the existing owner and other bindings. Request and response now contain consistent binding sets. It avoids assuming an unrestricted user Owner grant through the API.
-
-Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` runs `gcloud projects add-iam-policy-binding`, causing Resource Manager `SetIamPolicy` to add `user:draco@fantasticlogs.cloud` to `roles/editor` on `projects/fantasticlogs-prod` while preserving existing bindings. Exact field presence, `updateMask` formatting, and `serviceData` nesting remain unverified against a live lab capture.
 
 ```json
 {
@@ -57,7 +57,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.projects.add-iam-policy-binding invocation-id/90000000000000000000000000000001 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws)",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/505.0.0 command/gcloud.projects.add-iam-policy-binding invocation-id/90000000000000000000000000000001 environment/None environment-version/None client-os/LINUX client-os-ver/(6,1,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.9 term/xterm-256color (Linux 6.1.0-25-cloud-amd64)",
       "requestAttributes": {
         "time": "2026-04-15T13:42:11.123456789Z",
         "auth": {}
@@ -157,7 +157,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Google Cloud documentation](https://docs.cloud.google.com/resource-manager/reference/rest/v1/projects/setIamPolicy)
-- [Google Cloud documentation](https://docs.cloud.google.com/resource-manager/docs/audit-logging)
-- [Google Cloud documentation](https://docs.cloud.google.com/iam/docs/review-iam-policy-history?hl=en)
+- [Resource Manager API: projects.setIamPolicy](https://docs.cloud.google.com/resource-manager/reference/rest/v1/projects/setIamPolicy)
+- [Resource Manager Audit Logging](https://docs.cloud.google.com/resource-manager/docs/audit-logging)
+- [Review IAM Policy Change History](https://docs.cloud.google.com/iam/docs/review-iam-policy-history)
 - [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

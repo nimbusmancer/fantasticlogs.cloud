@@ -1,6 +1,6 @@
 ---
 title: SecretManagerService.DestroySecretVersion
-description: "Destroys or schedules destruction of a Secret Manager secret version."
+description: "Destroys or schedules delayed destruction of a single Secret Manager secret version."
 tactics:
   - impact
 techniques:
@@ -8,43 +8,43 @@ techniques:
 csp: GCP
 service: GCP - Secret Manager
 tags: ["GCP", "Secret Manager"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact DestroySecretVersion response fields await lab capture."
 ---
 
 ### Event
 
-DestroySecretVersion targets one version. Without a configured delay, its payload is permanently destroyed. With delayed destruction, it is disabled and scheduled for later destruction, with a recovery opportunity before the deadline.
+`google.cloud.secretmanager.v1.SecretManagerService.DestroySecretVersion` destroys the cryptographic payload of a single Secret Manager secret version while leaving the parent secret resource and other versions intact. Without a configured `versionDestroyTtl`, destruction is immediate and irreversible (`state: DESTROYED`); when delayed destruction is configured on the parent secret, the version is disabled and scheduled (`state: DESTROY_SCHEDULED` with `scheduledDestroyTime`), allowing recovery via `EnableSecretVersion` before the deadline.
 
 ### Security Context
 
-Unauthorized destruction can support T1485. The parent secret and version metadata are distinct from its payload; destroying a version does not erase earlier access logs or prove that other versions remain usable.
+Unauthorized destruction of active secret versions disrupts dependent workloads and prevents rollback to prior credentials (`T1485`). Destroying a version never erases historical Cloud Audit Logs or revokes the underlying credential on target systems. Routine secret rotation and decommission scripts also destroy retired versions.
 
 ### Log Source
 
-Cloud Audit Logs: `secretmanager.googleapis.com`, method `google.cloud.secretmanager.v1.SecretManagerService.DestroySecretVersion`. Admin Activity. Inspect status and resulting state; a granted permission alone does not establish success.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: secretmanager.googleapis.com` and `protoPayload.methodName: google.cloud.secretmanager.v1.SecretManagerService.DestroySecretVersion`. Admin Activity logs are always enabled in `_Required`. Inspect `protoPayload.response.state` and `destroyTime` / `scheduledDestroyTime` to determine whether recovery is still possible.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo, requestMetadata` | Effective caller, delegation where present, and request context. |
-| `protoPayload.methodName, resourceName` | Operation and exact target; distinguish versions/generations and resource scope. |
-| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
-| `protoPayload.request, response, serviceData` | Settings, returned state, or policy deltas where present; compare old state separately. |
-| `timestamp, logName` | Timing, owning resource, and audit stream. |
+| `protoPayload.authenticationInfo.principalEmail` | Identity destroying the secret version. |
+| `protoPayload.resourceName`, `protoPayload.request.name` | Target secret and specific version number (`versions/2`). |
+| `protoPayload.response.state`, `protoPayload.response.destroyTime` | Confirms immediate `DESTROYED` vs. delayed `DESTROY_SCHEDULED` state and timestamp. |
+| `protoPayload.request.etag` | Optional concurrency control etag supplied on the request. |
+| `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `secretmanager.versions.destroy` permission and any failure status. |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
+| `resource.labels.project_id`, `timestamp`, `logName`, `insertId` | Project ID, destruction time, Admin Activity stream, and deduplication ID. |
 
 ### What to Investigate
 
-1. Confirm the observed change and compare it with the approved workflow.
-2. Verify version number, actor, etag, approval, and the secret’s destruction-delay setting at the time.
-3. Inspect state and destroy/scheduled-destroy times; determine whether cancellation/recovery is still available.
-4. Assess client dependencies, independent copies, and actual failures; preserve earlier access evidence rather than assuming anti-forensic erasure.
+1. Confirm the outcome and check `protoPayload.response.state`: if `DESTROY_SCHEDULED`, evaluate immediately whether to cancel destruction via `EnableSecretVersion`.
+2. Verify whether the destroyed version was the active production version (or a pinned version referenced by workloads) and compare actor and timing with approved rotation schedules.
+3. Search prior Data Access logs for [SecretManagerService.AccessSecretVersion](/events/gcp-secretmanagerservice-accesssecretversion/) and nearby Admin Activity logs for [secretmanager.secrets.delete](/events/gcp-secretmanager-secrets-delete/) by the same principal.
+4. Check application logs for `FAILED_PRECONDITION` errors when fetching the destroyed version, and rotate credentials on downstream systems if prior unauthorized reads occurred.
 
 ### Sample Event
 
-**Synthetic scenario.** The example shows version 2 in DESTROYED state, assuming no destruction delay. It does not show a prior read of that version or the state of versions 1 and 3.
-
-Exact optional fields, payload disclosure, and protobuf serialization remain unverified against captured logs. These synthetic examples do not establish an attack chain and are not parser fixtures.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` immediately destroys version `2` of `bowtruckle-prod-db-master-pass` (`state: DESTROYED`, assuming no `versionDestroyTtl`). Neither prior reads nor the state of other versions (`1`, `3`) is shown. Exact field presence remains unverified against a live lab capture.
 
 ```json
 {
@@ -55,7 +55,7 @@ Exact optional fields, payload disclosure, and protobuf serialization remain unv
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.secrets.versions.destroy invocation-id/90000000000000000000010000000011 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws),gzip(gfe)",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/505.0.0 command/gcloud.secrets.versions.destroy invocation-id/90000000000000000000010000000011 environment/None environment-version/None client-os/LINUX client-os-ver/(6,1,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.9 term/xterm-256color (Linux 6.1.0-25-cloud-amd64),gzip(gfe)",
       "requestAttributes": {
         "time": "2026-04-15T17:36:42.221987654Z",
         "auth": {}
@@ -109,7 +109,7 @@ Exact optional fields, payload disclosure, and protobuf serialization remain unv
 
 ### Sources
 
-- [Google Cloud: destroy-secret-version](https://docs.cloud.google.com/secret-manager/docs/destroy-secret-version)
-- [Google Cloud: delay-destruction-of-secret-versions](https://docs.cloud.google.com/secret-manager/docs/delay-destruction-of-secret-versions)
-- [Google Cloud: audit-logging](https://docs.cloud.google.com/secret-manager/docs/audit-logging)
+- [Secret Manager: Destroy a Secret Version](https://docs.cloud.google.com/secret-manager/docs/destroy-secret-version)
+- [Secret Manager: Delayed Destruction of Secret Versions](https://docs.cloud.google.com/secret-manager/docs/delay-destruction-of-secret-versions)
+- [Secret Manager Audit Logging](https://docs.cloud.google.com/secret-manager/docs/audit-logging)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

@@ -1,6 +1,6 @@
 ---
 title: google.iam.admin.v1.DeleteServiceAccount
-description: "Deletes a service account, potentially disrupting dependent workloads."
+description: "Deletes a GCP service account identity, potentially disrupting dependent workloads."
 tactics:
   - impact
 techniques:
@@ -8,43 +8,42 @@ techniques:
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact DeleteServiceAccount audit fields await lab capture."
 ---
 
 ### Event
 
-Deletes the selected service-account identity. Dependent access can fail, but the event alone does not inventory affected applications or prove an outage. Recovery is generally available within 30 days, subject to documented conditions.
+`google.iam.admin.v1.DeleteServiceAccount` deletes a service account from a project, preventing workloads, keys, and impersonators from minting new tokens under that identity. Deleted service accounts can generally be undeleted via `UndeleteServiceAccount` within 30 days (subject to naming and IAM retention constraints); recreating a new service account with the same email creates a distinct identity with a different `unique_id` and does not automatically restore deleted keys.
 
 ### Security Context
 
-Unauthorized deletion can deny access (T1531). A recreated account with the same email is a different identity with a different unique ID. Deletion does not erase historical audit records; retained policy bindings can still identify the deleted principal.
+Unauthorized deletion of critical application, CI/CD, backup, or security-monitoring service accounts disrupts dependent services and locks out automated workflows (`T1531`). Deletion does not erase historical Cloud Audit Logs or automatically remove stale `deleted:serviceAccount:...` bindings from IAM policies, which still preserve forensic attribution. Routine decommissioning uses the exact same API.
 
 ### Log Source
 
-Cloud Audit Logs: `iam.googleapis.com`, method `google.iam.admin.v1.DeleteServiceAccount`. Admin Activity. Inspect status and resulting state; granted permissions alone do not prove completion.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: iam.googleapis.com` and `protoPayload.methodName: google.iam.admin.v1.DeleteServiceAccount`. Admin Activity logs are always enabled in `_Required`. Check `protoPayload.status` for failures and preserve `resource.labels.unique_id` in case undelete is needed.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
-| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
-| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
-| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
-| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+| `protoPayload.authenticationInfo.principalEmail` | Identity deleting the service account. |
+| `protoPayload.request.name`, `resource.labels.email_id` | Deleted service account email. |
+| `protoPayload.resourceName`, `resource.labels.unique_id` | Immutable numeric unique ID needed for `UndeleteServiceAccount` recovery. |
+| `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `iam.serviceAccounts.delete` permission and any failure status. |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
+| `timestamp`, `logName`, `insertId` | Event time, Admin Activity stream, and deduplication ID. |
 
 ### What to Investigate
 
-1. Confirm the actor, target, outcome, and timing against the approved workflow.
-2. Confirm unique ID, caller, approval, and whether deletion actually succeeded.
-3. Inventory dependent workloads and inspect observed access failures rather than assuming every application failed immediately.
-4. Assess documented undelete eligibility and retained bindings; preserve audit evidence and distinguish restoration from same-name recreation.
+1. Confirm the outcome and verify caller, target service account, and timing against approved decommissioning or Terraform state changes.
+2. Inventory VMs, Cloud Run/Functions services, GKE Workload Identity bindings, and CI/CD pipelines depending on `resource.labels.email_id`, and check for auth failures (`401`/`403`) starting after `timestamp`.
+3. Assess whether `UndeleteServiceAccount` (using `resource.labels.unique_id` within 30 days) is required rather than recreating an account with the same email.
+4. Check surrounding destructive actions from the same caller such as [google.iam.admin.v1.DeleteServiceAccountKey](/events/gcp-google-iam-admin-v1-deleteserviceaccountkey/), [secretmanager.secrets.delete](/events/gcp-secretmanager-secrets-delete/), or [storage.buckets.delete](/events/gcp-storage-buckets-delete/).
 
 ### Sample Event
 
-**Synthetic scenario.** The sample deletes bowtruckle-secrets. No specific secrets pipeline, outage, SOC response, or follow-on interference is shown.
-
-Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` deletes `bowtruckle-secrets@fantasticlogs-prod.iam.gserviceaccount.com` (`unique_id: 100000000000000000011`). Dependent workloads, active outage impact, and prior activity are not shown in this record alone. Exact field presence remains unverified against a live lab capture.
 
 ```json
 {
@@ -55,7 +54,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.iam.service-accounts.delete invocation-id/90000000000000000000001111110011 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws),gzip(gfe)",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/505.0.0 command/gcloud.iam.service-accounts.delete invocation-id/90000000000000000000001111110011 environment/None environment-version/None client-os/LINUX client-os-ver/(6,1,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.9 term/xterm-256color (Linux 6.1.0-25-cloud-amd64),gzip(gfe)",
       "requestAttributes": {
         "time": "2026-04-15T17:55:08.221987654Z",
         "auth": {}
@@ -103,6 +102,6 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
 
 ### Sources
 
-- [Google Cloud: service-accounts-delete-undelete](https://docs.cloud.google.com/iam/docs/service-accounts-delete-undelete)
-- [Google Cloud: audit-logging](https://docs.cloud.google.com/iam/docs/audit-logging)
+- [IAM: Deleting and Undeleting Service Accounts](https://docs.cloud.google.com/iam/docs/service-accounts-delete-undelete)
+- [IAM Audit Logging](https://docs.cloud.google.com/iam/docs/audit-logging)
 - [MITRE ATT&CK T1531](https://attack.mitre.org/techniques/T1531/)

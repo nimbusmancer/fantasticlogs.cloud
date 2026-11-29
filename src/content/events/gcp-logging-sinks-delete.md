@@ -1,6 +1,6 @@
 ---
 title: logging.sinks.delete
-description: "Deletes a Cloud Logging sink."
+description: "Deletes a Cloud Logging sink, halting future log routing to its destination."
 tactics:
   - defense-impairment
 techniques:
@@ -8,43 +8,41 @@ techniques:
 csp: GCP
 service: GCP - Cloud Logging
 tags: ["GCP", "Cloud Logging"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact DeleteSink audit fields await lab capture."
 ---
 
 ### Event
 
-Deletes the sink configuration and stops future routing through it. Data already delivered to a destination is not deleted by DeleteSink.
+`google.logging.v2.ConfigServiceV2.DeleteSink` permanently deletes a project, folder, organization, or billing-account Cloud Logging sink configuration, immediately stopping future log export to its destination (Pub/Sub SIEM forwarder, BigQuery dataset, Cloud Storage archive, or custom log bucket). Logs already delivered to the destination are not deleted, and `_Required` Admin Activity logs remain intact in Cloud Logging.
 
 ### Security Context
 
-Unauthorized removal can impair collection (T1685.002). Other sinks and protected _Required storage can remain available. Retention and detection effects depend on the actual routing topology; there is no universal fallback to 30 days of history.
+Deleting a SIEM export sink or central archive sink blinds downstream security alerting and long-term forensic retention (`T1685.002`, GCP equivalent of AWS `cloudtrail:DeleteTrail`). Impact depends on whether independent organization-level aggregated sinks (`includeChildren: true`) still route logs out of the compromised project; attackers with only project-level permissions cannot delete parent folder or organization sinks.
 
 ### Log Source
 
-Cloud Audit Logs: `logging.googleapis.com`, method `google.logging.v2.ConfigServiceV2.DeleteSink`. Admin Activity. Inspect status and resulting state; granted permissions alone do not prove completion.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: logging.googleapis.com` and `protoPayload.methodName: google.logging.v2.ConfigServiceV2.DeleteSink`. Admin Activity logs are always enabled in `_Required`. Note that `DeleteSinkRequest` records only `sinkName` — recover the former `destination` and `filter` from IaC, Cloud Asset Inventory, or prior `CreateSink` / [logging.sinks.update](/events/gcp-logging-sinks-update/) logs.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
-| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
-| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
-| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
-| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+| `protoPayload.authenticationInfo.principalEmail` | Identity deleting the Cloud Logging sink. |
+| `protoPayload.request.sinkName`, `protoPayload.resourceName` | Deleted sink resource path (`projects|folders|organizations/{id}/sinks/{sink}`). |
+| `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `logging.sinks.delete` permission and any failure status. |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
+| `resource.labels.project_id`, `timestamp`, `logName`, `insertId` | Owning resource, deletion time, Admin Activity stream, and deduplication ID. |
 
 ### What to Investigate
 
-1. Confirm the actor, target, outcome, and timing against the approved workflow.
-2. Recover the prior destination, filter, exclusions, scope, and state; verify deletion outcome.
-3. Determine which consumers depended on this sink and inspect other local or aggregated routes.
-4. Check destination history and ingestion gaps separately; preserve evidence from surviving routes.
+1. Confirm the outcome and verify actor, deleted sink, and timing against approved observability/IaC decommissioning.
+2. Recover the deleted sink's prior `destination` (Pub/Sub, BigQuery, GCS, or log bucket), `filter`, and `exclusions` to identify which SIEM pipelines or compliance archives lost visibility.
+3. Check for companion logging tampering from the same caller: [logging.sinks.update](/events/gcp-logging-sinks-update/), [logging.projects.exclusions.create](/events/gcp-logging-projects-exclusions-create/), [google.logging.v2.ConfigServiceV2.UpdateExclusion](/events/gcp-google-logging-v2-configservicev2-updateexclusion/), and [google.logging.v2.LoggingServiceV2.DeleteLog](/events/gcp-google-logging-v2-loggingservicev2-deletelog/).
+4. Pivot into `_Required` Admin Activity logs and any organization-level aggregated sinks for activity occurring **after** `timestamp` that failed to reach the deleted sink's destination.
 
 ### Sample Event
 
-**Synthetic scenario.** The example deletes niffler-archive-bigquery-export. The request alone does not establish its former destination, all-audit coverage, or a complete SIEM outage; unsupported destination resource labels were removed.
-
-Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` deletes project sink `niffler-archive-bigquery-export`. Because `DeleteSinkRequest` does not carry the deleted sink's prior configuration, its former destination and whether an org-level sink remained active must be corroborated externally. Exact field presence remains unverified against a live lab capture.
 
 ```json
 {
@@ -55,7 +53,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.logging.sinks.delete invocation-id/90000000000000000000001111111111 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws),gzip(gfe)",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/505.0.0 command/gcloud.logging.sinks.delete invocation-id/90000000000000000000001111111111 environment/None environment-version/None client-os/LINUX client-os-ver/(6,1,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.9 term/xterm-256color (Linux 6.1.0-25-cloud-amd64),gzip(gfe)",
       "requestAttributes": {
         "time": "2026-04-15T15:58:14.221987654Z",
         "auth": {}
@@ -103,7 +101,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
 
 ### Sources
 
-- [Google Cloud: delete](https://docs.cloud.google.com/logging/docs/reference/v2/rest/v2/projects.sinks/delete)
-- [Google Cloud: store-log-entries](https://docs.cloud.google.com/logging/docs/store-log-entries)
-- [Google Cloud: audit-logging](https://docs.cloud.google.com/logging/docs/audit-logging)
+- [Cloud Logging API: projects.sinks.delete](https://docs.cloud.google.com/logging/docs/reference/v2/rest/v2/projects.sinks/delete)
+- [Cloud Logging: Log Buckets and Storage](https://docs.cloud.google.com/logging/docs/store-log-entries)
+- [Cloud Logging Audit Logging](https://docs.cloud.google.com/logging/docs/audit-logging)
 - [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

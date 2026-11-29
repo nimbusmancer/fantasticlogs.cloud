@@ -1,6 +1,6 @@
 ---
 title: google.cloud.securitycenter.v1.SecurityCenter.SetMute
-description: "Changes the mute state of a Security Command Center finding."
+description: "Changes the mute state of an individual Security Command Center finding."
 tactics:
   - defense-impairment
 techniques:
@@ -8,43 +8,43 @@ techniques:
 csp: GCP
 service: GCP - Security Command Center
 tags: ["GCP", "Security Command Center"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact v1 vs v2 SecurityCenter.SetMute response fields await lab capture."
 ---
 
 ### Event
 
-SetMute changes a finding’s mute state without deleting it or stopping the detector. Muted findings are hidden from the default console view but remain queryable.
+`google.cloud.securitycenter.v1.SecurityCenter.SetMute` (and `v2` equivalents on Security Command Center v2 endpoints) changes the `mute` state (`MUTED`, `UNMUTED`, `UNDEFINED`) of an individual Security Command Center finding. Muting hides a finding from default console queries without deleting the finding, changing its `state` (`ACTIVE`), or disabling the underlying Event Threat Detection / Security Health Analytics detector.
 
 ### Security Context
 
-Unauthorized muting can impair detection workflows (T1685). Notification exports can still include muted findings when their filters match; muting alone does not silence every alert pipeline. Findings can be addressed at organization, folder, or project scope depending on the API and configuration.
+Unauthorized muting of high-severity threat findings impairs SOC triage and security-tool alerting workflows (`T1685`). Depending on how Pub/Sub continuous exports and SIEM connectors filter findings (`mute!="MUTED"`), muting can suppress downstream ticket creation even though the finding remains queryable in SCC. Analysts also mute known false positives routinely, so caller authorization and finding context must be verified.
 
 ### Log Source
 
-Cloud Audit Logs: `securitycenter.googleapis.com`, method `google.cloud.securitycenter.v1.SecurityCenter.SetMute`. Data Access (DATA_WRITE). Enable applicable Security Command Center audit logging and inspect the finding’s parent scope; this example uses an organization log.
+Google Cloud Audit Logs (**Data Access — `DATA_WRITE`**, `cloudaudit.googleapis.com%2Fdata_access`) with `protoPayload.serviceName: securitycenter.googleapis.com` and `protoPayload.methodName: google.cloud.securitycenter.v1.SecurityCenter.SetMute` (or `v2` for regional SCC v2 calls). **Critical blind spot:** `SetMute` is a `DATA_WRITE` Data Access event and is **disabled by default** — you must explicitly enable `DATA_WRITE` audit logs for `securitycenter.googleapis.com` at the organization/folder/project level and hold `roles/logging.privateLogViewer` to view them.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
-| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
-| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
-| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
-| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+| `protoPayload.authenticationInfo.principalEmail` | Identity muting or unmuting the SCC finding. |
+| `protoPayload.resourceName` | Exact finding path (`organizations/{org}/sources/{src}/findings/{finding}`). |
+| `protoPayload.request.mute`, `protoPayload.response.mute` | Requested and resulting mute state (`MUTED` vs. `UNMUTED`). |
+| `protoPayload.response.category`, `protoPayload.response.severity`, `protoPayload.response.state` | Finding category, severity (`CRITICAL`/`HIGH`), and active state (`ACTIVE` even when muted). |
+| `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `securitycenter.findings.setMute` permission and any failure status. |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
+| `resource.labels.organization_id`, `timestamp`, `logName` | Parent org/folder/project scope, event time, and Data Access stream. |
 
 ### What to Investigate
 
-1. Confirm the actor, target, outcome, and timing against the approved workflow.
-2. Inspect the exact finding, original mute state, actor, scope/location, and reason for the change.
-3. Review notification/export filters and downstream handling of mute state before claiming alert suppression.
-4. Query muted findings, check related changes, and distinguish finding state ACTIVE from mute state MUTED.
+1. Confirm the caller is an authorized security analyst and verify the muted finding's category, severity, affected resource, and underlying threat details in Security Command Center.
+2. Check for bursts of `SetMute`, `BulkMuteFindings`, or mute-rule creation (`CreateMuteConfig`) from the same caller, as well as organization-level SCC tampering ([securitycenter.settings.update](/events/gcp-securitycenter-settings-update/)).
+3. Review Pub/Sub notification filters and SIEM ingestion queries to confirm whether muted findings are still forwarded to your detection pipeline.
+4. Pivot on the finding's underlying compromised principal or resource in Cloud Audit Logs — attackers often mute Event Threat Detection alerts (such as `Persistence: IAM Anomalous Grant` or `Defense Evasion: Cloud Logging Tampering`) right after triggering them.
 
 ### Sample Event
 
-**Synthetic scenario.** The v1 example sets one organization-scoped finding to MUTED while it remains ACTIVE. A synthetic finding ID/category is used; no prior key-creation incident or custom-role grant is established.
-
-Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` mutes a `HIGH`-severity `ACTIVE` organization-scoped Security Command Center finding. A placeholder category (`SYNTHETIC_FINDING`) is used and no prior intrusion chain is assumed. Exact v1/v2 `Finding` response fields remain unverified against a live lab capture.
 
 ```json
 {
@@ -55,7 +55,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/465.0.0 command/gcloud.scc.findings.set-mute invocation-id/90000000000000000000001111110001 environment/None environment-version/None client-os/LINUX client-os-ver/(5,15,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.6 term/xterm-256color (Linux 5.15.0-1052-aws),gzip(gfe)",
+      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/505.0.0 command/gcloud.scc.findings.set-mute invocation-id/90000000000000000000001111110001 environment/None environment-version/None client-os/LINUX client-os-ver/(6,1,0) client-pltf-arch/x86_64 interactive/False from-script/False python/3.11.9 term/xterm-256color (Linux 6.1.0-25-cloud-amd64),gzip(gfe)",
       "requestAttributes": {
         "time": "2026-04-15T13:51:48.221987654Z",
         "auth": {}
@@ -105,7 +105,7 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
 
 ### Sources
 
-- [Google Cloud: mute-individual-findings](https://docs.cloud.google.com/security-command-center/docs/mute-individual-findings)
-- [Google Cloud: how-to-mute-findings](https://docs.cloud.google.com/security-command-center/docs/how-to-mute-findings)
-- [Google Cloud: audit-logging](https://docs.cloud.google.com/security-command-center/docs/audit-logging)
+- [Security Command Center: Mute Individual Findings](https://docs.cloud.google.com/security-command-center/docs/mute-individual-findings)
+- [Security Command Center: Managing Mute Rules](https://docs.cloud.google.com/security-command-center/docs/how-to-mute-findings)
+- [Security Command Center Audit Logging](https://docs.cloud.google.com/security-command-center/docs/audit-logging)
 - [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

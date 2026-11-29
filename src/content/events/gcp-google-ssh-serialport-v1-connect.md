@@ -1,50 +1,51 @@
 ---
 title: google.ssh-serialport.v1.connect
-description: "Records a connection to a VM\u2019s interactive serial console."
+description: "Records an interactive SSH connection to a Compute Engine VM's serial console gateway."
 tactics:
   - lateral-movement
 techniques:
   - T1021.004
+  - T1021.008
 csp: GCP
 service: GCP - SSH Serial Port
 tags: ["GCP", "SSH Serial Port"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact ssh-serialport logName stream and SerialConsoleSessionBegin fields await lab capture."
 ---
 
 ### Event
 
-Records a serial-console connection through the SSH serial-port service. This reaches a serial port, not necessarily an authenticated guest shell.
+`google.ssh-serialport.v1.connect` records an interactive SSH session initiated through Google's serial console gateway (`ssh-serialport.googleapis.com`, port `9600`) to a Compute Engine VM's serial port (`SerialPort/1`). Connecting requires serial-port access enabled on the VM/project (`serial-port-enable: TRUE` and not blocked by `constraints/compute.disableSerialPortAccess`) plus a valid authorized SSH key; reaching the serial console still requires guest OS login credentials if the guest prompts for authentication.
 
 ### Security Context
 
-Unauthorized remote access can support T1021.004. Serial access can avoid the guest sshd path, but console enablement, organization policy, SSH authentication to the gateway, and guest login requirements still apply. No command execution is shown, so T1059 was removed.
+Because interactive serial console connections terminate on Google's infrastructure rather than a VPC network interface, standard VPC ingress firewall rules and private-only VM boundaries cannot block them — making unauthorized serial-console access a stealthy cloud-native VM access path (`T1021.008`, `T1021.004`). Reaching the serial port does not by itself prove guest shell login or command execution; guest console logs and OS auth telemetry are required.
 
 ### Log Source
 
-Cloud Audit Logs: `ssh-serialport.googleapis.com`, method `google.ssh-serialport.v1.connect`. Inspect the connection outcome and corresponding disconnect record. The audit session does not provide a guest command transcript.
+Google Cloud Audit Logs with `protoPayload.serviceName: ssh-serialport.googleapis.com` and `protoPayload.methodName: google.ssh-serialport.v1.connect` (paired with `google.ssh-serialport.v1.disconnect` sharing the same `operation.id`). Verify the exact `logName` stream (`cloudaudit.googleapis.com%2Factivity` vs. `system_event` / `data_access`) in your environment against a captured session; the audit record captures session lifecycle and gateway auth only, not typed commands.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.authenticationInfo, requestMetadata` | Recorded caller and request context; client text alone does not establish intent. |
-| `protoPayload.serviceName, methodName, resourceName` | Service operation and target scope; permission labels can differ from method names. |
-| `protoPayload.authorizationInfo, status` | Available permission checks and outcome; inspect errors. |
-| `protoPayload.request, response, metadata, serviceData` | Requested settings, returned metadata, and deltas where present; compare prior state separately. |
-| `timestamp, logName, operation` | Timing, audit category, and operation/session correlation where applicable. |
+| `protoPayload.authenticationInfo.principalEmail` | Authenticated GCP identity (where present) associated with the serial-console connection. |
+| `protoPayload.resourceName` | Target VM and serial port (`projects/{project}/zones/{zone}/instances/{instance}/SerialPort/1`). |
+| `protoPayload.request.username` | Linux/SSH username presented to the serial-console gateway. |
+| `protoPayload.status.message` | Gateway connection result (`Connection succeeded.` vs. rejection/failure reason). |
+| `operation.id`, `operation.first` | Session correlation ID linking `connect` (`first: true`) to `google.ssh-serialport.v1.disconnect` (`last: true`). |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP (may include source port in captured logs) and SSH client banner. |
+| `resource.labels.instance_id`, `resource.labels.zone`, `timestamp`, `logName` | Numeric VM ID, zone, connection time, and audit stream. |
 
 ### What to Investigate
 
-1. Confirm the actor, target, outcome, and timing against the approved workflow.
-2. Confirm approval and effective serial-console controls for the target VM.
-3. Inspect connection status and correlate the disconnect record by operation.id.
-4. Review guest authentication and command evidence before claiming a shell or execution.
+1. Confirm the connection succeeded (`protoPayload.status`) and compare caller, `request.username`, target VM, and timing with approved break-glass troubleshooting; check whether `constraints/compute.disableSerialPortAccess` should be enforced.
+2. Search immediately before `timestamp` for [compute.instances.setMetadata](/events/gcp-compute-instances-setmetadata/) or [compute.projects.setCommonInstanceMetadata](/events/gcp-compute-projects-setcommoninstancemetadata/) setting `serial-port-enable` or injecting `ssh-keys`.
+3. Correlate `operation.id` with the matching `google.ssh-serialport.v1.disconnect` entry to calculate session duration.
+4. Inspect serial-port output logs (`serial-port-logging-enable`) and guest OS authentication/audit logs (`auth.log`, `auditd`) to determine whether an interactive login and command execution occurred.
 
 ### Sample Event
 
-**Synthetic scenario.** The synthetic connection succeeds to SerialPort/1. The service name, request type, target path, and session correlation follow documented serial-console fields; no prior key injection or guest login is established.
-
-Exact optional fields, request/response disclosure, and protobuf serialization require captured-log validation. Names do not establish intent, ownership, or a chain of events. These are illustrative records, not parser fixtures.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` connects via OpenSSH as username `draco_malfoy` to `SerialPort/1` on `demiguise-infer-001`. Neither prior metadata tampering, guest shell login, nor executed commands are shown. Exact `logName` stream (`activity` vs. `system_event`), `callerIp` port formatting, and `SerialConsoleSessionBegin` fields remain unverified against a live lab capture.
 
 ```json
 {
@@ -95,5 +96,6 @@ Exact optional fields, request/response disclosure, and protobuf serialization r
 
 ### Sources
 
-- [Google Cloud: troubleshooting-using-serial-console](https://docs.cloud.google.com/compute/docs/troubleshooting/troubleshooting-using-serial-console)
+- [Compute Engine: Interacting with the Serial Console](https://docs.cloud.google.com/compute/docs/troubleshooting/troubleshooting-using-serial-console)
 - [MITRE ATT&CK T1021.004](https://attack.mitre.org/techniques/T1021/004/)
+- [MITRE ATT&CK T1021.008](https://attack.mitre.org/techniques/T1021/008/)

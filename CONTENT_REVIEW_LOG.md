@@ -2365,3 +2365,243 @@ All 144 AWS samples remain synthetic documentation-reviewed records (no live AWS
 - Ran `ASTRO_TELEMETRY_DISABLED=1 XDG_CONFIG_HOME=/tmp npm run build` — **441 static pages built** (Pagefind indexed 438 pages / 10,200 words). Note: `npm run build` validates content collection schemas, Astro builds, and route generation, but is **not** a full standalone TypeScript check.
 - Ran `validate_aws_audit.mjs --html` across **all 174 AWS events** (144 Pass-2 audited + 30 new Tier-1 events) — **0 errors, 0 warnings** (including all generated HTML pages, 5-tab Quick Hunt bars, MITRE ATT&CK v19.1 mappings, AWS ID realism, and internal `/events/` cross-links).
 - Updated AWS coverage: **174 AWS events** (total catalog: **292 events** — 174 AWS, 39 GCP, 79 Azure) spanning **30 AWS services** (+4 new: AWS Backup, Amazon ECS, IAM Identity Center, Security Hub) and **46 unique ATT&CK v19.1 techniques** (+9 new), with **all 12 tactics covered** (Discovery: 0 → 5; Credential Access: 3 → 8; Execution: 8 → 12; Persistence: 47 → 57; Privilege Escalation: 46 → 56; Defense Impairment: 49 → 55; Impact: 21 → 25; Collection: 11 → 13; Stealth: 9 → 10; Initial Access: 8 → 9; Lateral Movement: 8 → 9; Exfiltration: 9).
+
+---
+
+## 2026-11-28 — Full Audit Pass 2: GCP Batch 1 (1–10 of 39)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch (awaiting user alignment check before GCP Batches 2–4).
+- **Review level:** Full forensic audit against Google Cloud primary API / Cloud Audit Logging documentation and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples; no live GCP lab captures were run.
+
+### Systemic GCP Issues Identified & Fixed in Batch 1
+
+1. **Operation ID Epoch Drift (7 of 10 events):** Every GCE and Cloud SQL long-running `operation-<epoch>-...` ID had an AI-fabricated timestamp 40–100 minutes off from `timestamp` / `insertTime`. Recomputed mathematically exact epoch milliseconds/seconds matching each record's `insertTime` / `timestamp`.
+2. **Generic Copy-Pasted Key Fields Tables (10 of 10 events):** Replaced generic multi-field boilerplate cells (e.g., `` `protoPayload.request, response, metadata, serviceData` ``) with event-specific, separately backticked field paths so the interactive Log Inspector's click-to-spotlight jumps directly to high-signal detection fields.
+3. **Stale/Leaked Client Strings & Missing Protobuf `@type` Headers:** Replaced leaked AWS EC2 kernel strings (`Linux 5.15.0-1052-aws`), stale `gcloud/465.0.0`, and `"synthetic-client/1.0"` with modern `gcloud/505.0.0` / `bq/2.1.11` and Debian cloud kernel strings; added missing `protoPayload.request.@type` headers on `compute.disks.setIamPolicy` and `compute.firewalls.patch`; aligned Cloud SQL `v1beta4` URLs with `v1beta4` `@type` fields.
+4. **Operational Blind Spots & Log Visibility:** Documented `_Required` (Admin Activity) vs. `_Default` + `roles/logging.privateLogViewer` (Data Access) requirements, highlighting that BigQuery is the sole GCP service with Data Access enabled by default while Cloud SQL `DATA_READ` (`cloudsql.instances.export`) is disabled by default.
+
+### Scope and Substantive Changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [add-iam-policy-binding](src/content/events/gcp-add-iam-policy-binding.md) | Retained `privilege-escalation`, `persistence` + `T1098.003` (aligned with `gcp-sa-key-to-log-wipe` Attack Path); clarified `gcloud` CLI command vs. Resource Manager `SetIamPolicy` audit method; replaced generic Key Fields with `serviceData.policyDelta.bindingDeltas` & policy fields; modernized `gcloud` UA; cross-linked IAM/disk/GCS policy events; descriptive Sources titles. |
+| [bigquery.jobs.insert](src/content/events/gcp-bigquery-jobs-insert.md) | Retained `collection`, `exfiltration` + `T1213.006`, `T1537`; replaced `"synthetic-client/1.0"` UA with `gcloud/505.0.0 bq/2.1.11`; noted BigQuery default-on Data Access + `roles/logging.privateLogViewer` requirement and legacy `jobservice.insert` format; replaced Key Fields with `BigQueryAuditMetadata` `jobInsertion` paths; cross-linked `GenerateAccessToken`. |
+| [cloudsql.instances.export](src/content/events/gcp-cloudsql-instances-export.md) | Confirmed `DATA_READ` Data Access classification (disabled by default) and `roles/logging.privateLogViewer` requirement; fixed `v1beta4` vs. `v1` URL mismatch on `targetLink`/`selfLink`; fixed operation ID timestamp (+6,000s off → exact); modernized `gcloud` UA; replaced Key Fields with `exportContext.uri`/`databases`/`fileType`; cross-linked `GenerateAccessToken` & `storage.setIamPermissions`. |
+| [compute.disks.setIamPolicy](src/content/events/gcp-compute-disks-setiampolicy.md) | Retained `persistence`, `privilege-escalation` + `T1098.003`; added missing `request.@type` (`type.googleapis.com/compute.disks.setIamPolicy`); modernized `gcloud` UA; replaced Key Fields with disk policy/delta paths; cross-linked `add-iam-policy-binding`; flagged `zoneSetPolicyRequest` vs. `policy` wrapper for lab capture. |
+| [compute.firewalls.delete](src/content/events/gcp-compute-firewalls-delete.md) | Retained `defense-impairment` + `T1686.001`; fixed operation ID epoch (+2,400s off → exact); modernized `gcloud` UA; replaced generic Key Fields with firewall-delete & LRO correlation fields; cross-linked `compute.firewalls.patch` & `compute.instances.addAccessConfig`. |
+| [compute.firewalls.patch](src/content/events/gcp-compute-firewalls-patch.md) | Retained `defense-impairment` + `T1686.001`; added missing `request.@type` and restored native GCE Audit Log protobuf pluralized `alloweds` field (documenting `alloweds` vs. REST `allowed` and flagging HIGH for lab capture); fixed operation ID epoch (+3,600s off → exact); modernized `gcloud` UA; event-specific Key Fields & cross-links. |
+| [compute.instances.addAccessConfig](src/content/events/gcp-compute-instances-addaccessconfig.md) | **Restored ATT&CK v19.1 mapping** from empty `tactics: []`/`techniques: []` → **`defense-impairment`** + **`T1578.005`** (Modify Cloud Compute Configurations) while keeping the caveat that external IP attachment alone does not prove `T1133` remote authentication; fixed operation ID epoch (+3,600s off → exact); modernized `gcloud` UA; event-specific Key Fields & firewall cross-links. |
+| [compute.instances.setMetadata](src/content/events/gcp-compute-instances-setmetadata.md) | Added `privilege-escalation` alongside `persistence` + `T1098.004` (MITRE v19.1 & AWS SSH-key parity; GCE metadata `ssh-keys` grants `google-sudoers` on standard images); documented GCE raw metadata value redaction and `GceInstanceAuditMetadata.instanceMetadataDelta`; fixed operation ID epoch (+2,400s off → exact); modernized `gcloud` UA; cross-linked project metadata & OS Login. |
+| [compute.instances.setServiceAccount](src/content/events/gcp-compute-instances-setserviceaccount.md) | Upgraded generic `T1098` (`privilege-escalation` only) → **`persistence`, `privilege-escalation`** + **`T1098.003`, `T1548`** (cross-cloud parity with AWS `AssociateIamInstanceProfile` + `PassRole` via `iam.serviceAccounts.actAs`); replaced AWS-style `i-sandbox-decoy-001` with `niffler-sandbox-vm-01`; fixed operation ID epoch (+3,600s off → exact); modernized `gcloud` UA; event-specific Key Fields & `actAs` cross-link. |
+| [compute.projects.setCommonInstanceMetadata](src/content/events/gcp-compute-projects-setcommoninstancemetadata.md) | Added `privilege-escalation` alongside `persistence` + `T1098.004`; corrected `response.operationType` from `"setMetadata"` → `"setCommonInstanceMetadata"`; fixed operation ID epoch (+3,600s off → exact); modernized `gcloud` UA; event-specific Key Fields & instance-metadata / OS Login cross-links; flagged `GceProjectAuditMetadata` delta fields HIGH for lab capture. |
+
+### GCP Batch 1 Lab-Capture Candidates
+
+- **HIGH:** `compute.firewalls.patch` (confirm protobuf `alloweds`/`denieds` vs. REST `allowed`/`denied` in `protoPayload.request`), `compute.projects.setCommonInstanceMetadata` (confirm `GceProjectAuditMetadata` vs. `projectMetadataDelta`/`commonInstanceMetadataDelta` and `operationType`), `cloudsql.instances.export` (confirm `v1beta4` vs. `v1` `SqlInstancesExportRequest` wrappers and `operation` completion shape).
+- **MEDIUM:** `compute.disks.setIamPolicy` (`zoneSetPolicyRequest` vs. `policy` and `serviceData.policyDelta`), `compute.instances.setMetadata` (`GceInstanceAuditMetadata.instanceMetadataDelta` key names), `compute.instances.addAccessConfig` (`networkInterface`/`accessConfig` wrapper), `compute.instances.setServiceAccount` (`authorizationInfo` `actAs` resource formatting), `bigquery.jobs.insert` (`BigQueryAuditMetadata` field presence).
+
+### Validation Performed
+
+- Built site with `ASTRO_TELEMETRY_DISABLED=1 XDG_CONFIG_HOME=/tmp npm run build` — **442 static pages built** (Pagefind indexed 439 pages / 10,317 words; new `/tags/t1578-005/` route generated). Note: `npm run build` validates content collection schemas and static generation, not a standalone TypeScript check.
+- Validated all 10 GCP Batch 1 files + rendered HTML via `validate_gcp_audit.mjs --html` — **0 errors** (MITRE ATT&CK v19.1 alignment, JSON validity, exact operation-ID timestamps, chronological ordering, Key Fields click-to-spotlight hygiene, internal links, unique Sources URLs, 5-tab Quick Hunt bars, and Pass-2 `reviewNote`).
+- Progress: **GCP 10 / 39 audited** (AWS 174 / 174 done; Azure 0 / 79 pending).
+
+---
+
+## 2026-11-28 — Full Audit Pass 2: GCP Batch 2 (11–20 of 39)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits during `/goal` GCP sweep.
+- **Review level:** Full forensic audit against Google Cloud primary docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples; no live lab captures performed.
+
+### Scope and Substantive Changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [CreateRole](src/content/events/gcp-createrole.md) | **Restored ATT&CK v19.1 mapping** from empty `tactics: []`/`techniques: []` → **`persistence`, `privilege-escalation`** + **`T1098.003`** (parity with AWS `CreatePolicy`; preserved caveat that role creation alone grants zero access until bound); replaced generic Key Fields with `includedPermissions` & scope paths; modernized `gcloud` UA; cross-linked `iam.roles.update` & `add-iam-policy-binding`. |
+| [EnableServiceAccount](src/content/events/gcp-enableserviceaccount.md) | Retained `persistence`, `privilege-escalation` + `T1098`; replaced generic Key Fields with `email_id`/`unique_id` paths; modernized `gcloud` UA; cross-linked key-creation and impersonation follow-ups. |
+| [generateAccessToken](src/content/events/gcp-generateaccesstoken.md) | Retained `privilege-escalation` + `T1548.005`; highlighted critical **`DATA_READ` Data Access** blind spot (disabled by default on `iamcredentials.googleapis.com`, requires `roles/logging.privateLogViewer`); replaced generic Key Fields with `request.name`/`scope`/`lifetime`/`expireTime`; modernized `gcloud` UA; cross-linked `SetIAMPolicy`, `implicitDelegation`, `signJwt`, and `bigquery.jobs.insert`. |
+| [google.cloud.securitycenter.v1.SecurityCenter.SetMute](src/content/events/gcp-google-cloud-securitycenter-v1-securitycenter-setmute.md) | Confirmed **`DATA_WRITE` Data Access** classification (disabled by default on `securitycenter.googleapis.com`); noted SCC v2 method variant; replaced generic Key Fields with `request.mute`, `response.category`/`severity`/`state`; modernized `gcloud` UA; cross-linked `securitycenter.settings.update`. |
+| [google.iam.admin.v1.CreateServiceAccountKey](src/content/events/gcp-google-iam-admin-v1-createserviceaccountkey.md) | Retained `persistence`, `privilege-escalation` + `T1098.001` (aligned with `gcp-sa-key-to-log-wipe`); **fixed 32-char Key ID → spec-valid 40-char lowercase hex Key ID** (`a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4`); noted May 2024 default org-policy constraint `constraints/iam.disableServiceAccountKeyCreation`; event-specific Key Fields & `serviceAccountKeyName` pivot. |
+| [google.iam.admin.v1.DeleteServiceAccount](src/content/events/gcp-google-iam-admin-v1-deleteserviceaccount.md) | Retained `impact` + `T1531`; replaced generic Key Fields with `email_id`/`unique_id` (required for 30-day `UndeleteServiceAccount`); modernized `gcloud` UA; cross-linked destructive events. |
+| [google.iam.admin.v1.DeleteServiceAccountKey](src/content/events/gcp-google-iam-admin-v1-deleteserviceaccountkey.md) | Added `impact` + `T1531` alongside contextual `stealth` + `T1070` (covers both attacker cleanup and workload disruption); **fixed 32-char Key ID → 40-hex Key ID** matching `CreateServiceAccountKey`; event-specific Key Fields & cross-links. |
+| [google.iam.admin.v1.SetIAMPolicy](src/content/events/gcp-google-iam-admin-v1-setiampolicy-or-setiampolicy.md) | Retained `persistence`, `privilege-escalation` + `T1098.003`; clarified service-account trust policy vs. project Resource Manager policy; event-specific `bindingDeltas` & `email_id` Key Fields; modernized `gcloud` UA; cross-linked impersonation & key events. |
+| [google.iam.admin.v1.UploadServiceAccountKey](src/content/events/gcp-google-iam-admin-v1-uploadserviceaccountkey.md) | Added `privilege-escalation` alongside `persistence` + `T1098.001`; **fixed 29-char Key ID → spec-valid 40-hex Key ID** (`b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5`); noted May 2024 default `constraints/iam.disableServiceAccountKeyUpload` and flagged `request.publicKeyData` inclusion/redaction for lab capture; event-specific Key Fields. |
+| [google.logging.v2.ConfigServiceV2.UpdateExclusion](src/content/events/gcp-google-logging-v2-configservicev2-updateexclusion.md) | Retained `defense-impairment` + `T1685.002`; replaced generic Key Fields with `exclusion.filter`/`updateMask`/`disabled`; modernized `gcloud` UA; cross-linked `CreateExclusion`, `UpdateSink`, `DeleteSink`, and `DeleteLog`. |
+
+### Validation Performed
+
+- Validated all 10 Batch 2 files with `validate_gcp_audit.mjs` — **0 errors**.
+- Progress: **GCP 20 / 39 audited**.
+
+---
+
+## 2026-11-28 — Full Audit Pass 2: GCP Batch 3 (21–30 of 39)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits during `/goal` GCP sweep.
+- **Review level:** Full forensic audit against Google Cloud primary docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples; no live lab captures performed.
+
+### Scope and Substantive Changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [google.logging.v2.LoggingServiceV2.DeleteLog](src/content/events/gcp-google-logging-v2-loggingservicev2-deletelog.md) | Retained `defense-impairment` + `T1685.002` (aligned with `gcp-sa-key-to-log-wipe`); replaced generic Key Fields with `protoPayload.request.logName` (`%2Fdata_access`) & `_Required` preservation guidance; modernized `gcloud` UA; cross-linked Logging exclusion/sink tampering events. |
+| [google.ssh-serialport.v1.connect](src/content/events/gcp-google-ssh-serialport-v1-connect.md) | Added **`T1021.008`** (Direct Cloud VM Connections) alongside `T1021.004` (`lateral-movement`, cross-cloud parity with AWS serial console); documented VPC firewall bypass via `ssh-serialport.googleapis.com:9600`; replaced generic Key Fields with `request.username`, `operation.id` (`connect`/`disconnect`), and `status.message`; flagged exact `logName` stream (`activity` vs. `system_event`) HIGH for lab capture. |
+| [iam.roles.update](src/content/events/gcp-iam-roles-update.md) | Upgraded generic `T1098` → **`T1098.003`** (Additional Cloud Roles, parity with `CreateRole` & AWS `CreatePolicyVersion`); noted silent permission expansion for all principals bound to the custom role without any `SetIamPolicy` log; event-specific `includedPermissions`/`updateMask` Key Fields & modernized `gcloud` UA. |
+| [iam.serviceAccounts.implicitDelegation](src/content/events/gcp-iam-serviceaccountkeys-implicitdelegation.md) | Retained `privilege-escalation` + `T1548.005`; replaced `"synthetic-client/1.0"` UA with `google-api-python-client/2.154.0 (gzip)`; highlighted disabled-by-default `DATA_READ` blind spot on `iamcredentials.googleapis.com`; event-specific `request.delegates`/`request.name` Key Fields & cross-links. |
+| [iam.serviceAccounts.actAs](src/content/events/gcp-iam-serviceaccounts-actas.md) | Verified standalone `iam.googleapis.com` Admin Activity `CanActAsServiceAccountRequest` emission **and** explained secondary visibility inside `authorizationInfo` on workload APIs (like `compute.instances.setServiceAccount`); retained `privilege-escalation` + `T1548.005`; event-specific Key Fields & modernized `gcloud` UA; flagged `CanActAsServiceAccountRequest` schema MEDIUM for lab capture. |
+| [iam.serviceAccounts.signJwt](src/content/events/gcp-iam-serviceaccounts-signjwt.md) | Retained `privilege-escalation` + `T1548.005`; **fixed 32-char `response.keyId` → spec-valid 40-hex Key ID** (`c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f6`); highlighted disabled-by-default `DATA_READ` blind spot and Workspace Domain-Wide Delegation `sub`-claim abuse; flagged `request.payload` disclosure/redaction HIGH for lab capture; event-specific Key Fields & modernized `gcloud` UA. |
+| [logging.projects.exclusions.create](src/content/events/gcp-logging-projects-exclusions-create.md) | Retained `defense-impairment` + `T1685.002`; event-specific `exclusion.filter`/`disabled` Key Fields; modernized `gcloud` UA; cross-linked full Cloud Logging defense-impairment family. |
+| [logging.sinks.delete](src/content/events/gcp-logging-sinks-delete.md) | Retained `defense-impairment` + `T1685.002`; event-specific `request.sinkName` Key Fields; documented project-vs.-organization aggregated sink resilience; modernized `gcloud` UA & cross-links. |
+| [logging.sinks.update](src/content/events/gcp-logging-sinks-update.md) | Retained `defense-impairment` + `T1685.002`; event-specific `sink.filter`/`destination`/`disabled`/`updateMask`/`writerIdentity` Key Fields; modernized `gcloud` UA & cross-links. |
+| [secretmanager.secrets.delete](src/content/events/gcp-secretmanager-secrets-delete.md) | Retained `impact` + `T1485`; clarified `versionDestroyTtl` protects `DestroySecretVersion` but not whole-secret `DeleteSecret`; event-specific `request.name`/`etag` Key Fields; modernized `gcloud` UA; cross-linked `AccessSecretVersion` & `DestroySecretVersion`. |
+
+### Validation Performed
+
+- Validated all 10 Batch 3 files with `validate_gcp_audit.mjs` — **0 errors**.
+- Progress: **GCP 30 / 39 audited**.
+
+---
+
+## 2026-11-28 — Full Audit Pass 2: GCP Batch 4 (31–39 of 39)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; final GCP batch of `/goal` run.
+- **Review level:** Full forensic audit against Google Cloud primary docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples; no live lab captures performed.
+
+### Scope and Substantive Changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [SecretManagerService.AccessSecretVersion](src/content/events/gcp-secretmanagerservice-accesssecretversion.md) | Retained `credential-access` + `T1555.006` (aligned with `gcp-sa-key-to-log-wipe`); highlighted disabled-by-default `DATA_READ` blind spot on `secretmanager.googleapis.com` and `roles/logging.privateLogViewer` requirement; replaced generic Key Fields with `serviceAccountDelegationInfo`, `request.name` (`latest`) vs. resolved `response.name`; modernized `gcloud` UA; cross-linked `DeleteSecret`, `DestroySecretVersion`, `GenerateAccessToken`. |
+| [SecretManagerService.DestroySecretVersion](src/content/events/gcp-secretmanagerservice-destroysecretversion.md) | Retained `impact` + `T1485`; clarified `DESTROY_SCHEDULED` (`versionDestroyTtl`, recoverable via `EnableSecretVersion`) vs. immediate `DESTROYED`; replaced generic Key Fields with `request.name`, `response.state`, `response.destroyTime`, `request.etag`; modernized `gcloud` UA & cross-links. |
+| [SecurityCenter.UpdateOrganizationSettings (deprecated)](src/content/events/gcp-securitycenter-settings-update.md) | Retained `defense-impairment` + `T1685`; replaced `"synthetic-client/1.0"` UA with `google-api-python-client/2.154.0 (gzip)`; replaced generic Key Fields with `enableAssetDiscovery`, `assetDiscoveryConfig`, `updateMask`; cross-linked `SecurityCenter.SetMute`. |
+| [storage.buckets.delete](src/content/events/gcp-storage-buckets-delete.md) | Retained `impact` + `T1485`; clarified empty-bucket prerequisite and 7-day soft-delete bucket recovery; event-specific `bucket_name`/`location` Key Fields; modernized `gcloud` UA; cross-linked `storage.objects.delete`, `storage.setIamPermissions`, `logging.sinks.delete`. |
+| [storage.hmacKeys.create](src/content/events/gcp-storage-hmackeys-create.md) | Added `privilege-escalation` alongside `persistence` + `T1098.001` (parity with SA key events); highlighted that GCS XML API HMAC keys are **not** blocked by `constraints/iam.disableServiceAccountKeyCreation` and survive IAM RSA key rotation; verified 61-char `GOOG*` SA access ID; event-specific `serviceAccountEmail`/`accessId`/`state` Key Fields; modernized `gcloud` UA. |
+| [storage.objects.delete](src/content/events/gcp-storage-objects-delete.md) | Retained `impact` + `T1485`; highlighted disabled-by-default `DATA_WRITE` blind spot on `storage.googleapis.com`; event-specific `resourceName`/`bucket_name` Key Fields; modernized `gcloud` UA; cross-linked `storage.buckets.delete` & `storage.hmacKeys.create`. |
+| [storage.setIamPermissions](src/content/events/gcp-storage-setiampermissions.md) | Retained `persistence`, `privilege-escalation` + `T1098.003`; documented GCS `methodName: storage.setIamPermissions` vs. REST `buckets.setIamPolicy`, `serviceData.policyDelta.bindingDeltas` (or `protoPayload.policyDelta`), Public Access Prevention, and the critical caveat that anonymous reads by `allUsers` are **not** logged in Cloud Audit Logs; event-specific Key Fields & modernized `gcloud` UA. |
+| [users.importSshPublicKey](src/content/events/gcp-users-importsshpublickey.md) | Added `privilege-escalation` alongside `persistence` + `T1098.004`; **removed non-audit conceptual JSON block** so the event page renders the honest **`No native audit log emitted`** blind-spot panel (matching Google's `compute/docs/oslogin/view-audit-logs` listing `ImportSshPublicKey` as unlogged); added 4 clean compensating-evidence Key Fields (`sshPublicKeys/{fingerprint}`, `expirationTimeUsec`, `loginProfile`, `sshd`) and cross-links. |
+| [users.sshPublicKeys.patch](src/content/events/gcp-users-sshpublickeys-patch.md) | Added `privilege-escalation` alongside `persistence` + `T1098.004`; kept no-JSON (`No native audit log emitted`) for documented unlogged `UpdateSshPublicKey`; upgraded Key Fields to 4 clean compensating-evidence rows (`sshPublicKeys/{fingerprint}`, `expirationTimeUsec`, `updateMask`, `sshd`) and cross-links. |
+
+### Final GCP Validation Performed
+
+- Ran `ASTRO_TELEMETRY_DISABLED=1 XDG_CONFIG_HOME=/tmp npm run build` — **442 static pages built** (Pagefind indexed 439 pages / 10,530 words; `dist/layers/gcp.json` exports 18 ATT&CK v19.1 techniques; `gcp-users-importsshpublickey` renders `No native audit log emitted`). Note: `npm run build` validates content collection schemas and static generation, not a standalone TypeScript check.
+- Ran `validate_gcp_audit.mjs --html` across **all 39 GCP events** — **0 errors** (MITRE ATT&CK v19.1 alignment, JSON validity, exact operation-ID timestamps, chronological ordering, Key Fields click-to-spotlight hygiene, internal `/events/` links, unique Sources URLs, 5-tab Quick Hunt bars on all 37 logged events, and rendered Pass-2 `reviewNote`).
+- Re-ran `validate_aws_audit.mjs --html` across **all 174 AWS events** — **0 errors** (zero regressions).
+- Progress: **GCP 39 / 39 audited (100% complete)**; AWS 174 / 174 done; Azure 0 / 79 pending next phase.
+
+---
+
+## 2026-11-28 — GCP Full Audit Pass 2 Summary, Master Lab-Capture List, and Gap-Analysis Report
+
+### 1. Executive Summary of Systemic Fixes Across All 39 GCP Events
+
+1. **Operation ID Timestamp Math (7 GCE & Cloud SQL events):** Fixed AI-fabricated Unix epoch timestamps inside `operation-<epoch>-...` IDs that drifted 40–100 minutes from `timestamp` / `insertTime`, bringing every long-running operation ID into exact millisecond alignment.
+2. **Event-Specific Key Fields & Click-to-Spotlight Hygiene (all 39 events):** Replaced generic copy-pasted multi-field boilerplate tables (`protoPayload.request, response, metadata, serviceData`) with tailored, separately backticked Cloud Audit Log paths so click-to-spotlight highlights exact detection fields.
+3. **Identifier, Protobuf & Client-String Realism:**
+   - Replaced invalid 29–32-character service-account Key IDs (`CreateServiceAccountKey`, `DeleteServiceAccountKey`, `UploadServiceAccountKey`, `SignJwt`) with spec-valid **40-character lowercase hex** key IDs.
+   - Replaced leaked AWS EC2 kernel strings (`Linux 5.15.0-1052-aws`), stale `gcloud/465.0.0`, and `"synthetic-client/1.0"` placeholders with modern `gcloud/505.0.0`, `bq/2.1.11`, and `google-api-python-client/2.154.0`.
+   - Added missing `protoPayload.request.@type` headers (`compute.disks.setIamPolicy`, `compute.firewalls.patch`), restored native GCE protobuf pluralized `alloweds` on `compute.firewalls.patch`, aligned Cloud SQL `v1beta4` URLs, and fixed `operationType: setCommonInstanceMetadata`.
+4. **GCP Cloud Audit Log Blind Spots Explicitly Documented:**
+   - **Data Access disabled by default:** Flagged explicit opt-in + `roles/logging.privateLogViewer` requirements for `cloudsql.instances.export` (`DATA_READ`), `iamcredentials.googleapis.com` (`GenerateAccessToken`, `SignJwt`, `implicitDelegation` — `DATA_READ`), `secretmanager.googleapis.com` (`AccessSecretVersion` — `DATA_READ`), `securitycenter.googleapis.com` (`SetMute` — `DATA_WRITE`), and `storage.googleapis.com` (`storage.objects.delete` — `DATA_WRITE`), contrasting them with BigQuery (sole default-on Data Access service) and `_Required` Admin Activity logs.
+   - **Native unlogged methods:** Replaced the fabricated conceptual JSON in `users.importSshPublicKey` with the honest `No native audit log emitted` blind-spot panel (matching `users.sshPublicKeys.patch` per Google's OS Login audit logging docs), and documented that anonymous `allUsers` GCS reads are unlogged by Cloud Audit Logs and GCS HMAC keys bypass `constraints/iam.disableServiceAccountKeyCreation`.
+5. **MITRE ATT&CK Enterprise v19.1 Alignment:**
+   - Restored ATT&CK mappings on both previously empty GCP entries: `compute.instances.addAccessConfig` → **`T1578.005`** (`defense-impairment`) and `CreateRole` → **`T1098.003`** (`persistence`, `privilege-escalation`).
+   - Upgraded `compute.instances.setServiceAccount` (`T1098` → **`T1098.003` + `T1548`**), `iam.roles.update` (`T1098` → **`T1098.003`**), `google.ssh-serialport.v1.connect` (added **`T1021.008`** alongside `T1021.004`), `DeleteServiceAccountKey` (added `impact` / `T1531` alongside contextual `stealth` / `T1070`), and aligned `persistence` + `privilege-escalation` across SSH key (`T1098.004`) and service-account/HMAC key (`T1098.001`) events for AWS cross-cloud parity.
+
+---
+
+### 2. Master Prioritized Lab-Capture Verification List (GCP Batches 1–4)
+
+All 37 logged GCP samples remain synthetic documentation-reviewed illustrations (and 2 OS Login pages document native audit blind spots). If you capture real Cloud Audit Log JSON from a sandbox GCP project, prioritize in this order:
+
+#### Priority 1 — HIGH (Field naming, log stream, or redaction directly affects detection rules)
+1. **`compute.firewalls.patch` (`compute.googleapis.com`)** — Confirm protobuf-pluralized `protoPayload.request.alloweds` / `denieds` vs. REST `allowed` / `denied` and `IPProtocol` casing in modern GCE Audit Logs.
+2. **`google.ssh-serialport.v1.connect` (`ssh-serialport.googleapis.com`)** — Confirm exact `logName` stream (`activity` vs. `system_event` vs. `data_access`), `callerIp` port suffix, and `SerialConsoleSessionBegin` fields.
+3. **`iam.serviceAccounts.signJwt` (`iamcredentials.googleapis.com`)** — Confirm whether `protoPayload.request.payload` (JWT claims including Workspace `sub`) is logged verbatim or redacted/omitted.
+4. **`compute.projects.setCommonInstanceMetadata` (`compute.googleapis.com`)** — Confirm `GceProjectAuditMetadata` delta field naming (`commonInstanceMetadataDelta` vs. `projectMetadataDelta`) and `response.operationType`.
+5. **`cloudsql.instances.export` (`cloudsql.googleapis.com`)** — Confirm `v1beta4` vs. `v1` `SqlInstancesExportRequest` wrappers and `operation.last: true` completion structure under `DATA_READ`.
+6. **`users.importSshPublicKey` (`oslogin.googleapis.com`)** — Confirm empirically with `oslogin.googleapis.com` `DATA_WRITE` enabled whether Google still emits zero audit logs (matching current English docs) or emits a `DATA_WRITE` entry.
+
+#### Priority 2 — MEDIUM (Payload wrappers, policy deltas, or optional metadata disclosure)
+7. **`iam.serviceAccounts.actAs` (`iam.googleapis.com`)** — Confirm standalone `CanActAsServiceAccountRequest` `@type` path and fields vs. workload-call `authorizationInfo` entries.
+8. **`compute.disks.setIamPolicy` (`compute.googleapis.com`)** — Confirm `zoneSetPolicyRequest` vs. `policy` request nesting and `serviceData.policyDelta` presence.
+9. **`storage.setIamPermissions` (`storage.googleapis.com`)** — Confirm `protoPayload.serviceData.policyDelta` vs. `protoPayload.policyDelta` and optional `request`/`response` presence.
+10. **`storage.hmacKeys.create` (`storage.googleapis.com`)** — Confirm whether `response.metadata` fields (`accessId`, `serviceAccountEmail`, `state`) appear verbatim or are trimmed.
+11. **`google.iam.admin.v1.UploadServiceAccountKey` (`iam.googleapis.com`)** — Confirm whether `request.publicKeyData` is logged verbatim, truncated, or omitted.
+12. **`iam.serviceAccounts.implicitDelegation` / `generateAccessToken` (`iamcredentials.googleapis.com`)** — Confirm exact multi-hop `authorizationInfo` array entries when `request.delegates` is populated.
+13. **`google.cloud.securitycenter.v1.SecurityCenter.SetMute` (`securitycenter.googleapis.com`)** — Confirm v1 vs. v2 `SetMute` `DATA_WRITE` response `Finding` disclosure.
+14. **`compute.instances.setMetadata`, `addAccessConfig`, `setServiceAccount` (`compute.googleapis.com`)** — Confirm `GceInstanceAuditMetadata.instanceMetadataDelta`, `networkInterface`/`accessConfig` wrapper, and `actAs` `authorizationInfo` resource paths.
+15. **`bigquery.jobs.insert` (`bigquery.googleapis.com`)** — Confirm `BigQueryAuditMetadata.jobInsertion` fields and `serviceAccountDelegationInfo` nesting.
+
+#### Priority 3 — LOW (Minor optional response/etag fields)
+16. **`add-iam-policy-binding` (`SetIamPolicy`), `CreateRole`, `UpdateRole`, `EnableServiceAccount`, `DeleteServiceAccount`, `CreateServiceAccountKey`, `DeleteServiceAccountKey`, `SetIAMPolicy`, Cloud Logging (`DeleteLog`, `CreateExclusion`, `UpdateExclusion`, `DeleteSink`, `UpdateSink`), Secret Manager (`AccessSecretVersion`, `DestroySecretVersion`, `DeleteSecret`), GCS (`buckets.delete`, `objects.delete`), `compute.firewalls.delete`, `UpdateOrganizationSettings`** — Confirm minor optional field presence, `etag` encoding, and `resourceAttributes` population.
+
+---
+
+### 3. GCP Catalog Gap-Analysis Report (Recommended Cloud Audit Log Events to Add)
+
+#### Current GCP Coverage Snapshot (39 events across 10 services, 18 ATT&CK v19.1 techniques)
+- **Covered tactics:** Privilege Escalation (19), Persistence (15), Defense Impairment (10), Impact (6), Collection (2), Exfiltration (2), Stealth (1), Lateral Movement (1), Credential Access (1).
+- **Completely empty tactics (0 events today):** **Discovery (0)**, **Execution (0)**, **Initial Access (0)**.
+- **Severely under-covered tactics (1–2 events):** **Credential Access (1)**, **Lateral Movement (1)**, **Stealth (1)**, **Collection (2)**, **Exfiltration (2)**.
+- **Major GCP service blind spots (0 events today):** **Google Kubernetes Engine (GKE)**, **Cloud Functions**, **Cloud Run**, **Cloud Build**, **Cloud KMS**, **Organization Policy (`orgpolicy`)**, **Workload Identity Federation / STS**, **VPC Service Controls (`accesscontextmanager`)**, **Identity-Aware Proxy (IAP)**, **Cloud Asset Inventory**, **Cloud Scheduler**, **Artifact Registry**, **Vertex AI**, and **Google Workspace / Cloud Identity**.
+
+#### Tier 1 — Critical Gaps (30 Highest-Value GCP Detection & Cross-Cloud Parity Events)
+
+| Proposed Event (`serviceName` / `methodName`) | Primary ATT&CK v19.1 Mapping | Why It Should Be Added |
+| --- | --- | --- |
+| **`SearchAllResources` / `SearchAllIamPolicies`** (`cloudasset.googleapis.com`) | `discovery` (`T1580`, `T1087.004`, `T1069.003`) | Single-call org/project asset and IAM recon dump — GCP's direct equivalent of AWS `GetAccountAuthorizationDetails`; anchors our empty GCP Discovery column. |
+| **`ListServiceAccounts`** (`iam.googleapis.com` / `google.iam.admin.v1.ListServiceAccounts`) | `discovery` (`T1087.004`) | Core IAM identity enumeration (`ADMIN_READ`) preceding key creation or impersonation attacks. |
+| **`ListSecrets`** (`secretmanager.googleapis.com` / `SecretManagerService.ListSecrets`) | `discovery` (`T1526`) | Direct reconnaissance precursor before `AccessSecretVersion` harvesting bursts (parity with AWS `ListSecrets`). |
+| **`storage.buckets.list`** (`storage.googleapis.com`) | `discovery` (`T1580`) | Account/project Cloud Storage bucket enumeration (parity with AWS `ListBuckets`). |
+| **`compute.instances.list`** (`compute.googleapis.com` / `v1.compute.instances.list`) | `discovery` (`T1580`) | Compute VM infrastructure discovery (parity with AWS `DescribeInstances`). |
+| **`CreateWorkloadIdentityPoolProvider`** (`iam.googleapis.com`) | `initial-access`, `persistence`, `defense-impairment` (`T1484.002`, `T1556`) | Establishing external OIDC/AWS/GitHub federation trust into GCP (parity with AWS `CreateOpenIDConnectProvider`); anchors our empty GCP Initial Access column. |
+| **`ExchangeToken`** (`sts.googleapis.com` / `google.identity.sts.v1.SecurityTokenService.ExchangeToken`) | `initial-access`, `privilege-escalation`, `stealth` (`T1078.004`, `T1550.001`) | Workload Identity Federation external token exchange into GCP federated credentials (parity with AWS `AssumeRoleWithWebIdentity`). |
+| **`CreateServiceAccount`** (`iam.googleapis.com` / `google.iam.admin.v1.CreateServiceAccount`) | `persistence` (`T1136.003`) | Creating a new backdoor service account identity (parity with AWS `CreateUser` / `CreateRole`). |
+| **`GenerateIdToken`** (`iamcredentials.googleapis.com` / `GenerateIdToken`) | `credential-access`, `privilege-escalation` (`T1548.005`, `T1528`) | Mints OIDC ID tokens for authenticating to IAP-protected apps, Cloud Run, and Cloud Functions without an OAuth access token. |
+| **`CreateFunction`** (`cloudfunctions.googleapis.com` / `v2.FunctionService.CreateFunction`) | `execution`, `privilege-escalation`, `persistence` (`T1648`, `T1548`, `T1546`) | Deploying serverless code with an attached privileged service account (`actAs` escalation) or public HTTP trigger — anchors our empty GCP Execution column (parity with AWS `CreateFunction20150331`). |
+| **`UpdateFunction`** (`cloudfunctions.googleapis.com` / `v2.FunctionService.UpdateFunction`) | `persistence`, `execution` (`T1546`, `T1648`) | Backdooring an existing Cloud Function's code or runtime service account (parity with AWS `UpdateFunctionCode20150331v2`). |
+| **`CreateService`** (`run.googleapis.com` / `google.cloud.run.v2.Services.CreateService`) | `execution`, `privilege-escalation`, `persistence` (`T1610`, `T1548`) | Deploying a container on Cloud Run with an attached privileged service account (`actAs`) or public unauthenticated ingress (`allUsers`). |
+| **`CreateBuild`** (`cloudbuild.googleapis.com` / `CloudBuild.CreateBuild`) | `execution`, `privilege-escalation` (`T1648`, `T1548`) | Executing arbitrary build steps as the heavily privileged Cloud Build service account (parity with AWS `codebuild:StartBuild`). |
+| **`compute.instances.insert`** (`compute.googleapis.com` / `v1.compute.instances.insert`) | `defense-impairment`, `impact`, `privilege-escalation` (`T1578.002`, `T1496.001`, `T1548`) | Launching new GCE VMs for cryptojacking, rogue jump boxes, or `actAs` + `startup-script` privilege escalation (parity with AWS `RunInstances`). |
+| **`io.k8s.core.v1.pods.exec.create`** (`k8s.io` / GKE Audit) | `execution`, `lateral-movement` (`T1609`) | Interactive `kubectl exec` shell into running GKE pods (first GKE event; parity with AWS `ecs:ExecuteCommand`). |
+| **`io.k8s.authorization.rbac.v1.clusterrolebindings.create`** (`k8s.io` / GKE Audit) | `persistence`, `privilege-escalation` (`T1098.006`) | Binding `cluster-admin` or privileged RBAC roles inside GKE clusters (parity with AWS `eks:AssociateAccessPolicy`). |
+| **`UpdateCluster`** (`container.googleapis.com` / `ClusterManager.UpdateCluster`) | `defense-impairment` (`T1685.002`, `T1686.001`) | Opening GKE master authorized networks, disabling Shielded Nodes, or impairing GKE audit logging. |
+| **`AuthorizeUser` / IAP Tunneling** (`iap.googleapis.com` / `iap.tunnelInstances.accessViaIAP`) | `lateral-movement` (`T1021.008`) | Identity-Aware Proxy TCP/SSH/RDP tunneling straight into private-subnet VMs without public IPs (parity with AWS `ssm:StartSession`). |
+| **`storage.objects.get`** (`storage.googleapis.com`) | `collection` (`T1530`) | Cloud Storage object reads (`DATA_READ`) — foundational cloud exfiltration signal (parity with AWS `s3:GetObject`). |
+| **`compute.snapshots.insert` / `disks.createSnapshot`** (`compute.googleapis.com`) | `collection`, `defense-impairment` (`T1530`, `T1578.001`) | Snapshotting persistent disks for offline extraction or cross-project theft (parity with AWS `ec2:CreateSnapshot`). |
+| **`compute.snapshots.setIamPolicy`** (`compute.googleapis.com`) | `exfiltration`, `persistence` (`T1537`, `T1098.003`) | Sharing a persistent disk snapshot with an external GCP project/principal (parity with AWS `ModifySnapshotAttribute`). |
+| **`UpdatePolicy` (Org Policy)** (`orgpolicy.googleapis.com` / `OrgPolicy.UpdatePolicy`) | `defense-impairment` (`T1685`) | Weakening Organization Policy guardrails (`disableServiceAccountKeyCreation`, `vmExternalIpAccess`, `allowedPolicyMemberDomains`, `requireOsLogin`) — GCP equivalent of AWS `organizations:UpdatePolicy`. |
+| **`DeletePolicy` (Org Policy)** (`orgpolicy.googleapis.com` / `OrgPolicy.DeletePolicy`) | `defense-impairment` (`T1685`) | Deleting an Organization Policy guardrail outright (parity with AWS `organizations:DetachPolicy`). |
+| **`UpdateServicePerimeter`** (`accesscontextmanager.googleapis.com`) | `defense-impairment` (`T1685`, `T1686.001`) | Weakening VPC Service Controls perimeters or adding attacker-controlled egress rules/projects to enable data exfiltration. |
+| **`compute.firewalls.insert`** (`compute.googleapis.com` / `v1.compute.firewalls.insert`) | `defense-impairment` (`T1686.001`) | Creating brand-new permissive VPC ingress/egress firewall rules (companion to `patch` and `delete`). |
+| **`SetIamPolicy` (`auditConfigs` tampering)** (`cloudresourcemanager.googleapis.com`) | `defense-impairment` (`T1685.002`) | Disabling Data Access audit logging (`DATA_READ`/`DATA_WRITE`) or adding `exemptedMembers` inside project/org IAM `auditConfigs` — silent blind-spot creation! |
+| **`CreateMuteConfig`** (`securitycenter.googleapis.com`) | `defense-impairment` (`T1685`) | Creating persistent automatic SCC mute rules that silently suppress future findings matching an attacker's filter (modern companion to `SetMute`). |
+| **`DestroyCryptoKeyVersion`** (`cloudkms.googleapis.com` / `KeyManagementService.DestroyCryptoKeyVersion`) | `impact` (`T1485`, `T1490`) | Scheduling cryptographic key destruction (`CMEK` crypto-shredding — parity with AWS `kms:ScheduleKeyDeletion`). |
+| **`compute.instances.delete`** (`compute.googleapis.com` / `v1.compute.instances.delete`) | `defense-impairment`, `impact` (`T1578.003`, `T1485`) | Deleting rogue/compromised VMs for anti-forensics or destructive impact (parity with AWS `TerminateInstances`). |
+| **`compute.snapshots.delete`** (`compute.googleapis.com` / `v1.compute.snapshots.delete`) | `impact` (`T1485`, `T1490`) | Destroying disk backup snapshots during ransomware recovery inhibition (parity with AWS `DeleteSnapshot`). |
+
+#### Tier 2 — High-Value Gaps (Persistence, CI/CD, KMS, Databases & Workspace Identity)
+
+| Proposed Event (`serviceName` / `methodName`) | Primary ATT&CK v19.1 Mapping | Why It Should Be Added |
+| --- | --- | --- |
+| **`CloudScheduler.CreateJob`** (`cloudscheduler.googleapis.com`) | `persistence`, `execution` (`T1053`) | Scheduled HTTP/Pub/Sub triggers executing payloads as a service account (parity with AWS `events:PutRule`). |
+| **`ArtifactRegistry` image push (`Docker-PutManifest` / `UploadArtifact`)** (`artifactregistry.googleapis.com`) | `persistence`, `initial-access` (`T1525`) | Implanting malicious container images consumed by GKE/Cloud Run (parity with AWS `ecr:PutImage`). |
+| **`KeyManagementService.SetIamPolicy`** (`cloudkms.googleapis.com`) | `persistence`, `privilege-escalation` (`T1098.003`) | Granting `roles/cloudkms.cryptoKeyDecrypter` to an external identity for cross-project CMEK decryption (parity with AWS `kms:PutKeyPolicy`). |
+| **`cloudsql.backupRuns.delete` & `cloudsql.instances.delete`** (`cloudsql.googleapis.com`) | `impact` (`T1490`, `T1485`) | Destroying Cloud SQL backups or production database instances (parity with AWS `DeleteDBInstance`). |
+| **`cloudsql.instances.update`** (`cloudsql.googleapis.com`) | `defense-impairment` (`T1686.001`) | Adding `0.0.0.0/0` to Cloud SQL `authorizedNetworks` or disabling SSL (`requireSsl: false`) (parity with AWS `ModifyDBInstance`). |
+| **`bigquery.tables.setIamPolicy` / `datasets.patch`** (`bigquery.googleapis.com`) | `persistence`, `exfiltration` (`T1098.003`, `T1537`) | Sharing BigQuery datasets/tables directly with external Google accounts or `allUsers`. |
+| **`SignBlob`** (`iamcredentials.googleapis.com`) | `credential-access`, `privilege-escalation` (`T1548.005`) | Signing arbitrary bytes (including GCS V4 signed URLs for unauthenticated object exfiltration!). |
+| **`Google Workspace / Cloud Identity Login & Admin Audit`** (`login.googleapis.com` / `admin.googleapis.com`) | `initial-access`, `persistence`, `defense-impairment` (`T1078.004`, `T1098.005`, `T1556`) | Human identity sign-ins, Super Admin role grants, 2SV disablement, and Domain-Wide Delegation OAuth client authorization (the identity front door for every GCP estate!). |
+| **`DisableService` / `EnableService`** (`serviceusage.googleapis.com`) | `defense-impairment` (`T1685`) | Enabling attacker-needed APIs (`cloudfunctions`, `cloudbuild`) or disabling security APIs (`securitycenter`, `accesscontextmanager`). |
+
+#### Tier 3 — Emerging & Specialized Gaps
+
+- **Vertex AI / Generative AI Abuse:** `aiplatform.googleapis.com` (`NotebookService.CreateInstance`, `EndpointService.DeployModel`, `JobService.CreateCustomJob` — GPU cryptojacking, custom-container `actAs` escalation, and model/training-data exfiltration).
+- **Pub/Sub & Eventarc Backdoors:** `pubsub.googleapis.com` (`CreateSubscription` with push endpoint — silently teeing sensitive event streams to an attacker HTTPS endpoint), `eventarc.googleapis.com` (`CreateTrigger` — triggering Cloud Run/Functions on audit events).
+- **Cloud DNS & VPC Routing Interception:** `dns.googleapis.com` (`changes.create`), `compute.googleapis.com` (`routes.insert`, `networks.addPeering`).
+- **Cloud Storage Retention Lock & Soft-Delete Weakening:** `storage.buckets.update` (disabling `softDeletePolicy` or `versioning` prior to ransomware wiping — `T1490`).
+- **Backup and DR Service:** `backupdr.googleapis.com` (`DeleteBackup`, `DeleteBackupVault` — parity with AWS Backup `DeleteRecoveryPoint` / `DeleteBackupVault`).
