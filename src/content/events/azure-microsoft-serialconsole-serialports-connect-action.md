@@ -4,40 +4,42 @@ description: "Requests a connection to an Azure VM serial console."
 tactics:
   - lateral-movement
 techniques:
-  - T1021
+  - T1021.008
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
 
-Provides a serial connection through Azure management services independently of the VM’s network path. Azure authorization, service prerequisites, and guest console configuration still apply. Normal guest shell access requires appropriate guest authentication; Azure does not supply a universal default VM password.
+Provides a serial connection through Azure management services independently of the VM’s network path (bypassing NSGs and public IP restrictions). Azure authorization, service prerequisites, and guest console configuration still apply. Normal guest shell access requires appropriate guest authentication; Azure does not supply a universal default VM password.
 
 ### Security Context
 
-Unexpected console access can support remote-service abuse (contextual T1021), but this connect event does not prove guest login, shell commands, or lateral movement. Troubleshooting an unreachable VM is a normal use. T1059 requires separate command-execution evidence and is removed from this connection-only entry.
+Unexpected console access can support Direct Cloud VM Connections (contextual `T1021.008`, cross-cloud parity with AWS EC2 Serial Console and GCP `ssh-serialport`), but this connect event does not prove guest login, shell commands, or lateral movement. Troubleshooting an unreachable VM is a normal use. `T1059` requires separate command-execution evidence and is not assigned to this connection-only entry.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.SerialConsole/serialPorts/connect/action`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.SerialConsole/serialPorts/connect/action`. Correlate `status`, `subStatus`, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
-| `resourceId, correlationId` | Exact target and related operations. |
-| `status, subStatus` | Outcome, including acceptance versus final completion. |
-| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+| `operationName.value` | ARM Serial Console connection request (`Microsoft.SerialConsole/serialPorts/connect/action`). |
+| `caller` | Principal opening the out-of-band serial console; inspect `claims.ipaddr` and `claims.appid` (`c44b4083-...` is Azure Portal). |
+| `resourceId` | Full ARM path naming the target VM and serial port (`serialPorts/0`). |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`). |
+| `subscriptionId` | Affected Azure subscription; inspect `tenantId` for Entra tenant context. |
+| `correlationId` | Correlates console connection with nearby Run Command, VM extension writes, or guest auth logs. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify Azure authorization, boot/console configuration, and the approved support request.
-3. Correlate guest login and command/process evidence; distinguish opening a console from authenticating to the OS.
-4. Review nearby password-reset/VM-access changes and actual workload access without assuming a stored or default password.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved support ticket.
+2. Verify Azure authorization, boot/console configuration, and the approved troubleshooting request.
+3. Correlate guest login (`ttyS0` / SAC) and command/process evidence; distinguish opening a console from authenticating to the OS.
+4. Review nearby [Run Command](/events/azure-microsoft-compute-virtualmachines-runcommand-action/) or [VM extension](/events/azure-microsoft-compute-virtualmachines-extensions-write/) password-reset changes and actual workload access without assuming a stored or default password.
 
 ### Sample Event
 
@@ -118,5 +120,6 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/troubleshoot/azure/virtual-machines/windows/serial-console-overview)
-- [MITRE ATT&CK T1021](https://attack.mitre.org/techniques/T1021/)
+- [Azure Virtual Machines: Azure Serial Console overview](https://learn.microsoft.com/en-us/troubleshoot/azure/virtual-machines/windows/serial-console-overview)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
+- [MITRE ATT&CK T1021.008](https://attack.mitre.org/techniques/T1021/008/)

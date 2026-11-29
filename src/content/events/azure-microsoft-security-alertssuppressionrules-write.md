@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Defender for Cloud
 tags: ["Azure", "Microsoft Defender for Cloud"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
@@ -17,26 +17,28 @@ An active matching suppression rule automatically dismisses Defender for Cloud a
 
 ### Security Context
 
-Unauthorized broad suppression can impair defenses (T1685). Approved false-positive tuning is common. A comment claiming a change ticket is not approval evidence, and creating a rule does not prove that any alert matched it.
+Unauthorized broad suppression can impair defenses (`T1685`). Approved false-positive tuning is common. A comment claiming a change ticket is not approval evidence, and creating a rule does not prove that any alert matched it.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Security/alertsSuppressionRules/write`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Security/alertsSuppressionRules/write`. Correlate `status`, `subStatus`, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
-| `resourceId, correlationId` | Exact target and related operations. |
-| `status, subStatus` | Outcome, including acceptance versus final completion. |
-| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+| `operationName.value` | ARM Defender for Cloud alert suppression rule write (`Microsoft.Security/alertsSuppressionRules/write`). |
+| `caller` | Principal creating or updating the suppression rule; inspect `claims.ipaddr` and `claims.appid`. |
+| `resourceId` | Subscription scope and suppression rule name. |
+| `properties.requestbody` | Submitted `alertType` (flag wildcard `*`), `state` (`Enabled`), `expirationDateUtc`, `reason`, and `suppressionAlertsScope` conditions when exported. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`Created` vs. `OK`). |
+| `correlationId` | Correlates suppression rule creation with companion Defender plan or auto-provisioning downgrades. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify the change independently and compare previous/new type, scope conditions, enabled state, and expiration.
-3. Confirm alert-type and entity-field values against actual alerts and inspect which alerts were dismissed.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Verify the change independently and compare previous/new `alertType`, scope conditions, enabled state, and expiration.
+3. Confirm alert-type and entity-field values against actual alerts, inspect dismissed alerts, and check companion [Defender pricing changes](/events/azure-microsoft-security-pricings-write/), [auto-provisioning changes](/events/azure-microsoft-security-autoprovisioningsettings-write/), or [security solution deletions](/events/azure-microsoft-security-securitysolutions-delete/).
 4. Review coverage gaps and overlapping controls; do not infer a subsequent RDP attack or assume all alerts vanished.
 
 ### Sample Event
@@ -119,6 +121,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/defender-for-cloud/alerts-suppression-rules)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/defenderforcloud/alerts-suppression-rules/update?view=rest-defenderforcloud-2019-01-01-preview)
+- [Microsoft Defender for Cloud: Suppress alerts](https://learn.microsoft.com/en-us/azure/defender-for-cloud/alerts-suppression-rules)
+- [Azure REST API: Alerts Suppression Rules - Update](https://learn.microsoft.com/en-us/rest/api/defenderforcloud/alerts-suppression-rules/update?view=rest-defenderforcloud-2019-01-01-preview)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

@@ -8,36 +8,38 @@ techniques:
 csp: Azure
 service: Azure - Key Vault
 tags: ["Azure", "Key Vault"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Key Vault AuditEvent identity.claim and properties serialization await lab capture."
 ---
 
 ### Event
 
-SecretDelete acts on the named secret, including all versions, rather than selecting a single version. With soft-delete, recovery remains possible during retention; purge is a separate operation. Deleting a stored password does not itself rotate or invalidate that password in the downstream service.
+`SecretDelete` acts on the named secret, including all versions, rather than selecting a single version. With soft-delete enabled, recovery remains possible during retention; purge (`SecretPurge`) is a separate operation. Deleting a stored password does not itself rotate or invalidate that password in the downstream service.
 
 ### Security Context
 
-Malicious deletion can disrupt dependent workloads (contextual T1485). Approved retirement also uses it. Cached values and redundancy affect impact, and deletion is not proof of immediate application failure or irreversible loss.
+Malicious deletion can disrupt dependent workloads (contextual `T1485`). Approved retirement also uses it. Cached values and redundancy affect impact, and deletion is not proof of immediate application failure or irreversible loss.
 
 ### Log Source
 
-Azure Key Vault resource logs, `AuditEvent` category, with `operationName: SecretDelete`. Enable diagnostic collection to the required destination. The catalog permission-style title is not the data-plane audit operation name. Export wrappers and casing vary; this is not a default ARM Activity Log read record.
+Azure Key Vault resource logs, `AuditEvent` category, with `operationName: SecretDelete`. Enable diagnostic collection to Log Analytics (`AzureDiagnostics`) or another destination. The catalog permission-style title is not the data-plane audit operation name. Export wrappers and casing vary; this is not a default ARM Activity Log record.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `operationName, resultType, properties.httpStatusCode` | Data-plane operation and result. |
-| `identity.claim, callerIpAddress` | Recorded principal and client context; corroborate attribution. |
-| `properties.requestUri, properties.id` | Vault object and version where specified. |
-| `correlationId, time` | Correlation and timing; no returned secret or private key is logged here. |
+| `operationName` | Data-plane deletion (`SecretDelete` vs. irreversible `SecretPurge`). |
+| `identity.claim` | Recorded Entra UPN (`upn`), `objectidentifier`, and `appid` deleting the secret. |
+| `callerIpAddress` | Client IP issuing the Key Vault `DELETE` request. |
+| `properties.id` | Vault URI and named secret being deleted (all versions affected; no secret value logged). |
+| `resultType` | Outcome (`Success` / `Failure`) paired with `properties.httpStatusCode` (`200`). |
+| `correlationId` | Correlates secret deletion with preceding `SecretGet` reads, `SecretPurge`, or vault deletion. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Confirm the secret name, outcome, retention, purge protection, and any recovery or purge records.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Confirm the secret name, outcome, retention, purge protection, and any recovery, purge, or [vault deletion](/events/azure-microsoft-keyvault-vaults-delete/) records.
 3. Review dependent applications and observed retrieval failures, including caches and alternative credentials.
-4. Coordinate recovery or downstream credential rotation according to the actual incident; do not infer prior exfiltration.
+4. Coordinate recovery or downstream credential rotation according to the actual incident; check separately for prior [secret reads](/events/azure-microsoft-keyvault-vaults-secrets-read/) rather than inferring exfiltration.
 
 ### Sample Event
 
@@ -68,7 +70,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
   },
   "properties": {
     "id": "https://kv-bowtruckle-prod.vault.azure.net/secrets/bowtruckle-prod-db-password",
-    "clientInfo": "python/3.11.6 (Linux-5.15.0-1052-aws-x86_64-with-glibc2.35) AZURECLI/2.56.0 (DEB)",
+    "clientInfo": "python/3.12.7 (Linux-6.8.0-1015-azure-x86_64-with-glibc2.39) AZURECLI/2.67.0 (DEB)",
     "requestUri": "https://kv-bowtruckle-prod.vault.azure.net/secrets/bowtruckle-prod-db-password?api-version=7.4",
     "httpStatusCode": 200
   },
@@ -78,7 +80,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/keyvault/secrets/delete-secret/delete-secret?view=rest-keyvault-secrets-2025-07-01)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/key-vault/general/soft-delete-overview)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/key-vault/general/logging)
+- [Azure Key Vault REST API: Delete Secret](https://learn.microsoft.com/en-us/rest/api/keyvault/secrets/delete-secret/delete-secret?view=rest-keyvault-secrets-2025-07-01)
+- [Azure Key Vault soft-delete overview](https://learn.microsoft.com/en-us/azure/key-vault/general/soft-delete-overview)
+- [Azure Key Vault logging](https://learn.microsoft.com/en-us/azure/key-vault/general/logging)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

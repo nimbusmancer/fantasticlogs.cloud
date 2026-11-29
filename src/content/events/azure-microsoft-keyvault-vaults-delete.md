@@ -8,34 +8,36 @@ techniques:
 csp: Azure
 service: Azure - Key Vault
 tags: ["Azure", "Key Vault"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
 
-Deletion makes the vault unavailable for normal use. Soft-delete is enabled by default for new vaults and cannot be disabled once enabled; inspect the target’s settings. Recovery retention is 7–90 days, defaulting to 90. Purge is separate, and purge protection prevents early purge during retention.
+Deletion makes the vault unavailable for normal use. Soft-delete is enabled by default for new vaults and cannot be disabled once enabled; inspect the target’s settings. Recovery retention is 7–90 days, defaulting to 90. Purge is a separate operation, and purge protection prevents early purge during retention.
 
 ### Security Context
 
-Malicious deletion can disrupt workloads or destroy data (contextual T1485), but a delete event alone does not establish permanent loss. Application impact depends on caching, redundancy, and dependencies.
+Malicious deletion can disrupt workloads or destroy cryptographic/secret availability (contextual `T1485`), but a delete event alone does not establish permanent loss. Application impact depends on caching, redundancy, and dependencies.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.KeyVault/vaults/delete`. Inspect status/subStatus and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.KeyVault/vaults/delete`. Inspect `status`/`subStatus` and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Initiating identity and recorded authorization context; corroborate effective permissions. |
-| `resourceId, correlationId` | Target and related operation records. |
-| `status, subStatus` | Outcome and asynchronous acceptance versus completion. |
-| `properties.requestbody, httpRequest` | Configuration or command and endpoint when present; these fields are not guaranteed. |
+| `operationName.value` | ARM Key Vault deletion (`Microsoft.KeyVault/vaults/delete`). |
+| `caller` | Principal deleting the vault; inspect `claims.ipaddr` and `claims.appid` for client context. |
+| `resourceId` | Full ARM path naming the deleted Key Vault and resource group. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`). |
+| `subscriptionId` | Affected Azure subscription; inspect `tenantId` for Entra tenant context. |
+| `correlationId` | Correlates vault deletion with prior management lock removal, secret deletions, or purge attempts. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify final vault state, soft-delete retention, purge protection, and recovery authority.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Verify final vault state, soft-delete retention, purge protection, any preceding [management lock deletion](/events/azure-microsoft-authorization-locks-delete/) or [secret deletions](/events/azure-microsoft-keyvault-vaults-secrets-delete/), and recovery authority.
 3. Inspect dependent application failures and retained/cached credentials rather than assuming an immediate universal outage.
 4. Plan recovery with the resource owner; recovered vaults require associated RBAC assignments and Event Grid subscriptions to be recreated.
 
@@ -120,5 +122,6 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/key-vault/general/soft-delete-overview)
+- [Azure Key Vault soft-delete overview](https://learn.microsoft.com/en-us/azure/key-vault/general/soft-delete-overview)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

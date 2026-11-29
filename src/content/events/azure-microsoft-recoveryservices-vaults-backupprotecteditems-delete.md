@@ -9,36 +9,38 @@ techniques:
 csp: Azure
 service: Azure - Backup
 tags: ["Azure", "Backup"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
 
-The actual operation is Microsoft.RecoveryServices/vaults/backupFabrics/protectionContainers/protectedItems/delete. It is asynchronous and scoped to an item in a Recovery Services vault. Backup-data recovery depends on soft-delete and other protection controls; do not equate deletion with immediate permanent loss.
+The actual operation is `Microsoft.RecoveryServices/vaults/backupFabrics/protectionContainers/protectedItems/delete`. It is asynchronous and scoped to a protected item in a Recovery Services vault. Backup-data recovery depends on soft-delete, immutability, and Multi-User Authorization (MUA) controls; do not equate deletion with immediate permanent loss.
 
 ### Security Context
 
-Malicious deletion can inhibit recovery (T1490) or destroy data (T1485). Approved retirement uses the same operation. Azure SQL Database’s built-in backups are distinct from Azure Backup protection for VMs or SQL Server running in a VM; this event does not establish removal of an Azure SQL Database’s PITR backups.
+Malicious deletion can inhibit system recovery (`T1490`) or destroy backup data (`T1485`). Approved retirement uses the same operation. Azure SQL Database’s built-in backups are distinct from Azure Backup protection for VMs or SQL Server running in a VM; this event does not establish removal of an Azure SQL Database’s PITR backups.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.RecoveryServices/vaults/backupFabrics/protectionContainers/protectedItems/delete`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.RecoveryServices/vaults/backupFabrics/protectionContainers/protectedItems/delete`. Correlate `status`, `subStatus`, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
-| `resourceId, correlationId` | Exact target and related operations. |
-| `status, subStatus` | Outcome, including acceptance versus final completion. |
-| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+| `operationName.value` | ARM Backup protected-item deletion (`.../protectedItems/delete`). |
+| `caller` | Principal stopping protection and deleting backup data; inspect `claims.ipaddr` and `claims.appid`. |
+| `resourceId` | Full ARM path naming the Recovery Services vault, protection container, and protected workload item. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK` or `Accepted`). |
+| `subscriptionId` | Affected Azure subscription; inspect `tenantId` for Entra tenant context. |
+| `correlationId` | Correlates backup deletion with preceding lock removal or parallel VM/database deletions. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Resolve the protected workload and exact item ID, and verify approved stop-protection/delete intent.
-3. Follow the operation result and inspect soft-deleted items, retention, immutability, and multi-user authorization controls.
-4. Inventory remaining recovery points and independent backups before claiming no recovery path remains.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Resolve the protected workload and exact item ID, and verify approved stop-protection/delete intent (check companion [management lock removal](/events/azure-microsoft-authorization-locks-delete/)).
+3. Follow the operation result and inspect soft-deleted items, retention, vault immutability, and Multi-User Authorization (MUA) controls.
+4. Inventory remaining recovery points and independent backups, and check for parallel [VM deletions](/events/azure-microsoft-compute-virtualmachines-delete/) or [SQL database deletions](/events/azure-microsoft-sql-servers-databases-delete/) before claiming no recovery path remains.
 
 ### Sample Event
 
@@ -119,8 +121,9 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/backup/protected-items/delete?view=rest-backup-2025-02-01)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/backup/secure-by-default)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-sql/database/recovery-using-backups?view=azuresql)
+- [Azure REST API: Recovery Services Backup Protected Items - Delete](https://learn.microsoft.com/en-us/rest/api/backup/protected-items/delete?view=rest-backup-2025-02-01)
+- [Azure Backup: Security features overview](https://learn.microsoft.com/en-us/azure/backup/secure-by-default)
+- [Azure SQL Database: Automated backups](https://learn.microsoft.com/en-us/azure/azure-sql/database/recovery-using-backups?view=azuresql)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)
 - [MITRE ATT&CK T1490](https://attack.mitre.org/techniques/T1490/)

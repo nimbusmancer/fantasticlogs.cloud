@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Monitor
 tags: ["Azure", "Monitor"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
@@ -17,27 +17,29 @@ Removes one rule that evaluates Activity Log events and invokes configured actio
 
 ### Security Context
 
-Unauthorized removal can impair detection (T1685) if the rule was enabled and covered relevant events. Approved rule retirement or deduplication is also common. The rule name does not establish its actual conditions.
+Unauthorized removal can impair detection (`T1685`) if the rule was enabled and covered relevant events. Approved rule retirement or deduplication is also common. The rule name does not establish its actual conditions.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Insights/activityLogAlerts/delete`. Inspect status/subStatus and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Insights/activityLogAlerts/delete`. Inspect `status`/`subStatus` and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Initiating identity and recorded authorization context; corroborate effective permissions. |
-| `resourceId, correlationId` | Target and related operation records. |
-| `status, subStatus` | Outcome and asynchronous acceptance versus completion. |
-| `properties.requestbody, httpRequest` | Configuration or command and endpoint when present; these fields are not guaranteed. |
+| `operationName.value` | ARM Activity Log alert rule deletion (`Microsoft.Insights/activityLogAlerts/delete`). |
+| `caller` | Principal deleting the alert rule; inspect `claims.ipaddr` and `claims.appid` for client context. |
+| `resourceId` | Full ARM path naming the deleted alert rule and resource group. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`). |
+| `httpRequest.clientIpAddress` | Client IP issuing the ARM `DELETE` request. |
+| `correlationId` | Correlates alert deletion with companion diagnostic-setting removals or metric-alert deletions. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
 2. Recover prior scopes, conditions, enabled state, and linked action groups.
-3. Check overlapping rules, prior firings, delivered notifications, and the approved replacement or retirement.
-4. Establish the future detection gap; deleting a rule does not retroactively suppress a previous lock-removal alert.
+3. Check overlapping rules, companion [metric alert deletions](/events/azure-microsoft-insights-metricalerts-delete/) or [diagnostic setting deletions](/events/azure-microsoft-insights-diagnosticsettings-delete/), prior firings, and delivered notifications.
+4. Establish the future detection gap; deleting a rule does not retroactively suppress a previous [management lock removal](/events/azure-microsoft-authorization-locks-delete/) alert.
 
 ### Sample Event
 
@@ -123,5 +125,6 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/monitor/activity-log-alerts/delete?view=rest-monitor-2020-10-01)
+- [Azure REST API: Activity Log Alerts - Delete](https://learn.microsoft.com/en-us/rest/api/monitor/activity-log-alerts/delete?view=rest-monitor-2020-10-01)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

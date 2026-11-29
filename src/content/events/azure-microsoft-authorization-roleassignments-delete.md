@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Authorization
 tags: ["Azure", "Authorization"]
-reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log responseBody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
@@ -17,24 +17,28 @@ Removes the grant represented by a role-assignment resource. Resolve its princip
 
 ### Security Context
 
-Malicious revocation may deny account access (T1531). Routine offboarding and least-privilege cleanup use the same API. Removing one Reader assignment does not prove the whole security team lost visibility or that the user lost every access path.
+Malicious revocation may deny account access (`T1531`). Routine offboarding and least-privilege cleanup use the same API. Removing one Reader assignment does not prove the whole security team lost visibility or that the user lost every access path.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Authorization/roleAssignments/delete`. Inspect status/subStatus and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Authorization/roleAssignments/delete`. Inspect `status`/`subStatus` and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `resourceId, properties.responseBody` | Assignment ID and deleted assignment details if present. |
-| `caller, status, correlationId` | Deleting actor, recorded outcome, and related changes. |
+| `operationName.value` | ARM role-assignment deletion (`Microsoft.Authorization/roleAssignments/delete`). |
+| `caller` | Principal revoking the role assignment; inspect `claims.ipaddr` and `claims.appid` for client context. |
+| `resourceId` | Full ARM path and GUID of the deleted role-assignment object and its scope. |
+| `properties.responseBody` | Deleted assignment JSON (`principalId`, `roleDefinitionId`, `scope`) if included by the export pipeline. |
+| `status.value` | Recorded outcome (`Succeeded` or `Failed`) paired with `subStatus.value`. |
+| `correlationId` | Correlates revocation with parallel role grants or responder lockout activity. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify the revocation request and resolve the affected principal/role/scope.
-3. Evaluate remaining assignments, group memberships, inherited access, and propagation.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Verify the revocation request and resolve the affected principal, role definition, and scope.
+3. Evaluate remaining assignments (including companion [role assignment writes](/events/azure-microsoft-authorization-roleassignments-write/)), group memberships, inherited access, and propagation.
 4. Correlate access failures and incident-response disruption before asserting lockout.
 
 ### Sample Event
@@ -59,8 +63,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
     "name": "Draco Malfoy",
     "http://schemas.microsoft.com/identity/claims/objectidentifier": "30000000-0000-4000-8000-001010011010",
     "http://schemas.microsoft.com/identity/claims/tenantid": "10000000-0000-4000-8000-000000000001",
-    "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/upn": "draco@fantasticlogs.cloud",
-    "http://schemas.microsoft.com/identity/claims/wids": "18d7d88d-d35e-4fb5-a5c3-7773c20a72d9"
+    "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/upn": "draco@fantasticlogs.cloud"
   },
   "correlationId": "90000000-0000-4000-8000-000001111100",
   "description": "",
@@ -123,6 +126,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/authorization/role-assignments/delete?view=rest-authorization-2022-04-01)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-assignments)
+- [Azure REST API: Role Assignments - Delete](https://learn.microsoft.com/en-us/rest/api/authorization/role-assignments/delete?view=rest-authorization-2022-04-01)
+- [Azure RBAC: Understand role assignments](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-assignments)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1531](https://attack.mitre.org/techniques/T1531/)

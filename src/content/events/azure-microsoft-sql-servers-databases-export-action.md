@@ -10,7 +10,7 @@ techniques:
 csp: Azure
 service: Azure - Azure SQL
 tags: ["Azure", "Azure SQL"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion/redaction and asynchronous completion records await lab capture."
 ---
 
 ### Event
@@ -19,27 +19,29 @@ Initiates an asynchronous export. A BACPAC contains database schema and data; it
 
 ### Security Context
 
-Unauthorized export can collect database contents (T1213.006). Transfer to an adversary-controlled cloud account can additionally support T1537, but destination ownership and completed transfer must be established. HTTP 202 proves acceptance, not a completed artifact or download.
+Unauthorized export can collect database contents (`T1213.006`). Transfer to an adversary-controlled cloud storage account can additionally support exfiltration (`T1537`), though destination ownership and completed transfer must be established. HTTP `202` proves acceptance, not a completed artifact or download.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Sql/servers/databases/export/action`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Sql/servers/databases/export/action`. Correlate `status`, `subStatus`, and final resource state; accepted asynchronous requests (`202 Accepted`) may still fail. Request bodies and HTTP details are optional and export-dependent, and sensitive credentials (`storageKey`, `administratorLoginPassword`) should never be expected in cleartext.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
-| `resourceId, correlationId` | Exact target and related operations. |
-| `status, subStatus` | Outcome, including acceptance versus final completion. |
-| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+| `operationName.value` | ARM SQL database BACPAC export (`Microsoft.Sql/servers/databases/export/action`). |
+| `caller` | Principal initiating the export; inspect `claims.ipaddr` and `claims.appid` for client context. |
+| `resourceId` | Full ARM path naming the source SQL server and exported database. |
+| `properties.requestbody` | Captures destination `storageUri`, `storageKeyType`, `authenticationType`, and `administratorLogin` when exported (secret fields redacted/omitted). |
+| `status.value` | Asynchronous acceptance (`Accepted` HTTP 202) versus final completion record. |
+| `correlationId` | Correlates asynchronous export completion with destination storage writes or subsequent database deletion. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify export approval, database access, storage authorization type, destination ownership, and network configuration.
-3. Follow the export operation to completion and confirm the resulting blob and data scope without exposing secrets.
-4. Correlate destination reads and actual transfer; distinguish portable export from complete backup/recovery coverage.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Verify export approval, database access, storage authorization type, destination `storageUri` account ownership, and network configuration.
+3. Follow the export operation to completion and confirm the resulting BACPAC blob and data scope without exposing secrets; check for subsequent [database deletion](/events/azure-microsoft-sql-servers-databases-delete/).
+4. Correlate destination `StorageBlobLogs` (including [CopyBlob](/events/azure-copyblob/) or blob downloads) and actual transfer; distinguish portable export from complete backup/recovery coverage.
 
 ### Sample Event
 
@@ -121,7 +123,8 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/sql/databases/export?view=rest-sql-2023-08-01)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-sql/database/database-export?view=azuresql)
+- [Azure REST API: SQL Databases - Export](https://learn.microsoft.com/en-us/rest/api/sql/databases/export?view=rest-sql-2023-08-01)
+- [Azure SQL Database: Export to a BACPAC file](https://learn.microsoft.com/en-us/azure/azure-sql/database/database-export?view=azuresql)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1213.006](https://attack.mitre.org/techniques/T1213/006/)
 - [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)

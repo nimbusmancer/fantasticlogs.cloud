@@ -9,7 +9,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and modifiedProperties serialization await lab capture."
 ---
 
 ### Event
@@ -18,25 +18,29 @@ Adds ownership of a group, potentially delegating management of its properties a
 
 ### Security Context
 
-Unauthorized ownership changes may enable account manipulation (T1098). Role-assignable groups use assigned membership and additional protections; active owners can be delegated membership management. Risk depends on the group’s actual roles, assignments, and membership controls, not an administrative-sounding name.
+Unauthorized ownership changes may enable account manipulation (`T1098`). Role-assignable groups use assigned membership and additional protections; active owners can be delegated membership management. Risk depends on the group’s actual roles, assignments, and membership controls, not an administrative-sounding name.
 
 ### Log Source
 
-Microsoft Entra directory audit logs with `activityDisplayName: Add owner to group` and `category: GroupManagement`. Check result/resultReason and correlate stable object IDs. The sample uses Microsoft Graph directoryAudit-style JSON; Azure Monitor AuditLogs exports use different field names and casing.
+Microsoft Entra directory audit logs with `activityDisplayName: Add owner to group` and `category: GroupManagement`. Check `result`/`resultReason` and correlate stable object IDs. The sample uses Microsoft Graph `directoryAudit`-style JSON; Azure Monitor `AuditLogs` exports use different field names and casing.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `targetResources` | Resolve the group and added owner by object IDs. |
-| `targetResources[].groupType, modifiedProperties` | Audit hints only; retrieve groupTypes, membership rules, and isAssignableToRole to establish configuration. |
+| `initiatedBy.user.userPrincipalName` | Actor assigning group ownership (or `initiatedBy.app.servicePrincipalId`); verify group-management authority. |
+| `initiatedBy.user.ipAddress` | Source IP recorded for the initiating actor; correlate with Entra sign-in logs. |
+| `targetResources[].id` | Resolves the target group and added owner by stable object IDs and `type`. |
+| `targetResources[].modifiedProperties` | Captures `Group.DisplayName` and `Group.ObjectId`; retrieve `groupTypes`, membership rules, and `isAssignableToRole` separately to establish configuration. |
+| `result` | Recorded outcome (`success` or `failure`) alongside `resultReason`. |
+| `correlationId` | Correlates this ownership change with subsequent group membership updates. |
 
 ### What to Investigate
 
 1. Confirm the recorded outcome and match the initiating identity, target, and timing to an approved change.
 2. Verify the actor’s authority and whether ownership is active or merely eligible under PIM.
-3. Determine group type, membership management, role-assignability, and actual downstream role/app assignments.
-4. Correlate later membership changes and access. Do not infer Privileged Role Administrator membership from the name GraphornAdmins.
+3. Determine group type, membership management, role-assignability (`isAssignableToRole`), and actual downstream role/app assignments.
+4. Correlate later [group membership changes](/events/azure-microsoft-directory-groups-members-update/) and access. Do not infer Privileged Role Administrator membership from the name `GraphornAdmins`.
 
 ### Sample Event
 
@@ -105,7 +109,7 @@ Exact field presence, target ordering, modified-property names, and payload seri
   "additionalDetails": [
     {
       "key": "User-Agent",
-      "value": "python/3.11.6 (Linux-5.15.0-1052-aws-x86_64-with-glibc2.35) AZURECLI/2.56.0 (DEB)"
+      "value": "python/3.12.7 (Linux-6.8.0-1015-azure-x86_64-with-glibc2.39) AZURECLI/2.67.0 (DEB)"
     }
   ]
 }
@@ -113,10 +117,10 @@ Exact field presence, target ordering, modified-property names, and payload seri
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/group-post-owners?view=graph-rest-1.0)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/fundamentals/users-default-permissions)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/groups-concept)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/groups-renew-extend)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
+- [Microsoft Graph: Add group owner](https://learn.microsoft.com/en-us/graph/api/group-post-owners?view=graph-rest-1.0)
+- [Microsoft Entra default user permissions](https://learn.microsoft.com/en-us/entra/fundamentals/users-default-permissions)
+- [Microsoft Entra role-assignable groups](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/groups-concept)
+- [Microsoft Entra PIM for Groups](https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/groups-renew-extend)
+- [Microsoft Entra audit log activity reference](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Graph: directoryAudit resource type](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
 - [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

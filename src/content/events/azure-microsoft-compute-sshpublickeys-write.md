@@ -1,38 +1,46 @@
 ---
 title: Microsoft.Compute/sshPublicKeys/write
 description: "Creates or updates an Azure SSH public-key resource."
-tactics: []
-techniques: []
+tactics:
+  - persistence
+  - privilege-escalation
+techniques:
+  - T1098.004
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]
-reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
 
-Stores a reusable SSH public key as an Azure resource. Creating or changing this resource does not install the key into existing VMs’ authorized_keys files, generate a private key through this write alone, or establish an SSH connection.
+Stores a reusable SSH public key as an Azure ARM resource (`Microsoft.Compute/sshPublicKeys`). Creating or changing this resource prepares a public key for VM provisioning or key-injection workflows, but does not by itself install the key into existing VMs’ `authorized_keys` files, generate a private key through this write alone, or establish an SSH connection.
 
 ### Security Context
 
-Unexpected key-resource creation can inform a wider access investigation, but it is not itself SSH authorized-key persistence or lateral movement. No ATT&CK technique is assigned without a corresponding installation or use event. Legitimate VM provisioning uses stored public keys.
+Unexpected SSH public-key resource creation can prepare persistent or elevated VM login access (contextual `T1098.004`, cross-cloud parity with AWS `CreateKeyPair`/`ImportKeyPair`) when an attacker registers their own key before provisioning a VM or pushing keys via VMAccess/Run Command. Because creating the ARM resource alone does not modify existing guests, confirm downstream VM provisioning or extension activity. Legitimate VM provisioning routinely creates stored public keys.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Compute/sshPublicKeys/write`. Inspect status/subStatus and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Compute/sshPublicKeys/write`. Inspect `status`/`subStatus` and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `resourceId, properties.requestbody` | Key resource and submitted public key/location where recorded. |
+| `operationName.value` | ARM SSH public-key write (`Microsoft.Compute/sshPublicKeys/write`). |
+| `caller` | Principal creating or modifying the SSH public key resource; inspect `claims.ipaddr` and `claims.appid`. |
+| `resourceId` | Full ARM path naming the stored SSH public key resource and resource group. |
+| `properties.requestbody` | Captures `location` and submitted `properties.publicKey` material where included in the Activity Log export. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`Created` vs. `OK`). |
+| `correlationId` | Correlates key creation with subsequent VM deployments, VM extensions, or Run Command activity. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
 2. Verify the key’s fingerprint, owner, and approved provisioning purpose.
-3. Correlate deployments, extensions, or Run Command with actual guest authorized_keys changes.
-4. Check SSH authentication and network reachability separately; storing a public key does not establish host access.
+3. Correlate VM deployments, [VM extensions](/events/azure-microsoft-compute-virtualmachines-extensions-write/), or [Run Command](/events/azure-microsoft-compute-virtualmachines-runcommand-action/) with actual guest `authorized_keys` changes.
+4. Check SSH authentication and network reachability separately; storing a public key resource alone does not establish host access.
 
 ### Sample Event
 
@@ -119,5 +127,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/compute/ssh-public-keys/create?view=rest-compute-2024-03-01)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/virtual-machines/ssh-keys-portal)
+- [Azure REST API: SSH Public Keys - Create](https://learn.microsoft.com/en-us/rest/api/compute/ssh-public-keys/create?view=rest-compute-2024-03-01)
+- [Azure Virtual Machines: Create and manage SSH keys in the Azure portal](https://learn.microsoft.com/en-us/azure/virtual-machines/ssh-keys-portal)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
+- [MITRE ATT&CK T1098.004](https://attack.mitre.org/techniques/T1098/004/)

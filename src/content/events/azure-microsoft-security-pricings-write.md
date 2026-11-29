@@ -8,35 +8,37 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Defender for Cloud
 tags: ["Azure", "Microsoft Defender for Cloud"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
 
-Updates a plan’s pricingTier and, where applicable, subPlan or extension settings. Free and Standard indicate basic versus paid plan capabilities. Scope, inheritance, resource overrides, and individual feature configuration determine effective coverage; one plan change is not a blanket shutdown of every security product.
+Updates a Defender for Cloud plan’s `pricingTier` and, where applicable, `subPlan` or extension settings. `Free` and `Standard` indicate basic versus paid plan capabilities. Scope, inheritance, resource overrides, and individual feature configuration determine effective coverage; one plan change is not a blanket shutdown of every security product.
 
 ### Security Context
 
-Unauthorized downgrade can impair defenses (T1685). Approved subscription or licensing changes are common. A write of Free does not prove the previous tier was Standard, immediate sensor removal, or that separately licensed endpoint protection stopped.
+Unauthorized downgrade (`Standard` → `Free`) can impair cloud workload protection defenses (`T1685`). Approved subscription or licensing changes are common. A write of `Free` does not prove the previous tier was `Standard`, immediate sensor removal, or that separately licensed endpoint protection stopped.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Security/pricings/write`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Security/pricings/write`. Correlate `status`, `subStatus`, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
-| `resourceId, correlationId` | Exact target and related operations. |
-| `status, subStatus` | Outcome, including acceptance versus final completion. |
-| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+| `operationName.value` | ARM Defender plan pricing write (`Microsoft.Security/pricings/write`). |
+| `caller` | Principal modifying the Defender plan tier; inspect `claims.ipaddr` and `claims.appid`. |
+| `resourceId` | Scope (subscription or resource) and targeted Defender plan name (for example, `VirtualMachines`, `KeyVaults`, `StorageAccounts`, `Containers`). |
+| `properties.requestbody` | Submitted `pricingTier` (`Free` vs. `Standard`), `subPlan`, and `extensions` flags when exported. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`). |
+| `correlationId` | Correlates plan downgrades with alert suppression rules or diagnostic-setting deletions. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved change ticket.
 2. Compare the complete prior/new plan, scope, subplan, and extension settings with approval.
-3. Inspect resource-level effective pricing, inheritance/enforcement, and actual feature coverage.
+3. Inspect resource-level effective pricing, inheritance/enforcement, and companion [alert suppression rules](/events/azure-microsoft-security-alertssuppressionrules-write/), [auto-provisioning changes](/events/azure-microsoft-security-autoprovisioningsettings-write/), or [security solution deletions](/events/azure-microsoft-security-securitysolutions-delete/).
 4. Correlate endpoint state and detection/assessment changes before claiming a specific protection stopped.
 
 ### Sample Event
@@ -119,5 +121,6 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/defenderforcloud/pricings/update?view=rest-defenderforcloud-2024-01-01)
+- [Azure REST API: Defender for Cloud Pricings - Update](https://learn.microsoft.com/en-us/rest/api/defenderforcloud/pricings/update?view=rest-defenderforcloud-2024-01-01)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

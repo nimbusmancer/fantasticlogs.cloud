@@ -8,36 +8,38 @@ techniques:
 csp: Azure
 service: Azure - Azure Storage
 tags: ["Azure", "Azure Storage"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
 
-Removes the specified container and its contents from normal access. Container soft-delete, if enabled before deletion, can preserve recovery during its configured retention period. Blob soft-delete alone is not a substitute for container protection; do not label every container deletion permanently unrecoverable.
+Removes the specified blob container and its contents from normal access through the ARM management plane. Container soft-delete, if enabled before deletion, can preserve recovery during its configured retention period. Blob soft-delete alone is not a substitute for container protection; do not label every container deletion permanently unrecoverable.
 
 ### Security Context
 
-Malicious deletion can disrupt workloads or destroy data (contextual T1485). Approved cleanup uses the same operation. Actual data loss depends on protection settings, retained copies, and recovery outcome.
+Malicious deletion can disrupt workloads or destroy data (contextual `T1485`). Approved cleanup uses the same operation. Actual data loss depends on protection settings, immutability policies, retained copies, and recovery outcome.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Storage/storageAccounts/blobServices/containers/delete`. Inspect outcome and final state; request bodies and HTTP details are optional and export-dependent. Data-plane DeleteContainer requests use Storage resource logging instead; this page illustrates the ARM path.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Storage/storageAccounts/blobServices/containers/delete`. Inspect outcome and final state; request bodies and HTTP details are optional and export-dependent. Data-plane `DeleteContainer` requests use Storage resource logging (`StorageBlobLogs` `StorageDelete` category) instead; this page illustrates the ARM path.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Recorded actor/authorization context; verify effective authority. |
-| `resourceId, correlationId` | Exact target and related management operations. |
-| `status, subStatus` | Outcome and any asynchronous follow-up. |
-| `properties.requestbody` | Submitted configuration where present; returned secrets are intentionally absent. |
+| `operationName.value` | ARM Blob container deletion (`Microsoft.Storage/storageAccounts/blobServices/containers/delete`). |
+| `caller` | Principal deleting the container; inspect `claims.ipaddr` and `claims.appid` for client context. |
+| `resourceId` | Full ARM path naming the storage account and deleted blob container. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`). |
+| `subscriptionId` | Affected Azure subscription; inspect `tenantId` for Entra tenant context. |
+| `correlationId` | Correlates container deletion with preceding blob copies, lock removals, or full storage-account deletion. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Recover the prior container and blob protection settings and inspect any retention or immutability constraints.
-3. Confirm deletion outcome, soft-deleted container state, and available independent backups.
-4. Assess dependent workload failures and coordinate recovery; the container name does not establish its contents.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Recover the prior container and blob protection settings and inspect any retention, immutability constraints, or preceding [management lock deletions](/events/azure-microsoft-authorization-locks-delete/).
+3. Confirm deletion outcome, soft-deleted container state, companion [storage account deletions](/events/azure-microsoft-storage-storageaccounts-delete/), and available independent backups.
+4. Check `StorageBlobLogs` for prior [CopyBlob](/events/azure-copyblob/) or read activity and assess dependent workload failures; the container name alone does not establish its contents.
 
 ### Sample Event
 
@@ -118,6 +120,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/storagerp/blob-containers/delete?view=rest-storagerp-2024-01-01)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/storage/blobs/soft-delete-container-overview)
+- [Azure REST API: Blob Containers - Delete](https://learn.microsoft.com/en-us/rest/api/storagerp/blob-containers/delete?view=rest-storagerp-2024-01-01)
+- [Azure Storage: Soft delete for containers](https://learn.microsoft.com/en-us/azure/storage/blobs/soft-delete-container-overview)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

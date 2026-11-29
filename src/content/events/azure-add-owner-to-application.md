@@ -9,7 +9,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and modifiedProperties serialization await lab capture."
 ---
 
 ### Event
@@ -18,24 +18,28 @@ Changes ownership of the application object. Application registration ownership 
 
 ### Security Context
 
-Unauthorized ownership changes can support account manipulation (T1098), including later credential changes. Adding the owner requires existing authorization; this event is not evidence that an Application Administrator boundary was bypassed. Any resulting workload access depends on effective grants and authentication.
+Unauthorized ownership changes can support account manipulation (`T1098`), including later credential changes. Adding the owner requires existing authorization; this event is not evidence that an Application Administrator boundary was bypassed. Any resulting workload access depends on effective grants and authentication.
 
 ### Log Source
 
-Microsoft Entra directory audit logs with `activityDisplayName: Add owner to application` and `category: ApplicationManagement`. Check result/resultReason and correlate stable object IDs. The sample uses Microsoft Graph directoryAudit-style JSON; Azure Monitor AuditLogs exports use different field names and casing.
+Microsoft Entra directory audit logs with `activityDisplayName: Add owner to application` and `category: ApplicationManagement`. Check `result`/`resultReason` and correlate stable object IDs. The sample uses Microsoft Graph `directoryAudit`-style JSON; Azure Monitor `AuditLogs` exports use different field names and casing.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `targetResources` | Identify the application and added owner by IDs/types rather than assuming array order. |
-| `modifiedProperties` | Ownership change where represented; compare against actual owners and prior records. |
+| `initiatedBy.user.userPrincipalName` | Actor adding the owner (or `initiatedBy.app.servicePrincipalId`); verify application-management authority. |
+| `initiatedBy.user.ipAddress` | Source IP recorded for the initiating actor; correlate with sign-in logs. |
+| `targetResources[].id` | Identifies both the application object and the added owner by stable object IDs and `type` rather than assuming array order. |
+| `targetResources[].modifiedProperties` | Captures `Owner` updates where represented; compare against the current owner list and prior records. |
+| `result` | Recorded outcome (`success` or `failure`) alongside `resultReason`. |
+| `correlationId` | Correlates this ownership grant with subsequent credential or federated trust modifications. |
 
 ### What to Investigate
 
 1. Confirm the recorded outcome and match the initiating identity, target, and timing to an approved change.
 2. Verify approval, the actor’s effective authorization, and the added owner’s identity.
-3. Compare application and service-principal ownership independently, then inspect credential/federation and permission changes.
+3. Compare application and service-principal ownership independently, then inspect [federated credential](/events/azure-add-federated-identity-credential/), [service principal credential](/events/azure-microsoft-directory-serviceprincipals-credentials-update/), and permission changes.
 4. Correlate workload sign-ins and resource operations before claiming use of the application’s access.
 
 ### Sample Event
@@ -96,7 +100,7 @@ Exact field presence, target ordering, modified-property names, and payload seri
   "additionalDetails": [
     {
       "key": "User-Agent",
-      "value": "python/3.11.6 (Linux-5.15.0-1052-aws-x86_64-with-glibc2.35) AZURECLI/2.56.0 (DEB)"
+      "value": "python/3.12.7 (Linux-6.8.0-1015-azure-x86_64-with-glibc2.39) AZURECLI/2.67.0 (DEB)"
     }
   ]
 }
@@ -104,9 +108,9 @@ Exact field presence, target ordering, modified-property names, and payload seri
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/application-post-owners?view=graph-rest-1.0)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/fundamentals/users-default-permissions)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity-platform/app-objects-and-service-principals)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
+- [Microsoft Graph: Add application owner](https://learn.microsoft.com/en-us/graph/api/application-post-owners?view=graph-rest-1.0)
+- [Microsoft Entra default user permissions](https://learn.microsoft.com/en-us/entra/fundamentals/users-default-permissions)
+- [Apps & service principals in Microsoft Entra ID](https://learn.microsoft.com/en-us/entra/identity-platform/app-objects-and-service-principals)
+- [Microsoft Entra audit log activity reference](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Graph: directoryAudit resource type](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
 - [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

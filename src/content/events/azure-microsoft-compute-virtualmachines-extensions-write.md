@@ -8,35 +8,37 @@ techniques:
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and protectedSettings omission await lab capture."
 ---
 
 ### Event
 
-Installs or configures a VM extension. Behavior depends on its publisher, type, settings, and guest-agent state. Custom Script can download files and execute a supplied command or script; fileUris alone does not establish which command ran. It normally runs once for a configuration, not automatically on every boot.
+Installs or configures a VM extension. Behavior depends on its publisher, type, settings, and guest-agent state. Custom Script can download files and execute a supplied command or script; `fileUris` alone does not establish which command ran. It normally runs once for a configuration, not automatically on every boot.
 
 ### Security Context
 
-Unauthorized script-capable extension use can support cloud administration command execution (T1651). Routine agent deployment uses the same operation. An extension write does not by itself establish a reverse shell, persistence, or successful guest execution.
+Unauthorized script-capable extension use can support cloud administration command execution (`T1651`). Routine agent deployment uses the same operation. An extension write does not by itself establish a reverse shell, persistence, or successful guest execution.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Compute/virtualMachines/extensions/write`. Inspect status/subStatus and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Compute/virtualMachines/extensions/write`. Inspect `status`/`subStatus` and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent, and `protectedSettings` (where commands and secrets are often placed) are encrypted and omitted.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Initiating identity and recorded authorization context; corroborate effective permissions. |
-| `resourceId, correlationId` | Target and related operation records. |
-| `status, subStatus` | Outcome and asynchronous acceptance versus completion. |
-| `properties.requestbody, httpRequest` | Configuration or command and endpoint when present; these fields are not guaranteed. |
+| `operationName.value` | ARM VM extension write (`Microsoft.Compute/virtualMachines/extensions/write`). |
+| `caller` | Principal installing or updating the extension; inspect `claims.ipaddr` and `claims.appid`. |
+| `resourceId` | Full ARM path identifying the target VM and extension resource name. |
+| `properties.requestbody` | Captures `publisher`, `type` (for example, `CustomScript` or `VMAccessForLinux`), and non-protected `settings` (`fileUris`) when exported; `protectedSettings` are omitted. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`Created` vs. `OK`). |
+| `correlationId` | Correlates extension installation with companion VM writes or Run Command activity. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
 2. Recover the publisher, handler type/version, and complete settings through authorized evidence collection; protect sensitive settings.
-3. Compare guest-agent and extension instance-view results with guest process, file, and network telemetry.
+3. Compare guest-agent and extension instance-view results with guest process, file, and network telemetry, and check companion [Run Command](/events/azure-microsoft-compute-virtualmachines-runcommand-action/) or [VM write](/events/azure-microsoft-compute-virtualmachines-write-customscript/) logs.
 4. Inspect actual script content without executing it, and verify any persistent changes separately.
 
 ### Sample Event
@@ -124,5 +126,6 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/virtual-machines/extensions/custom-script-linux)
+- [Azure Virtual Machines: Custom Script Extension for Linux](https://learn.microsoft.com/en-us/azure/virtual-machines/extensions/custom-script-linux)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1651](https://attack.mitre.org/techniques/T1651/)

@@ -8,36 +8,38 @@ techniques:
 csp: Azure
 service: Azure - Web
 tags: ["Azure", "Web"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
 
-The list host keys endpoint returns function-app host-level key information, including the master key and extension system keys. Host keys authorize function-level HTTP endpoints across the app; the master key also authorizes runtime administrative APIs. Per-function key retrieval is a distinct endpoint.
+The list host keys endpoint returns Azure Functions host-level key information, including the `_master` key and extension system keys. Host keys authorize function-level HTTP endpoints across the app; the master key also authorizes runtime administrative APIs. Per-function key retrieval is a distinct endpoint.
 
 ### Security Context
 
-Unauthorized retrieval can expose credentials (T1552). Keys do not bypass App Service authentication, network restrictions, or application-specific checks. A host-key event is neither ARM administration nor proof that any function executed; legitimate management also retrieves keys.
+Unauthorized retrieval can expose credentials (`T1552`). Keys do not bypass App Service authentication, network restrictions, or application-specific checks. A host-key event is neither ARM administration nor proof that any function executed; legitimate management also retrieves keys.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Web/sites/host/listKeys/action`. Inspect outcome and final state; request bodies and HTTP details are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Web/sites/host/listKeys/action`. Inspect outcome and final state; request bodies and HTTP details are optional and export-dependent, and returned keys are never logged.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Recorded actor/authorization context; verify effective authority. |
-| `resourceId, correlationId` | Exact target and related management operations. |
-| `status, subStatus` | Outcome and any asynchronous follow-up. |
-| `properties.requestbody` | Submitted configuration where present; returned secrets are intentionally absent. |
+| `operationName.value` | ARM Functions host-key listing (`Microsoft.Web/sites/host/listKeys/action`). |
+| `caller` | Principal retrieving host/master keys; inspect `claims.ipaddr` and `claims.appid` for client context. |
+| `resourceId` | Full ARM path naming the Function App (or deployment slot) and `/host/default`. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`); secret keys are omitted. |
+| `subscriptionId` | Affected Azure subscription; inspect `tenantId` for Entra tenant context. |
+| `correlationId` | Correlates `listKeys` with parallel storage or App Configuration key-harvesting bursts. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify the function app/slot, caller, and approved key-retrieval purpose.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Verify the Function App/slot, caller, and approved key-retrieval purpose.
 3. Inspect App Service authentication, private/public network access, runtime admin isolation, and relevant key rotation.
-4. Correlate runtime administrative requests and function executions; do not copy live keys or code-bearing URLs into notes.
+4. Correlate runtime administrative requests, function executions, and parallel [storage](/events/azure-microsoft-storage-storageaccounts-listkeys-action/) or [App Configuration key listings](/events/azure-microsoft-appconfiguration-configurationstores-listkeys-action/); do not copy live keys or code-bearing URLs into notes.
 
 ### Sample Event
 
@@ -118,7 +120,8 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/appservice/web-apps/list-host-keys?view=rest-appservice-2024-11-01)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-functions/function-keys-how-to)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-functions/security-concepts)
+- [Azure REST API: Web Apps - List Host Keys](https://learn.microsoft.com/en-us/rest/api/appservice/web-apps/list-host-keys?view=rest-appservice-2024-11-01)
+- [Azure Functions: Work with access keys](https://learn.microsoft.com/en-us/azure/azure-functions/function-keys-how-to)
+- [Securing Azure Functions](https://learn.microsoft.com/en-us/azure/azure-functions/security-concepts)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)

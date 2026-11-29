@@ -9,36 +9,38 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and KeyDescription modifiedProperties serialization await lab capture."
 ---
 
 ### Event
 
-The title is a directory permission. The illustrated audit activity is Add service principal credentials, targeting a ServicePrincipal object. Application registration credentials and service-principal credentials are separate object changes; ownership of one should not be assumed to establish authority over the other.
+The title is a directory permission. The illustrated audit activity is `Add service principal credentials`, targeting a `ServicePrincipal` object. Application registration credentials and service-principal credentials are separate object changes; ownership of one should not be assumed to establish authority over the other.
 
 ### Security Context
 
-Unauthorized additional credentials can support persistent access (T1098.001), subject to effective permissions, credential expiry, and authentication policies. Creating a credential does not itself grant additional application permissions.
+Unauthorized additional credentials can support persistent or elevated workload access (`T1098.001`), subject to effective permissions, credential expiry, and authentication policies. Creating a credential does not itself grant additional application permissions.
 
 ### Log Source
 
-Microsoft Entra directory audit logs, illustrated with `activityDisplayName: Add service principal credentials`. The catalog title is a permission label. Match target IDs and result; Graph-style JSON and Azure Monitor exports use different wrappers and casing.
+Microsoft Entra directory audit logs (`category: ApplicationManagement`), illustrated with `activityDisplayName: Add service principal credentials`. The catalog title is a permission label. Match target IDs and `result`; Microsoft Graph-style JSON and Azure Monitor `AuditLogs` exports use different wrappers and casing.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `activityDisplayName, result` | Recorded activity and outcome. |
-| `initiatedBy, correlationId` | Initiating identity and related changes. |
-| `targetResources` | Target object type and ID; distinguish applications from service principals. |
-| `targetResources[].modifiedProperties` | Illustrative prior/new values; exact serialization needs captured-log validation. |
+| `activityDisplayName` | Recorded Entra credential activity (`Add service principal credentials` vs. application credential updates). |
+| `initiatedBy.user.userPrincipalName` | Actor adding the credential (or `initiatedBy.app.servicePrincipalId`); verify Cloud Application / Application Administrator authority. |
+| `initiatedBy.user.ipAddress` | Source IP recorded for the initiating actor; correlate with Entra sign-in logs. |
+| `targetResources[].id` | Targeted `ServicePrincipal` object ID; distinguish tenant service principals from parent `Application` objects. |
+| `targetResources[].modifiedProperties` | Captures `KeyDescription` (`KeyIdentifier`, `KeyType=Password` vs. `AsymmetricX509Cert`, `KeyUsage`, `DisplayName`); no secret value is logged. |
+| `correlationId` | Correlates credential addition with preceding ownership grants or immediate workload sign-ins. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Confirm the target service-principal object ID, initiating authority, and approved credential rotation.
-3. Inspect credential type, key ID, validity, and previous/new credential inventory; avoid exposing secret values.
-4. Correlate service-principal sign-ins, effective grants, and resource use; do not assume the new credential was used.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Confirm the target [service principal](/events/azure-add-service-principal/) object ID, initiating authority, any preceding [ownership changes](/events/azure-add-owner-to-application/), and approved credential rotation.
+3. Inspect credential type, key ID, validity, [federated identity credentials](/events/azure-add-federated-identity-credential/), and previous/new credential inventory; avoid exposing secret values.
+4. Correlate service-principal sign-ins, effective [app role assignments](/events/azure-add-app-role-assignment-to-service-principal/), and Azure resource use; do not assume the new credential was used.
 
 ### Sample Event
 
@@ -89,7 +91,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
   "additionalDetails": [
     {
       "key": "User-Agent",
-      "value": "python/3.11.6 (Linux-5.15.0-1052-aws-x86_64-with-glibc2.35) AZURECLI/2.56.0 (DEB)"
+      "value": "python/3.12.7 (Linux-6.8.0-1015-azure-x86_64-with-glibc2.39) AZURECLI/2.67.0 (DEB)"
     }
   ]
 }
@@ -97,7 +99,8 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/serviceprincipal-addpassword?view=graph-rest-1.0)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/permissions-reference)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Graph: servicePrincipal addPassword](https://learn.microsoft.com/en-us/graph/api/serviceprincipal-addpassword?view=graph-rest-1.0)
+- [Microsoft Entra built-in roles and directory permissions reference](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/permissions-reference)
+- [Microsoft Entra audit log activity reference](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Graph: directoryAudit resource type](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
 - [MITRE ATT&CK T1098.001](https://attack.mitre.org/techniques/T1098/001/)

@@ -1,38 +1,46 @@
 ---
 title: Add Verified Domain
 description: "Records a domain becoming verified in a Microsoft Entra tenant."
-tactics: []
-techniques: []
+tactics:
+  - defense-impairment
+  - privilege-escalation
+techniques:
+  - T1484.002
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and modifiedProperties serialization await lab capture."
 ---
 
 ### Event
 
-Records verified-domain state, rather than merely initiating domain addition. Verification establishes domain ownership through the supported verification process. Managed versus Federated authentication is separate configuration; the sample shows Managed.
+Records verified-domain state, rather than merely initiating domain addition. Verification establishes domain ownership through the supported DNS verification process. Managed versus Federated authentication is separate configuration; the sample shows `Managed`.
 
 ### Security Context
 
-Unexpected domain verification merits investigation, but verification alone is not a federation-trust change or proof of forged SAML tokens. No ATT&CK technique is assigned to this event alone. Approved custom-domain onboarding is routine.
+Unexpected domain verification merits investigation as a prerequisite step for domain trust modification and backdoor federation (contextual `T1484.002`), where an attacker adds an attacker-controlled custom domain to a tenant before configuring federated authentication (for example, to mint arbitrary SAML tokens or spoof UPN suffixes). Verification with `Managed` authentication alone is not yet a federation-trust change or proof of forged SAML tokens; approved custom-domain onboarding is routine.
 
 ### Log Source
 
-Microsoft Entra directory audit logs. The sample uses `activityDisplayName: Add verified domain`. Match target IDs and result, not a display name alone; Microsoft Graph-style JSON and Azure Monitor exports use different wrappers/casing.
+Microsoft Entra directory audit logs (`category: DirectoryManagement`). The sample uses `activityDisplayName: Add verified domain`. Match target IDs and `result`, not a display name alone; Microsoft Graph-style JSON and Azure Monitor `AuditLogs` exports use different wrappers and casing.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `targetResources[].id, modifiedProperties` | Domain name, IsVerified, and authentication type where present. |
+| `initiatedBy.user.userPrincipalName` | Administrator completing domain verification (requires Domain Name Administrator or Global Administrator); verify authority independently. |
+| `initiatedBy.user.ipAddress` | Source IP recorded for the initiating actor; correlate with Entra sign-in logs. |
+| `targetResources[].id` | Verified custom domain name (`partners.fantasticlogs.cloud`). |
+| `targetResources[].modifiedProperties` | Captures `DomainName`, `IsVerified`, `AuthenticationType` (`Managed` vs. `Federated`), and `IsDefault` where present. |
+| `result` | Recorded outcome (`success` or `failure`) alongside `resultReason`. |
+| `correlationId` | Correlates domain verification with subsequent `Update domain` or `Set federation settings on domain` events. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved change ticket.
 2. Verify domain ownership and the approved tenant onboarding request.
-3. Inspect actual domain authentication settings and any separate federation configuration changes.
-4. Correlate new user identifiers and sign-ins. Do not infer a DNS record type, an earlier event, or tenant-wide impersonation from this record.
+3. Inspect actual domain authentication settings and monitor closely for subsequent federation configuration changes (`Set federation settings on domain`, `Set domain authentication`) or [federated workload trusts](/events/azure-add-federated-identity-credential/).
+4. Correlate [new user creation](/events/azure-add-user/) under the new domain suffix and sign-ins. Do not infer a DNS record type, an earlier event, or tenant-wide impersonation from this record alone.
 
 ### Sample Event
 
@@ -98,7 +106,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
   "additionalDetails": [
     {
       "key": "User-Agent",
-      "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36"
+      "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     }
   ]
 }
@@ -106,5 +114,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/domain-verify?view=graph-rest-1.0)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Graph: Verify domain](https://learn.microsoft.com/en-us/graph/api/domain-verify?view=graph-rest-1.0)
+- [Microsoft Entra audit log activity reference](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Graph: directoryAudit resource type](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
+- [MITRE ATT&CK T1484.002](https://attack.mitre.org/techniques/T1484/002/)

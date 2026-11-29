@@ -6,38 +6,40 @@ tactics:
 techniques:
   - T1552
 csp: Azure
-service: Azure - Container Service
-tags: ["Azure", "Container Service"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+service: Azure - AKS
+tags: ["Azure", "AKS", "Container Service"]
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
 
-Retrieves local administrative kubeconfig credentials when local accounts are enabled. These certificate credentials use a different authentication path from Entra sign-in. Disabling local accounts blocks this retrieval; certificate validity, rotation, and API-server reachability also constrain use.
+Retrieves local administrative kubeconfig credentials when local accounts are enabled. These certificate credentials use a different authentication path from Entra sign-in. Disabling local accounts (`disableLocalAccounts: true`) blocks this retrieval; certificate validity, rotation, and API-server reachability also constrain use.
 
 ### Security Context
 
-Unauthorized retrieval can expose administrative credentials (T1552). Azure roles permitting retrieval are distinct from Kubernetes authorization. The event does not establish that the kubeconfig was subsequently used.
+Unauthorized retrieval can expose administrative cluster-admin credentials (`T1552`). Azure roles permitting retrieval are distinct from Kubernetes RBAC authorization. The event does not establish that the kubeconfig was subsequently used.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.ContainerService/managedClusters/listClusterAdminCredential/action`. Inspect status/subStatus and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.ContainerService/managedClusters/listClusterAdminCredential/action`. Inspect `status`/`subStatus` and related records; asynchronous acceptance is not final resource-state evidence. Request/response bodies are optional and export-dependent, and returned kubeconfig client certificates are not written into Activity Logs.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Initiating identity and recorded authorization context; corroborate effective permissions. |
-| `resourceId, correlationId` | Target and related operation records. |
-| `status, subStatus` | Outcome and asynchronous acceptance versus completion. |
-| `properties.requestbody, httpRequest` | Configuration or command and endpoint when present; these fields are not guaranteed. |
+| `operationName.value` | ARM AKS local cluster-admin credential listing (`Microsoft.ContainerService/managedClusters/listClusterAdminCredential/action`). |
+| `caller` | Principal retrieving the local cluster-admin kubeconfig; inspect `claims.ipaddr` and `claims.appid`. |
+| `resourceId` | Full ARM path naming the targeted AKS cluster and resource group. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`); kubeconfig material is never logged. |
+| `httpRequest.clientIpAddress` | Client IP issuing the ARM `POST /listClusterAdminCredential` request. |
+| `correlationId` | Correlates `Started`/`Succeeded` Activity Log records with parallel AKS user credential listings or Run Command calls. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify local-account settings and the caller’s credential-retrieval permissions.
-3. Review certificate validity/rotation and API-server network restrictions without copying private credential material into notes.
-4. Correlate Kubernetes audit activity with the retrieved credential context; do not assume an Entra user sign-in accompanies local certificate use.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved break-glass/maintenance ticket.
+2. Verify local-account settings (`disableLocalAccounts`), caller permissions, and companion [clusterUser credential retrievals](/events/azure-microsoft-containerservice-managedclusters-listclusterusercredential-action/).
+3. Review certificate validity/rotation and API-server authorized IP ranges without copying private credential material into notes.
+4. Correlate Kubernetes audit logs (`kube-audit` / `kube-audit-admin`) and [AKS Run Command](/events/azure-microsoft-containerservice-managedclusters-runcommand-action/) with the retrieved credential context; do not assume an Entra user sign-in accompanies local certificate use.
 
 ### Sample Event
 
@@ -123,6 +125,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/aks/local-accounts)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/aks/control-kubeconfig-access)
+- [Azure Kubernetes Service: Manage local accounts](https://learn.microsoft.com/en-us/azure/aks/local-accounts)
+- [Azure Kubernetes Service: Control access to cluster configuration files](https://learn.microsoft.com/en-us/azure/aks/control-kubeconfig-access)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)

@@ -9,34 +9,38 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering, modifiedProperties serialization, and resourceId presence await lab capture."
 ---
 
 ### Event
 
-Creates an app-role assignment linking a client principalId to a resource service principal’s resourceId and appRoleId. For API permissions granted to a service principal, this represents application permission rather than delegated user consent. Resolve all three IDs and the resource’s role definition.
+Creates an app-role assignment linking a client `principalId` to a resource service principal’s `resourceId` and `appRoleId`. For API permissions granted to a service principal, this represents application permission rather than delegated user consent. Resolve all three IDs and the resource’s role definition.
 
 ### Security Context
 
-Unauthorized app-role grants can expand workload privileges (T1098.003). The sample’s Microsoft Graph RoleManagement.ReadWrite.Directory application permission is highly privileged and permits directory RBAC management without a signed-in user. Authentication, a suitable token, and successful API calls are still separate evidence.
+Unauthorized app-role grants can expand workload privileges (`T1098.003`). The sample’s Microsoft Graph `RoleManagement.ReadWrite.Directory` application permission is highly privileged and permits directory RBAC management without a signed-in user. Authentication, a suitable token, and successful API calls are still separate evidence.
 
 ### Log Source
 
-Microsoft Entra directory audit logs with `activityDisplayName: Add app role assignment to service principal` and `category: ApplicationManagement`. Check result/resultReason and correlate stable object IDs. The sample uses Microsoft Graph directoryAudit-style JSON; Azure Monitor AuditLogs exports use different field names and casing.
+Microsoft Entra directory audit logs with `activityDisplayName: Add app role assignment to service principal` and `category: ApplicationManagement`. Check `result`/`resultReason` and correlate stable object IDs. The sample uses Microsoft Graph `directoryAudit`-style JSON; Azure Monitor `AuditLogs` exports use different field names and casing.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `targetResources[].id, modifiedProperties` | Recipient and role details as available; do not confuse client appId with service-principal object ID. |
-| `AppRole.Id, AppRole.Value` | Resolve the role against the resource service principal; verify the grant object’s resourceId independently. |
+| `initiatedBy.user.userPrincipalName` | Actor granting the application permission (or `initiatedBy.app.servicePrincipalId` for workload grants); verify authorization independently. |
+| `initiatedBy.user.ipAddress` | Source IP recorded by Entra for the initiating actor; correlate with sign-in records. |
+| `targetResources[].id` | Recipient service-principal object ID; do not confuse client `appId` with the tenant-local service-principal object ID. |
+| `targetResources[].modifiedProperties` | Captures `AppRole.Id`, `AppRole.Value`, and `AppRole.DisplayName`; resolve the role against the resource service principal and verify `resourceId` independently. |
+| `result` | Recorded outcome (`success` or `failure`) alongside `resultReason`. |
+| `correlationId` | Correlates this grant with adjacent directory audit entries and sign-in activity. |
 
 ### What to Investigate
 
 1. Confirm the recorded outcome and match the initiating identity, target, and timing to an approved change.
 2. Verify the granting identity’s authorization and the approved workload requirement.
-3. Resolve recipient, resource service principal, and app role; compare all existing assignments and credentials.
-4. Correlate workload sign-ins and directory-role changes. A grant is not evidence that any role assignment was subsequently created.
+3. Resolve recipient, resource service principal, and app role; compare all existing assignments, [service principal creation](/events/azure-add-service-principal/), and [service principal credential changes](/events/azure-microsoft-directory-serviceprincipals-credentials-update/).
+4. Correlate workload sign-ins, [application consent grants](/events/azure-consent-to-application/), and directory-role changes. A grant is not evidence that any role assignment was subsequently created.
 
 ### Sample Event
 
@@ -98,7 +102,7 @@ Exact field presence, target ordering, modified-property names, and payload seri
   "additionalDetails": [
     {
       "key": "User-Agent",
-      "value": "python/3.11.6 (Linux-5.15.0-1052-aws-x86_64-with-glibc2.35) AZURECLI/2.56.0 (DEB)"
+      "value": "python/3.12.7 (Linux-6.8.0-1015-azure-x86_64-with-glibc2.39) AZURECLI/2.67.0 (DEB)"
     }
   ]
 }
@@ -106,8 +110,8 @@ Exact field presence, target ordering, modified-property names, and payload seri
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/serviceprincipal-post-approleassignments?view=graph-rest-1.0)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/permissions-reference)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
+- [Microsoft Graph: Grant an appRoleAssignment to a servicePrincipal](https://learn.microsoft.com/en-us/graph/api/serviceprincipal-post-approleassignments?view=graph-rest-1.0)
+- [Microsoft Graph permissions reference](https://learn.microsoft.com/en-us/graph/permissions-reference)
+- [Microsoft Entra audit log activity reference](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Graph: directoryAudit resource type](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
 - [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

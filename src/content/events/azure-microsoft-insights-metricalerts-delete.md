@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Monitor
 tags: ["Azure", "Monitor"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
@@ -17,26 +17,28 @@ Removes the specified metric alert rule. Metric collection and historical metric
 
 ### Security Context
 
-Unauthorized removal can impair defensive alerting (T1685). Approved cleanup is common. A CPU-related rule name does not demonstrate cryptocurrency mining or identify the actual threshold and resources.
+Unauthorized removal can impair defensive alerting (`T1685`). Approved cleanup is common. A CPU-related rule name does not demonstrate cryptocurrency mining or identify the actual threshold and resources.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Insights/metricAlerts/delete`. Inspect status/subStatus and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Insights/metricAlerts/delete`. Inspect `status`/`subStatus` and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Initiating identity and recorded authorization context; corroborate effective permissions. |
-| `resourceId, correlationId` | Target and related operation records. |
-| `status, subStatus` | Outcome and asynchronous acceptance versus completion. |
-| `properties.requestbody, httpRequest` | Configuration or command and endpoint when present; these fields are not guaranteed. |
+| `operationName.value` | ARM metric alert rule deletion (`Microsoft.Insights/metricAlerts/delete`). |
+| `caller` | Principal deleting the metric alert; inspect `claims.ipaddr` and `claims.appid` for client context. |
+| `resourceId` | Full ARM path naming the deleted metric alert rule and resource group. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`). |
+| `subscriptionId` | Affected Azure subscription; inspect `tenantId` for Entra tenant context. |
+| `correlationId` | Correlates metric alert deletion with companion Activity Log alert or diagnostic-setting removals. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Recover monitored scopes, metric criteria, evaluation settings, enabled state, and actions.
-3. Verify approved changes and any overlapping or replacement alerts.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Recover monitored scopes, metric criteria, evaluation settings, enabled state, and action groups.
+3. Verify approved changes and check for parallel [Activity Log alert deletions](/events/azure-microsoft-insights-activitylogalerts-delete/) or [diagnostic setting deletions](/events/azure-microsoft-insights-diagnosticsettings-delete/).
 4. Compare later metrics and workload evidence with actual alert coverage; do not invent a subsequent malicious workload.
 
 ### Sample Event
@@ -56,9 +58,9 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
   "claims": {
     "aud": "https://management.core.windows.net/",
     "iss": "https://sts.windows.net/10000000-0000-4000-8000-000000000001/",
-    "iat": "1776592800",
-    "nbf": "1776592800",
-    "exp": "1776681600",
+    "iat": "1776273600",
+    "nbf": "1776273600",
+    "exp": "1776277200",
     "appid": "04b07795-8ddb-461a-bbee-02f9e1bf7b46",
     "appidacr": "0",
     "ipaddr": "203.0.113.66",
@@ -124,5 +126,6 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/monitor/metric-alerts/delete?view=rest-monitor-2024-03-01-preview)
+- [Azure REST API: Metric Alerts - Delete](https://learn.microsoft.com/en-us/rest/api/monitor/metric-alerts/delete?view=rest-monitor-2024-03-01-preview)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

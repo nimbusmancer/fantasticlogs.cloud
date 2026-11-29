@@ -10,7 +10,7 @@ techniques:
 csp: Azure
 service: Azure - Authorization
 tags: ["Azure", "Authorization"]
-reviewNote: "Documentation reviewed: September 28, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody/responseBody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
@@ -19,7 +19,7 @@ reviewNote: "Documentation reviewed: September 28, 2026. Samples are synthetic i
 
 ### Security Context
 
-A new role assignment can extend access or preserve it through a different principal. A broad scope and a privileged role increase the potential impact, but the actual access also depends on applicable conditions and restrictions.
+A new role assignment can extend access or preserve it through a different principal (`T1098.003`). A broad scope and a privileged role increase the potential impact, but the actual access also depends on applicable conditions and restrictions.
 
 **Legitimate uses:** application deployment, onboarding, and an approved access change. Confirm both the change requester and the identity receiving access; these are different entities.
 
@@ -33,19 +33,19 @@ The sample below uses the Activity Log JSON shape. Exported records and Log Anal
 
 ### Key Fields
 
-| Field | Investigation use |
+| Field | Investigation value |
 | --- | --- |
-| `caller` and identity claims | Identify who performed the write. |
-| `operationName.value` and `status.value` | Match the operation and distinguish success from a start or failure. |
-| `resourceId` | Identify the role-assignment resource; it is not the receiving principal's ID. |
-| `correlationId` and `operationId` | Join related records and operation lifecycle events. |
-| `properties.requestbody` / `properties.responseBody` | If present, parse the JSON strings for `principalId`, `roleDefinitionId`, and scope. Otherwise retrieve the assignment. |
-| `httpRequest.clientIpAddress` and `eventTimestamp` | Establish origin and timing when available. |
+| `caller` | Principal performing the role-assignment write (cross-check `claims.appid` and `claims.ipaddr`). |
+| `operationName.value` | ARM operation (`Microsoft.Authorization/roleAssignments/write`). |
+| `resourceId` | Role-assignment resource path and scope; distinct from the receiving principal’s object ID. |
+| `properties.requestbody` | Submitted assignment JSON (`principalId`, `roleDefinitionId`, `principalType`) when exported; also check `properties.responseBody`. |
+| `status.value` | Distinguishes final `Succeeded` / `Failed` outcome from `Started` lifecycle records (`subStatus.value` shows `Created`). |
+| `correlationId` | Joins `Started`/`Succeeded` lifecycle records with companion RBAC changes and `operationId`. |
 
 ### What to Investigate
 
-1. Confirm a successful outcome, then resolve the role definition and receiving principal. Avoid attributing the grant to the caller as though they were necessarily the recipient.
-2. Determine the assignment scope and inherited reach. Check whether the intended access was subscription-wide, resource-group-wide, or limited to one resource.
+1. Confirm a successful outcome, then resolve the role definition (including any recently created [custom role definition](/events/azure-add-role-definition/)) and receiving principal. Avoid attributing the grant to the caller as though they were necessarily the recipient.
+2. Determine the assignment scope and inherited reach. Check whether the intended access was subscription-wide, resource-group-wide, or preceded by [tenant-root elevation](/events/azure-microsoft-authorization-elevateaccess-action/).
 3. Validate the grant against the deployment or approval record. For a service principal, establish who controls its credentials and whether it subsequently used the access.
 4. Correlate later resource operations and any [role-assignment deletion](/events/azure-microsoft-authorization-roleassignments-delete/). A later removal limits duration but does not establish that no activity occurred while the grant existed.
 
@@ -84,7 +84,7 @@ The sample below uses the Activity Log JSON shape. Exported records and Log Anal
     "localizedValue": "Administrative"
   },
   "eventTimestamp": "2026-04-15T20:48:42.5172938Z",
-  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/providers/Microsoft.Authorization/roleAssignments/60000000-0000-4000-8000-000010000000/events/90000000-0000-4000-8000-000010000001/ticks/639118829225172938",
+  "id": "/subscriptions/20000000-0000-4000-8000-000000000001/providers/Microsoft.Authorization/roleAssignments/60000000-0000-4000-8000-000010000000/events/90000000-0000-4000-8000-000010000001/ticks/639119693225172938",
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000010000010",
   "operationName": {
@@ -138,3 +138,4 @@ The sample below uses the Activity Log JSON shape. Exported records and Log Anal
 - [Azure RBAC role assignments](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-assignments)
 - [Azure Activity Log collection and retention](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log)
 - [Azure Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

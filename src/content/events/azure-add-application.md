@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and modifiedProperties serialization await lab capture."
 ---
 
 ### Event
@@ -17,24 +17,28 @@ Creates the application object that describes an app’s identity configuration.
 
 ### Security Context
 
-An unauthorized registration can prepare persistent cloud identity access (contextual T1136.003). Normal software onboarding produces the same event. Do not call a registration an established backdoor without evidence of how the app authenticates and what it can access.
+An unauthorized registration can prepare persistent cloud identity access (contextual `T1136.003`). Normal software onboarding produces the same event. Do not call a registration an established backdoor without evidence of how the app authenticates and what it can access.
 
 ### Log Source
 
-Microsoft Entra directory audit logs with `activityDisplayName: Add application` and `category: ApplicationManagement`. Check result/resultReason and correlate stable object IDs. The sample uses Microsoft Graph directoryAudit-style JSON; Azure Monitor AuditLogs exports use different field names and casing.
+Microsoft Entra directory audit logs with `activityDisplayName: Add application` and `category: ApplicationManagement`. Check `result`/`resultReason` and correlate stable object IDs. The sample uses Microsoft Graph `directoryAudit`-style JSON; Azure Monitor `AuditLogs` exports use different field names and casing.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `targetResources[].id, modifiedProperties` | Application object and recorded changes; resolve AppId separately. |
-| `initiatedBy` | User or application initiating registration; a display name is not a permission record. |
+| `initiatedBy.user.userPrincipalName` | User initiating the registration (or `initiatedBy.app.servicePrincipalId` for app-initiated calls); a display name is not a permission record. |
+| `initiatedBy.user.ipAddress` | Source IP recorded for the initiating actor; correlate with sign-in logs. |
+| `targetResources[].id` | Application object ID; distinct from the application (client) `AppId` inside `modifiedProperties`. |
+| `targetResources[].modifiedProperties` | Captures `AppId`, `DisplayName`, `SignInAudience`, `AvailableToOtherTenants`, and `AppAddress` redirect URIs. |
+| `result` | Recorded outcome (`success` or `failure`) alongside `resultReason`. |
+| `correlationId` | Links this registration to companion service-principal creation and credential events. |
 
 ### What to Investigate
 
 1. Confirm the recorded outcome and match the initiating identity, target, and timing to an approved change.
-2. Verify the app owner, registration approval, sign-in audience, and redirect URI configuration.
-3. Correlate [Add service principal](/events/azure-add-service-principal/), credential changes, and consent/role grants by stable identifiers.
+2. Verify the app owner, registration approval, sign-in audience (`AzureADMyOrg` vs. multi-tenant), and redirect URI configuration.
+3. Correlate [Add Service Principal](/events/azure-add-service-principal/), [Add Owner To Application](/events/azure-add-owner-to-application/), [Add Federated Identity Credential](/events/azure-add-federated-identity-credential/), and consent/role grants by stable identifiers.
 4. Review subsequent sign-ins and resource activity; neither a client ID nor a requested permission proves access.
 
 ### Sample Event
@@ -107,7 +111,7 @@ Exact field presence, target ordering, modified-property names, and payload seri
   "additionalDetails": [
     {
       "key": "User-Agent",
-      "value": "python/3.11.6 (Linux-5.15.0-1052-aws-x86_64-with-glibc2.35) AZURECLI/2.56.0 (DEB)"
+      "value": "python/3.12.7 (Linux-6.8.0-1015-azure-x86_64-with-glibc2.39) AZURECLI/2.67.0 (DEB)"
     }
   ]
 }
@@ -115,8 +119,8 @@ Exact field presence, target ordering, modified-property names, and payload seri
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/application-post-applications?view=graph-rest-1.0)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity-platform/app-objects-and-service-principals)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
+- [Microsoft Graph: Create application](https://learn.microsoft.com/en-us/graph/api/application-post-applications?view=graph-rest-1.0)
+- [Apps & service principals in Microsoft Entra ID](https://learn.microsoft.com/en-us/entra/identity-platform/app-objects-and-service-principals)
+- [Microsoft Entra audit log activity reference](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Graph: directoryAudit resource type](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
 - [MITRE ATT&CK T1136.003](https://attack.mitre.org/techniques/T1136/003/)

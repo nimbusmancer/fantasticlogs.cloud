@@ -10,36 +10,38 @@ techniques:
 csp: Azure
 service: Azure - Azure Storage
 tags: ["Azure", "Azure Storage"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
 
-Replaces the selected key and returns account key information to the authorized caller. Requests signed using the old key, including associated account/service SAS tokens, can lose access. The other account key and Entra-based authorization are separate; impact depends on what clients actually use.
+Replaces the selected storage account key (`key1` or `key2`) and returns updated key information to the authorized caller. Requests signed using the old key, including associated account/service SAS tokens, can lose access. The other account key and Entra-based authorization are separate; impact depends on what clients actually use.
 
 ### Security Context
 
-Unauthorized rotation can expose credentials (T1552) or disrupt legitimate access (T1531). Planned rotation is normal. This is not application-token theft, and one rotation does not prove all applications failed or the new key was used.
+Unauthorized rotation can expose newly generated credentials (`T1552`) or disrupt legitimate workload access (`T1531`). Planned rotation is normal. This is not application-token theft, and one rotation does not prove all applications failed or the new key was used.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Storage/storageAccounts/regenerateKey/action`. Inspect outcome and final state; request bodies and HTTP details are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Storage/storageAccounts/regenerateKey/action`. Inspect outcome and final state; request bodies and HTTP details are optional and export-dependent, and rotated key secrets are never written into Activity Logs.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Recorded actor/authorization context; verify effective authority. |
-| `resourceId, correlationId` | Exact target and related management operations. |
-| `status, subStatus` | Outcome and any asynchronous follow-up. |
-| `properties.requestbody` | Submitted configuration where present; returned secrets are intentionally absent. |
+| `operationName.value` | ARM Storage key regeneration (`Microsoft.Storage/storageAccounts/regenerateKey/action`). |
+| `caller` | Principal regenerating the key; inspect `claims.ipaddr` and `claims.appid` for client context. |
+| `resourceId` | Full ARM path naming the targeted storage account and resource group. |
+| `properties.requestbody` | Identifies which key (`keyName`: `key1` vs. `key2`) was regenerated when exported; key material is omitted. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`). |
+| `correlationId` | Correlates key regeneration with prior `listKeys` calls or immediate `StorageBlobLogs` access spikes. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify keyName, approved rotation, and the returned operation outcome without recording live key values.
-3. Inventory clients and SAS tokens tied to that key, fallback to the other key, and non-key authentication.
-4. Correlate observed authentication failures and subsequent storage access before claiming outage or credential abuse.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved key-rotation workflow.
+2. Verify `keyName`, approved rotation, companion [listKeys calls](/events/azure-microsoft-storage-storageaccounts-listkeys-action/), and the returned operation outcome without recording live key values.
+3. Inventory clients and SAS tokens tied to that key, fallback to the other key, and non-key Entra RBAC authentication.
+4. Correlate observed authentication failures and subsequent `StorageBlobLogs` activity (including [CopyBlob](/events/azure-copyblob/)) before claiming outage or credential abuse.
 
 ### Sample Event
 
@@ -121,7 +123,8 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/storagerp/storage-accounts/regenerate-key?view=rest-storagerp-2024-01-01)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/storage/common/storage-account-keys-manage)
+- [Azure REST API: Storage Accounts - Regenerate Key](https://learn.microsoft.com/en-us/rest/api/storagerp/storage-accounts/regenerate-key?view=rest-storagerp-2024-01-01)
+- [Azure Storage: Manage storage account access keys](https://learn.microsoft.com/en-us/azure/storage/common/storage-account-keys-manage)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)
 - [MITRE ATT&CK T1531](https://attack.mitre.org/techniques/T1531/)

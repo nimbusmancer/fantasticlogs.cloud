@@ -8,34 +8,38 @@ techniques:
 csp: Azure
 service: Azure - Automation
 tags: ["Azure", "Automation"]
-reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
 
-Writes runbook configuration such as type, runtime environment, logging, and optional content links. Draft upload/publish operations are separate workflows, but Create Or Update can also supply publishContentLink; it is not universally metadata-only. Resource creation or publishing does not itself execute a job.
+Writes runbook configuration such as type, runtime environment, logging, and optional content links. Draft upload/publish operations are separate workflows, but Create Or Update can also supply `publishContentLink`; it is not universally metadata-only. Resource creation or publishing does not itself execute a job.
 
 ### Security Context
 
-Unauthorized runbook changes can prepare abuse of automation tooling (contextual T1072). Production runbook updates can be legitimate. A metadata-only example does not establish an implanted script or a persistent trigger.
+Unauthorized runbook changes can prepare abuse of automation tooling (contextual `T1072`). Production runbook updates can be legitimate. A metadata-only example does not establish an implanted script or a persistent trigger.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Automation/automationAccounts/runbooks/write`. Inspect status/subStatus and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Automation/automationAccounts/runbooks/write`. Inspect `status`/`subStatus` and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `properties.requestbody` | Runbook type, runtime, logging, draft and publishContentLink where present. |
-| `resourceId` | Runbook identity; correlate content and job changes. |
+| `operationName.value` | ARM runbook create/update operation (`Microsoft.Automation/automationAccounts/runbooks/write`). |
+| `caller` | Principal modifying the runbook; inspect `claims.ipaddr` and `claims.appid` for client context. |
+| `resourceId` | Full ARM path naming the Automation account and target runbook. |
+| `properties.requestbody` | Captures `runbookType`, logging flags (`logVerbose`, `logProgress`), draft state, and external `publishContentLink` URI where present. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`Created` vs. `OK`). |
+| `correlationId` | Correlates runbook modification with subsequent draft publishes, webhook writes, or job runs. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
 2. Compare the complete previous and new resource configuration with change approval.
-3. Recover content revisions and publication state, including any content link; do not execute referenced code during review.
-4. Correlate schedules, webhooks, and actual jobs before asserting persistence or execution.
+3. Recover content revisions and publication state, including any external `publishContentLink`; do not execute referenced code during review.
+4. Correlate schedules, [webhooks](/events/azure-microsoft-automation-automationaccounts-webhooks-write/), and [actual jobs](/events/azure-microsoft-automation-automationaccounts-jobs-write/) before asserting persistence or execution.
 
 ### Sample Event
 
@@ -122,5 +126,6 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/automation/runbook/create-or-update?view=rest-automation-2024-10-23)
+- [Azure REST API: Automation Runbook - Create Or Update](https://learn.microsoft.com/en-us/rest/api/automation/runbook/create-or-update?view=rest-automation-2024-10-23)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1072](https://attack.mitre.org/techniques/T1072/)

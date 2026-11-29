@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and additionalDetails serialization await lab capture."
 ---
 
 ### Event
@@ -17,27 +17,29 @@ Resets a user password through an authorized administrative workflow. Authority 
 
 ### Security Context
 
-Unauthorized password changes can support account manipulation (T1098). Approved help-desk recovery is common. This record does not prove a compromised Global Administrator, immediate takeover, or termination of every existing application session.
+Unauthorized password changes can support account manipulation (`T1098`). Approved help-desk recovery is common. This record does not prove a compromised Global Administrator, immediate takeover, or termination of every existing application session.
 
 ### Log Source
 
-Microsoft Entra directory audit logs, illustrated with `activityDisplayName: Reset user password`. Match result, actor, and target IDs. Graph-style exports and Azure Monitor wrappers differ; exact modified-property and additionalDetails serialization still needs captured-log validation.
+Microsoft Entra directory audit logs (`category: UserManagement`), illustrated with `activityDisplayName: Reset user password`. Match `result`, actor, and target IDs. Microsoft Graph-style exports and Azure Monitor `AuditLogs` wrappers differ; exact modified-property and `additionalDetails` serialization still needs captured-log validation.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `activityDisplayName, result` | Recorded activity and outcome. |
-| `initiatedBy, correlationId` | Actor and related changes; verify actual administrative authority. |
-| `targetResources` | Target ID/type and illustrative old/new properties. |
-| `additionalDetails` | Optional method/client context; do not assume all exports expose full values. |
+| `activityDisplayName` | Administrative password reset (`Reset user password` vs. self-service `Change user password`). |
+| `initiatedBy.user.userPrincipalName` | Administrator performing the reset; verify Helpdesk, User, or Privileged Authentication Administrator authority for the target tier. |
+| `initiatedBy.user.ipAddress` | Source IP recorded for the initiating actor; correlate with Entra sign-in logs. |
+| `targetResources[].id` | Target user’s stable object ID paired with `targetResources[].userPrincipalName`. |
+| `result` | Recorded outcome (`success` or `failure`) alongside `resultReason`. |
+| `correlationId` | Correlates password reset with adjacent MFA method registrations or sign-in attempts. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify the actor’s Entra role, target status/scope, and an independently approved support request.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved support ticket.
+2. Verify the actor’s Entra role, target privilege/scope, and out-of-band user confirmation.
 3. Check password-reset outcome, forced-change requirements, and hybrid password-writeback context where relevant.
-4. Correlate MFA/Conditional Access evaluations, sign-ins, and session revocation before attributing access or lockout.
+4. Correlate [MFA method registrations](/events/azure-admin-registered-security-info/), [authentication method updates](/events/azure-update-user-authentication-methods/), [MFA disablement](/events/azure-disable-strong-authentication/), sign-ins, and session revocation before attributing access or lockout.
 
 ### Sample Event
 
@@ -78,7 +80,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
   "additionalDetails": [
     {
       "key": "User-Agent",
-      "value": "python/3.11.6 (Linux-5.15.0-1052-aws-x86_64-with-glibc2.35) AZURECLI/2.56.0 (DEB)"
+      "value": "python/3.12.7 (Linux-6.8.0-1015-azure-x86_64-with-glibc2.39) AZURECLI/2.67.0 (DEB)"
     }
   ]
 }
@@ -86,7 +88,8 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/authentication/howto-mfa-userdevicesettings)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/permissions-reference)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Entra: Manage user authentication methods for MFA](https://learn.microsoft.com/en-us/entra/identity/authentication/howto-mfa-userdevicesettings)
+- [Microsoft Entra built-in roles and permissions reference](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/permissions-reference)
+- [Microsoft Entra audit log activity reference](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Graph: directoryAudit resource type](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
 - [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

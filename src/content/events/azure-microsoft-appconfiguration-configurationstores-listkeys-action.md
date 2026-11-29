@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - App Configuration
 tags: ["Azure", "App Configuration"]
-reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log operationName casing and claims serialization await lab capture."
 ---
 
 ### Event
@@ -17,25 +17,29 @@ Returns store access keys and connection strings, including read-only and read-w
 
 ### Security Context
 
-Unauthorized key retrieval can expose credentials (T1552). Deployment tooling and key administration also use it. Keys are separate from the caller’s password, but can be rotated and access-key authentication disabled. Key Vault references are references, not proof that underlying Key Vault secrets were retrieved.
+Unauthorized key retrieval can expose credentials (`T1552`). Deployment tooling and key administration also use it. Keys are separate from the caller’s password, but can be rotated and access-key authentication disabled. Key Vault references are references, not proof that underlying Key Vault secrets were retrieved.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.AppConfiguration/configurationStores/ListKeys/action`. Inspect status/subStatus and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.AppConfiguration/configurationStores/ListKeys/action`. Inspect `status`/`subStatus` and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent, and secret key values are not written into Activity Logs.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `resourceId, caller` | Store and requesting identity. |
-| `status, subStatus` | Request outcome; the sample contains no returned key values. |
+| `operationName.value` | ARM key-listing operation (`Microsoft.AppConfiguration/configurationStores/ListKeys/action`). |
+| `caller` | Principal retrieving the access keys; inspect `claims.appid` and `claims.ipaddr` for client context. |
+| `resourceId` | Full ARM path of the targeted App Configuration store. |
+| `status.value` | Recorded outcome (`Succeeded`, `Started`, `Failed`) paired with `subStatus.value` (`OK`); returned key values are not logged. |
+| `httpRequest.clientIpAddress` | Client IP address issuing the ARM `POST /listKeys` request. |
+| `correlationId` | Correlates `Started`/`Succeeded` Activity Log records with parallel key-harvesting bursts. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify why this identity needed keys rather than its expected store access.
-3. Check key authentication, network controls, and which keys could have been returned; never copy live connection strings into notes.
-4. Correlate store data-plane activity and key rotation. Do not infer arbitrary downstream secrets from a store name.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Verify why this identity needed shared access keys rather than Entra RBAC data-plane access.
+3. Check local key authentication (`disableLocalAuth`), network controls, and which keys could have been returned; never copy live connection strings into notes.
+4. Correlate store data-plane activity, [Key Vault secret reads](/events/azure-microsoft-keyvault-vaults-secrets-read/), parallel [storage key listings](/events/azure-microsoft-storage-storageaccounts-listkeys-action/), and key rotation. Do not infer arbitrary downstream secrets from a store name.
 
 ### Sample Event
 
@@ -121,6 +125,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/appconfiguration/configuration-stores/list-keys?view=rest-appconfiguration-2024-06-01)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-app-configuration/concept-enable-rbac)
+- [Azure REST API: App Configuration Stores - List Keys](https://learn.microsoft.com/en-us/rest/api/appconfiguration/configuration-stores/list-keys?view=rest-appconfiguration-2024-06-01)
+- [Azure App Configuration: Authorize access with Microsoft Entra ID](https://learn.microsoft.com/en-us/azure/azure-app-configuration/concept-enable-rbac)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)

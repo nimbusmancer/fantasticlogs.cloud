@@ -8,34 +8,38 @@ techniques:
 csp: Azure
 service: Azure - Batch
 tags: ["Azure", "Batch"]
-reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
 
-The Batch management Get Keys API uses the listKeys endpoint and returns primary and secondary account keys. Current documentation requires SharedKey in allowedAuthenticationModes; getting keys fails when it is not allowed. Subsequent service access also depends on network and account configuration.
+The Batch management Get Keys API uses the `listKeys` endpoint and returns primary and secondary account keys. Current documentation requires `SharedKey` in `allowedAuthenticationModes`; getting keys fails when it is not allowed. Subsequent service access also depends on network and account configuration.
 
 ### Security Context
 
-Unauthorized retrieval may expose credentials (T1552). Legitimate provisioning also uses it. These keys are distinct from the initiating identity’s credentials, but their usefulness can be curtailed by rotation or authentication-mode changes. The event is not proof of submitted jobs or accessed packages.
+Unauthorized retrieval may expose credentials (`T1552`). Legitimate provisioning also uses it. These keys are distinct from the initiating identity’s credentials, but their usefulness can be curtailed by rotation or authentication-mode changes. The event is not proof of submitted jobs or accessed packages.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Batch/batchAccounts/listKeys/action`. Inspect status/subStatus and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Batch/batchAccounts/listKeys/action`. Inspect `status`/`subStatus` and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent, and secret key values are not written into Activity Logs.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `resourceId, caller` | Batch account and requesting principal. |
-| `status, subStatus` | Outcome; key values are intentionally absent. |
+| `operationName.value` | ARM Batch key-retrieval operation (`Microsoft.Batch/batchAccounts/listKeys/action`). |
+| `caller` | Principal retrieving the shared account keys; inspect `claims.ipaddr` and `claims.appid` for client context. |
+| `resourceId` | Targeted Azure Batch account path and subscription/resource-group scope. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value`; key material is intentionally absent. |
+| `httpRequest.clientIpAddress` | Client IP issuing the ARM `POST /listKeys` request. |
+| `correlationId` | Correlates `Started`/`Succeeded` Activity Log records with parallel key-harvesting bursts. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
 2. Verify approved key use and effective management-plane authorization.
-3. Check allowedAuthenticationModes, network restrictions, and relevant key-rotation history.
-4. Correlate Batch jobs/tasks and service telemetry rather than assuming downstream access from the list operation.
+3. Check `allowedAuthenticationModes`, network restrictions, and relevant key-rotation history.
+4. Correlate Batch jobs/tasks, service telemetry, and parallel credential harvesting (such as [storage account key listing](/events/azure-microsoft-storage-storageaccounts-listkeys-action/)) rather than assuming downstream access from the list operation alone.
 
 ### Sample Event
 
@@ -121,6 +125,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/batchmanagement/batch-account/get-keys?view=rest-batchmanagement-2025-06-01)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/batch/security-best-practices)
+- [Azure REST API: Batch Account - Get Keys](https://learn.microsoft.com/en-us/rest/api/batchmanagement/batch-account/get-keys?view=rest-batchmanagement-2025-06-01)
+- [Azure Batch security best practices](https://learn.microsoft.com/en-us/azure/batch/security-best-practices)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)

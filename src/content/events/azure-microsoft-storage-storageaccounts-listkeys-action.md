@@ -8,36 +8,38 @@ techniques:
 csp: Azure
 service: Azure - Azure Storage
 tags: ["Azure", "Azure Storage"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
 
-Lists account keys that can authorize broad data-plane access through supported Shared Key mechanisms and sign account/service SAS tokens. These are not ARM administration credentials. Usability depends on service-specific Shared Key settings, account existence, key rotation, and network controls.
+Lists storage account keys (`key1`, `key2`) that can authorize broad data-plane access through supported Shared Key mechanisms and sign account/service SAS tokens. These are not ARM administration credentials. Usability depends on service-specific Shared Key settings (`allowSharedKeyAccess`), account existence, key rotation, and network controls.
 
 ### Security Context
 
-Unauthorized retrieval can expose credentials (T1552). It does not prove any blob or other data was accessed. Approved tooling may also retrieve keys. The keys do not bypass storage firewalls, and disabling applicable Shared Key authorization can prevent their use without rotating them.
+Unauthorized retrieval can expose credentials (`T1552`). It does not prove any blob or other data was accessed. Approved tooling may also retrieve keys. The keys do not bypass storage firewalls, and disabling applicable Shared Key authorization can prevent their use without rotating them.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Storage/storageAccounts/listKeys/action`. Inspect outcome and final state; request bodies and HTTP details are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Storage/storageAccounts/listKeys/action`. Inspect outcome and final state; request bodies and HTTP details are optional and export-dependent, and returned keys are never written to Activity Logs.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Recorded actor/authorization context; verify effective authority. |
-| `resourceId, correlationId` | Exact target and related management operations. |
-| `status, subStatus` | Outcome and any asynchronous follow-up. |
-| `properties.requestbody` | Submitted configuration where present; returned secrets are intentionally absent. |
+| `operationName.value` | ARM Storage shared-key listing (`Microsoft.Storage/storageAccounts/listKeys/action`). |
+| `caller` | Principal retrieving the storage account keys; inspect `claims.ipaddr` and `claims.appid`. |
+| `resourceId` | Full ARM path naming the targeted storage account and resource group. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`); key values are omitted. |
+| `subscriptionId` | Affected Azure subscription; inspect `tenantId` for Entra tenant context. |
+| `correlationId` | Correlates `listKeys` with parallel key-regeneration, blob copy, or cross-service key-harvesting bursts. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
 2. Verify approved retrieval and effective management-plane authorization.
-3. Inspect allowSharedKeyAccess, the targeted storage service, network restrictions, and each key’s rotation history.
-4. Correlate storage resource logs and SAS/shared-key usage; protect returned keys and do not invent a later deletion chain.
+3. Inspect `allowSharedKeyAccess`, the targeted storage service, network restrictions, and companion [key regeneration](/events/azure-microsoft-storage-storageaccounts-regeneratekey-action/) events.
+4. Correlate storage resource logs (`StorageBlobLogs`, including [CopyBlob](/events/azure-copyblob/) with `AuthenticationType == "AccountKey"` or `"SAS"`) and check for [account deletion](/events/azure-microsoft-storage-storageaccounts-delete/); protect returned keys out of notes.
 
 ### Sample Event
 
@@ -118,6 +120,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/storage/common/storage-account-keys-manage)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/storage/common/shared-key-authorization-prevent)
+- [Azure Storage: Manage storage account access keys](https://learn.microsoft.com/en-us/azure/storage/common/storage-account-keys-manage)
+- [Azure Storage: Prevent Shared Key authorization](https://learn.microsoft.com/en-us/azure/storage/common/shared-key-authorization-prevent)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)

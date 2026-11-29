@@ -8,35 +8,37 @@ techniques:
 csp: Azure
 service: Azure - Log Analytics
 tags: ["Azure", "Log Analytics"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
 
-The sharedKeys management endpoint returns workspace shared keys. With the workspace customerId, these can authenticate legacy HTTP Data Collector ingestion; they are not workspace query or ARM administration credentials. Support for that API ended September 14, 2026, although Microsoft says ingestion continues; its replacement uses the Logs ingestion API and a different authorization model.
+The `sharedKeys` management endpoint returns workspace primary and secondary shared keys. With the workspace `customerId`, these can authenticate legacy HTTP Data Collector ingestion; they are not workspace query or ARM administration credentials. Support for that legacy API ended September 14, 2026, although Microsoft notes existing ingestion may still operate; its replacement uses the Logs Ingestion API and Entra RBAC via Data Collection Rules (DCRs).
 
 ### Security Context
 
-Unauthorized key retrieval can expose credentials (T1552) and enable fabricated custom log ingestion where the legacy path is usable. It does not prove ingestion, overwrite existing records, or confer arbitrary write access to every table. Legitimate legacy integrations also retrieve keys.
+Unauthorized key retrieval can expose credentials (`T1552`) and enable fabricated custom log ingestion where the legacy path is usable. It does not prove ingestion, overwrite existing records, or confer arbitrary write access to every table. Legitimate legacy integrations also retrieve keys.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.OperationalInsights/workspaces/sharedKeys/action`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.OperationalInsights/workspaces/sharedKeys/action`. Correlate `status`, `subStatus`, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent, and secret key values are omitted.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
-| `resourceId, correlationId` | Exact target and related operations. |
-| `status, subStatus` | Outcome, including acceptance versus final completion. |
-| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+| `operationName.value` | ARM Log Analytics shared-key listing (`Microsoft.OperationalInsights/workspaces/sharedKeys/action`). |
+| `caller` | Principal retrieving the shared ingestion keys; inspect `claims.ipaddr` and `claims.appid`. |
+| `resourceId` | Full ARM path naming the targeted Log Analytics workspace. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`); key values are omitted. |
+| `subscriptionId` | Affected Azure subscription; inspect `tenantId` for Entra tenant context. |
+| `correlationId` | Correlates key retrieval with parallel workspace tampering or other credential-listing bursts. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
 2. Confirm retrieval approval and inventory remaining shared-key consumers and rotation dependencies.
-3. Identify whether the legacy ingestion path is used and inspect its limits and workspace configuration; do not infer that modern AMA uses these keys.
+3. Identify whether the legacy ingestion path is used and inspect its limits and workspace configuration (check companion [workspace deletion](/events/azure-microsoft-operationalinsights-workspaces-delete/) or [diagnostic-setting changes](/events/azure-microsoft-insights-diagnosticsettings-delete/)); do not infer that modern AMA uses these keys.
 4. Correlate actual ingestion anomalies and migration status. Keep any returned keys out of investigation notes.
 
 ### Sample Event
@@ -118,6 +120,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/loganalytics/shared-keys/get-shared-keys?view=rest-loganalytics-2025-07-01)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/previous-versions/azure/azure-monitor/logs/data-collector-api)
+- [Azure REST API: Log Analytics Shared Keys - Get Shared Keys](https://learn.microsoft.com/en-us/rest/api/loganalytics/shared-keys/get-shared-keys?view=rest-loganalytics-2025-07-01)
+- [Azure Monitor HTTP Data Collector API (legacy)](https://learn.microsoft.com/en-us/previous-versions/azure/azure-monitor/logs/data-collector-api)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)

@@ -10,35 +10,37 @@ techniques:
 csp: Azure
 service: Azure - Log Analytics
 tags: ["Azure", "Log Analytics"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log httpRequest URL inclusion and claims serialization await lab capture."
 ---
 
 ### Event
 
-Normal deletion offers a 14-day soft-delete recovery period for the workspace and data. The force=true query option bypasses that recovery path. Recovering a soft-deleted workspace does not automatically restore removed solutions and linked services; verify and reconfigure them separately.
+Normal deletion offers a 14-day soft-delete recovery period for the workspace and data. The `force=true` query option bypasses that recovery path and permanently destroys workspace data. Recovering a soft-deleted workspace does not automatically restore removed solutions and linked services; verify and reconfigure them separately.
 
 ### Security Context
 
-Malicious deletion can impair logging (T1685.002) and cause data loss (T1485). Actual Sentinel/detection impact depends on the workspace’s integrations. Other exported copies and other workspaces are separate; a workspace name alone does not establish its role.
+Malicious deletion can impair cloud logging (`T1685.002`) and destroy collected telemetry/SIEM data (`T1485`). Actual Microsoft Sentinel and detection impact depends on the workspace’s integrations. Other exported copies and other workspaces are separate; a workspace name alone does not establish its role.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.OperationalInsights/workspaces/delete`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.OperationalInsights/workspaces/delete`. Correlate `status`, `subStatus`, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
-| `resourceId, correlationId` | Exact target and related operations. |
-| `status, subStatus` | Outcome, including acceptance versus final completion. |
-| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+| `operationName.value` | ARM Log Analytics workspace deletion (`Microsoft.OperationalInsights/workspaces/delete`). |
+| `caller` | Principal deleting the workspace; inspect `claims.ipaddr` and `claims.appid` for client context. |
+| `resourceId` | Full ARM path naming the deleted Log Analytics workspace and subscription/resource group. |
+| `httpRequest.url` | Check query parameters for `force=true` (permanent deletion bypassing 14-day soft-delete recovery). |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`). |
+| `correlationId` | Correlates workspace deletion with companion diagnostic-setting removals or Event Hub deletions. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Inspect the actual deletion URL or client evidence for force=true and confirm the final deletion state.
-3. Inventory affected agents, solutions, Sentinel configuration, and retained external copies.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Inspect the actual deletion URL or client evidence for `force=true` and confirm the final deletion state.
+3. Inventory affected agents, solutions, Sentinel configuration, companion [diagnostic-setting deletions](/events/azure-microsoft-insights-diagnosticsettings-delete/) or [Event Hub deletions](/events/azure-microsoft-eventhub-namespaces-eventhubs-delete/), and retained external copies.
 4. Determine recoverability and observed monitoring gaps; coordinate recovery with the owner if a soft-delete window remains.
 
 ### Sample Event
@@ -124,6 +126,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/delete-workspace)
+- [Azure Monitor: Delete and recover a Log Analytics workspace](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/delete-workspace)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

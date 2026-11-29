@@ -5,37 +5,42 @@ tactics:
   - execution
 techniques:
   - T1072
+  - T1651
 csp: Azure
 service: Azure - Automation
 tags: ["Azure", "Automation"]
-reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
 
-Submits a job for a runbook, with parameters and an optional runOn Hybrid Runbook Worker group. runOn names the group, not necessarily an individual host. Accepted job creation does not establish completion, the worker that executed it, or which credentials the code used.
+Submits a job for a runbook, with parameters and an optional `runOn` Hybrid Runbook Worker group. `runOn` names the worker group, not necessarily an individual host. Accepted job creation does not establish completion, which worker host executed it, or which credentials the code used.
 
 ### Security Context
 
-Unauthorized runbook jobs can execute through automation tooling (contextual T1072). Routine operations are common. The runbook name does not establish malicious script content, on-premises reachability, or credential dumping.
+Unauthorized runbook jobs can execute code via cloud administration and automation tooling (`T1651`, `T1072`), including pivoting onto on-premises or private-network hosts enrolled as Hybrid Runbook Workers. Routine operations are common. The runbook name does not establish malicious script content, on-premises reachability, or credential dumping.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Automation/automationAccounts/jobs/write`. Inspect status/subStatus and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Automation/automationAccounts/jobs/write`. Inspect `status`/`subStatus` and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent. Enable Automation `JobLogs` and `JobStreams` diagnostic logs for execution output.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `resourceId, properties.requestbody` | Job ID, runbook, parameters, and optional worker group. |
-| `status, subStatus` | Creation result; follow job status and streams separately. |
+| `operationName.value` | ARM job-creation operation (`Microsoft.Automation/automationAccounts/jobs/write`). |
+| `caller` | Principal submitting the runbook job; inspect `claims.ipaddr` and `claims.appid` for client context. |
+| `resourceId` | Automation account and unique job GUID. |
+| `properties.requestbody` | Submitted `runbook.name`, `parameters`, and optional `runOn` Hybrid Runbook Worker group when included. |
+| `status.value` | Job-creation outcome (`Succeeded` / `Created`); follow runtime job status and streams separately. |
+| `correlationId` | Correlates job submission with prior runbook modifications or webhook triggers. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Recover the exact published runbook content and approved job request.
-3. Resolve worker-group membership, execution identity, dependencies, and effective permissions.
-4. Follow job status, output/streams, worker telemetry, and resource effects. A metadata credential read does not prove password disclosure.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Recover the exact published [runbook content](/events/azure-microsoft-automation-automationaccounts-runbooks-write/) and check for recent [webhook configuration](/events/azure-microsoft-automation-automationaccounts-webhooks-write/).
+3. Resolve worker-group membership, execution identity (Automation Managed Identity or stored credentials), dependencies, and effective permissions.
+4. Follow Automation `JobLogs`/`JobStreams`, worker host telemetry, and resource effects. A metadata [credential read](/events/azure-microsoft-automation-automationaccounts-credentials-read/) does not prove password disclosure.
 
 ### Sample Event
 
@@ -122,6 +127,8 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/automation/job/create?view=rest-automation-2024-10-23)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/automation/shared-resources/credentials)
+- [Azure REST API: Automation Job - Create](https://learn.microsoft.com/en-us/rest/api/automation/job/create?view=rest-automation-2024-10-23)
+- [Azure Automation: Manage credentials](https://learn.microsoft.com/en-us/azure/automation/shared-resources/credentials)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1072](https://attack.mitre.org/techniques/T1072/)
+- [MITRE ATT&CK T1651](https://attack.mitre.org/techniques/T1651/)

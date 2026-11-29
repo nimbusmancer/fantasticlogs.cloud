@@ -8,35 +8,37 @@ techniques:
 csp: Azure
 service: Azure - Azure Arc
 tags: ["Azure", "Azure Arc"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log asynchronous completion progression and claims serialization await lab capture."
 ---
 
 ### Event
 
-Removes the specified Arc extension resource through its handler lifecycle. The effect on installed software depends on the extension and host state. An MDE.Linux resource name is not enough to prove sensor uninstall, offboarding, or lost telemetry.
+Removes the specified Arc extension resource through its handler lifecycle. The effect on installed software depends on the extension and host state. An `MDE.Linux` resource name is not enough to prove sensor uninstall, offboarding, or lost telemetry.
 
 ### Security Context
 
-Unauthorized removal of a security extension can impair defenses (contextual T1685). Agent repair and planned retirement also use this operation. HTTP 202 acceptance does not establish completed removal or the endpoint’s protection state.
+Unauthorized removal of a security extension (such as Defender for Endpoint or Azure Monitor Agent) on a hybrid Arc-enrolled server can impair defenses (contextual `T1685`). Agent repair and planned retirement also use this operation. HTTP `202` acceptance does not establish completed removal or the endpoint’s protection state.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.HybridCompute/machines/extensions/delete`. Inspect status/subStatus and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.HybridCompute/machines/extensions/delete`. Inspect `status`/`subStatus` and related records; asynchronous acceptance (`202 Accepted`) is not final resource-state evidence. Request bodies are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Initiating identity and recorded authorization context; corroborate effective permissions. |
-| `resourceId, correlationId` | Target and related operation records. |
-| `status, subStatus` | Outcome and asynchronous acceptance versus completion. |
-| `properties.requestbody, httpRequest` | Configuration or command and endpoint when present; these fields are not guaranteed. |
+| `operationName.value` | ARM Azure Arc machine extension deletion (`Microsoft.HybridCompute/machines/extensions/delete`). |
+| `caller` | Principal requesting extension removal; inspect `claims.ipaddr` and `claims.appid` for client context. |
+| `resourceId` | Full ARM path naming the Arc-enabled server and targeted extension resource (`MDE.Linux`). |
+| `status.value` | Outcome paired with `subStatus.value` (`Accepted` HTTP 202 vs. final completion). |
+| `httpRequest.clientIpAddress` | Client IP issuing the ARM `DELETE` request. |
+| `correlationId` | Correlates extension removal with Defender auto-provisioning changes or alert-rule deletions. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
 2. Recover extension publisher, type, version, and configuration and compare with approved maintenance.
-3. Follow removal to completion and inspect handler logs, host services, and Defender onboarding/protection state.
+3. Follow removal to completion and inspect handler logs, host services, Defender onboarding/protection state, and companion [Defender auto-provisioning changes](/events/azure-microsoft-security-autoprovisioningsettings-write/).
 4. Check actual telemetry continuity and any policy-driven reinstallation; distinguish offboarding from uninstall.
 
 ### Sample Event
@@ -123,6 +125,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-arc/servers/manage-vm-extensions)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/defender-endpoint/linux-off-board-endpoints)
+- [Azure Arc-enabled servers: Manage VM extensions](https://learn.microsoft.com/en-us/azure/azure-arc/servers/manage-vm-extensions)
+- [Microsoft Defender for Endpoint: Offboard Linux devices](https://learn.microsoft.com/en-us/defender-endpoint/linux-off-board-endpoints)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

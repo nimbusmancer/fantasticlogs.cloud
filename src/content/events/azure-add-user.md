@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and modifiedProperties serialization await lab capture."
 ---
 
 ### Event
@@ -17,25 +17,29 @@ Records user creation. Resolve whether the identity is cloud-managed, synchroniz
 
 ### Security Context
 
-An unauthorized new cloud user can provide persistence (T1136.003). Onboarding and provisioning are common legitimate causes. The event does not expose usable credentials or prove sign-in succeeded; enabled status alone does not bypass authentication policies.
+An unauthorized new cloud user can provide persistence (`T1136.003`). Onboarding and provisioning are common legitimate causes. The event does not expose usable credentials or prove sign-in succeeded; enabled status alone does not bypass authentication policies.
 
 ### Log Source
 
-Microsoft Entra directory audit logs with `activityDisplayName: Add user` and `category: UserManagement`. Check result/resultReason and correlate stable object IDs. The sample uses Microsoft Graph directoryAudit-style JSON; Azure Monitor AuditLogs exports use different field names and casing.
+Microsoft Entra directory audit logs with `activityDisplayName: Add user` and `category: UserManagement`. Check `result`/`resultReason` and correlate stable object IDs. The sample uses Microsoft Graph `directoryAudit`-style JSON; Azure Monitor `AuditLogs` exports use different field names and casing.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `targetResources[].id, userPrincipalName` | New user’s stable object ID and sign-in name. |
-| `targetResources[].modifiedProperties` | Recorded attributes, such as AccountEnabled and UserType; not a guaranteed complete profile. |
+| `initiatedBy.user.userPrincipalName` | Actor creating the user (or `initiatedBy.app.servicePrincipalId` for automated provisioning); verify authorization independently. |
+| `initiatedBy.user.ipAddress` | Source IP recorded for the initiating actor; correlate with Entra sign-in logs. |
+| `targetResources[].id` | New user’s stable directory object ID. |
+| `targetResources[].userPrincipalName` | Sign-in name assigned to the new user account. |
+| `targetResources[].modifiedProperties` | Recorded attributes such as `AccountEnabled` and `UserType` (`Member` vs. `Guest`); not a guaranteed complete profile. |
+| `correlationId` | Links user creation to immediate group additions, role grants, or authentication-method registrations. |
 
 ### What to Investigate
 
 1. Confirm the recorded outcome and match the initiating identity, target, and timing to an approved change.
-2. Match the user to an approved identity/provisioning request and verify the initiating identity’s authority.
-3. Inspect actual group membership, directory roles, licenses, and app assignments separately.
-4. Correlate authentication-method registration, sign-ins, and downstream activity; avoid inferring the administrator’s role from their name.
+2. Match the user to an approved identity/provisioning request (compare with [Invite External User](/events/azure-invite-external-user/) for B2B guests) and verify the initiating identity’s authority.
+3. Inspect actual group membership, [directory role assignments](/events/azure-add-member-to-role/), licenses, and app assignments separately.
+4. Correlate [authentication-method registration](/events/azure-admin-registered-security-info/), sign-ins, and downstream activity; avoid inferring the administrator’s role from their name.
 
 ### Sample Event
 
@@ -102,7 +106,7 @@ Exact field presence, target ordering, modified-property names, and payload seri
   "additionalDetails": [
     {
       "key": "User-Agent",
-      "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36"
+      "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     }
   ]
 }
@@ -110,7 +114,7 @@ Exact field presence, target ordering, modified-property names, and payload seri
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/user-post-users?view=graph-rest-1.0)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
+- [Microsoft Graph: Create user](https://learn.microsoft.com/en-us/graph/api/user-post-users?view=graph-rest-1.0)
+- [Microsoft Entra audit log activity reference](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Graph: directoryAudit resource type](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
 - [MITRE ATT&CK T1136.003](https://attack.mitre.org/techniques/T1136/003/)

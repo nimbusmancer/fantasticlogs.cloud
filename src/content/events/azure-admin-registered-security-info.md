@@ -3,40 +3,46 @@ title: Admin Registered Security Info
 description: "Records an administrator registering user authentication information."
 tactics:
   - persistence
+  - privilege-escalation
+  - defense-impairment
 techniques:
   - T1556.006
-  - T1098
+  - T1098.005
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Authentication Methods additionalDetails keys and modifiedProperties serialization await lab capture."
 ---
 
 ### Event
 
-Records administrative registration of security information for a user. Determine the actual authentication method and whether it is enabled for MFA, passwordless sign-in, or self-service password reset under the applicable policies. Registration alone does not prove the method was used.
+Records administrative registration of security information for a user. Determine the actual authentication method and whether it is enabled for MFA, passwordless sign-in, or self-service password reset (SSPR) under the applicable policies. Registration alone does not prove the method was used.
 
 ### Security Context
 
-Unauthorized method registration can manipulate authentication (contextual T1556.006/T1098). Legitimate account recovery uses this workflow. A phone method does not automatically allow password reset: SSPR eligibility, accepted methods, required method count, and administrative-account restrictions matter.
+Unauthorized method registration can manipulate MFA controls (`T1556.006`) and register an attacker-controlled authentication device or phone factor for persistent access (`T1098.005`). Legitimate account recovery uses this workflow. A phone method does not automatically allow password reset: SSPR eligibility, accepted methods, required method count, and administrative-account restrictions matter.
 
 ### Log Source
 
-Microsoft Entra directory audit logs. The sample uses `activityDisplayName: Admin registered security info`. Match target IDs and result, not a display name alone; Microsoft Graph-style JSON and Azure Monitor exports use different wrappers/casing.
+Microsoft Entra directory audit logs (`loggedByService: Authentication Methods`, `category: UserManagement`). The sample uses `activityDisplayName: Admin registered security info`. Match target IDs and `result`, not a display name alone; Microsoft Graph-style JSON and Azure Monitor `AuditLogs` exports use different wrappers and casing.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `initiatedBy, targetResources` | Administrator and affected user; names do not establish roles. |
-| `additionalDetails` | Method information when present; Phone alone reveals neither the number nor its owner. |
+| `initiatedBy.user.userPrincipalName` | Administrator registering the authentication method (verify Authentication Administrator or Privileged Authentication Administrator authority). |
+| `initiatedBy.user.ipAddress` | Source IP recorded for the initiating administrator; correlate with Entra sign-in logs. |
+| `targetResources[].id` | Affected user’s stable object ID paired with `targetResources[].userPrincipalName`. |
+| `additionalDetails` | Captures `AuthenticationMethod` (for example, `Phone`, `Microsoft Authenticator`, `FIDO2`) and `UserAgent` where present; `Phone` alone reveals neither the number nor its owner. |
+| `result` | Recorded outcome (`success` or `failure`) alongside `resultReason`. |
+| `correlationId` | Links this registration with companion password resets or MFA policy changes. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify operator authority and the approved recovery/registration request.
-3. Inspect the actual method and applicable authentication/SSPR policies without exposing secret material.
-4. Correlate later authentication and password-reset events; do not assume the operator controls the phone.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved helpdesk/recovery ticket.
+2. Verify operator authority and confirm out-of-band with the target user that the registration was expected.
+3. Inspect the actual registered method (compare with [Update User Authentication Methods](/events/azure-update-user-authentication-methods/)) and applicable MFA/SSPR policies without exposing secret material.
+4. Correlate [password resets](/events/azure-reset-user-password/), [MFA disablement](/events/azure-disable-strong-authentication/), and subsequent sign-ins; do not assume the operator controls the registered phone without separate evidence.
 
 ### Sample Event
 
@@ -81,7 +87,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
     },
     {
       "key": "UserAgent",
-      "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36"
+      "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     }
   ]
 }
@@ -89,8 +95,8 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/authentication/howto-mfa-userdevicesettings)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/authentication/concept-sspr-howitworks)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Entra: Manage user authentication methods for MFA](https://learn.microsoft.com/en-us/entra/identity/authentication/howto-mfa-userdevicesettings)
+- [Microsoft Entra: How self-service password reset works](https://learn.microsoft.com/en-us/entra/identity/authentication/concept-sspr-howitworks)
+- [Microsoft Entra audit log activity reference](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
 - [MITRE ATT&CK T1556.006](https://attack.mitre.org/techniques/T1556/006/)
-- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)
+- [MITRE ATT&CK T1098.005](https://attack.mitre.org/techniques/T1098/005/)

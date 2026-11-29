@@ -1,6 +1,6 @@
 ---
-title: Storage Analytics logging disabled
-description: "Disables selected legacy Azure Storage Analytics logging categories."
+title: Storage Analytics Logging Disabled (SetBlobServiceProperties)
+description: "Disables legacy Azure Storage Analytics logging categories via SetBlobServiceProperties."
 tactics:
   - defense-impairment
 techniques:
@@ -8,62 +8,81 @@ techniques:
 csp: Azure
 service: Azure - Azure Storage
 tags: ["Azure", "Azure Storage"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Synthetic StorageBlobLogs SetBlobServiceProperties sample; Microsoft.Storage/storageAccounts/stopLogging/action is not a verified ARM operation."
 ---
 
 ### Event
 
-The former catalog label Microsoft.Storage/storageAccounts/stopLogging/action could not be verified in current Microsoft operation documentation. Legacy Storage Analytics logging is configured per service through service properties, such as Set Blob Service Properties. Azure Monitor diagnostic settings are a separate collection path.
+The legacy catalog slug `Microsoft.Storage/storageAccounts/stopLogging/action` is not a real Azure Resource Manager operation in Microsoft’s operation catalog. Legacy Storage Analytics logging is modified on the **data plane** per storage service via **`SetBlobServiceProperties`** (`PUT https://{account}.blob.core.windows.net/?restype=service&comp=properties` with XML `<Logging><Read>false</Read>...</Logging>`). Modern Azure Monitor storage logging is controlled separately via Azure Monitor diagnostic settings (`Microsoft.Insights/diagnosticSettings/write` or `/delete`).
 
 ### Security Context
 
-Unauthorized disabling of active logging can impair cloud visibility (T1685.002). A legacy logging change does not prove all storage telemetry is disabled or delete historical logs. Approved migrations may turn off redundant collection.
+Unauthorized disabling of active storage logging can impair cloud visibility (`T1685.002`) prior to data collection or destruction. Because `SetBlobServiceProperties` is also used to modify CORS, soft-delete, versioning, and static website properties — and `StorageBlobLogs` does not record the XML request body — inspect the live Blob service properties to confirm whether logging flags were turned off. Disabling legacy Storage Analytics does not delete historical logs or disable separate Azure Monitor diagnostic settings.
 
 ### Log Source
 
-No native Azure Activity Log event with the former stopLogging/action name was verified. Investigate actual service-property changes and logging configuration; Azure Monitor diagnostic-setting changes are separate ARM operations. The configuration summary below is not a detection fixture.
+Azure Storage resource logs, `StorageBlobLogs` (`Category: StorageWrite`, `OperationName: SetBlobServiceProperties`), when Azure Monitor diagnostic settings are enabled on the Blob service. Do **not** build an `AzureActivity` detection for the nonexistent `stopLogging/action` string; to monitor disabling of modern Azure Monitor storage logging, hunt [Microsoft.Insights/diagnosticSettings/delete](/events/azure-microsoft-insights-diagnosticsettings-delete/) and `/write` in `AzureActivity`.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `service, documentedOperation` | Which storage service and documented configuration API are being discussed. |
-| `logging.read, logging.write, logging.delete` | Illustrative disabled categories; not claimed native audit field names. |
-| `logging.retentionPolicy` | Illustrative retention setting; historical records require separate inspection. |
+| `OperationName` | Data-plane Blob service configuration call (`SetBlobServiceProperties` in `StorageBlobLogs`). |
+| `AccountName` | Targeted Azure Storage account whose Blob service properties were modified. |
+| `AuthenticationType` | Authentication mode (`OAuth`, `AccountKey`, `SAS`); verify `RequesterUpn` / `RequesterObjectId` when OAuth is used. |
+| `CallerIpAddress` | Client IP and ephemeral source port submitting the `PUT ...?restype=service&comp=properties` request. |
+| `Uri` | Confirms `restype=service&comp=properties` endpoint (XML body with logging flags is not logged in `StorageBlobLogs`). |
+| `StatusCode` | HTTP result (`202` Accepted for `SetBlobServiceProperties`). |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Identify the actual API and storage service, and compare previous/new read, write, and delete logging flags.
-3. Inspect Azure Monitor diagnostic settings, destinations, and historical Storage Analytics records independently.
-4. Confirm a real collection gap and approved migration context; do not build a detection around the unverified stopLogging/action string.
+1. Confirm the recorded outcome and compare actor, target account, and timing with an approved workflow.
+2. Query current Blob service properties (`GetBlobServiceProperties`) to determine whether legacy Storage Analytics `Read`/`Write`/`Delete` logging, soft-delete, or versioning settings were weakened.
+3. Inspect Azure Monitor [diagnostic settings](/events/azure-microsoft-insights-diagnosticsettings-delete/) on `.../blobServices/default` and verify whether modern `StorageRead`/`StorageWrite`/`StorageDelete` routes remain active.
+4. Correlate immediately following [CopyBlob](/events/azure-copyblob/), [storage key listings](/events/azure-microsoft-storage-storageaccounts-listkeys-action/), or [container/account deletions](/events/azure-microsoft-storage-storageaccounts-blobservices-containers-delete/).
 
 ### Sample Event
 
-**Synthetic scenario.** The JSON is an explanatory configuration summary for disabling Blob Storage Analytics categories, not a native audit event or an executable REST request. The documented REST operation uses XML. This replaces the unsupported Activity Log example while preserving the page URL.
+**Synthetic scenario.** Because `Microsoft.Storage/storageAccounts/stopLogging/action` is not a native ARM Activity Log operation, this sample illustrates the genuine `StorageBlobLogs` (`StorageWrite`) diagnostic event emitted when a principal invokes `SetBlobServiceProperties` on `flcoccamy001`. The XML request body disabling legacy Storage Analytics categories is not logged by `StorageBlobLogs` and must be verified via service properties.
 
 Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
-  "illustrationType": "Configuration summary, not a native log or REST body",
-  "service": "Azure Blob Storage",
-  "documentedOperation": "Set Blob Service Properties",
-  "logging": {
-    "version": "1.0",
-    "read": false,
-    "write": false,
-    "delete": false,
-    "retentionPolicy": {
-      "enabled": false
-    }
-  }
+  "TimeGenerated": "2026-04-15T18:45:12.4182931Z",
+  "AccountName": "flcoccamy001",
+  "Category": "StorageWrite",
+  "OperationName": "SetBlobServiceProperties",
+  "OperationVersion": "2024-08-04",
+  "ServiceType": "blob",
+  "StatusCode": "202",
+  "StatusText": "Success",
+  "DurationMs": 36,
+  "ServerLatencyMs": 31,
+  "RequestBodySize": 312,
+  "ResponseBodySize": 0,
+  "RequestHeaderSize": 618,
+  "ResponseHeaderSize": 294,
+  "TlsVersion": "TLS 1.3",
+  "AuthenticationType": "OAuth",
+  "RequesterObjectId": "30000000-0000-4000-8000-001010011010",
+  "RequesterUpn": "draco@fantasticlogs.cloud",
+  "RequesterTenantId": "10000000-0000-4000-8000-000000000001",
+  "RequesterAppId": "04b07795-8ddb-461a-bbee-02f9e1bf7b46",
+  "CallerIpAddress": "203.0.113.66:51842",
+  "UserAgentHeader": "azsdk-python-storage-blob/12.24.0 Python/3.12.7 (Linux-6.8.0-1015-azure-x86_64-with-glibc2.39)",
+  "ClientRequestId": "90000000-0000-4000-8000-000100011010",
+  "Uri": "https://flcoccamy001.blob.core.windows.net/?restype=service&comp=properties&api-version=2024-08-04",
+  "OperationCount": 1,
+  "_ResourceId": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Storage/storageAccounts/flcoccamy001",
+  "TenantId": "70000000-0000-4000-8000-000000000001"
 }
 ```
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/role-based-access-control/permissions/storage)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/storageservices/set-blob-service-properties)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/storage/common/storage-analytics-logging)
+- [Azure RBAC resource provider operations: Microsoft.Storage](https://learn.microsoft.com/en-us/azure/role-based-access-control/permissions/storage)
+- [Azure Storage REST API: Set Blob Service Properties](https://learn.microsoft.com/en-us/rest/api/storageservices/set-blob-service-properties)
+- [Azure Storage Analytics logging (classic)](https://learn.microsoft.com/en-us/azure/storage/common/storage-analytics-logging)
+- [Azure Monitor Logs table reference: StorageBlobLogs](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/storagebloblogs)
 - [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

@@ -1,62 +1,51 @@
 ---
 title: Microsoft.Automation/automationAccounts/credentials/read
 description: "Reads Azure Automation credential-asset metadata."
-tactics: []
-techniques: []
+tactics:
+  - discovery
+techniques:
+  - T1526
 csp: Azure
 service: Azure - Automation
 tags: ["Azure", "Automation"]
-reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). ARM GET read operations are not emitted to the default Azure Activity Log; no native audit JSON fixture is fabricated."
 ---
 
 ### Event
 
-The management-plane credential GET exposes metadata such as the asset name and username, not its password. Retrieving a usable PSCredential inside a runbook through Get-AutomationPSCredential is a different operation/context, not an API-version variant of this ARM read.
+The management-plane credential `GET` (`Microsoft.Automation/automationAccounts/credentials/read`) exposes metadata such as the asset name, username, and description — never the encrypted password. Retrieving a usable `PSCredential` inside a runbook via `Get-AutomationPSCredential` occurs in the runbook execution plane, not through this ARM `GET` API.
 
 ### Security Context
 
-Metadata can inform an investigation, but it is not evidence of secret extraction. No credential-access technique is assigned to this operation alone. Normal inventory and runbook maintenance read these assets; an asset named OnPremDomainAdmin does not prove domain-admin rights or network connectivity.
+Enumerating Automation credential assets provides cloud service discovery (contextual `T1526`) by revealing stored asset names and target usernames that an attacker can later target from a malicious or hijacked runbook. Because this ARM read never returns password values, it is not credential-access (`T1552`/`T1555`) evidence on its own. Normal inventory and runbook maintenance read these assets; an asset named `OnPremDomainAdmin` does not prove domain-admin rights or network connectivity.
 
 ### Log Source
 
-This is an ARM permission/API operation, not a guaranteed default Activity Log event. Azure Activity Log does not typically capture GET/read operations. Confirm available client/service telemetry before writing a detection; runbook secret retrieval needs separate job/runtime evidence.
+This is an ARM RBAC permission / REST `GET` operation, **not a native Azure Activity Log event**. Azure Activity Log records `write`, `delete`, and `action` control-plane operations, and does **not** emit records for standard ARM `GET` read requests. To monitor Automation credential lifecycle changes and runtime usage, enable Azure Automation resource diagnostic logs (`AuditEvent` and `JobLogs` categories routed to `AzureDiagnostics`) and monitor companion `Microsoft.Automation/automationAccounts/runbooks/write` and `jobs/write` Activity Logs.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `method, resourceId` | Illustrative GET and target asset. |
-| `response.properties.userName` | Metadata, if collected; no password is included. |
+| `resourceId` | Targeted Automation account and credential asset name (when observed via diagnostic `AuditEvent` or client telemetry). |
+| `operationName` | Operation recorded in Automation `AuditEvent` diagnostic logs when enabled, or companion `jobs/write` / `runbooks/write` in `AzureActivity`. |
+| `caller` | Principal or managed identity accessing or modifying the Automation account (from companion Activity/Diagnostic logs). |
+| `properties.userName` | Returned asset username metadata (never includes password material). |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Confirm what client or service telemetry actually captured the GET; do not assume default Activity Log coverage.
-3. Resolve asset metadata and approved use without exposing stored secrets.
-4. Correlate separately with runbook content and job evidence if investigating credential use or disclosure.
+1. Do not build detection rules expecting `Microsoft.Automation/automationAccounts/credentials/read` in the default `AzureActivity` table — confirm whether Automation `AuditEvent` diagnostic logs or client/proxy telemetry are enabled.
+2. Audit which identities hold `Microsoft.Automation/automationAccounts/credentials/read` and `runbooks/write` / `jobs/write` permissions on sensitive Automation accounts.
+3. Correlate [runbook writes](/events/azure-microsoft-automation-automationaccounts-runbooks-write/) and [job executions](/events/azure-microsoft-automation-automationaccounts-jobs-write/) for scripts invoking `Get-AutomationPSCredential`.
+4. Review Automation `JobLogs` / `JobStreams` and Hybrid Runbook Worker telemetry before asserting password extraction or downstream credential use.
 
 ### Sample Event
 
-**Synthetic scenario.** The sample is a minimal synthetic management-request illustration, not an asserted Activity Log event. It records a metadata GET without a secret value.
-
-Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
-
-```json
-{
-  "method": "GET",
-  "resourceId": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Automation/automationAccounts/aa-occamy-automation/credentials/OnPremDomainAdmin",
-  "apiVersion": "2024-10-23",
-  "response": {
-    "properties": {
-      "userName": "CONTOSO\\automation-backup",
-      "description": "Illustrative credential metadata"
-    }
-  }
-}
-```
+**No native Azure Activity Log emitted.** Azure Resource Manager does not emit subscription Activity Log records for standard `GET` read requests such as `GET .../automationAccounts/{name}/credentials/{credentialName}`, so no synthetic Activity Log JSON fixture is fabricated here. Use Azure Automation diagnostic settings (`AuditEvent` / `JobLogs`) and correlate [runbook writes](/events/azure-microsoft-automation-automationaccounts-runbooks-write/) and [job submissions](/events/azure-microsoft-automation-automationaccounts-jobs-write/) to detect abuse of stored credential assets.
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/automation/credential/get?view=rest-automation-2024-10-23)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/automation/shared-resources/credentials)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log)
+- [Azure REST API: Automation Credential - Get](https://learn.microsoft.com/en-us/rest/api/automation/credential/get?view=rest-automation-2024-10-23)
+- [Azure Automation: Manage credentials](https://learn.microsoft.com/en-us/azure/automation/shared-resources/credentials)
+- [Azure Monitor Activity Log overview](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log)
+- [MITRE ATT&CK T1526](https://attack.mitre.org/techniques/T1526/)

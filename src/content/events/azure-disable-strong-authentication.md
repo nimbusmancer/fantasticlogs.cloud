@@ -3,12 +3,13 @@ title: Disable Strong Authentication
 description: "Records removal of a user’s per-user MFA requirement."
 tactics:
   - persistence
+  - defense-impairment
 techniques:
   - T1556.006
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; StrongAuthenticationRequirement modifiedProperties serialization awaits lab capture."
 ---
 
 ### Event
@@ -17,25 +18,29 @@ This legacy-named audit activity concerns per-user strong-authentication require
 
 ### Security Context
 
-Unauthorized MFA changes may weaken authentication (T1556.006). Policy migration can legitimately disable per-user MFA while enforcing it elsewhere. This change does not make an old password work after a password reset or prove all future logins need only a password.
+Unauthorized MFA changes may weaken authentication (`T1556.006`) for defense impairment or persistence. Policy migration can legitimately disable per-user MFA while enforcing it elsewhere. This change does not make an old password work after a password reset or prove all future logins need only a password.
 
 ### Log Source
 
-Microsoft Entra directory audit logs. The sample uses `activityDisplayName: Disable Strong Authentication`. Match target IDs and result, not a display name alone; Microsoft Graph-style JSON and Azure Monitor exports use different wrappers/casing.
+Microsoft Entra directory audit logs (`category: UserManagement`). The sample uses `activityDisplayName: Disable Strong Authentication`. Match target IDs and `result`, not a display name alone; Microsoft Graph-style JSON and Azure Monitor `AuditLogs` exports use different wrappers and casing.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `targetResources[].modifiedProperties` | Recorded StrongAuthenticationRequirement change. |
-| `initiatedBy, additionalDetails` | Caller and client hints; user-agent text does not establish a specific legacy API/module. |
+| `initiatedBy.user.userPrincipalName` | Actor modifying per-user MFA state (flag self-modification or unexpected admins). |
+| `initiatedBy.user.ipAddress` | Source IP recorded for the initiating actor; correlate with Entra sign-in logs. |
+| `targetResources[].id` | Affected user’s stable object ID paired with `targetResources[].userPrincipalName`. |
+| `targetResources[].modifiedProperties` | Captures `StrongAuthenticationRequirement` transitions (`oldValue` state `1` / `2` cleared to `[]`). |
+| `additionalDetails` | Client hints such as `User-Agent`; user-agent text alone does not establish a specific legacy API/module. |
+| `correlationId` | Correlates MFA weakening with Conditional Access changes or sign-in attempts. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved change ticket.
 2. Verify the change was approved and the caller had appropriate Entra authority.
-3. Check Conditional Access, security defaults, per-user settings, and the user’s actual authentication methods.
-4. Review subsequent sign-in authentication details. Do not infer Entra authority from an Azure elevateAccess event.
+3. Check [Conditional Access policy changes](/events/azure-update-conditional-access-policy/), security defaults, per-user settings, and the user’s [registered authentication methods](/events/azure-admin-registered-security-info/).
+4. Review subsequent sign-in authentication details. Do not infer Entra authority from an Azure [elevateAccess](/events/azure-microsoft-authorization-elevateaccess-action/) event.
 
 ### Sample Event
 
@@ -95,6 +100,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/authentication/howto-mfa-userstates)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Entra: Enable per-user Microsoft Entra multifactor authentication](https://learn.microsoft.com/en-us/entra/identity/authentication/howto-mfa-userstates)
+- [Microsoft Entra audit log activity reference](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Graph: directoryAudit resource type](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
 - [MITRE ATT&CK T1556.006](https://attack.mitre.org/techniques/T1556/006/)

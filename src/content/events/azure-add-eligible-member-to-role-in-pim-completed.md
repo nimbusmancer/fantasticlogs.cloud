@@ -1,5 +1,5 @@
 ---
-title: Add Eligible Member To Role In Pim Completed
+title: Add Eligible Member To Role In PIM Completed
 description: "Records completed creation of PIM role eligibility."
 tactics:
   - privilege-escalation
@@ -9,7 +9,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; PIM modifiedProperties naming and loggedByService serialization await lab capture."
 ---
 
 ### Event
@@ -18,25 +18,29 @@ Creates eligibility for a Microsoft Entra role rather than an active role assign
 
 ### Security Context
 
-Unauthorized eligibility can support persistent or elevated access (T1098.003). Normal privileged-access administration uses the same workflow. Azure elevateAccess does not grant Privileged Role Administrator or Global Administrator in Entra, and eligibility does not prove activation or administrative use.
+Unauthorized eligibility can support persistent or elevated access (`T1098.003`). Normal privileged-access administration uses the same workflow. Azure [elevateAccess](/events/azure-microsoft-authorization-elevateaccess-action/) does not grant Privileged Role Administrator or Global Administrator in Entra, and eligibility does not prove activation or administrative use.
 
 ### Log Source
 
-Microsoft Entra directory audit logs. The sample uses `activityDisplayName: Add eligible member to role in PIM completed (permanent)`. Match target IDs and result, not a display name alone; Microsoft Graph-style JSON and Azure Monitor exports use different wrappers/casing. Preserve PIM completion and permanent/timebound distinctions; exact category/service serialization remains unverified.
+Microsoft Entra directory audit logs (`loggedByService: PIM`, `category: RoleManagement`). The sample uses `activityDisplayName: Add eligible member to role in PIM completed (permanent)`. Match target IDs and `result`, not a display name alone; Microsoft Graph-style JSON and Azure Monitor `AuditLogs` exports use different wrappers and casing. Preserve PIM completion versus request/activation distinctions and permanent versus timebound suffixes (for example, `Add eligible member to role in PIM completed (timebound)` and `Add member to role completed (PIM activation)`).
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `targetResources[].modifiedProperties` | Principal, role, scope, eligibility, and expiration where recorded. |
-| `activityDisplayName, result, correlationId` | Completion versus request/approval/activation events; preserve permanent/timebound suffixes. |
+| `activityDisplayName` | Distinguishes completed eligibility assignment (`permanent` vs. `timebound`) from requests, approvals, and activations. |
+| `initiatedBy.user.userPrincipalName` | Administrator granting PIM eligibility; check for self-assignment or unapproved actors. |
+| `targetResources[].id` | Identifies the recipient principal and target directory role by stable object IDs. |
+| `targetResources[].modifiedProperties` | Captures `Role.DisplayName`, `Role.TemplateId`, `Assignment.Scope`, `Assignment.Type`, and `Assignment.IsPermanent` where recorded. |
+| `result` | Recorded outcome (`success` or `failure`) alongside `resultReason`. |
+| `correlationId` | Correlates PIM request, approval, completion, and subsequent activation audit records. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify assignment approval and the actor’s actual directory-role authority.
-3. Resolve the role definition, target principal, scope, eligibility schedule, and activation policy.
-4. Correlate later activation and privileged actions; permanent eligibility is not a permanently active role.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved change ticket.
+2. Verify assignment approval and the actor’s actual directory-role authority (for example, Privileged Role Administrator or Global Administrator).
+3. Resolve the role definition, target principal, scope (`/` tenant-wide vs. administrative unit), eligibility schedule, and activation policy.
+4. Correlate later PIM activation events, [direct role assignments](/events/azure-add-member-to-role/), and privileged actions; permanent eligibility is not a permanently active role.
 
 ### Sample Event
 
@@ -135,7 +139,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
     },
     {
       "key": "User-Agent",
-      "value": "python/3.11.6 (Linux-5.15.0-1052-aws-x86_64-with-glibc2.35) AZURECLI/2.56.0 (DEB)"
+      "value": "python/3.12.7 (Linux-6.8.0-1015-azure-x86_64-with-glibc2.39) AZURECLI/2.67.0 (DEB)"
     }
   ]
 }
@@ -143,6 +147,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/pim-how-to-add-role-to-user)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Entra PIM: Assign Microsoft Entra roles](https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/pim-how-to-add-role-to-user)
+- [Microsoft Entra audit log activity reference](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Graph: directoryAudit resource type](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
 - [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

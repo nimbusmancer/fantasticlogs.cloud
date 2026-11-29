@@ -11,7 +11,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and ConsentAction/ConsentContext modifiedProperties serialization await lab capture."
 ---
 
 ### Event
@@ -20,24 +20,28 @@ Records application consent; inspect the actual grants to distinguish delegated 
 
 ### Security Context
 
-Illicit consent can enable application-token abuse (contextual T1528) or persistent permission manipulation (T1098). Legitimate onboarding uses the same event. Delegated access acts on behalf of an authenticated user and is bounded by the granted scopes, the user’s access, and applicable policies; this event is not proof of stolen tokens or data reads.
+Illicit consent can enable application-token abuse (contextual `T1528`) or persistent permission manipulation (`T1098`). Legitimate onboarding uses the same event. Delegated access acts on behalf of an authenticated user and is bounded by the granted scopes, the user’s access, and applicable policies; this event is not proof of stolen tokens or data reads.
 
 ### Log Source
 
-Microsoft Entra directory audit logs with `activityDisplayName: Consent to application` and `category: ApplicationManagement`. Check result/resultReason and correlate stable object IDs. The sample uses Microsoft Graph directoryAudit-style JSON; Azure Monitor AuditLogs exports use different field names and casing.
+Microsoft Entra directory audit logs with `activityDisplayName: Consent to application` and `category: ApplicationManagement`. Check `result`/`resultReason` and correlate stable object IDs. The sample uses Microsoft Graph `directoryAudit`-style JSON; Azure Monitor `AuditLogs` exports use different field names and casing.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `targetResources[].modifiedProperties` | Consent flags and permission details where supplied; parse string-encoded values. |
-| `targetResources[].id` | Client service principal; resolve resource, scope, consentType, and principalId from actual grants. |
+| `initiatedBy.user.userPrincipalName` | User or administrator granting consent; verify admin-consent authority when `IsAdminConsent` is `True`. |
+| `initiatedBy.user.ipAddress` | Source IP recorded for the consenting user; correlate with Entra sign-in logs. |
+| `targetResources[].id` | Client service principal object ID; resolve resource, scope, `consentType`, and `principalId` from actual grants. |
+| `targetResources[].modifiedProperties` | Captures `ConsentAction.Permissions`, `ConsentContext.IsAdminConsent`, `ConsentContext.OnBehalfOfAll`, and `TargetId.ServicePrincipalNames`. |
+| `result` | Recorded outcome (`success` or `failure`) alongside `resultReason`. |
+| `correlationId` | Correlates consent with companion service-principal creation and app-role assignment records. |
 
 ### What to Investigate
 
 1. Confirm the recorded outcome and match the initiating identity, target, and timing to an approved change.
-2. Verify consent approval and the actor’s authority; Azure elevateAccess does not assign the Entra Global Administrator role.
-3. Inspect delegated oauth2PermissionGrants and application appRoleAssignments separately. AllPrincipals is tenant-wide consent, not a token for every user.
+2. Verify consent approval and the actor’s authority; Azure [elevateAccess](/events/azure-microsoft-authorization-elevateaccess-action/) does not assign the Entra Global Administrator role.
+3. Inspect delegated `oauth2PermissionGrants`, [service principal creation](/events/azure-add-service-principal/), and [application app-role assignments](/events/azure-add-app-role-assignment-to-service-principal/) separately. `AllPrincipals` is tenant-wide consent, not a token for every user.
 4. Correlate user/workload sign-ins, token context where available, and resource audit evidence before claiming mailbox or file access.
 
 ### Sample Event
@@ -110,7 +114,7 @@ Exact field presence, target ordering, modified-property names, and payload seri
   "additionalDetails": [
     {
       "key": "User-Agent",
-      "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36"
+      "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     }
   ]
 }
@@ -118,10 +122,10 @@ Exact field presence, target ordering, modified-property names, and payload seri
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity-platform/permissions-consent-overview)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity-platform/delegated-access-primer)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/resources/oauth2permissiongrant?view=graph-rest-1.0)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
+- [Microsoft Entra: Permissions and consent overview](https://learn.microsoft.com/en-us/entra/identity-platform/permissions-consent-overview)
+- [Microsoft Entra: Delegated access primer](https://learn.microsoft.com/en-us/entra/identity-platform/delegated-access-primer)
+- [Microsoft Graph: oAuth2PermissionGrant resource type](https://learn.microsoft.com/en-us/graph/api/resources/oauth2permissiongrant?view=graph-rest-1.0)
+- [Microsoft Entra audit log activity reference](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Graph: directoryAudit resource type](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
 - [MITRE ATT&CK T1528](https://attack.mitre.org/techniques/T1528/)
 - [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)

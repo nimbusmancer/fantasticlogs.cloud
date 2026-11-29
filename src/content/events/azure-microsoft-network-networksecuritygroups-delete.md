@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Network Security Group
 tags: ["Azure", "Network Security Group"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
@@ -17,25 +17,27 @@ An NSG cannot be deleted while associated with a subnet or network interface. It
 
 ### Security Context
 
-Unauthorized removal can be part of cloud-firewall impairment (T1686.001). Routine decommissioning produces the same event. Check subnet/NIC NSGs, routes, host firewalls, and public connectivity rather than equating deletion with internet reachability.
+Unauthorized removal can be part of cloud-firewall impairment (`T1686.001`). Routine decommissioning produces the same event. Check subnet/NIC NSGs, routes, host firewalls, and public connectivity rather than equating deletion with internet reachability.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Network/networkSecurityGroups/delete`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Network/networkSecurityGroups/delete`. Correlate `status`, `subStatus`, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
-| `resourceId, correlationId` | Exact target and related operations. |
-| `status, subStatus` | Outcome, including acceptance versus final completion. |
-| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+| `operationName.value` | ARM Network Security Group deletion (`Microsoft.Network/networkSecurityGroups/delete`). |
+| `caller` | Principal deleting the NSG; inspect `claims.ipaddr` and `claims.appid` for client context. |
+| `resourceId` | Full ARM path naming the deleted NSG and resource group. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`). |
+| `subscriptionId` | Affected Azure subscription; inspect `tenantId` for Entra tenant context. |
+| `correlationId` | Correlates NSG deletion with preceding subnet/NIC dissociation or flow-log removals. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Recover the NSG rules and correlate preceding subnet/NIC dissociation or replacement changes.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Recover the NSG rules and correlate preceding subnet/NIC dissociation, [security rule writes](/events/azure-microsoft-network-networksecuritygroups-securityrules-write/), or [flow-log deletions](/events/azure-microsoft-network-networkwatchers-flowlogs-delete/).
 3. Inspect effective security rules and all remaining controls on the affected traffic path.
 4. Verify actual connectivity changes and subsequent traffic, alongside approved decommissioning.
 
@@ -118,5 +120,6 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/virtual-network/manage-network-security-group)
+- [Azure Virtual Network: Create, change, or delete a network security group](https://learn.microsoft.com/en-us/azure/virtual-network/manage-network-security-group)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1686.001](https://attack.mitre.org/techniques/T1686/001/)

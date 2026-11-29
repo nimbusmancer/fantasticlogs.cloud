@@ -8,35 +8,37 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Defender for Cloud
 tags: ["Azure", "Microsoft Defender for Cloud"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
 
-Microsoft’s operation catalog identifies this action as deletion of a security solution. It is distinct from securityConnectors, IoT security solutions, and endpoint extension removal. Effects depend on the actual solution and its integration; the operation name alone does not establish sensor uninstall or loss of a vendor’s alerts.
+Microsoft’s operation catalog identifies this action as deletion of a `Microsoft.Security/securitySolutions` resource. It is distinct from `securityConnectors`, IoT security solutions, and endpoint extension removal. Effects depend on the actual solution and its integration; the operation name alone does not establish sensor uninstall or loss of a vendor’s alerts.
 
 ### Security Context
 
-Unauthorized deletion can impair a confirmed security integration (contextual T1685). Approved decommissioning is also possible. The sample’s product-like resource name does not verify a real supported integration or its behavior.
+Unauthorized deletion can impair a confirmed security integration (contextual `T1685`). Approved decommissioning is also possible. The sample’s product-like resource name does not verify a real supported integration or its behavior.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Security/securitySolutions/delete`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Security/securitySolutions/delete`. Correlate `status`, `subStatus`, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
-| `resourceId, correlationId` | Exact target and related operations. |
-| `status, subStatus` | Outcome, including acceptance versus final completion. |
-| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+| `operationName.value` | ARM security solution deletion (`Microsoft.Security/securitySolutions/delete`). |
+| `caller` | Principal deleting the security solution resource; inspect `claims.ipaddr` and `claims.appid`. |
+| `resourceId` | Full ARM path naming the deleted security solution and resource group. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`). |
+| `subscriptionId` | Affected Azure subscription; inspect `tenantId` for Entra tenant context. |
+| `correlationId` | Correlates solution deletion with companion Defender plan downgrades or alert suppression rules. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
 2. Recover the solution resource definition, provider/version, ownership, and linked components.
-3. Verify final deletion and consult the actual integration’s documentation for lifecycle effects.
+3. Verify final deletion, check companion [Defender pricing writes](/events/azure-microsoft-security-pricings-write/) or [alert suppression rules](/events/azure-microsoft-security-alertssuppressionrules-write/), and consult the actual integration’s documentation for lifecycle effects.
 4. Compare vendor-side protection and alert delivery before/after the change; preserve independently stored findings.
 
 ### Sample Event
@@ -118,5 +120,6 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/role-based-access-control/permissions/security)
+- [Azure RBAC resource provider operations: Microsoft.Security](https://learn.microsoft.com/en-us/azure/role-based-access-control/permissions/security)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

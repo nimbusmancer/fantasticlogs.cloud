@@ -8,36 +8,38 @@ techniques:
 csp: Azure
 service: Azure - Azure SQL
 tags: ["Azure", "Azure SQL"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
 
-Deletes the database resource. A deleted database can be restored on the surviving logical server within applicable backup retention. Deleting the logical server is a different operation and also removes its PITR backups; separately retained long-term backups require separate review.
+Deletes the Azure SQL Database resource. A deleted database can be restored on the surviving logical server within applicable point-in-time restore (PITR) backup retention. Deleting the logical server is a different operation and also removes its PITR backups; separately retained long-term backups require separate review.
 
 ### Security Context
 
-Malicious deletion can cause outage or data loss (contextual T1485), but it does not automatically establish irreversible destruction. Azure SQL Database’s built-in backup system is not the same as a Recovery Services protected item for SQL Server in a VM.
+Malicious deletion can cause outage or data loss (contextual `T1485`), but it does not automatically establish irreversible destruction. Azure SQL Database’s built-in backup system is not the same as a Recovery Services protected item for SQL Server in a VM.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Sql/servers/databases/delete`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Sql/servers/databases/delete`. Correlate `status`, `subStatus`, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
-| `resourceId, correlationId` | Exact target and related operations. |
-| `status, subStatus` | Outcome, including acceptance versus final completion. |
-| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+| `operationName.value` | ARM Azure SQL Database deletion (`Microsoft.Sql/servers/databases/delete`). |
+| `caller` | Principal deleting the database; inspect `claims.ipaddr` and `claims.appid` for client context. |
+| `resourceId` | Full ARM path naming the logical SQL server and deleted database. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`). |
+| `subscriptionId` | Affected Azure subscription; inspect `tenantId` for Entra tenant context. |
+| `correlationId` | Correlates database deletion with preceding BACPAC exports or lock removals. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Confirm final database state and approved retirement, with the logical server’s state.
-3. Inventory deleted-database backups, applicable retention, long-term retention, replicas, and external exports.
-4. Assess workload impact and coordinate supported restoration; do not invent a prior backup-deletion chain.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Confirm final database state and approved retirement, check for prior [management lock deletions](/events/azure-microsoft-authorization-locks-delete/) or [database exports](/events/azure-microsoft-sql-servers-databases-export-action/), and inspect the logical server’s state.
+3. Inventory deleted-database PITR backups, long-term retention (LTR), geo-replicas, and external exports (distinct from [Recovery Services VM backups](/events/azure-microsoft-recoveryservices-vaults-backupprotecteditems-delete/)).
+4. Assess workload impact and coordinate supported restoration; do not invent a prior backup-deletion chain without evidence.
 
 ### Sample Event
 
@@ -118,5 +120,6 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-sql/database/recovery-using-backups?view=azuresql)
+- [Azure SQL Database: Automated backups and restore](https://learn.microsoft.com/en-us/azure/azure-sql/database/recovery-using-backups?view=azuresql)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

@@ -9,36 +9,38 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and modifiedProperties serialization await lab capture."
 ---
 
 ### Event
 
-The title is an Entra directory permission name, not an audit activity name. microsoft.directory/groups/members/update excludes role-assignable groups; those require separate groupsAssignableToRoles authority. The sample illustrates Add member to group. Dynamic membership is governed by rules rather than manual additions.
+The title is an Entra directory permission name, not an audit activity name. `microsoft.directory/groups/members/update` excludes role-assignable groups; those require separate `groupsAssignableToRoles` authority. The sample illustrates `Add member to group`. Dynamic membership is governed by rules rather than manual additions.
 
 ### Security Context
 
-Unauthorized membership changes can confer additional cloud roles (contextual T1098.003), depending on the group’s actual assignments. A group name does not prove privileged access, and ownership is not equivalent to membership.
+Unauthorized membership changes can confer additional cloud roles (contextual `T1098.003`), depending on the group’s actual assignments. A group name does not prove privileged access, and ownership is not equivalent to membership.
 
 ### Log Source
 
-Microsoft Entra directory audit logs, illustrated with `activityDisplayName: Add member to group`. The catalog title is a permission label. Match target IDs and result; Graph-style JSON and Azure Monitor exports use different wrappers and casing.
+Microsoft Entra directory audit logs (`category: GroupManagement`), illustrated with `activityDisplayName: Add member to group`. The catalog title is a permission label. Match target IDs and `result`; Microsoft Graph-style JSON and Azure Monitor `AuditLogs` exports use different wrappers and casing.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `activityDisplayName, result` | Recorded activity and outcome. |
-| `initiatedBy, correlationId` | Initiating identity and related changes. |
-| `targetResources` | Target object type and ID; distinguish applications from service principals. |
-| `targetResources[].modifiedProperties` | Illustrative prior/new values; exact serialization needs captured-log validation. |
+| `activityDisplayName` | Recorded Entra group-membership activity (`Add member to group`). |
+| `initiatedBy.user.userPrincipalName` | Actor adding the group member (flag self-addition or unexpected group owners). |
+| `initiatedBy.user.ipAddress` | Source IP recorded for the initiating actor; correlate with Entra sign-in logs. |
+| `targetResources[].id` | Stable object IDs of the added principal (`User` / `ServicePrincipal`) and target `Group`; inspect `type` rather than assuming array order. |
+| `targetResources[].modifiedProperties` | Captures `Group.DisplayName` and `Group.ObjectId`; exact serialization needs captured-log validation. |
+| `correlationId` | Correlates group addition with preceding group ownership changes or subsequent resource access. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Confirm group type, membership mode, and the exact added or removed object IDs.
-3. Review actual resource-role assignments and active versus eligible access; do not infer an Entra administrator role from the group name.
-4. Verify initiating authority and correlate subsequent access rather than inventing a prior ownership change.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Confirm group type, membership mode, `isAssignableToRole`, and the exact added or removed object IDs.
+3. Review actual resource-role assignments, [direct directory roles](/events/azure-add-member-to-role/), and active versus eligible access; do not infer an Entra administrator role from the group name.
+4. Verify initiating authority and check for preceding [group ownership grants](/events/azure-add-owner-to-group/) rather than assuming how the actor gained permission.
 
 ### Sample Event
 
@@ -101,7 +103,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
   "additionalDetails": [
     {
       "key": "User-Agent",
-      "value": "python/3.11.6 (Linux-5.15.0-1052-aws-x86_64-with-glibc2.35) AZURECLI/2.56.0 (DEB)"
+      "value": "python/3.12.7 (Linux-6.8.0-1015-azure-x86_64-with-glibc2.39) AZURECLI/2.67.0 (DEB)"
     }
   ]
 }
@@ -109,7 +111,8 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/permissions-reference)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/group-post-members?view=graph-rest-1.0)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Entra built-in roles and directory permissions reference](https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/permissions-reference)
+- [Microsoft Graph: Add group member](https://learn.microsoft.com/en-us/graph/api/group-post-members?view=graph-rest-1.0)
+- [Microsoft Entra audit log activity reference](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Graph: directoryAudit resource type](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
 - [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

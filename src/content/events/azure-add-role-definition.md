@@ -9,33 +9,36 @@ techniques:
 csp: Azure
 service: Azure - Authorization
 tags: ["Azure", "Authorization"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody/responseBody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
 
-Creates a custom Azure RBAC permission definition. Actions and DataActions cover different permission planes; NotActions/NotDataActions subtract from this role’s grants and are not deny assignments. AssignableScopes controls where the role may be assigned; actual role-assignment scopes determine where a principal receives access.
+Creates a custom Azure RBAC permission definition. `Actions` and `DataActions` cover different permission planes; `NotActions`/`NotDataActions` subtract from this role’s grants and are not deny assignments. `AssignableScopes` controls where the role may be assigned; actual role-assignment scopes determine where a principal receives access.
 
 ### Security Context
 
-A malicious definition may prepare additional cloud-role access (contextual T1098.003), but definition creation does not assign it to anyone. Wildcard snapshot permissions warrant review; they do not establish permission over every source disk, successful snapshot creation, or exported contents. Approved role maintenance uses the same operation.
+A malicious definition may prepare additional cloud-role access (contextual `T1098.003`), but definition creation does not assign it to anyone. Wildcard snapshot permissions warrant review; they do not establish permission over every source disk, successful snapshot creation, or exported contents. Approved role maintenance uses the same operation.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Authorization/roleDefinitions/write`. This page’s title is a catalog label for the ARM operation, not the similarly named Entra RoleManagement audit activity. Creation and update share the same operation name; use result, resource history, and prior state to distinguish them. Request/response bodies are not guaranteed in Activity Log exports.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Authorization/roleDefinitions/write`. This page’s title is a catalog label for the ARM operation, not the similarly named Entra `RoleManagement` audit activity. Creation and [role-definition updates](/events/azure-update-role-definition/) share the same operation name; use `subStatus` (`Created` vs. `OK`), resource history, and prior state to distinguish them. Request/response bodies are not guaranteed in Activity Log exports.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `operationName.value, resourceId` | ARM role-definition write operation and definition ID. |
-| `properties.requestbody, properties.responseBody` | Definition if included; payload presence is not guaranteed. |
-| `status, correlationId, operationId` | Recorded result and related operation records. |
+| `operationName.value` | ARM role-definition write operation (`Microsoft.Authorization/roleDefinitions/write`). |
+| `caller` | Initiating principal UPN or service-principal object ID; cross-check `claims` for tenant, `appid`, and `ipaddr`. |
+| `resourceId` | Full ARM path of the custom role definition including scope and role GUID. |
+| `properties.requestbody` | Submitted role definition JSON (`actions`, `dataActions`, `assignableScopes`) if included; payload presence is not guaranteed. |
+| `status.value` | Recorded outcome (`Succeeded`, `Started`, `Failed`) paired with `subStatus.value` (`Created` vs. `OK`). |
+| `correlationId` | Correlates `Started` and `Succeeded` Activity Log events and companion RBAC assignments. |
 
 ### What to Investigate
 
 1. Confirm the recorded outcome and match the initiating identity, target, and timing to an approved change.
-2. Recover the prior and resulting definitions and compare all permission arrays and assignment eligibility scopes.
+2. Recover the prior and resulting definitions (compare with [Update Role Definition](/events/azure-update-role-definition/)) and inspect all permission arrays (`actions`, `dataActions`, `assignableScopes`).
 3. Enumerate actual role assignments, their scopes, conditions, and applicable deny assignments; do not infer effective access from the role name.
 4. Correlate [role assignments](/events/azure-microsoft-authorization-roleassignments-write/) and subsequent resource operations before claiming escalation or data theft.
 
@@ -126,9 +129,9 @@ Exact field presence, target ordering, modified-property names, and payload seri
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-definitions)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-assignments)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/role-based-access-control/custom-roles)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/authorization/role-definitions/create-or-update?view=rest-authorization-2022-04-01)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
+- [Azure RBAC: Understand Azure role definitions](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-definitions)
+- [Azure RBAC: Understand role assignments](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-assignments)
+- [Azure RBAC: Azure custom roles](https://learn.microsoft.com/en-us/azure/role-based-access-control/custom-roles)
+- [Azure REST API: Role Definitions - Create Or Update](https://learn.microsoft.com/en-us/rest/api/authorization/role-definitions/create-or-update?view=rest-authorization-2022-04-01)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

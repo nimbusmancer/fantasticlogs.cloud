@@ -8,16 +8,16 @@ techniques:
 csp: Azure
 service: Azure - Azure Storage
 tags: ["Azure", "Azure Storage"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
 
-Account deletion removes access to its storage services. Container/blob soft-delete does not protect against account deletion. Microsoft provides a best-effort account recovery path for eligible ARM accounts deleted within 14 days, subject to conditions including no reuse of the name; recovery is not guaranteed.
+Account deletion removes access to all of its storage services (Blobs, Files, Queues, Tables). Container/blob soft-delete does not protect against account deletion. Microsoft provides a best-effort account recovery path for eligible ARM accounts deleted within 14 days, subject to conditions including no reuse of the globally unique name; recovery is not guaranteed.
 
 ### Security Context
 
-Unauthorized deletion can cause outage and data loss (T1485). Do not conclude either certain recoverability or certain permanent loss from the event alone. Approved decommissioning and independent copies must also be considered.
+Unauthorized deletion can cause outage and data loss (`T1485`). Do not conclude either certain recoverability or certain permanent loss from the event alone. Approved decommissioning and independent copies must also be considered.
 
 ### Log Source
 
@@ -27,16 +27,18 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Recorded actor/authorization context; verify effective authority. |
-| `resourceId, correlationId` | Exact target and related management operations. |
-| `status, subStatus` | Outcome and any asynchronous follow-up. |
-| `properties.requestbody` | Submitted configuration where present; returned secrets are intentionally absent. |
+| `operationName.value` | ARM Storage account deletion (`Microsoft.Storage/storageAccounts/delete`). |
+| `caller` | Principal deleting the storage account; inspect `claims.ipaddr` and `claims.appid` for client context. |
+| `resourceId` | Full ARM path naming the deleted storage account and resource group. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`). |
+| `subscriptionId` | Affected Azure subscription; inspect `tenantId` for Entra tenant context. |
+| `correlationId` | Correlates account deletion with prior lock removals, container deletions, or key listings. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Confirm the exact account, final deletion, approval, and dependent workloads.
-3. Check recovery eligibility promptly, including name reuse, resource group availability, and customer-managed encryption-key dependencies.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Confirm the exact account, final deletion, approval, dependent workloads, and any preceding [management lock deletion](/events/azure-microsoft-authorization-locks-delete/), [container deletion](/events/azure-microsoft-storage-storageaccounts-blobservices-containers-delete/), or [key listing](/events/azure-microsoft-storage-storageaccounts-listkeys-action/).
+3. Check recovery eligibility promptly (14-day window), including name reuse, resource group availability, and customer-managed encryption-key dependencies.
 4. Inventory external backups and restore dependencies; linked private endpoints are not automatically recreated during recovery.
 
 ### Sample Event
@@ -118,6 +120,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/storage/common/storage-account-recover)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/storage/blobs/soft-delete-container-overview)
+- [Azure Storage: Recover a deleted storage account](https://learn.microsoft.com/en-us/azure/storage/common/storage-account-recover)
+- [Azure Storage: Soft delete for containers](https://learn.microsoft.com/en-us/azure/storage/blobs/soft-delete-container-overview)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

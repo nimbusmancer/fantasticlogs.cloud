@@ -1,40 +1,44 @@
 ---
 title: Microsoft.Compute/virtualMachines/write
 description: "Creates or updates an Azure virtual machine resource."
-tactics: []
-techniques: []
+tactics:
+  - defense-impairment
+techniques:
+  - T1578.002
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
 
-This is the generic VM create/update operation. VM extensions are separate child resources, even when an ARM deployment provisions them alongside a VM. A virtualMachines/write event does not demonstrate a Custom Script Extension or script execution.
+`Microsoft.Compute/virtualMachines/write` is the generic ARM virtual machine create/update operation (`subStatus: Created` for new instances or `OK` for updates). VM extensions such as Custom Script are separate child resources (`Microsoft.Compute/virtualMachines/extensions/write`), even when an ARM deployment provisions them alongside a VM. A `virtualMachines/write` event alone does not establish a Custom Script Extension or guest script execution.
 
 ### Security Context
 
-Unexpected VM changes warrant investigation, but the operation alone does not establish execution or persistence. No ATT&CK technique is assigned without more specific configuration and outcome evidence.
+Unauthorized VM creation can spin up rogue compute instances outside standard monitoring or security baselines (`T1578.002`, cross-cloud parity with AWS `RunInstances` and GCP `compute.instances.insert`), attach a privileged Managed Identity, or stage cryptojacking and jump-box infrastructure. Approved infrastructure provisioning routinely emits this event; inspect deployment templates and companion extension writes before attributing script execution or persistence.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Compute/virtualMachines/write`. Inspect status/subStatus and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Compute/virtualMachines/write`. Inspect `status`/`subStatus` and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Initiating identity and recorded authorization context; corroborate effective permissions. |
-| `resourceId, correlationId` | Target and related operation records. |
-| `status, subStatus` | Outcome and asynchronous acceptance versus completion. |
-| `properties.requestbody, httpRequest` | Configuration or command and endpoint when present; these fields are not guaranteed. |
+| `operationName.value` | ARM virtual machine create/update (`Microsoft.Compute/virtualMachines/write`). |
+| `caller` | Principal creating or updating the VM; inspect `claims.ipaddr` and `claims.appid` for client context. |
+| `resourceId` | Full ARM path naming the created or modified VM and resource group. |
+| `status.value` | Outcome paired with `subStatus.value` (`Created` HTTP 201 for new VMs vs. `OK` for updates). |
+| `httpRequest.clientIpAddress` | Client IP issuing the ARM `PUT` request. |
+| `correlationId` | Correlates VM creation with companion extension writes, identity attachments, and NIC/NSG writes. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Recover the actual deployment and previous/new VM configuration to distinguish creation from an update.
-3. Correlate separate [extension writes](/events/azure-microsoft-compute-virtualmachines-extensions-write/) or [Run Command](/events/azure-microsoft-compute-virtualmachines-runcommand-action/) records.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved deployment pipeline or ticket.
+2. Recover the actual deployment and previous/new VM configuration (VM size/GPU SKU, `osProfile.customData`, attached Managed Identities, and public IP/NSG) to distinguish creation from an update.
+3. Correlate separate [extension writes](/events/azure-microsoft-compute-virtualmachines-extensions-write/), [Run Command](/events/azure-microsoft-compute-virtualmachines-runcommand-action/), [SSH key writes](/events/azure-microsoft-compute-sshpublickeys-write/), or [VM deletion](/events/azure-microsoft-compute-virtualmachines-delete/) records.
 4. Check provisioning outcome and guest evidence before attributing script execution or persistent access.
 
 ### Sample Event
@@ -121,5 +125,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/compute/virtual-machines/create-or-update?view=rest-compute-2026-04-01)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/virtual-machines/extensions/custom-script-linux)
+- [Azure REST API: Virtual Machines - Create Or Update](https://learn.microsoft.com/en-us/rest/api/compute/virtual-machines/create-or-update?view=rest-compute-2026-04-01)
+- [Azure Virtual Machines: Custom Script Extension for Linux](https://learn.microsoft.com/en-us/azure/virtual-machines/extensions/custom-script-linux)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
+- [MITRE ATT&CK T1578.002](https://attack.mitre.org/techniques/T1578/002/)

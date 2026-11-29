@@ -8,33 +8,37 @@ techniques:
 csp: Azure
 service: Azure - Authorization
 tags: ["Azure", "Authorization"]
-reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; tenant-level Directory Activity Log routing and claims serialization await lab capture."
 ---
 
 ### Event
 
-Allows a Global Administrator to obtain User Access Administrator at Azure root scope (/), covering associated subscriptions and management groups. Root scope is not the tenant root management-group resource. The role permits access management; it is not itself Owner or unrestricted data-plane access.
+Allows a Global Administrator to obtain User Access Administrator at Azure root scope (`/`), covering associated subscriptions and management groups. Root scope is not the tenant root management-group resource. The role permits access management; it is not itself Owner or unrestricted data-plane access.
 
 ### Security Context
 
-Unauthorized elevation can add cloud-role privileges (T1098.003). Recovery administration is a legitimate use. It starts with Entra Global Administrator authority; it does not grant that directory role. Additional assignments may provide broader resource access.
+Unauthorized elevation can add cloud-role privileges (`T1098.003`). Recovery administration is a legitimate use. It starts with Entra Global Administrator authority; it does not grant that directory role. Additional assignments may provide broader resource access.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Authorization/elevateAccess/action`. Inspect status/subStatus and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent. This is tenant-level Directory Activity, not necessarily part of a subscription-only export. Microsoft also documents Entra elevated-access audit records; verify collection in the tenant.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Authorization/elevateAccess/action`. Inspect `status`/`subStatus` and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent. This is tenant-level Directory Activity, not necessarily part of a subscription-only export. Microsoft also documents Entra elevated-access audit records; verify collection in the tenant.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, tenantId` | Requesting identity and tenant context. |
-| `authorization.scope, subscriptionId` | Tenant-level operation; an empty subscriptionId is expected in the illustrative record. |
+| `operationName.value` | Tenant-level elevation operation (`Microsoft.Authorization/elevateAccess/action`). |
+| `caller` | Global Administrator UPN invoking elevation; cross-check `claims.ipaddr` and `claims.wids` (`62e90394-69f5-4237-9190-012177145e10`). |
+| `authorization.scope` | `/providers/Microsoft.Authorization` (tenant-level operation where an empty `subscriptionId` is expected). |
+| `tenantId` | Microsoft Entra tenant identifier receiving root-scope User Access Administrator elevation. |
+| `status.value` | Recorded outcome (`Succeeded` or `Failed`) paired with `subStatus.value`. |
+| `correlationId` | Correlates elevation with immediate root-scope or subscription RBAC role assignments. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify Global Administrator status/activation and the approved reason for elevation.
-3. Inspect the resulting User Access Administrator assignment at / and subsequent role grants.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved break-glass/recovery ticket.
+2. Verify Global Administrator status or [PIM activation](/events/azure-add-eligible-member-to-role-in-pim-completed/) (or prior [direct role grant](/events/azure-add-member-to-role/)) and the approved reason for elevation.
+3. Inspect the resulting User Access Administrator assignment at `/` and any subsequent [Azure RBAC role assignments](/events/azure-microsoft-authorization-roleassignments-write/).
 4. Verify elevated access was removed when no longer needed; deactivating PIM Global Administrator does not itself remove this separate root assignment.
 
 ### Sample Event
@@ -124,5 +128,6 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/role-based-access-control/elevate-access-global-admin)
+- [Azure RBAC: Elevate access to manage all Azure subscriptions and management groups](https://learn.microsoft.com/en-us/azure/role-based-access-control/elevate-access-global-admin)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

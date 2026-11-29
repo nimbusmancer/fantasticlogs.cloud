@@ -8,35 +8,37 @@ techniques:
 csp: Azure
 service: Azure - Network Watcher
 tags: ["Azure", "Network Watcher"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
 
-Removes a flow-log resource; inspect targetResourceId to distinguish NSG from virtual-network logging and determine scope. Deletion stops that configuration’s collection but does not delete previously stored flow records. NSG flow logs retire September 30, 2027, and new NSG flow logs can no longer be created; planned migration to VNet flow logs is relevant context.
+Removes a flow-log resource; inspect `targetResourceId` to distinguish NSG from virtual-network logging and determine scope. Deletion stops that configuration’s collection but does not delete previously stored flow records. NSG flow logs retire September 30, 2027, and new NSG flow logs can no longer be created; planned migration to VNet flow logs is relevant context.
 
 ### Security Context
 
-Unauthorized deletion of an active configuration can impair cloud logging (T1685.002). It neither changes packet filtering nor proves that every network visibility source is gone. Migration or removal of an already-disabled configuration can be legitimate.
+Unauthorized deletion of an active configuration can impair cloud logging (`T1685.002`). It neither changes packet filtering nor proves that every network visibility source is gone. Migration or removal of an already-disabled configuration can be legitimate.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Network/networkWatchers/flowLogs/delete`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Network/networkWatchers/flowLogs/delete`. Correlate `status`, `subStatus`, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
-| `resourceId, correlationId` | Exact target and related operations. |
-| `status, subStatus` | Outcome, including acceptance versus final completion. |
-| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+| `operationName.value` | ARM Network Watcher flow-log deletion (`Microsoft.Network/networkWatchers/flowLogs/delete`). |
+| `caller` | Principal deleting the flow-log configuration; inspect `claims.ipaddr` and `claims.appid`. |
+| `resourceId` | Full ARM path naming the regional Network Watcher and deleted flow-log resource. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`). |
+| `subscriptionId` | Affected Azure subscription; inspect `tenantId` for Entra tenant context. |
+| `correlationId` | Correlates flow-log removal with companion diagnostic-setting deletions or NSG changes. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Recover targetResourceId, enabled state, storage destination, retention, and Traffic Analytics settings.
-3. Check approved NSG-to-VNet migration and confirm replacement logging actually receives data.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Recover `targetResourceId`, enabled state, storage destination, retention, and Traffic Analytics settings.
+3. Check approved NSG-to-VNet migration, companion [diagnostic-setting deletions](/events/azure-microsoft-insights-diagnosticsettings-delete/) or [NSG changes](/events/azure-microsoft-network-networksecuritygroups-delete/), and confirm replacement logging actually receives data.
 4. Measure the affected collection interval and preserve historical storage records and other network evidence.
 
 ### Sample Event
@@ -118,6 +120,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/network-watcher/nsg-flow-logs-manage)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/network-watcher/nsg-flow-logs-migrate)
+- [Azure Network Watcher: Manage NSG flow logs](https://learn.microsoft.com/en-us/azure/network-watcher/nsg-flow-logs-manage)
+- [Azure Network Watcher: Migrate NSG flow logs to VNet flow logs](https://learn.microsoft.com/en-us/azure/network-watcher/nsg-flow-logs-migrate)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

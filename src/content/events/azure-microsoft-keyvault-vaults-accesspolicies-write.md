@@ -5,40 +5,42 @@ tactics:
   - persistence
   - privilege-escalation
 techniques:
-  - T1098
+  - T1098.003
 csp: Azure
 service: Azure - Key Vault
 tags: ["Azure", "Key Vault"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
 
-Changes data-plane permissions under the vault access-policy authorization model. In Azure RBAC mode, data access is controlled by role assignments instead. The API selects add, replace, or remove in the URL operationKind; a body alone does not identify the mode.
+Changes data-plane permissions under the vault access-policy authorization model. In Azure RBAC mode, data access is controlled by role assignments instead. The API selects `add`, `replace`, or `remove` in the URL `operationKind`; a body alone does not identify the mode.
 
 ### Security Context
 
-Unauthorized grants can support account manipulation (T1098). Secret get can disclose a secret value, while key get returns public material/metadata rather than private keys. A policy change does not prove subsequent data access and does not override network restrictions.
+Unauthorized access-policy grants confer additional cloud-role privileges (`T1098.003`) over vault secrets, keys, and certificates. Secret `get` can disclose a secret value, while key `get` returns public material/metadata rather than private keys. A policy change does not prove subsequent data access and does not override network restrictions.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.KeyVault/vaults/accessPolicies/write`. Inspect status/subStatus and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.KeyVault/vaults/accessPolicies/write`. Inspect `status`/`subStatus` and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Initiating identity and recorded authorization context; corroborate effective permissions. |
-| `resourceId, correlationId` | Target and related operation records. |
-| `status, subStatus` | Outcome and asynchronous acceptance versus completion. |
-| `properties.requestbody, httpRequest` | Configuration or command and endpoint when present; these fields are not guaranteed. |
+| `operationName.value` | ARM Key Vault access-policy write (`Microsoft.KeyVault/vaults/accessPolicies/write`). |
+| `caller` | Principal modifying vault data-plane permissions; inspect `claims.ipaddr` and `claims.appid`. |
+| `resourceId` | Full ARM path naming the targeted Key Vault and resource group. |
+| `properties.requestbody` | Submitted `accessPolicies[]` array containing recipient `objectId`, `tenantId`, and `permissions` (`keys`, `secrets`, `certificates`) when exported. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`). |
+| `correlationId` | Correlates access-policy changes with immediately following `SecretGet` reads or firewall edits (`VaultPatch`). |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify the vault authorization model, request URL operationKind, and previous/new policy entries.
-3. Review the principal IDs and individual key, secret, and certificate permissions; key get/list does not grant decrypt.
-4. Correlate authorized AuditEvent collection and actual successful reads, with network restrictions and resource state.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Verify the vault authorization model, request URL `operationKind`, previous/new policy entries, and companion [Key Vault network/configuration patches](/events/azure-vaultpatch/).
+3. Review the principal IDs and individual key, secret, and certificate permissions; key `get`/`list` does not grant `decrypt`.
+4. Correlate Key Vault `AuditEvent` logs including [secret reads](/events/azure-microsoft-keyvault-vaults-secrets-read/), [certificate reads](/events/azure-microsoft-keyvault-vaults-certificates-read/), and [key reads](/events/azure-microsoft-keyvault-vaults-keys-read/), alongside vault network restrictions.
 
 ### Sample Event
 
@@ -122,6 +124,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/key-vault/general/rbac-access-policy)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/keyvault/keyvault/vaults/update-access-policy?view=rest-keyvault-keyvault-2024-11-01)
-- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)
+- [Azure Key Vault: Assign a Key Vault access policy vs. Azure RBAC](https://learn.microsoft.com/en-us/azure/key-vault/general/rbac-access-policy)
+- [Azure REST API: Vaults - Update Access Policy](https://learn.microsoft.com/en-us/rest/api/keyvault/keyvault/vaults/update-access-policy?view=rest-keyvault-keyvault-2024-11-01)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

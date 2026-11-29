@@ -4,40 +4,43 @@ description: "Requests execution of a command through AKS Run Command."
 tactics:
   - execution
 techniques:
+  - T1609
   - T1059
 csp: Azure
 service: Azure - AKS
 tags: ["Azure", "AKS"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and asynchronous completion progression await lab capture."
 ---
 
 ### Event
 
-AKS Run Command uses a command pod to run tools such as kubectl and Helm through Azure management APIs. It requires runcommand/action permission and commandResults/read to retrieve results. It avoids a direct client connection to a private API endpoint, but pod scheduling, cluster configuration, authentication context, and network requirements still matter.
+AKS Run Command uses a transient command pod to run tools such as `kubectl` and `helm` through Azure management APIs. It requires `runcommand/action` permission and `commandResults/read` to retrieve results. It avoids a direct client connection to a private API endpoint, but pod scheduling, cluster configuration, authentication context, and network requirements still matter.
 
 ### Security Context
 
-Unauthorized shell commands can support T1059. This operation alone does not prove lateral movement or execution inside an existing workload container. Accepted requests can fail later, and command output is limited to 512 kB.
+Unauthorized AKS Run Command invocations support Container Administration Command (`T1609`, cross-cloud parity with AWS ECS `ExecuteCommand` and GCP GKE `pods.exec.create`) and command/script interpretation (`T1059`). This operation alone does not prove lateral movement or execution inside an existing workload container. Accepted requests can fail later, and command output is limited to 512 kB.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.ContainerService/managedClusters/runCommand/action`. Inspect status/subStatus and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.ContainerService/managedClusters/runCommand/action`. Inspect `status`/`subStatus` and related records; asynchronous acceptance (`202 Accepted`) is not final resource-state evidence. Request bodies are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Initiating identity and recorded authorization context; corroborate effective permissions. |
-| `resourceId, correlationId` | Target and related operation records. |
-| `status, subStatus` | Outcome and asynchronous acceptance versus completion. |
-| `properties.requestbody, httpRequest` | Configuration or command and endpoint when present; these fields are not guaranteed. |
+| `operationName.value` | ARM AKS Run Command action (`Microsoft.ContainerService/managedClusters/runCommand/action`). |
+| `caller` | Principal invoking container-cluster command execution; inspect `claims.ipaddr` and `claims.appid`. |
+| `resourceId` | Full ARM path naming the targeted AKS cluster and resource group. |
+| `properties.requestbody` | Submitted `command` string (and optional context/cluster token) when included; presence is not guaranteed. |
+| `status.value` | Outcome paired with `subStatus.value` (`Accepted` HTTP 202 vs. final result). |
+| `correlationId` | Correlates asynchronous acceptance/completion records with companion kubeconfig downloads. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify approved command content, management permissions, and the cluster authentication/token context.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Verify approved command content, management permissions, and companion [admin](/events/azure-microsoft-containerservice-managedclusters-listclusteradmincredential-action/) or [user kubeconfig listings](/events/azure-microsoft-containerservice-managedclusters-listclusterusercredential-action/).
 3. Follow the asynchronous operation to its result, exit code, and logs; inspect command-pod scheduling failures.
-4. For secret queries, use Kubernetes audit and command-result evidence to determine what was actually returned; do not assume a complete dump.
+4. For secret queries, use Kubernetes audit logs (`kube-audit` / `kube-audit-admin`) and command-result evidence to determine what was actually returned; do not assume a complete dump.
 
 ### Sample Event
 
@@ -124,6 +127,8 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/aks/access-private-cluster)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/aks/managed-clusters/run-command?view=rest-aks-2026-02-01)
+- [Azure Kubernetes Service: Access a private AKS cluster using Run Command](https://learn.microsoft.com/en-us/azure/aks/access-private-cluster)
+- [Azure REST API: Managed Clusters - Run Command](https://learn.microsoft.com/en-us/rest/api/aks/managed-clusters/run-command?view=rest-aks-2026-02-01)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
+- [MITRE ATT&CK T1609](https://attack.mitre.org/techniques/T1609/)
 - [MITRE ATT&CK T1059](https://attack.mitre.org/techniques/T1059/)

@@ -8,35 +8,37 @@ techniques:
 csp: Azure
 service: Azure - Network
 tags: ["Azure", "Network"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
 
-Writes a VNet peering configuration. Both sides must reach Connected for peering to be established, and address spaces must not overlap. Peering is not inherently transitive; NSGs, routes, forwarded-traffic settings, and gateways still control usable paths.
+Writes a VNet peering configuration. Both sides must reach `Connected` for peering to be established, and address spaces must not overlap. Peering is not inherently transitive; NSGs, routes, forwarded-traffic settings, and gateways still control usable paths.
 
 ### Security Context
 
-Unauthorized peering can bridge an intended network boundary (contextual T1599). An approved topology change is also common. One successful write does not demonstrate completed cross-subscription connectivity or access to security tooling.
+Unauthorized peering can bridge an intended network boundary (contextual `T1599`). An approved topology change is also common. One successful write does not demonstrate completed cross-subscription connectivity or access to security tooling.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Network/virtualNetworks/virtualNetworkPeerings/write`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Network/virtualNetworks/virtualNetworkPeerings/write`. Correlate `status`, `subStatus`, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
-| `resourceId, correlationId` | Exact target and related operations. |
-| `status, subStatus` | Outcome, including acceptance versus final completion. |
-| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+| `operationName.value` | ARM VNet peering write (`Microsoft.Network/virtualNetworks/virtualNetworkPeerings/write`). |
+| `caller` | Principal creating or updating the peering link; inspect `claims.ipaddr` and `claims.appid`. |
+| `resourceId` | Local VNet and peering resource path. |
+| `properties.requestbody` | Submitted `remoteVirtualNetwork.id`, `allowVirtualNetworkAccess`, `allowForwardedTraffic`, and gateway transit flags when exported. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`Created` vs. `OK`). |
+| `correlationId` | Correlates local peering setup with reciprocal remote-VNet peering writes or NSG edits. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify authority and change approval on both VNets and recover both peering configurations/states.
-3. Review allowVirtualNetworkAccess, forwarded traffic, gateway settings, address spaces, effective routes, and NSGs.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved network change ticket.
+2. Verify authority and change approval on both VNets (especially across subscriptions or tenants) and recover both peering configurations/states.
+3. Review `allowVirtualNetworkAccess`, `allowForwardedTraffic`, gateway settings, address spaces, effective routes, and companion [NSG rule writes](/events/azure-microsoft-network-networksecuritygroups-securityrules-write/) or [flow-log deletions](/events/azure-microsoft-network-networkwatchers-flowlogs-delete/).
 4. Correlate actual traffic and workload authentication before claiming access to the remote network.
 
 ### Sample Event
@@ -119,6 +121,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-manage-peering)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-peering-overview)
+- [Azure Virtual Network: Create, change, or delete a virtual network peering](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-manage-peering)
+- [Azure virtual network peering overview](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-network-peering-overview)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1599](https://attack.mitre.org/techniques/T1599/)

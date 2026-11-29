@@ -8,36 +8,38 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; ConditionalAccessPolicy modifiedProperties JSON serialization awaits lab capture."
 ---
 
 ### Event
 
-Changes policy assignments, conditions, grant/session controls, or state. An exclusion removes a user from this policy’s scope, not from every authentication requirement. All other applicable enabled policies and service requirements still matter; report-only and disabled policies have different effects.
+Changes Conditional Access policy assignments, conditions, grant/session controls, or state. An exclusion removes a user from this policy’s scope, not from every authentication requirement. All other applicable enabled policies and service requirements still matter; report-only and disabled policies have different effects.
 
 ### Security Context
 
-Unauthorized exclusions can modify authentication defenses (T1556.009). Approved emergency-access design and policy maintenance can produce similar changes. A policy name or one exclusion does not prove password-only access or a successful sign-in.
+Unauthorized exclusions, state downgrades (`enabled` → `disabled` / `enabledForReportingButNotEnforced`), or weakened grant controls modify authentication defenses (`T1556.009`). Approved emergency-access design and policy maintenance can produce similar changes. A policy name or one exclusion does not prove password-only access or a successful sign-in.
 
 ### Log Source
 
-Microsoft Entra directory audit logs, illustrated with `activityDisplayName: Update conditional access policy`. Match result, actor, and target IDs. Graph-style exports and Azure Monitor wrappers differ; exact modified-property and additionalDetails serialization still needs captured-log validation.
+Microsoft Entra directory audit logs (`loggedByService: Conditional Access`, `category: Policy`), illustrated with `activityDisplayName: Update conditional access policy`. Match `result`, actor, and target IDs. Microsoft Graph-style exports and Azure Monitor `AuditLogs` wrappers differ; exact modified-property and `additionalDetails` serialization still needs captured-log validation.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `activityDisplayName, result` | Recorded activity and outcome. |
-| `initiatedBy, correlationId` | Actor and related changes; verify actual administrative authority. |
-| `targetResources` | Target ID/type and illustrative old/new properties. |
-| `additionalDetails` | Optional method/client context; do not assume all exports expose full values. |
+| `activityDisplayName` | Conditional Access modification (`Update conditional access policy` vs. `Delete conditional access policy`). |
+| `initiatedBy.user.userPrincipalName` | Actor modifying the policy; verify Conditional Access Administrator or Global Administrator authority. |
+| `initiatedBy.user.ipAddress` | Source IP recorded for the initiating actor; correlate with Entra sign-in logs. |
+| `targetResources[].id` | Modified policy GUID paired with `targetResources[].displayName`. |
+| `targetResources[].modifiedProperties` | Full before/after `ConditionalAccessPolicy` JSON (`oldValue` vs. `newValue`); diff `state`, `excludeUsers`, `excludeGroups`, `excludeLocations`, and `grantControls`. |
+| `correlationId` | Correlates policy modification with companion named-location updates or subsequent sign-ins. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Compare full old/new policy JSON, including state, included roles, applications, exclusions, and controls.
-3. Verify approval and evaluate all applicable policies and the user’s actual role/assignment context.
-4. Correlate sign-in Conditional Access results and authentication details before claiming MFA bypass.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved change ticket.
+2. Compare full `oldValue` vs. `newValue` policy JSON, including `state`, included roles, applications, exclusions, and grant/session controls.
+3. Verify approval and check companion [named location updates](/events/azure-update-named-location/) or [per-user MFA disablement](/events/azure-disable-strong-authentication/).
+4. Correlate sign-in Conditional Access evaluation results (`conditionalAccessStatus`) and authentication details before claiming MFA bypass.
 
 ### Sample Event
 
@@ -84,7 +86,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
   "additionalDetails": [
     {
       "key": "User-Agent",
-      "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36"
+      "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     }
   ]
 }
@@ -92,6 +94,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/conditional-access/concept-conditional-access-policies)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Entra: What is Conditional Access?](https://learn.microsoft.com/en-us/entra/identity/conditional-access/concept-conditional-access-policies)
+- [Microsoft Entra audit log activity reference](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Graph: directoryAudit resource type](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
 - [MITRE ATT&CK T1556.009](https://attack.mitre.org/techniques/T1556/009/)

@@ -8,36 +8,38 @@ techniques:
 csp: Azure
 service: Azure - Container Registry
 tags: ["Azure", "Container Registry"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
 
-The registry admin account must be enabled. Its username and two independently renewable passwords provide shared registry push/pull access. ARM permission to retrieve credentials and subsequent registry authentication are separate; network restrictions still apply.
+The registry admin account must be enabled (`adminUserEnabled: true`). Its username and two independently renewable passwords provide shared registry push/pull access. ARM permission to retrieve credentials and subsequent registry authentication are separate; network restrictions still apply.
 
 ### Security Context
 
-Unauthorized credential retrieval can support T1552. Approved provisioning also uses this operation. A successful request does not prove image download, modification, or deployment to an AKS workload.
+Unauthorized credential retrieval can expose shared registry credentials (`T1552`). Approved provisioning also uses this operation. A successful request does not prove image download, modification, or deployment to an AKS workload.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.ContainerRegistry/registries/listCredentials/action`. Inspect status/subStatus and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.ContainerRegistry/registries/listCredentials/action`. Inspect `status`/`subStatus` and related records; asynchronous acceptance is not final resource-state evidence. Request/response bodies are optional and export-dependent, and returned passwords are not written to Activity Logs.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Initiating identity and recorded authorization context; corroborate effective permissions. |
-| `resourceId, correlationId` | Target and related operation records. |
-| `status, subStatus` | Outcome and asynchronous acceptance versus completion. |
-| `properties.requestbody, httpRequest` | Configuration or command and endpoint when present; these fields are not guaranteed. |
+| `operationName.value` | ARM Container Registry credential listing (`Microsoft.ContainerRegistry/registries/listCredentials/action`). |
+| `caller` | Principal retrieving the shared registry admin passwords; inspect `claims.ipaddr` and `claims.appid`. |
+| `resourceId` | Full ARM path naming the targeted Azure Container Registry and resource group. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`); passwords are never logged. |
+| `httpRequest.clientIpAddress` | Client IP issuing the ARM `POST /listCredentials` request. |
+| `correlationId` | Correlates `Started`/`Succeeded` Activity Log records with parallel AKS or storage key retrieval bursts. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Check adminUserEnabled, caller authorization, and the approved need for shared credentials.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Check `adminUserEnabled`, caller authorization, and the approved need for shared admin credentials instead of Entra RBAC or scoped tokens.
 3. Inspect registry network restrictions and password rotation history; handle any returned passwords as secrets.
-4. Correlate actual registry push/pull and deployment evidence before claiming workload compromise.
+4. Correlate actual ACR diagnostic logs (`ContainerRegistryLoginEvents`, `ContainerRegistryRepositoryEvents`) and [AKS cluster activity](/events/azure-microsoft-containerservice-managedclusters-runcommand-action/) before claiming workload compromise.
 
 ### Sample Event
 
@@ -123,5 +125,6 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/container-registry/container-registry-authentication)
+- [Azure Container Registry authentication options](https://learn.microsoft.com/en-us/azure/container-registry/container-registry-authentication)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)

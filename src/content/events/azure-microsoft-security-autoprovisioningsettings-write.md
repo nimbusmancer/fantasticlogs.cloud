@@ -8,35 +8,37 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Defender for Cloud
 tags: ["Azure", "Microsoft Defender for Cloud"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
 
-The legacy API exposes autoProvision On/Off for automatic security-agent installation. Microsoft retired Log Analytics agent (MMA) auto-provisioning in 2024. This setting must not be treated as a current universal switch for Azure Monitor Agent, Defender for Endpoint, agentless scanning, or all Defender resource inventory.
+The legacy API exposes `autoProvision` (`On`/`Off`) for automatic security-agent installation. Microsoft retired Log Analytics agent (MMA) auto-provisioning in 2024. This setting must not be treated as a current universal switch for Azure Monitor Agent (AMA), Defender for Endpoint, agentless scanning, or all Defender resource inventory.
 
 ### Security Context
 
-Historically, disabling a functioning provisioning path could impair monitoring (contextual T1685). A present-day Off write can be obsolete configuration or cleanup and does not prove new machines lack protection. Existing agents are not shown being uninstalled by this event.
+Historically, disabling a functioning provisioning path could impair monitoring (contextual `T1685`). A present-day `Off` write can be obsolete configuration or cleanup and does not prove new machines lack protection. Existing agents are not shown being uninstalled by this event.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Security/autoProvisioningSettings/write`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Security/autoProvisioningSettings/write`. Correlate `status`, `subStatus`, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
-| `resourceId, correlationId` | Exact target and related operations. |
-| `status, subStatus` | Outcome, including acceptance versus final completion. |
-| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+| `operationName.value` | ARM Defender auto-provisioning setting write (`Microsoft.Security/autoProvisioningSettings/write`). |
+| `caller` | Principal modifying the auto-provisioning setting; inspect `claims.ipaddr` and `claims.appid`. |
+| `resourceId` | Subscription scope and setting name (`default`). |
+| `properties.requestbody` | Submitted `autoProvision` value (`Off` vs. `On`) when included in the Activity Log export. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`). |
+| `correlationId` | Correlates auto-provisioning changes with Defender plan downgrades, suppression rules, or Arc extension removals. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
 2. Establish the event date, prior setting, and whether any provisioning path still depends on this legacy setting.
-3. Inspect actual AMA policy/DCR assignments, Defender plan extensions, MDE onboarding, and agentless coverage separately.
+3. Inspect actual AMA policy/DCR assignments, [Defender plan pricing changes](/events/azure-microsoft-security-pricings-write/), [alert suppression rules](/events/azure-microsoft-security-alertssuppressionrules-write/), and [Arc endpoint extension deletions](/events/azure-microsoft-hybridcomputer-machines-extensions-delete/) separately.
 4. Compare newly deployed machines and real telemetry with approved changes before asserting a monitoring gap.
 
 ### Sample Event
@@ -119,6 +121,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/defenderforcloud/auto-provisioning-settings/create?view=rest-defenderforcloud-2017-08-01-preview)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/defender-for-cloud/prepare-deprecation-log-analytics-mma-agent)
+- [Azure REST API: Auto Provisioning Settings - Create](https://learn.microsoft.com/en-us/rest/api/defenderforcloud/auto-provisioning-settings/create?view=rest-defenderforcloud-2017-08-01-preview)
+- [Microsoft Defender for Cloud: Deprecation of Log Analytics (MMA) agent](https://learn.microsoft.com/en-us/azure/defender-for-cloud/prepare-deprecation-log-analytics-mma-agent)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

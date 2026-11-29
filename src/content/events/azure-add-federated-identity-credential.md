@@ -3,12 +3,15 @@ title: Add Federated Identity Credential
 description: Adds an external workload trust to a Microsoft Entra application registration.
 tactics:
   - persistence
+  - privilege-escalation
+  - defense-impairment
 techniques:
   - T1098.001
+  - T1484.002
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; exact activityDisplayName and FederatedIdentityCredentials modifiedProperties serialization await lab capture."
 ---
 
 ### Event
@@ -17,20 +20,22 @@ Adds a federated identity credential to an application registration, configuring
 
 ### Security Context
 
-An unauthorized trust can add an authentication path to an existing application (T1098.001). Legitimate CI/CD commonly uses workload federation. Rotating a separate client secret does not remove the federated trust, but this does not make federation unlogged or immune to access controls. The public GitHub issuer is shared infrastructure; the repository/subject configuration and who controls the workload determine the risk.
+An unauthorized federated trust adds a passwordless authentication path to an existing application (`T1098.001`) by modifying external identity trust (`T1484.002`). Legitimate CI/CD commonly uses workload federation. Rotating a separate client secret does not remove the federated trust, though federation remains logged and subject to access controls. Because the public GitHub OIDC issuer is shared infrastructure, the repository/subject configuration and who controls the workload determine the risk.
 
 ### Log Source
 
-Microsoft Entra directory audit logs, ApplicationManagement category. This page title describes the change, not a guaranteed activityDisplayName. Microsoft lists `Update application - Certificates and secrets management`; the illustrative sample uses that label, but the exact activity and FederatedIdentityCredentials modified-property representation must be verified against tenant logs. Correlate application changes with service-principal sign-in records and resource audit evidence; configuration success is not token-exchange success.
+Microsoft Entra directory audit logs, `ApplicationManagement` category. This page title describes the change, not a guaranteed `activityDisplayName`. Microsoft lists `Update application - Certificates and secrets management`; the illustrative sample uses that label, but the exact activity and `FederatedIdentityCredentials` modified-property representation must be verified against tenant logs. Correlate application changes with service-principal sign-in records and resource audit evidence; configuration success is not token-exchange success.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `initiatedBy`, `result`, `resultReason` | Actor and recorded outcome; verify authority independently. |
+| `initiatedBy.user.userPrincipalName` | Actor modifying the application trust (or `initiatedBy.app.servicePrincipalId`); verify authority independently. |
+| `initiatedBy.user.ipAddress` | Source IP recorded for the initiating actor; pivot to sign-in records. |
 | `targetResources[].id` | Application object ID; distinguish it from client ID and tenant service-principal ID. |
-| `targetResources[].modifiedProperties` | Prior/new trust where available; parse embedded JSON and compare issuer, subject, audiences, and name. |
-| `activityDateTime`, `correlationId` | Timeline and related change records. |
+| `targetResources[].modifiedProperties` | Prior and new `FederatedIdentityCredentials` trust values where available; parse embedded JSON and compare `issuer`, `subject`, `audiences`, and `name`. |
+| `result` | Recorded outcome (`success` or `failure`) alongside `resultReason`. |
+| `correlationId` | Links this trust change to related application, ownership, and sign-in records. |
 
 ### What to Investigate
 
@@ -89,7 +94,7 @@ Exact activity labeling, modified-property naming, target ordering, and serializ
   "additionalDetails": [
     {
       "key": "User-Agent",
-      "value": "python/3.11.6 (Linux-5.15.0-1052-aws-x86_64-with-glibc2.35) AZURECLI/2.56.0 (DEB)"
+      "value": "python/3.12.7 (Linux-6.8.0-1015-azure-x86_64-with-glibc2.39) AZURECLI/2.67.0 (DEB)"
     }
   ]
 }
@@ -104,3 +109,4 @@ Exact activity labeling, modified-property naming, target ordering, and serializ
 - [Entra sign-in logs](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/concept-sign-ins)
 - [GitHub OIDC claims](https://docs.github.com/en/actions/reference/security/oidc)
 - [MITRE ATT&CK T1098.001](https://attack.mitre.org/techniques/T1098/001/)
+- [MITRE ATT&CK T1484.002](https://attack.mitre.org/techniques/T1484/002/)

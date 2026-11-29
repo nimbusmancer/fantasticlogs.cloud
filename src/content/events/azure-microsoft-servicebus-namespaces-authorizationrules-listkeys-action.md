@@ -8,36 +8,38 @@ techniques:
 csp: Azure
 service: Azure - Service Bus
 tags: ["Azure", "Service Bus"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
 
-Returns the rule’s primary/secondary keys and connection strings. SAS use is constrained by the rule’s rights and scope; RootManageSharedAccessKey is a namespace-wide management rule. SAS authentication does not bypass network restrictions, and disabling local authentication prevents use of SAS credentials.
+Returns the authorization rule’s primary/secondary keys and connection strings. SAS use is constrained by the rule’s rights and scope; `RootManageSharedAccessKey` is a namespace-wide management rule. SAS authentication does not bypass network restrictions, and disabling local authentication (`disableLocalAuth: true`) prevents use of SAS credentials.
 
 ### Security Context
 
-Unauthorized retrieval can expose credentials (T1552). Approved integration setup also uses this operation. Retrieval does not establish message access, queue/topic changes, or internet-wide connectivity.
+Unauthorized retrieval can expose credentials (`T1552`). Approved integration setup also uses this operation. Retrieval does not establish message access, queue/topic changes, or internet-wide connectivity.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.ServiceBus/namespaces/authorizationRules/listKeys/action`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.ServiceBus/namespaces/authorizationRules/listKeys/action`. Correlate `status`, `subStatus`, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent, and returned keys/connection strings are never written into Activity Logs.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
-| `resourceId, correlationId` | Exact target and related operations. |
-| `status, subStatus` | Outcome, including acceptance versus final completion. |
-| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+| `operationName.value` | ARM Service Bus shared-key listing (`Microsoft.ServiceBus/namespaces/authorizationRules/listKeys/action`). |
+| `caller` | Principal retrieving the shared access keys; inspect `claims.ipaddr` and `claims.appid`. |
+| `resourceId` | Full ARM path naming the Service Bus namespace and targeted `AuthorizationRules` name (flag `RootManageSharedAccessKey`). |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`); keys are intentionally absent. |
+| `subscriptionId` | Affected Azure subscription; inspect `tenantId` for Entra tenant context. |
+| `correlationId` | Correlates `listKeys` with parallel storage or App Configuration key-harvesting bursts. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
 2. Verify the authorization rule’s actual rights, scope, and approved key-retrieval purpose.
-3. Review disableLocalAuth, firewall/private-network configuration, and primary/secondary key rotation history.
-4. Correlate actual messaging and entity-management activity; keep keys and connection strings out of incident notes.
+3. Review `disableLocalAuth`, firewall/private-network configuration, and primary/secondary key rotation history.
+4. Correlate actual messaging and entity-management activity, plus parallel [storage](/events/azure-microsoft-storage-storageaccounts-listkeys-action/) or [App Configuration key listings](/events/azure-microsoft-appconfiguration-configurationstores-listkeys-action/); keep keys and connection strings out of incident notes.
 
 ### Sample Event
 
@@ -118,6 +120,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-sas)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/service-bus-messaging/secure-service-bus)
+- [Azure Service Bus: Authenticate with Shared Access Signatures](https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-sas)
+- [Azure Service Bus security baseline and best practices](https://learn.microsoft.com/en-us/azure/service-bus-messaging/secure-service-bus)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)

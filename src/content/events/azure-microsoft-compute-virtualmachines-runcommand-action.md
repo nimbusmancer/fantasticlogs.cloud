@@ -9,36 +9,38 @@ techniques:
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and script-field serialization await lab capture."
 ---
 
 ### Event
 
-Action Run Command invokes a script through the Azure VM agent. Linux scripts run as root; Windows scripts run as SYSTEM. Direct inbound SSH/RDP is unnecessary, but a functioning agent, required outbound connectivity, and management-plane authorization are still needed. Managed Run Command uses a separate runCommands resource workflow.
+Action Run Command invokes a script through the Azure VM agent. Linux scripts run as `root`; Windows scripts run as `SYSTEM`. Direct inbound SSH/RDP is unnecessary, but a functioning agent, required outbound connectivity, and management-plane authorization are still needed. Managed Run Command uses a separate `runCommands` resource workflow.
 
 ### Security Context
 
-Unauthorized commands can support T1651 and T1059. Legitimate troubleshooting uses the same facility. A requested authorized_keys change is not proof that the file changed or an SSH login occurred.
+Unauthorized commands can support cloud administration command execution (`T1651`) and command/script interpretation (`T1059`). Legitimate troubleshooting uses the same facility. A requested `authorized_keys` change is not proof that the file changed or an SSH login occurred.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Compute/virtualMachines/runCommand/action`. Inspect status/subStatus and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Compute/virtualMachines/runCommand/action`. Inspect `status`/`subStatus` and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Initiating identity and recorded authorization context; corroborate effective permissions. |
-| `resourceId, correlationId` | Target and related operation records. |
-| `status, subStatus` | Outcome and asynchronous acceptance versus completion. |
-| `properties.requestbody, httpRequest` | Configuration or command and endpoint when present; these fields are not guaranteed. |
+| `operationName.value` | ARM VM Run Command action (`Microsoft.Compute/virtualMachines/runCommand/action`). |
+| `caller` | Principal invoking guest-level command execution; inspect `claims.ipaddr` and `claims.appid`. |
+| `resourceId` | Full ARM path identifying the targeted VM and resource group. |
+| `properties.requestbody` | Captures `commandId` (`RunShellScript` / `RunPowerShellScript`) and `script` array when included; presence is not guaranteed in Activity Logs. |
+| `status.value` | Outcome paired with `subStatus.value` (`OK` or `Accepted`); check guest exit code separately. |
+| `correlationId` | Correlates `Started`/`Succeeded` lifecycle records with companion extensions or Serial Console sessions. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
 2. Verify caller authorization and approved command content; treat script strings as evidence, not commands to execute.
-3. Correlate Run Command output, exit status, agent health, and guest filesystem/process evidence.
-4. For key installation attempts, check actual authorized_keys changes and SSH authentication separately.
+3. Correlate Run Command output, exit status, agent health, [VM extension writes](/events/azure-microsoft-compute-virtualmachines-extensions-write/), [Serial Console connections](/events/azure-microsoft-serialconsole-serialports-connect-action/), and guest filesystem/process evidence.
+4. For key installation attempts, check [SSH public key writes](/events/azure-microsoft-compute-sshpublickeys-write/), actual `authorized_keys` changes, and SSH authentication separately.
 
 ### Sample Event
 
@@ -125,6 +127,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/virtual-machines/linux/run-command)
+- [Azure Virtual Machines: Run scripts in a Linux VM using Action Run Commands](https://learn.microsoft.com/en-us/azure/virtual-machines/linux/run-command)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1651](https://attack.mitre.org/techniques/T1651/)
 - [MITRE ATT&CK T1059](https://attack.mitre.org/techniques/T1059/)

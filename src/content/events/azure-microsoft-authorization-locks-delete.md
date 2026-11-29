@@ -8,34 +8,38 @@ techniques:
 csp: Azure
 service: Azure - Authorization
 tags: ["Azure", "Authorization"]
-reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
 
-Removes a specific CanNotDelete or ReadOnly lock. Locks govern control-plane operations, not all data-plane activity. Parent locks can still apply after a child lock is removed. Lock deletion does not itself delete a protected resource or grant permission to do so.
+Removes a specific `CanNotDelete` or `ReadOnly` lock. Locks govern control-plane operations, not all data-plane activity. Parent locks can still apply after a child lock is removed. Lock deletion does not itself delete a protected resource or grant permission to do so.
 
 ### Security Context
 
-Unauthorized removal may prepare destructive activity (contextual T1485). Approved maintenance also removes locks. Risk depends on the actual lock level, inherited locks, permissions, and subsequent operations; the lock’s name is not proof of its settings.
+Unauthorized removal may prepare destructive activity (contextual `T1485`). Approved maintenance also removes locks. Risk depends on the actual lock level, inherited locks, permissions, and subsequent operations; the lock’s name is not proof of its settings.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Authorization/locks/delete`. Inspect status/subStatus and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Authorization/locks/delete`. Inspect `status`/`subStatus` and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `resourceId` | Deleted lock and its scope. |
-| `caller, status` | Actor and outcome; recover the previous lock level separately. |
+| `operationName.value` | ARM management lock deletion (`Microsoft.Authorization/locks/delete`). |
+| `caller` | Principal deleting the lock (requires `Microsoft.Authorization/locks/*` via Owner or User Access Administrator); inspect `claims.ipaddr` and `claims.appid`. |
+| `resourceId` | Full ARM path of the deleted lock and the subscription, resource group, or resource scope it protected. |
+| `status.value` | Recorded outcome (`Succeeded` or `Failed`) paired with `subStatus.value`; recover the previous lock level separately. |
+| `httpRequest.clientIpAddress` | Client IP issuing the ARM `DELETE` request. |
+| `correlationId` | Correlates lock removal with immediately following resource deletion or modification bursts. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Recover the lock’s previous level and maintenance approval.
-3. Check inherited locks, resource policies, and the actor’s effective permissions after removal.
-4. Correlate resource changes/deletions and actual impact; this record alone is not data destruction.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved maintenance window.
+2. Recover the lock’s previous level (`CanNotDelete` vs. `ReadOnly`) and maintenance approval.
+3. Check inherited locks, Azure Policy guardrails, and the actor’s effective permissions after removal.
+4. Correlate immediately following destructive events such as [storage account deletion](/events/azure-microsoft-storage-storageaccounts-delete/), [Key Vault deletion](/events/azure-microsoft-keyvault-vaults-delete/), or [VM deletion](/events/azure-microsoft-compute-virtualmachines-delete/); this record alone is not data destruction.
 
 ### Sample Event
 
@@ -121,5 +125,6 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/lock-resources)
+- [Azure Resource Manager: Lock resources to protect infrastructure](https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/lock-resources)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Automation
 tags: ["Azure", "Automation"]
-reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
@@ -17,25 +17,29 @@ Configures a webhook’s runbook, enabled state, expiry, parameters, and optiona
 
 ### Security Context
 
-Unauthorized webhook configuration can prepare event-triggered persistence (T1546). Approved integrations are common. Exposure depends on who possesses the URL, the runbook’s handling of incoming data, and the execution context; an enabled webhook is not proof it was used.
+Unauthorized webhook configuration can prepare event-triggered persistence (`T1546`). Approved integrations are common. Exposure depends on who possesses the URL, the runbook’s handling of incoming data, and the execution context; an enabled webhook is not proof it was used.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Automation/automationAccounts/webhooks/write`. Inspect status/subStatus and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Automation/automationAccounts/webhooks/write`. Inspect `status`/`subStatus` and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `properties.requestbody` | Enabled state, expiryTime, runbook, parameters, runOn, and URI if present; treat any live URI as a secret. |
-| `resourceId, caller` | Webhook and configuring identity. |
+| `operationName.value` | ARM webhook create/update operation (`Microsoft.Automation/automationAccounts/webhooks/write`). |
+| `caller` | Identity creating or modifying the webhook; inspect `claims.ipaddr` and `claims.appid`. |
+| `resourceId` | Targeted Automation account and webhook resource name. |
+| `properties.requestbody` | Captures `isEnabled`, `expiryTime`, target `runbook.name`, `parameters`, and optional `runOn` Hybrid Worker group; treat any live webhook URI as a secret. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`Created` vs. `OK`). |
+| `correlationId` | Correlates webhook configuration with preceding `webhooks/action` URI generation and subsequent job runs. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Compare prior/new configuration and the approved integration, including expiry and secret-URL handling.
-3. Inspect published runbook content, input validation, worker-group configuration, and effective execution permissions.
-4. Correlate invocation evidence and job outcomes. Do not assume every create/update response or Activity Log includes the secret URL.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Compare prior/new configuration and the approved integration, including expiry, preceding [webhook URI generation](/events/azure-microsoft-automation-automationaccounts-webhooks-action/), and secret-URL handling.
+3. Inspect published [runbook content](/events/azure-microsoft-automation-automationaccounts-runbooks-write/), input validation, worker-group configuration, and effective execution permissions.
+4. Correlate invocation evidence and [job outcomes](/events/azure-microsoft-automation-automationaccounts-jobs-write/). Do not assume every create/update response or Activity Log includes the secret URL.
 
 ### Sample Event
 
@@ -122,6 +126,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/automation/webhook/create-or-update?view=rest-automation-2024-10-23)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/automation/automation-webhooks)
+- [Azure REST API: Automation Webhook - Create Or Update](https://learn.microsoft.com/en-us/rest/api/automation/webhook/create-or-update?view=rest-automation-2024-10-23)
+- [Azure Automation: Start a runbook from a webhook](https://learn.microsoft.com/en-us/azure/automation/automation-webhooks)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1546](https://attack.mitre.org/techniques/T1546/)

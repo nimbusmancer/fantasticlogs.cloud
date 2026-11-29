@@ -3,43 +3,46 @@ title: Update User Authentication Methods
 description: "Records changes to a user\u2019s registered Entra authentication methods."
 tactics:
   - persistence
+  - privilege-escalation
   - defense-impairment
 techniques:
   - T1556.006
-  - T1098
+  - T1098.005
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Authentication Methods additionalDetails keys and phone-number disclosure await lab capture."
 ---
 
 ### Event
 
-The illustrated activity is Admin registered security info for a phone method. Administrative method management requires appropriate authentication-administrator authority for the target; User Administrator should not be assumed sufficient for a privileged account. Registered methods, allowed methods, default selection, and authentication-strength requirements are separate.
+The illustrated activity is `Admin registered security info` for a phone method (self-service changes emit `User registered security info`). Administrative method management requires appropriate authentication-administrator authority for the target; User Administrator should not be assumed sufficient for a privileged account. Registered methods, allowed methods, default selection, and authentication-strength requirements are separate.
 
 ### Security Context
 
-Unauthorized registration can support MFA modification and account manipulation (T1556.006/T1098). It does not guarantee future prompts go to that number, replace stronger methods, or satisfy phishing-resistant authentication requirements. Approved recovery is a common alternative.
+Unauthorized registration can manipulate MFA controls (`T1556.006`) and register an attacker-controlled device or phone factor for persistent access (`T1098.005`, cross-cloud parity with AWS `EnableMFADevice`). It does not guarantee future prompts go to that number, replace stronger methods, or satisfy phishing-resistant authentication requirements. Approved recovery is a common alternative.
 
 ### Log Source
 
-Microsoft Entra directory audit logs, illustrated with `activityDisplayName: Admin registered security info`. Match result, actor, and target IDs. Graph-style exports and Azure Monitor wrappers differ; exact modified-property and additionalDetails serialization still needs captured-log validation.
+Microsoft Entra directory audit logs (`loggedByService: Authentication Methods`, `category: UserManagement`), illustrated with `activityDisplayName: Admin registered security info`. Match `result`, actor, and target IDs. Microsoft Graph-style exports and Azure Monitor `AuditLogs` wrappers differ; exact modified-property and `additionalDetails` serialization still needs captured-log validation.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `activityDisplayName, result` | Recorded activity and outcome. |
-| `initiatedBy, correlationId` | Actor and related changes; verify actual administrative authority. |
-| `targetResources` | Target ID/type and illustrative old/new properties. |
-| `additionalDetails` | Optional method/client context; do not assume all exports expose full values. |
+| `activityDisplayName` | Authentication-method registration (`Admin registered security info` vs. `User registered security info` / `Admin deleted security info`). |
+| `initiatedBy.user.userPrincipalName` | Actor registering or modifying the method; verify Privileged Authentication Administrator authority for privileged targets. |
+| `initiatedBy.user.ipAddress` | Source IP recorded for the initiating actor; correlate with Entra sign-in logs. |
+| `targetResources[].id` | Affected user’s stable object ID paired with `targetResources[].userPrincipalName`. |
+| `additionalDetails` | Optional method details (`AuthenticationMethod`, `PhoneType`, `User-Agent`); exact field names and phone masking vary by export. |
+| `correlationId` | Correlates method registration with companion password resets or sign-in MFA prompts. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify actor permissions, target privilege/scope, and the approved recovery or enrollment workflow.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved helpdesk/enrollment workflow.
+2. Verify actor permissions, target privilege/scope, and check companion [Admin Registered Security Info](/events/azure-admin-registered-security-info/) patterns.
 3. Review prior/new method inventory, allowed-method policy, defaults, and authentication-strength requirements.
-4. Correlate actual authentication method use and sign-ins; inspect deletion or replacement of existing methods separately.
+4. Correlate [password resets](/events/azure-reset-user-password/), [MFA disablement](/events/azure-disable-strong-authentication/), actual authentication method use, and sign-ins; inspect deletion or replacement of existing methods separately.
 
 ### Sample Event
 
@@ -80,7 +83,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
   "additionalDetails": [
     {
       "key": "User-Agent",
-      "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36"
+      "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     },
     {
       "key": "AuthenticationMethod",
@@ -100,8 +103,9 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/graph/api/authentication-post-phonemethods?view=graph-rest-1.0)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/authentication/howto-mfa-userdevicesettings)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Graph: Add phoneAuthenticationMethod](https://learn.microsoft.com/en-us/graph/api/authentication-post-phonemethods?view=graph-rest-1.0)
+- [Microsoft Entra: Manage user authentication methods for MFA](https://learn.microsoft.com/en-us/entra/identity/authentication/howto-mfa-userdevicesettings)
+- [Microsoft Entra audit log activity reference](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
+- [Microsoft Graph: directoryAudit resource type](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
 - [MITRE ATT&CK T1556.006](https://attack.mitre.org/techniques/T1556/006/)
-- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)
+- [MITRE ATT&CK T1098.005](https://attack.mitre.org/techniques/T1098/005/)

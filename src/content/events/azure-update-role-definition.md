@@ -9,35 +9,38 @@ techniques:
 csp: Azure
 service: Azure - Authorization
 tags: ["Azure", "Authorization"]
-reviewNote: "Documentation reviewed: September 30, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
 
-Updates an existing custom Azure RBAC permission definition. Actions and DataActions cover different permission planes; NotActions/NotDataActions subtract from this role’s grants and are not deny assignments. AssignableScopes controls where the role may be assigned; actual role-assignment scopes determine where a principal receives access.
+Updates an existing custom Azure RBAC permission definition. `Actions` and `DataActions` cover different permission planes; `NotActions`/`NotDataActions` subtract from this role’s grants and are not deny assignments. `AssignableScopes` controls where the role may be assigned; actual role-assignment scopes determine where a principal receives access.
 
 ### Security Context
 
-Unauthorized changes can expand permissions for existing assignees (contextual T1098.003). Expanding AssignableScopes does not expand existing assignment scopes. Wildcard Actions is broad control-plane authority within applicable assignments, not automatic tenant-wide access or every data-plane permission. Approved role maintenance uses the same operation.
+Unauthorized changes can expand permissions for all existing assignees without creating a new role assignment (`T1098.003`). Expanding `AssignableScopes` does not expand existing assignment scopes. Wildcard `Actions: ["*"]` is broad control-plane authority within applicable assignments, not automatic tenant-wide access or every data-plane permission. Approved role maintenance uses the same operation.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Authorization/roleDefinitions/write`. This page’s title is a catalog label for the ARM operation, not the similarly named Entra RoleManagement audit activity. Creation and update share the same operation name; use result, resource history, and prior state to distinguish them. Request/response bodies are not guaranteed in Activity Log exports.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Authorization/roleDefinitions/write`. This page’s title is a catalog label for the ARM operation, not the similarly named Entra `RoleManagement` audit activity. [Creation](/events/azure-add-role-definition/) and update share the same operation name; use `subStatus` (`OK` vs. `Created`), resource history, and prior state to distinguish them. Request/response bodies are not guaranteed in Activity Log exports.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `operationName.value, resourceId` | ARM role-definition write operation and definition ID. |
-| `properties.requestbody, properties.responseBody` | Definition if included; payload presence is not guaranteed. |
-| `status, correlationId, operationId` | Recorded result and related operation records. |
+| `operationName.value` | ARM role-definition write (`Microsoft.Authorization/roleDefinitions/write`). |
+| `caller` | Principal updating the custom role definition; inspect `claims.ipaddr` and `claims.appid`. |
+| `resourceId` | Full ARM path and GUID of the modified custom role definition. |
+| `properties.requestbody` | Submitted role definition JSON (`actions`, `dataActions`, `assignableScopes`) if included; flag wildcard `["*"]` expansions. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK` for updates vs. `Created`). |
+| `correlationId` | Correlates `Started`/`Succeeded` lifecycle records with companion RBAC assignments. |
 
 ### What to Investigate
 
 1. Confirm the recorded outcome and match the initiating identity, target, and timing to an approved change.
-2. Recover the prior and resulting definitions and compare all permission arrays and assignment eligibility scopes.
+2. Recover the prior and resulting definitions (compare with [Add Role Definition](/events/azure-add-role-definition/)) and diff all permission arrays and `assignableScopes`.
 3. Enumerate actual role assignments, their scopes, conditions, and applicable deny assignments; do not infer effective access from the role name.
-4. Correlate [role assignments](/events/azure-microsoft-authorization-roleassignments-write/) and subsequent resource operations before claiming escalation or data theft.
+4. Correlate [role assignments](/events/azure-microsoft-authorization-roleassignments-write/) and subsequent resource operations by existing assignees before claiming escalation or data theft.
 
 ### Sample Event
 
@@ -119,9 +122,9 @@ Exact field presence, target ordering, modified-property names, and payload seri
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-definitions)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-assignments)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/role-based-access-control/custom-roles)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/authorization/role-definitions/create-or-update?view=rest-authorization-2022-04-01)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
+- [Azure RBAC: Understand Azure role definitions](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-definitions)
+- [Azure RBAC: Understand role assignments](https://learn.microsoft.com/en-us/azure/role-based-access-control/role-assignments)
+- [Azure RBAC: Azure custom roles](https://learn.microsoft.com/en-us/azure/role-based-access-control/custom-roles)
+- [Azure REST API: Role Definitions - Create Or Update](https://learn.microsoft.com/en-us/rest/api/authorization/role-definitions/create-or-update?view=rest-authorization-2022-04-01)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

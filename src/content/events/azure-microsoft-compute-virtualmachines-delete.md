@@ -10,34 +10,38 @@ techniques:
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]
-reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log asynchronous acceptance/completion progression and claims serialization await lab capture."
 ---
 
 ### Event
 
-Deletes the VM resource asynchronously. Retention or deletion of attached disks and network interfaces depends on their configured deleteOption values. forceDeletion controls the deletion procedure; it is not a rule that deletes disks in the same resource group. Inspect prior VM configuration and final resource state.
+Deletes the VM resource asynchronously. Retention or deletion of attached disks and network interfaces depends on their configured `deleteOption` values. `forceDeletion` controls the deletion procedure; it is not a rule that deletes disks in the same resource group. Inspect prior VM configuration and final resource state.
 
 ### Security Context
 
-Malicious deletion can destroy data or remove forensic artifacts (contextual T1485/T1578.003). Approved decommissioning is common. VM deletion does not necessarily delete retained disks, backups, or exported logs, and a 202 response is not proof that every resource is gone.
+Malicious deletion can destroy data or remove forensic artifacts (`T1485`, `T1578.003`). Approved decommissioning is common. VM deletion does not necessarily delete retained disks, backups, or exported logs, and an HTTP `202` response is not proof that every resource is gone.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Compute/virtualMachines/delete`. Inspect status/subStatus and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Compute/virtualMachines/delete`. Inspect `status`/`subStatus` and related records; an accepted asynchronous request (`202 Accepted`) is not final resource-state evidence. Request and response bodies are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `resourceId, httpRequest` | VM target and deletion request; forceDeletion if supplied. |
-| `status, subStatus, correlationId` | Operation outcome and asynchronous follow-up. |
+| `operationName.value` | ARM virtual machine deletion (`Microsoft.Compute/virtualMachines/delete`). |
+| `caller` | Principal requesting VM deletion; inspect `claims.ipaddr` and `claims.appid` for client context. |
+| `resourceId` | Full ARM path naming the deleted VM and resource group. |
+| `httpRequest.url` | Shows the ARM `DELETE` endpoint and optional `forceDeletion=true` query parameter if supplied. |
+| `status.value` | Outcome paired with `subStatus.value` (`Accepted` HTTP 202 vs. final completion). |
+| `correlationId` | Correlates VM deletion with preceding lock removal, disk exports, or parallel deletions. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify decommission approval and recover prior disk/NIC deleteOption settings.
-3. Follow deletion to completion and inventory retained/deleted disks, network resources, backups, and logs.
-4. Assess workload outage and actual data/evidence loss; do not invent a preceding snapshot or export chain.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved change ticket.
+2. Verify decommission approval, check for prior [management lock deletion](/events/azure-microsoft-authorization-locks-delete/), and recover prior disk/NIC `deleteOption` settings.
+3. Follow deletion to completion and inventory retained/deleted disks, network resources, backups, and logs (compare with recent [disk SAS exports](/events/azure-microsoft-compute-disks-begingetaccess-action/) or [VM writes](/events/azure-microsoft-compute-virtualmachines-write-customscript/)).
+4. Assess workload outage and actual data/evidence loss; do not invent a preceding snapshot or export chain without log evidence.
 
 ### Sample Event
 
@@ -123,7 +127,8 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/virtual-machines/delete)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/compute/virtual-machines/delete?view=rest-compute-2026-04-01)
+- [Azure Virtual Machines: Delete a VM and attached resources](https://learn.microsoft.com/en-us/azure/virtual-machines/delete)
+- [Azure REST API: Virtual Machines - Delete](https://learn.microsoft.com/en-us/rest/api/compute/virtual-machines/delete?view=rest-compute-2026-04-01)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)
 - [MITRE ATT&CK T1578.003](https://attack.mitre.org/techniques/T1578/003/)

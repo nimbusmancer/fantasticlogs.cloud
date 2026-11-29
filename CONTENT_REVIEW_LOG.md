@@ -2678,3 +2678,449 @@ All 37 logged GCP samples remain synthetic documentation-reviewed illustrations 
 - Ran `validate_gcp_audit.mjs --html` across **all 69 GCP events** (39 Pass-2 audited + 30 new Tier-1 events) — **0 errors** (including 5-tab Quick Hunt bars on all 67 logged events, honest unlogged panels on both OS Login pages, exact LRO timestamps, and Pass-2 `reviewNote`).
 - Re-ran `validate_aws_audit.mjs --html` across **all 174 AWS events** — **0 errors** (zero regressions).
 - Updated GCP coverage: **69 GCP events** (total catalog: **322 events** — 174 AWS, 69 GCP, 79 Azure) spanning **20 GCP services** (doubled from 10 → 20; +10 new: Cloud Asset Inventory, Cloud Build, Cloud Functions, Cloud KMS, Cloud Run, GKE, Identity-Aware Proxy, Organization Policy, Security Token Service, VPC Service Controls) and **38 unique ATT&CK v19.1 techniques** (more than doubled from 18 → 38), with **all 12 tactics now covered** (Privilege Escalation: 19 → 28; Defense Impairment: 10 → 21; Persistence: 15 → 21; Impact: 6 → 10; Discovery: 0 → 5; Execution: 0 → 5; Collection: 2 → 4; Exfiltration: 2 → 3; Lateral Movement: 1 → 3; Stealth: 1 → 2; Credential Access: 1; Initial Access: 0 → 1).
+
+
+---
+
+## 2026-11-29 — Full Audit Pass 2: Azure Batch 1 (1–10 of 79)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; part of Azure `/goal` run.
+- **Review level:** Full forensic audit of Entra ID Audit and Azure Activity Log samples, API semantics, Key Fields spotlight alignment, Sources, and authoritative MITRE ATT&CK Enterprise v19.1 mappings (`src/data/mitre.ts`) against Microsoft Learn docs. Synthetic samples only; no live Azure/Entra lab captures performed.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [Add App Role Assignment To Service Principal](src/content/events/azure-add-app-role-assignment-to-service-principal.md) | Retained `T1098.003` (`privilege-escalation`, `persistence`); expanded Key Fields from 2 grouped rows to 6 single-focus rows; modernized CLI user-agent (removed leaked `-aws-` kernel and `AZURECLI/2.56.0` → `azure` / `2.67.0`); cross-linked `Add Service Principal`, `Consent To Application`, and `Add Service Principal Credentials`; replaced generic `[Microsoft documentation]` Source labels. |
+| [Add Application](src/content/events/azure-add-application.md) | Retained `T1136.003` (`persistence`); expanded Key Fields to 6 single-focus rows; modernized CLI user-agent (`AZURECLI/2.67.0`); cross-linked `Add Owner To Application` and `Add Federated Identity Credential`; replaced generic Source labels. |
+| [Add Eligible Member To Role In PIM Completed](src/content/events/azure-add-eligible-member-to-role-in-pim-completed.md) | Retained `T1098.003` (`privilege-escalation`, `persistence`); normalized display title casing (`Pim` → `PIM`, preserving slug); expanded Key Fields to 6 rows; added PIM request/timebound/activation variant context; modernized CLI user-agent; cross-linked `Add Member To Role` and `Elevate Access`; replaced generic Source labels + added Graph `directoryAudit` reference. |
+| [Add Federated Identity Credential](src/content/events/azure-add-federated-identity-credential.md) | Upgraded mapping `T1098.001` (`persistence`) → **`T1098.001`, `T1484.002`** (`persistence`, `privilege-escalation`, `defense-impairment`) for cross-cloud parity with GCP `CreateWorkloadIdentityPoolProvider` and AWS `CreateOpenIDConnectProvider`; expanded Key Fields to 6 individual rows; modernized CLI user-agent; added MITRE `T1484.002` source link. |
+| [Add Member To Role](src/content/events/azure-add-member-to-role.md) | Retained `T1098.003` (`privilege-escalation`, `persistence`); **fixed Entra `id` GUID mismatch** (`Directory_10000000-...` conflicted with `correlationId: 90000000-...` → aligned to `Directory_90000000-...`); expanded Key Fields to 6 rows; modernized Chrome `121` → `131`; cross-linked `Add Eligible Member To Role In PIM Completed` and `Elevate Access`; replaced generic Source labels. |
+| [Add Owner To Application](src/content/events/azure-add-owner-to-application.md) | Retained `T1098` (`privilege-escalation`, `persistence`); expanded Key Fields to 6 rows; modernized CLI user-agent; cross-linked `Add Federated Identity Credential` and `Add Service Principal Credentials`; replaced generic Source labels. |
+| [Add Owner To Group](src/content/events/azure-add-owner-to-group.md) | Retained `T1098` (`privilege-escalation`, `persistence`); expanded Key Fields to 6 rows; modernized CLI user-agent; cross-linked `Add Member To Group`; replaced generic Source labels. |
+| [Add Role Definition (Azure RBAC)](src/content/events/azure-add-role-definition.md) | Retained `T1098.003` (`privilege-escalation`, `persistence`); verified ARM Activity Log `eventTimestamp`/`submissionTimestamp`/`createdOn` chronology and Azure CLI public client `appid`; expanded Key Fields from 3 grouped rows to 6 rows; cross-linked `Update Role Definition`; replaced generic Source labels. |
+| [Add Service Principal](src/content/events/azure-add-service-principal.md) | Retained `T1136.003` (`persistence`); expanded Key Fields to 6 rows; modernized Chrome `121` → `131`; cross-linked `Add Application`, `Add App Role Assignment To Service Principal`, `Consent To Application`, and `Add Service Principal Credentials`; replaced generic Source labels. |
+| [Add User](src/content/events/azure-add-user.md) | Retained `T1136.003` (`persistence`); expanded Key Fields to 6 rows; modernized Chrome `121` → `131`; cross-linked `Invite External User`, `Add Member To Role`, and `Admin Registered Security Info`; replaced generic Source labels. |
+
+### Lab-capture verification requested (Batch 1)
+
+1. **`Add Federated Identity Credential`** (HIGH priority) — Confirm actual Entra `activityDisplayName` (`Update application - Certificates and secrets management` vs. dedicated federated credential string) and `FederatedIdentityCredentials` `modifiedProperties` JSON shape on real Graph `POST /applications/{id}/federatedIdentityCredentials` calls.
+2. **`Add Eligible Member To Role In PIM Completed`** (HIGH priority) — Confirm exact `loggedByService` (`PIM`), `activityDisplayName` suffix, and `modifiedProperties` names (`Assignment.Scope`, `Assignment.IsPermanent`) in real Entra PIM eligibility captures.
+3. **`Add Role Definition (Azure RBAC)`** (MEDIUM priority) — Verify whether Azure Activity Log exports include `properties.requestbody` / `properties.responseBody` on `Microsoft.Authorization/roleDefinitions/write` or omit bodies by default.
+4. **`Add App Role Assignment To Service Principal`** (LOW–MEDIUM priority) — Verify whether `targetResources[]` includes a second entry for the resource service principal (`resourceId`) alongside the client service principal.
+
+### Validation performed
+
+- Ran `validate_azure_audit.mjs` across Batch 1 (10 / 10 events) — **0 errors** (MITRE v19.1 alignment, 6-row Key Fields hygiene, UUID/timestamp/`Directory_<correlationId>` consistency, Entra/Activity Quick Hunt recognition, internal cross-links, descriptive Source titles).
+- Progress: **Azure 10 / 79 audited**.
+
+
+---
+
+## 2026-11-29 — Full Audit Pass 2: Azure Batch 2 (11–20 of 79)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; part of Azure `/goal` run.
+- **Review level:** Full forensic audit of Entra ID Audit, Azure Storage (`StorageBlobLogs`), and Azure Activity Log records against Microsoft Learn docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples only; no live lab captures performed.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [Add Verified Domain](src/content/events/azure-add-verified-domain.md) | **Restored ATT&CK mapping** from empty `[]` → **`T1484.002`** (`defense-impairment`, `privilege-escalation`) as a contextual prerequisite for domain trust modification / backdoor federation (preserving accurate `Managed` vs. `Federated` caveat); expanded Key Fields from 1 to 6 rows; modernized Chrome `121` → `131`; cross-linked `Add Federated Identity Credential` and `Add User`; replaced generic Source labels + added Graph `directoryAudit` & `T1484.002`. |
+| [Admin Registered Security Info](src/content/events/azure-admin-registered-security-info.md) | Upgraded `T1098` → **`T1098.005`** (*Device Registration*, cross-cloud parity with AWS `EnableMFADevice`) alongside `T1556.006`, expanding tactics to `persistence`, `privilege-escalation`, `defense-impairment`; expanded Key Fields to 6 rows; modernized Chrome `121` → `131`; cross-linked `Update User Authentication Methods`, `Reset User Password`, and `Disable Strong Authentication`; replaced generic Source labels. |
+| [Consent To Application](src/content/events/azure-consent-to-application.md) | Retained `T1528`, `T1098` (`persistence`, `privilege-escalation`, `credential-access`); expanded Key Fields to 6 rows; modernized Chrome `121` → `131`; cross-linked `Elevate Access`, `Add Service Principal`, and `Add App Role Assignment To Service Principal`; replaced generic Source labels. |
+| [CopyBlob](src/content/events/azure-copyblob.md) | **Normalized fragmented service** `Azure - Azure Blob Storage` → **`Azure - Azure Storage`** (`tags: ["Azure", "Azure Storage", "Blob Storage"]`); modernized `UserAgentHeader` (`azsdk-python-storage-blob/12.24.0`, removed leaked `-aws-` kernel); expanded Key Fields to 7 rows preserving the `TenantId` (workspace ID) vs. `RequesterTenantId` (Entra tenant) distinction; cross-linked `storageAccounts/listKeys` and `stopLogging`; replaced generic Source labels. |
+| [Disable Strong Authentication](src/content/events/azure-disable-strong-authentication.md) | Added **`defense-impairment`** tactic alongside `persistence` (`T1556.006`); expanded Key Fields to 6 rows; cross-linked `Update Conditional Access Policy`, `Admin Registered Security Info`, and `Elevate Access`; replaced generic Source labels + added Graph `directoryAudit`. |
+| [Invite External User](src/content/events/azure-invite-external-user.md) | Retained `T1136.003` (`persistence`); expanded Key Fields from 1 grouped row to 6 rows; modernized CLI user-agent (removed leaked `-aws-` kernel and `AZURECLI/2.56.0` → `2.67.0`); cross-linked `Add User` and `Add Member To Role`; replaced generic Source labels. |
+| [Microsoft.AppConfiguration/configurationStores/listKeys/action](src/content/events/azure-microsoft-appconfiguration-configurationstores-listkeys-action.md) | Retained `T1552` (`credential-access`); expanded Key Fields to 6 rows; added `disableLocalAuth` check and cross-links to `Key Vault Secrets Read` and `storageAccounts/listKeys`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.Authorization/elevateAccess/action](src/content/events/azure-microsoft-authorization-elevateaccess-action.md) | Retained `T1098.003` (`privilege-escalation`); validated authentic tenant-level Directory Activity (`subscriptionId: ""`, Global Admin `wids` `62e90394-69f5-4237-9190-012177145e10`); expanded Key Fields to 6 rows; cross-linked `Add Eligible Member To Role In PIM Completed`, `Add Member To Role`, and `roleAssignments/write`; replaced generic Source labels. |
+| [Microsoft.Authorization/locks/delete](src/content/events/azure-microsoft-authorization-locks-delete.md) | Retained contextual `T1485` (`impact`); expanded Key Fields to 6 rows; cross-linked destructive companions (`storageAccounts/delete`, `vaults/delete`, `virtualMachines/delete`); replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.Authorization/roleAssignments/delete](src/content/events/azure-microsoft-authorization-roleassignments-delete.md) | Retained `T1531` (`impact`); **fixed invalid Entra JWT `wids` claim** (removed Azure RBAC User Access Administrator GUID `18d7d88d-...` which does not appear in Entra directory-role `wids` claims); verified authentic built-in Reader role GUID `acdd72a7-...`; expanded Key Fields to 6 rows; cross-linked `roleAssignments/write`; replaced generic Source labels. |
+
+### Lab-capture verification requested (Batch 2)
+
+1. **`CopyBlob` (`StorageBlobLogs`)** (HIGH priority) — Capture a real cross-account `CopyBlob` diagnostic record to verify `SourceUri`/`DestinationUri` population, SAS query-parameter scrubbing, and `RequesterTenantId` vs. Log Analytics `TenantId`.
+2. **`Microsoft.Authorization/elevateAccess/action`** (HIGH priority) — Verify tenant-level Directory Activity routing into Log Analytics `AzureActivity` vs. Entra Audit `User elevated access` companion record.
+3. **`Admin Registered Security Info`** (MEDIUM priority) — Verify `additionalDetails` key casing (`UserAgent` vs. `User-Agent`, `AuthenticationMethod` values for Phone/Authenticator/FIDO2).
+4. **`Consent To Application`** (MEDIUM priority) — Verify `ConsentAction.Permissions` and `ConsentContext.*` string serialization across delegated vs. app-only admin consent.
+
+### Validation performed
+
+- Ran `validate_azure_audit.mjs` across Batch 2 (10 / 10 events) — **0 errors** (updated validator to explicitly permit empty `subscriptionId` on tenant-level Directory Activity logs).
+- Progress: **Azure 20 / 79 audited**.
+
+
+---
+
+## 2026-11-29 — Full Audit Pass 2: Azure Batch 3 (21–30 of 79)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; part of Azure `/goal` run.
+- **Review level:** Full forensic audit of Azure Authorization, Automation, Batch, and Compute Activity Log records against Microsoft Learn docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples only; no live lab captures performed.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [Microsoft.Authorization/roleAssignments/write](src/content/events/azure-microsoft-authorization-roleassignments-write.md) | Retained `T1098.003` (`privilege-escalation`, `persistence`, `azure-entra-to-secrets` Attack Path anchor); **fixed 1-day `.NET ticks` error** in `id` (`639118829225172938` → `639119693225172938` matching `2026-04-15T20:48:42.5172938Z`); tightened Key Fields to single-focus rows; cross-linked `Add Role Definition` and `Elevate Access`; added MITRE `T1098.003` link. |
+| [Microsoft.Automation/automationAccounts/credentials/read](src/content/events/azure-microsoft-automation-automationaccounts-credentials-read.md) | **Eliminated non-native `OTHER_JSON` fixture & restored ATT&CK mapping**: confirmed ARM `GET /credentials/{name}` is not emitted to the default Azure Activity Log (only Automation `AuditEvent` diagnostic logs capture credential operations); removed fabricated synthetic JSON so the page renders an honest unlogged-API notice, restored contextual **`T1526`** (`discovery`) distinguishing metadata enumeration from runtime `Get-AutomationPSCredential` password access, expanded Key Fields, and cross-linked `runbooks/write` & `jobs/write`. |
+| [Microsoft.Automation/automationAccounts/jobs/write](src/content/events/azure-microsoft-automation-automationaccounts-jobs-write.md) | Added **`T1651`** (*Cloud Administration Command*) alongside `T1072` (`execution`) to reflect both cloud sandbox and Hybrid Runbook Worker execution; expanded Key Fields to 6 rows; cross-linked `runbooks/write`, `webhooks/write`, and `credentials/read`; replaced generic Source labels + added Activity Log schema & `T1651`. |
+| [Microsoft.Automation/automationAccounts/runbooks/write](src/content/events/azure-microsoft-automation-automationaccounts-runbooks-write.md) | Retained contextual `T1072` (`execution`); expanded Key Fields to 6 rows; cross-linked `webhooks/write` and `jobs/write`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.Automation/automationAccounts/webhooks/action](src/content/events/azure-microsoft-automation-automationaccounts-webhooks-action.md) | **Restored ATT&CK mapping** from empty `[]` → contextual **`T1546`** (`persistence`, *Event Triggered Execution* — explicitly framing `POST .../webhooks/generateUri` as the required precursor step to `webhooks/write`, not execution); expanded Key Fields to 6 rows; cross-linked `runbooks/write` and `jobs/write`; replaced generic Source labels. |
+| [Microsoft.Automation/automationAccounts/webhooks/write](src/content/events/azure-microsoft-automation-automationaccounts-webhooks-write.md) | Retained `T1546` (`persistence`); expanded Key Fields to 6 rows; cross-linked `webhooks/action`, `runbooks/write`, and `jobs/write`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.Batch/batchAccounts/listKeys/action](src/content/events/azure-microsoft-batch-batchaccounts-listkeys-action.md) | Retained `T1552` (`credential-access`); expanded Key Fields to 6 rows; cross-linked `storageAccounts/listKeys/action`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.Compute/disks/beginGetAccess/action](src/content/events/azure-microsoft-compute-disks-begingetaccess-action.md) | Retained contextual `T1530` (`collection`); expanded Key Fields to 6 rows; added `endGetAccess` & `networkAccessPolicy` notes and cross-linked `snapshots/beginGetAccess/action`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.Compute/snapshots/beginGetAccess/action](src/content/events/azure-microsoft-compute-snapshots-begingetaccess-action.md) | Retained contextual `T1530` (`collection`); expanded Key Fields to 6 rows; cross-linked `disks/beginGetAccess/action`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.Compute/sshPublicKeys/write](src/content/events/azure-microsoft-compute-sshpublickeys-write.md) | **Restored ATT&CK mapping** from empty `[]` → contextual **`T1098.004`** (`persistence`, `privilege-escalation`, cross-cloud parity with AWS `CreateKeyPair`/`ImportKeyPair`, preserving caveat that creating the ARM resource alone does not edit existing VMs' `authorized_keys`); expanded Key Fields from 1 to 6 rows; cross-linked `virtualMachines/extensions/write` and `runCommand/action`; replaced generic Source labels. |
+
+### Lab-capture verification requested (Batch 3)
+
+1. **`Microsoft.Automation/automationAccounts/credentials/read`** (HIGH priority) — Capture Azure Automation `AuditEvent` diagnostic logs (`AzureDiagnostics`) during credential metadata read and runbook `Get-AutomationPSCredential` execution to verify exact diagnostic schema and whether any ARM `GET` telemetry appears in `AuditEvent`.
+2. **`Microsoft.Compute/disks/beginGetAccess/action` & `snapshots/beginGetAccess/action`** (MEDIUM priority) — Verify whether `properties.requestbody` (`access`, `durationInSeconds`, `getSecureVMGuestStateSAS`) is emitted in Activity Logs and verify the follow-up completion record after HTTP `202 Accepted`.
+3. **`Microsoft.Automation/automationAccounts/webhooks/action`** (LOW–MEDIUM priority) — Verify exact `operationName.value` (`Microsoft.Automation/automationAccounts/webhooks/action`) and `httpRequest.url` on real `POST .../webhooks/generateUri` Activity Log records.
+
+### Validation performed
+
+- Ran `validate_azure_audit.mjs` across Batch 3 (10 / 10 events) — **0 errors**.
+- Progress: **Azure 30 / 79 audited**.
+
+
+---
+
+## 2026-11-29 — Full Audit Pass 2: Azure Batch 4 (31–40 of 79)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; part of Azure `/goal` run.
+- **Review level:** Full forensic audit of Azure Compute, Container Registry, AKS, and Entra Directory Audit records against Microsoft Learn docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples only; no live lab captures performed.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [Microsoft.Compute/virtualMachines/delete](src/content/events/azure-microsoft-compute-virtualmachines-delete.md) | Retained `T1485`, `T1578.003` (`impact`, `defense-impairment`, cross-cloud parity with AWS `TerminateInstances` & GCP `compute.instances.delete`); expanded Key Fields to 6 rows; cross-linked `locks/delete`, `disks/beginGetAccess`, and `virtualMachines/write`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.Compute/virtualMachines/extensions/write](src/content/events/azure-microsoft-compute-virtualmachines-extensions-write.md) | Retained `T1651` (`execution`); documented `protectedSettings` encryption/omission in Activity Logs; expanded Key Fields from 4 comma-grouped rows to 6 single-focus rows; cross-linked `runCommand/action` and `virtualMachines/write`; replaced generic Source labels. |
+| [Microsoft.Compute/virtualMachines/runCommand/action](src/content/events/azure-microsoft-compute-virtualmachines-runcommand-action.md) | Retained `T1651`, `T1059` (`execution`); expanded Key Fields to 6 single-focus rows; cross-linked `extensions/write`, `sshPublicKeys/write`, and `serialPorts/connect/action`; replaced generic Source labels. |
+| [Microsoft.Compute/virtualMachines/write](src/content/events/azure-microsoft-compute-virtualmachines-write-(customscript).md) | **Restored ATT&CK mapping** from empty `[]` → **`T1578.002`** (`defense-impairment`, *Create Cloud Instance* — cross-cloud parity with AWS `RunInstances` & GCP `compute.instances.insert`) while preserving filename/URL slug and Pass-1 clarification that extensions are separate child resources; expanded Key Fields to 6 single-focus rows; cross-linked `sshPublicKeys/write` and `virtualMachines/delete`; replaced generic Source labels. |
+| [Microsoft.ContainerRegistry/registries/listCredentials/action](src/content/events/azure-microsoft-containerregistry-registries-listcredentials-action.md) | Retained `T1552` (`credential-access`); expanded Key Fields to 6 single-focus rows; added ACR diagnostic table (`ContainerRegistryLoginEvents`, `ContainerRegistryRepositoryEvents`) guidance and cross-linked AKS `runCommand`; replaced generic Source labels. |
+| [Microsoft.ContainerService/managedClusters/listClusterAdminCredential/action](src/content/events/azure-microsoft-containerservice-managedclusters-listclusteradmincredential-action.md) | **Normalized fragmented service** `Azure - Container Service` → **`Azure - AKS`** (`tags: ["Azure", "AKS", "Container Service"]`); expanded Key Fields to 6 single-focus rows; cross-linked `listClusterUserCredential` and AKS `runCommand`; replaced generic Source labels. |
+| [Microsoft.ContainerService/managedClusters/listClusterUserCredential/action](src/content/events/azure-microsoft-containerservice-managedclusters-listclusterusercredential-action.md) | **Normalized fragmented service** `Azure - Container Service` → **`Azure - AKS`** (`tags: ["Azure", "AKS", "Container Service"]`); expanded Key Fields to 6 single-focus rows; cross-linked `listClusterAdminCredential` and AKS `runCommand`; replaced generic Source labels. |
+| [Microsoft.ContainerService/managedClusters/runCommand/action](src/content/events/azure-microsoft-containerservice-managedclusters-runcommand-action.md) | Upgraded mapping `[T1059]` → **`[T1609, T1059]`** (`execution`, adding *Container Administration Command* for cross-cloud parity with AWS ECS `ExecuteCommand` and GCP GKE `pods.exec.create`); expanded Key Fields to 6 single-focus rows; cross-linked both AKS kubeconfig credential events; replaced generic Source labels + added `T1609`. |
+| [Microsoft.Directory/groups/members/update](src/content/events/azure-microsoft-directory-groups-members-update.md) | Retained `T1098.003` (`privilege-escalation`, `persistence`); **fixed copy-paste Key Fields error** ("distinguish applications from service principals" on a group-membership page) and expanded to 6 group-specific rows; modernized CLI user-agent (removed `-aws-` kernel and `AZURECLI/2.56.0` → `2.67.0`); cross-linked `Add Owner To Group` and `Add Member To Role`; replaced generic Source labels. |
+| [Microsoft.Directory/servicePrincipals/credentials/update](src/content/events/azure-microsoft-directory-serviceprincipals-credentials-update.md) | Retained `T1098.001` (`persistence`, `privilege-escalation`); expanded Key Fields to 6 single-focus rows; modernized CLI user-agent (`AZURECLI/2.67.0`); cross-linked `Add Service Principal`, `Add Owner To Application`, `Add Federated Identity Credential`, and `Add App Role Assignment To Service Principal`; replaced generic Source labels. |
+
+### Lab-capture verification requested (Batch 4)
+
+1. **`Microsoft.Compute/virtualMachines/runCommand/action`** (HIGH priority) — Verify whether Azure Activity Log captures `properties.requestbody` (`commandId`, `script` array) or redacts/omits script contents in real captures.
+2. **`Microsoft.Compute/virtualMachines/extensions/write`** (MEDIUM priority) — Verify `properties.requestbody` inclusion for CustomScript `settings.fileUris` vs. omission of `protectedSettings`.
+3. **`Microsoft.ContainerService/managedClusters/runCommand/action`** (MEDIUM priority) — Verify whether `properties.requestbody.command` appears in real Activity Log exports and verify the companion `commandResults/read` / completion records.
+4. **`Microsoft.Directory/servicePrincipals/credentials/update`** (MEDIUM priority) — Verify exact `KeyDescription` string format in `modifiedProperties` for password vs. X.509 certificate credentials.
+
+### Validation performed
+
+- Ran `validate_azure_audit.mjs` across Batch 4 (10 / 10 events) — **0 errors**.
+- Progress: **Azure 40 / 79 audited**.
+
+
+---
+
+## 2026-11-29 — Full Audit Pass 2: Azure Batch 5 (41–50 of 79)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; part of Azure `/goal` run.
+- **Review level:** Full forensic audit of Azure Event Hubs, Azure Arc, Azure Monitor, and Azure Key Vault (Activity & `AuditEvent` diagnostic) records against Microsoft Learn docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples only; no live lab captures performed.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [Microsoft.EventHub/namespaces/eventhubs/delete](src/content/events/azure-microsoft-eventhub-namespaces-eventhubs-delete.md) | Retained `T1485`, `T1685.002` (`impact`, `defense-impairment`); expanded Key Fields to 6 single-focus rows; cross-linked `diagnosticSettings/delete`; replaced generic Source labels. |
+| [Microsoft.HybridCompute/machines/extensions/delete](src/content/events/azure-microsoft-hybridcomputer-machines-extensions-delete.md) | Retained contextual `T1685` (`defense-impairment`); expanded Key Fields to 6 single-focus rows; cross-linked `autoProvisioningSettings/write`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.Insights/activityLogAlerts/delete](src/content/events/azure-microsoft-insights-activitylogalerts-delete.md) | Retained `T1685` (`defense-impairment`); expanded Key Fields to 6 single-focus rows; cross-linked `metricAlerts/delete`, `diagnosticSettings/delete`, and `locks/delete`; replaced generic Source labels. |
+| [Microsoft.Insights/diagnosticSettings/delete](src/content/events/azure-microsoft-insights-diagnosticsettings-delete.md) | Retained `T1685.002` (`defense-impairment`, `azure-entra-to-secrets` Attack Path anchor); **fixed future-dated JWT `iat`/`nbf`/`exp` claims** (`1776592800` was 4 days *after* `2026-04-15T17:38:11Z` with a bogus 24.6h TTL → aligned to realistic 1-hour token `1776273600`–`1776277200`); **removed invalid Azure RBAC GUID** (`f58310d9-...` RBAC Administrator) mistakenly placed in Entra directory-role `claims.wids`; expanded Key Fields to 6 single-focus rows; cross-linked `elevateAccess`, `eventhubs/delete`, and `workspaces/delete`; replaced generic Source labels. |
+| [Microsoft.Insights/metricAlerts/delete](src/content/events/azure-microsoft-insights-metricalerts-delete.md) | Retained `T1685` (`defense-impairment`); **fixed future-dated JWT `iat`/`nbf`/`exp` claims** (`1776592800`–`1776681600` → `1776273600`–`1776277200`); expanded Key Fields to 6 single-focus rows; cross-linked `activityLogAlerts/delete` and `diagnosticSettings/delete`; replaced generic Source labels. |
+| [Microsoft.KeyVault/vaults/accessPolicies/write](src/content/events/azure-microsoft-keyvault-vaults-accesspolicies-write.md) | Upgraded `T1098` → **`T1098.003`** (*Additional Cloud Roles*, `persistence`, `privilege-escalation`); expanded Key Fields to 6 single-focus rows; cross-linked `VaultPatch`, `secrets/read`, `certificates/read`, and `keys/read`; replaced generic Source labels + added Activity Log schema & `T1098.003`. |
+| [Microsoft.KeyVault/vaults/certificates/read](src/content/events/azure-microsoft-keyvault-vaults-certificates-read.md) | **Restored ATT&CK mapping** from empty `[]` → contextual **`T1526`** (`discovery`, *Cloud Service Discovery* — preserving accurate nuance that `CertificateGet` returns public X.509 metadata and backing secret/key references rather than private keys); modernized `clientInfo` (removed leaked `-aws-` kernel and `AZURECLI/2.56.0` → `azure` / `2.67.0`); expanded Key Fields to 6 single-focus rows; cross-linked `accessPolicies/write` and `secrets/read`; replaced generic Source labels. |
+| [Microsoft.KeyVault/vaults/delete](src/content/events/azure-microsoft-keyvault-vaults-delete.md) | Retained contextual `T1485` (`impact`); expanded Key Fields to 6 single-focus rows; cross-linked `locks/delete` and `secrets/delete`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.KeyVault/vaults/keys/read](src/content/events/azure-microsoft-keyvault-vaults-keys-read.md) | **Restored ATT&CK mapping** from empty `[]` → contextual **`T1526`** (`discovery`, preserving nuance that `KeyGet` returns public key/metadata only); modernized `clientInfo` (`azure` / `2.67.0`); expanded Key Fields to 6 single-focus rows; cross-linked `accessPolicies/write` and `secrets/read`; replaced generic Source labels. |
+| [Microsoft.KeyVault/vaults/secrets/delete](src/content/events/azure-microsoft-keyvault-vaults-secrets-delete.md) | Retained contextual `T1485` (`impact`); modernized `clientInfo` (`azure` / `2.67.0`); expanded Key Fields to 6 single-focus rows; cross-linked `vaults/delete` and `secrets/read`; replaced generic Source labels. |
+
+### Lab-capture verification requested (Batch 5)
+
+1. **`Microsoft.KeyVault/vaults/certificates/read`, `keys/read`, `secrets/delete`** (MEDIUM priority) — Verify exact Key Vault `AuditEvent` (`AzureDiagnostics`) field nesting (`identity.claim` keys, `properties.id` version formatting, uppercase `resourceId`) on real Key Vault diagnostic captures.
+2. **`Microsoft.KeyVault/vaults/accessPolicies/write`** (MEDIUM priority) — Verify whether `properties.requestbody` is captured in Activity Log exports and whether `operationKind` (`add`/`replace`/`remove`) appears in `httpRequest.url`.
+3. **`Microsoft.Insights/diagnosticSettings/delete`** (LOW priority) — Verify whether `properties` omits prior destination workspace/Event Hub details on real deletion records.
+
+### Validation performed
+
+- Added JWT `claims.iat`/`nbf`/`exp` vs. `eventTimestamp` chronological validator check to `validate_azure_audit.mjs`.
+- Ran `validate_azure_audit.mjs` across Batch 5 (10 / 10 events) — **0 errors**.
+- Progress: **Azure 50 / 79 audited**.
+
+
+---
+
+## 2026-11-29 — Full Audit Pass 2: Azure Batch 6 (51–60 of 79)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; part of Azure `/goal` run.
+- **Review level:** Full forensic audit of Azure Key Vault (`SecretGet`), Managed Identity, Networking, Log Analytics, Backup, and Defender for Cloud records against Microsoft Learn docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples only; no live lab captures performed.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [Microsoft.KeyVault/vaults/secrets/read](src/content/events/azure-microsoft-keyvault-vaults-secrets-read.md) | Retained `T1555.006` (`credential-access`, `azure-entra-to-secrets` Attack Path anchor); modernized `clientInfo` (removed leaked `-aws-` kernel and `AZURECLI/2.56.0` → `azure` / `2.67.0`); expanded Key Fields to 6 single-focus rows; cross-linked `accessPolicies/write`, `VaultPatch`, `certificates/read`, and `secrets/delete`; replaced generic Source labels. |
+| [Microsoft.ManagedIdentity/userAssignedIdentities/assign/action](src/content/events/azure-microsoft-managedidentity-userassignedidentities-assign-action.md) | **Eliminated non-native `OTHER_JSON` & upgraded ATT&CK mapping**: upgraded `T1098` → **`T1098.003`, `T1548`** (`privilege-escalation`, `persistence`, cross-cloud parity with AWS `PassRole`/`AssociateIamInstanceProfile` & GCP `compute.instances.setServiceAccount`); replaced fabricated `{method, url, body}` snippet with a genuine synthetic host-resource `Microsoft.Compute/virtualMachines/write` Activity Log attaching `umi-graphorn-admin` (explicitly documenting `assign/action` has no standalone Activity Log event and emits `LinkedAuthorizationFailed` on denial, enabling full 4-tab Quick Hunt); expanded Key Fields to 6 rows; cross-linked `virtualMachines/write`, `runCommand/action`, and `roleAssignments/write`. |
+| [Microsoft.Network/networkSecurityGroups/delete](src/content/events/azure-microsoft-network-networksecuritygroups-delete.md) | Retained `T1686.001` (`defense-impairment`); expanded Key Fields to 6 single-focus rows; cross-linked `securityRules/write` and `flowLogs/delete`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.Network/networkSecurityGroups/securityRules/write](src/content/events/azure-microsoft-network-networksecuritygroups-securityrules-write.md) | Retained `T1686.001` (`defense-impairment`); expanded Key Fields to 6 single-focus rows; cross-linked `networkSecurityGroups/delete` and `virtualNetworkPeerings/write`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.Network/networkWatchers/flowLogs/delete](src/content/events/azure-microsoft-network-networkwatchers-flowlogs-delete.md) | Retained `T1685.002` (`defense-impairment`); expanded Key Fields to 6 single-focus rows; cross-linked `diagnosticSettings/delete` and `networkSecurityGroups/delete`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.Network/virtualNetworks/virtualNetworkPeerings/write](src/content/events/azure-microsoft-network-virtualnetworkpeerings-write.md) | Retained contextual `T1599` (`defense-impairment`); expanded Key Fields to 6 single-focus rows; cross-linked `securityRules/write` and `flowLogs/delete`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.OperationalInsights/workspaces/delete](src/content/events/azure-microsoft-operationalinsights-workspaces-delete.md) | Retained `T1685.002`, `T1485` (`defense-impairment`, `impact`); expanded Key Fields to 6 single-focus rows highlighting `httpRequest.url` (`force=true`); cross-linked `diagnosticSettings/delete` and `eventhubs/delete`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.OperationalInsights/workspaces/sharedKeys/action](src/content/events/azure-microsoft-operationalinsights-workspaces-sharedkeys-action.md) | Retained `T1552` (`credential-access`); expanded Key Fields to 6 single-focus rows; cross-linked `workspaces/delete` and `diagnosticSettings/delete`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.RecoveryServices/vaults/backupFabrics/protectionContainers/protectedItems/delete](src/content/events/azure-microsoft-recoveryservices-vaults-backupprotecteditems-delete.md) | Retained `T1485`, `T1490` (`impact`); expanded Key Fields to 6 single-focus rows; cross-linked `locks/delete`, `virtualMachines/delete`, and `databases/delete`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.Security/alertsSuppressionRules/write](src/content/events/azure-microsoft-security-alertssuppressionrules-write.md) | Retained `T1685` (`defense-impairment`); expanded Key Fields to 6 single-focus rows; cross-linked `pricings/write`, `autoProvisioningSettings/write`, and `securitySolutions/delete`; replaced generic Source labels + added Activity Log schema doc. |
+
+### Lab-capture verification requested (Batch 6)
+
+1. **`Microsoft.ManagedIdentity/userAssignedIdentities/assign/action`** (HIGH priority) — Capture a real `PATCH .../virtualMachines/{vmName}` attaching a user-assigned managed identity to verify whether `properties.requestbody` includes `identity.userAssignedIdentities` in `AzureActivity` and capture a denied `LinkedAuthorizationFailed` record.
+2. **`Microsoft.OperationalInsights/workspaces/delete`** (MEDIUM priority) — Verify whether `httpRequest.url` retains the `&force=true` query parameter in exported Activity Logs.
+3. **`Microsoft.KeyVault/vaults/secrets/read` (`SecretGet`)** (MEDIUM priority) — Verify exact `AzureDiagnostics` vs. resource-specific `KeyVaultAuditLogs` column mappings on real captures.
+
+### Validation performed
+
+- Ran `validate_azure_audit.mjs` across Batch 6 (10 / 10 events) — **0 errors**.
+- Progress: **Azure 60 / 79 audited**.
+
+
+---
+
+## 2026-11-29 — Full Audit Pass 2: Azure Batch 7 (61–70 of 79)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; part of Azure `/goal` run.
+- **Review level:** Full forensic audit of Azure Defender for Cloud, Serial Console, Service Bus, Azure SQL, and Azure Storage Activity Log records against Microsoft Learn docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples only; no live lab captures performed.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [Microsoft.Security/autoProvisioningSettings/write](src/content/events/azure-microsoft-security-autoprovisioningsettings-write.md) | Retained contextual `T1685` (`defense-impairment`, preserving MMA 2024 retirement nuance vs. modern AMA/DCRs); expanded Key Fields to 6 single-focus rows; cross-linked `pricings/write`, `alertsSuppressionRules/write`, and Arc `extensions/delete`; replaced generic Source labels. |
+| [Microsoft.Security/pricings/write](src/content/events/azure-microsoft-security-pricings-write.md) | Retained `T1685` (`defense-impairment`); expanded Key Fields to 6 single-focus rows; cross-linked `alertsSuppressionRules/write`, `autoProvisioningSettings/write`, and `securitySolutions/delete`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.Security/securitySolutions/delete](src/content/events/azure-microsoft-security-securitysolutions-delete.md) | Retained contextual `T1685` (`defense-impairment`); expanded Key Fields to 6 single-focus rows; cross-linked `pricings/write` and `alertsSuppressionRules/write`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.SerialConsole/serialPorts/connect/action](src/content/events/azure-microsoft-serialconsole-serialports-connect-action.md) | Upgraded `T1021` → **`T1021.008`** (*Direct Cloud VM Connections*, `lateral-movement` — cross-cloud parity with AWS EC2 Serial Console and GCP `ssh-serialport`); verified authentic Azure Portal `claims.appid` (`c44b4083-...`); expanded Key Fields to 6 single-focus rows; cross-linked `virtualMachines/runCommand/action` and `extensions/write`; replaced generic Source labels + added `T1021.008`. |
+| [Microsoft.ServiceBus/namespaces/authorizationRules/listKeys/action](src/content/events/azure-microsoft-servicebus-namespaces-authorizationrules-listkeys-action.md) | Retained `T1552` (`credential-access`); expanded Key Fields to 6 single-focus rows; cross-linked `storageAccounts/listKeys/action` and `appConfiguration/listKeys/action`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.Sql/servers/databases/delete](src/content/events/azure-microsoft-sql-servers-databases-delete.md) | Retained contextual `T1485` (`impact`); expanded Key Fields to 6 single-focus rows; cross-linked `locks/delete`, `databases/export/action`, and `backupprotecteditems/delete`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.Sql/servers/databases/export/action](src/content/events/azure-microsoft-sql-servers-databases-export-action.md) | Retained `T1213.006`, `T1537` (`collection`, `exfiltration`); expanded Key Fields to 6 single-focus rows (explicitly noting credential redaction/omission in `properties.requestbody`); cross-linked `databases/delete` and `CopyBlob`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.Storage/storageAccounts/blobServices/containers/delete](src/content/events/azure-microsoft-storage-storageaccounts-blobservices-containers-delete.md) | Retained contextual `T1485` (`impact`); expanded Key Fields to 6 single-focus rows; cross-linked `locks/delete`, `storageAccounts/delete`, and `CopyBlob`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.Storage/storageAccounts/delete](src/content/events/azure-microsoft-storage-storageaccounts-delete.md) | Retained `T1485` (`impact`); expanded Key Fields to 6 single-focus rows; cross-linked `locks/delete`, `containers/delete`, and `storageAccounts/listKeys/action`; replaced generic Source labels + added Activity Log schema doc. |
+| [Microsoft.Storage/storageAccounts/listKeys/action](src/content/events/azure-microsoft-storage-storageaccounts-listkeys-action.md) | Retained `T1552` (`credential-access`); expanded Key Fields to 6 single-focus rows; cross-linked `regenerateKey/action`, `CopyBlob`, and `storageAccounts/delete`; replaced generic Source labels + added Activity Log schema doc. |
+
+### Lab-capture verification requested (Batch 7)
+
+1. **`Microsoft.Sql/servers/databases/export/action`** (HIGH priority) — Verify whether `properties.requestbody` is omitted entirely or selectively redacted (`storageUri` preserved, `storageKey`/`administratorLoginPassword` stripped) in real Azure Activity Log captures.
+2. **`Microsoft.Security/pricings/write`** (MEDIUM priority) — Verify whether `properties.requestbody` captures `pricingTier`, `subPlan`, and `extensions[]` on modern `2024-01-01` API calls.
+3. **`Microsoft.SerialConsole/serialPorts/connect/action`** (LOW priority) — Verify exact `resourceId` suffix (`serialPorts/0`) and `operationName.value` in real Azure Serial Console Activity Log captures.
+
+### Validation performed
+
+- Ran `validate_azure_audit.mjs` across Batch 7 (10 / 10 events) — **0 errors**.
+- Progress: **Azure 70 / 79 audited**.
+
+
+---
+
+## 2026-11-29 — Full Audit Pass 2: Azure Batch 8 (71–79 of 79)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Local audit edits on branch; completes Pass-2 forensic audit across all 79 existing Azure & Entra ID events.
+- **Review level:** Full forensic audit of Azure Storage, Azure Web/Functions, Azure Authorization, Azure Key Vault, and Entra ID Audit records against Microsoft Learn docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). Synthetic samples only; no live lab captures performed.
+
+### Scope and substantive changes
+
+| Event | Substantive corrections |
+| --- | --- |
+| [Microsoft.Storage/storageAccounts/regenerateKey/action](src/content/events/azure-microsoft-storage-storageaccounts-regeneratekey-action.md) | Retained `T1552`, `T1531` (`credential-access`, `impact`); expanded Key Fields to 6 single-focus rows; cross-linked `storageAccounts/listKeys/action` and `CopyBlob`; replaced generic Source labels + added Activity Log schema doc. |
+| [Storage Analytics Logging Disabled (SetBlobServiceProperties)](src/content/events/azure-microsoft-storage-storageaccounts-stoplogging-action.md) | **Eliminated final non-native `OTHER_JSON` fixture**: replaced fabricated configuration-summary JSON with a genuine synthetic `StorageBlobLogs` (`StorageWrite`, `OperationName: SetBlobServiceProperties`) diagnostic sample while keeping the slug intact and explicitly noting `Microsoft.Storage/storageAccounts/stopLogging/action` is not a real ARM operation (and modern Azure Monitor logging is impaired via `Microsoft.Insights/diagnosticSettings/delete` or `/write`); unlocked 3-tab Azure Storage Quick Hunt (`Fields`, `Sentinel KQL`, `Splunk`); expanded Key Fields to 6 rows; cross-linked `diagnosticSettings/delete`, `CopyBlob`, `listKeys`, and `containers/delete`. |
+| [Microsoft.Web/sites/host/listKeys/action](src/content/events/azure-microsoft-web-sites-host-listkeys-action.md) | Retained `T1552` (`credential-access`); expanded Key Fields to 6 single-focus rows; cross-linked `storageAccounts/listKeys/action` and `appConfiguration/listKeys/action`; replaced generic Source labels + added Activity Log schema doc. |
+| [Reset User Password](src/content/events/azure-reset-user-password.md) | Retained `T1098` (`persistence`); modernized CLI user-agent (removed leaked `-aws-` kernel and `AZURECLI/2.56.0` → `azure` / `2.67.0`); expanded Key Fields to 6 single-focus rows; cross-linked `Admin Registered Security Info`, `Update User Authentication Methods`, and `Disable Strong Authentication`; replaced generic Source labels + added Graph `directoryAudit`. |
+| [Update Conditional Access Policy](src/content/events/azure-update-conditional-access-policy.md) | Retained `T1556.009` (`defense-impairment`, `azure-entra-to-secrets` Attack Path anchor); verified all 4 built-in Entra directory-role template GUIDs in `includeRoles`; modernized Chrome `121` → `131`; expanded Key Fields to 6 single-focus rows; cross-linked `Update Named Location` and `Disable Strong Authentication`; replaced generic Source labels. |
+| [Update Named Location](src/content/events/azure-update-named-location.md) | **Fixed malformed service & comma-broken tag URL**: normalized `service: Azure - Conditional Access, Named Locations` → **`Azure - Microsoft Entra ID`** and `tags: ["Azure", "Conditional Access, Named Locations"]` → **`["Azure", "Microsoft Entra ID", "Conditional Access"]`** (eliminated broken `/tags/conditional-access,-named-locations/` route); normalized title casing; modernized Chrome `121` → `131`; expanded Key Fields to 6 single-focus rows; cross-linked `Update Conditional Access Policy`; replaced generic Source labels. |
+| [Update Role Definition (Azure RBAC)](src/content/events/azure-update-role-definition.md) | Retained `T1098.003` (`privilege-escalation`, `persistence`); expanded Key Fields from 3 grouped rows to 6 single-focus rows; cross-linked `Add Role Definition` alongside `roleAssignments/write`; replaced generic Source labels. |
+| [Update User Authentication Methods](src/content/events/azure-update-user-authentication-methods.md) | Upgraded `T1098` → **`T1098.005`** (*Device Registration*, cross-cloud parity with `Admin Registered Security Info` & AWS `EnableMFADevice`) alongside `T1556.006`, expanding tactics to `persistence`, `privilege-escalation`, `defense-impairment`; modernized Chrome `121` → `131`; expanded Key Fields to 6 single-focus rows; cross-linked `Admin Registered Security Info`, `Reset User Password`, and `Disable Strong Authentication`; replaced generic Source labels. |
+| [VaultPatch](src/content/events/azure-vaultpatch.md) | **Normalized fragmented service** `Azure - Azure Key Vault` → **`Azure - Key Vault`** (`tags: ["Azure", "Key Vault"]`, unifying all 7 Key Vault events); retained `T1686.001` (`defense-impairment`); expanded Key Fields to 6 single-focus rows; cross-linked `accessPolicies/write`, `vaults/delete`, and `secrets/read`; replaced generic Source labels + added Activity Log schema doc. |
+
+### Lab-capture verification requested (Batch 8)
+
+1. **`Storage Analytics Logging Disabled (SetBlobServiceProperties)`** (HIGH priority) — Capture a real `StorageBlobLogs` record for `PUT .../?restype=service&comp=properties` to verify `OperationName: SetBlobServiceProperties`, `StatusCode: 202`, and `Uri` query-parameter logging.
+2. **`Update User Authentication Methods`** (MEDIUM priority) — Verify whether Entra `Authentication Methods` audit logs actually emit cleartext `PhoneNumber` in `additionalDetails` or redact/mask phone digits in current tenants.
+3. **`Update Conditional Access Policy` & `Update Named Location`** (MEDIUM priority) — Verify `ConditionalAccessPolicy` and `ipRanges`/`isTrusted` `modifiedProperties` JSON structure in Microsoft Graph vs. Log Analytics `AuditLogs`.
+4. **`VaultPatch` (`Microsoft.KeyVault/vaults/write`)** (LOW priority) — Verify `localizedValue: VaultPatch` vs. `Create or Update Key Vault` and `properties.requestbody` inclusion on real `PATCH` updates.
+
+### Validation performed
+
+- Ran `validate_azure_audit.mjs` across **all 79 / 79 Azure events** — **0 errors**.
+- Progress: **Azure 79 / 79 audited (100%)**.
+
+---
+
+## 2026-11-29 — Master Azure Pass-2 Audit Summary, Lab-Capture Queue & Azure/Entra ID Gap-Analysis Report
+
+### 1. Pass-2 Azure Audit Summary (79 / 79 Events Complete)
+
+All **79 existing Azure & Microsoft Entra ID event records** have been forensically audited against Microsoft Learn REST/Graph/Monitor documentation and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`), with every existing filename and public URL preserved:
+
+- **Eliminated 100% of empty ATT&CK mappings (7 → 0):** Restored authoritative, accurately contextualized MITRE v19.1 mappings across all 7 previously unmapped (invisible-on-Matrix) Azure pages:
+  - `Add Verified Domain` → `T1484.002` (`defense-impairment`, `privilege-escalation`, contextual federation prerequisite)
+  - `Microsoft.Automation/automationAccounts/credentials/read` → `T1526` (`discovery`, metadata enumeration)
+  - `Microsoft.Automation/automationAccounts/webhooks/action` → `T1546` (`persistence`, precursor `generateUri`)
+  - `Microsoft.Compute/sshPublicKeys/write` → `T1098.004` (`persistence`, `privilege-escalation`, cross-cloud parity with AWS `CreateKeyPair`/`ImportKeyPair`)
+  - `Microsoft.Compute/virtualMachines/write` → `T1578.002` (`defense-impairment`, cross-cloud parity with AWS `RunInstances` & GCP `compute.instances.insert`)
+  - `Microsoft.KeyVault/vaults/certificates/read` (`CertificateGet`) → `T1526` (`discovery`, public cert/backing-secret ref discovery)
+  - `Microsoft.KeyVault/vaults/keys/read` (`KeyGet`) → `T1526` (`discovery`, public key/metadata discovery)
+- **Eliminated 100% of `OTHER_JSON` Quick Hunt failures (3 → 0):**
+  - `Microsoft.Automation/automationAccounts/credentials/read`: confirmed ARM `GET` reads emit no default Azure Activity Log; removed fabricated non-native JSON so the page renders an honest unlogged-API notice and guides defenders to Automation `AuditEvent` diagnostic logs.
+  - `Microsoft.ManagedIdentity/userAssignedIdentities/assign/action`: confirmed linked-scope RBAC permission has no standalone Activity Log event; replaced fabricated `{method, url, body}` snippet with a genuine synthetic host-resource `Microsoft.Compute/virtualMachines/write` Activity Log sample (matching AWS `PassRole`) with 4-tab Quick Hunt.
+  - `Storage Analytics Logging Disabled (SetBlobServiceProperties)`: confirmed `stopLogging/action` is nonexistent in ARM; replaced configuration-summary blob with a genuine `StorageBlobLogs` `SetBlobServiceProperties` diagnostic sample unlocking 3-tab Quick Hunt.
+- **High-impact forensic JSON & claims bug fixes:**
+  - Fixed **future-dated Entra JWT claims (`iat`/`nbf`/`exp` 4 days ahead of `eventTimestamp` with bogus 24.6h TTL)** in `Microsoft.Insights/diagnosticSettings/delete` and `Microsoft.Insights/metricAlerts/delete` (and added an automated JWT chronology check to `validate_azure_audit.mjs`).
+  - Removed **invalid Azure RBAC role GUIDs erroneously placed in Entra JWT `claims.wids`** on `Microsoft.Authorization/roleAssignments/delete` (`18d7d88d-...` User Access Administrator) and `Microsoft.Insights/diagnosticSettings/delete` (`f58310d9-...` RBAC Administrator).
+  - Fixed **Entra `id` GUID mismatch** against `correlationId` in `Add Member To Role`.
+  - Fixed **1-day `.NET ticks` mismatch** in `Microsoft.Authorization/roleAssignments/write` (`639118829225172938` → `639119693225172938`).
+  - Scrubbed all **leaked AWS Linux kernel strings (`-aws-`) and stale `AZURECLI/2.56.0` / Chrome `121` user-agents** across Entra Audit, Key Vault `AuditEvent`, and `StorageBlobLogs` records.
+- **Cross-cloud MITRE ATT&CK v19.1 upgrades:**
+  - `Add Federated Identity Credential`: added `T1484.002` (`privilege-escalation`, `defense-impairment`) alongside `T1098.001`.
+  - `Admin Registered Security Info` & `Update User Authentication Methods`: upgraded `T1098` → `T1098.005` (*Device Registration*) alongside `T1556.006`.
+  - `Disable Strong Authentication`: added `defense-impairment` alongside `persistence` (`T1556.006`).
+  - `Microsoft.Automation/automationAccounts/jobs/write`: added `T1651` alongside `T1072`.
+  - `Microsoft.ContainerService/managedClusters/runCommand/action`: added `T1609` (*Container Administration Command*) alongside `T1059`.
+  - `Microsoft.KeyVault/vaults/accessPolicies/write`: upgraded `T1098` → `T1098.003` (*Additional Cloud Roles*).
+  - `Microsoft.ManagedIdentity/userAssignedIdentities/assign/action`: upgraded `T1098` → `T1098.003`, `T1548`.
+  - `Microsoft.SerialConsole/serialPorts/connect/action`: upgraded `T1021` → `T1021.008` (*Direct Cloud VM Connections*).
+- **Service & UX hygiene across all 79 files:**
+  - Consolidated **27 fragmented Azure service labels → 23 clean services** (`Azure - Azure Key Vault` → `Azure - Key Vault`; `Azure - Azure Blob Storage` → `Azure - Azure Storage`; `Azure - Container Service` → `Azure - AKS`; `Azure - Conditional Access, Named Locations` → `Azure - Microsoft Entra ID` + eliminated broken comma tag URL).
+  - Expanded all **78 thin/comma-grouped `Key Fields` tables** to 4–7 single-focus rows for Log Inspector click-to-spotlight precision (and fixed copy-paste Key Fields error on `groups/members/update`).
+  - Replaced every generic `[Microsoft documentation]` Sources label across all 79 files with descriptive page titles and added clickable internal `/events/` cross-links throughout.
+  - Verified all 4 `azure-entra-to-secrets` Attack Path anchors (`Update Conditional Access Policy`, `roleAssignments/write`, `KeyVault/vaults/secrets/read`, `diagnosticSettings/delete`).
+
+### 2. Master Prioritized Azure Lab-Capture Verification List
+
+Because Pass 2 is a **primary-documentation forensic audit** (synthetic samples only; no live Azure/Entra tenant mutations performed), the following prioritized items should be verified against real captured Azure Monitor / Microsoft Entra logs in a lab subscription:
+
+#### HIGH Priority (Schema, Routing, or Redaction Uncertainty)
+1. **`Add Federated Identity Credential`** — Confirm real Entra `activityDisplayName` (`Update application - Certificates and secrets management` vs. dedicated string) and `FederatedIdentityCredentials` `modifiedProperties` JSON on `POST /applications/{id}/federatedIdentityCredentials`.
+2. **`Add Eligible Member To Role In PIM Completed`** — Confirm `loggedByService: PIM`, exact permanent/timebound `activityDisplayName` suffixes, and `modifiedProperties` keys (`Assignment.Scope`, `Assignment.IsPermanent`).
+3. **`Microsoft.Authorization/elevateAccess/action`** — Confirm tenant-level Directory Activity routing into Log Analytics `AzureActivity` (`subscriptionId: ""`) alongside Entra's companion `User elevated access` audit record.
+4. **`CopyBlob` & `SetBlobServiceProperties` (`StorageBlobLogs`)** — Capture live cross-account `CopyBlob` and `PUT .../?restype=service&comp=properties` records to verify `SourceUri`/`DestinationUri` population, SAS query-string scrubbing, `StatusCode: 202`, and `RequesterTenantId` vs. Log Analytics `TenantId`.
+5. **`Microsoft.Automation/automationAccounts/credentials/read`** — Capture Azure Automation `AuditEvent` diagnostic logs (`AzureDiagnostics`) during ARM credential GET and runtime `Get-AutomationPSCredential` execution to confirm whether diagnostic telemetry logs metadata reads.
+6. **`Microsoft.ManagedIdentity/userAssignedIdentities/assign/action`** — Capture real `PATCH .../virtualMachines/{vmName}` attaching a user-assigned managed identity to verify `properties.requestbody` inclusion in `AzureActivity` and capture a denied `LinkedAuthorizationFailed` error payload.
+7. **`Microsoft.Compute/virtualMachines/runCommand/action`** — Verify whether `AzureActivity` logs `properties.requestbody` (`commandId`, `script` array) in cleartext or omits/redacts script bodies in default diagnostic exports.
+8. **`Microsoft.Sql/servers/databases/export/action`** — Verify whether `properties.requestbody` preserves `storageUri` while stripping `storageKey` and `administratorLoginPassword`, or omits `requestbody` completely.
+
+#### MEDIUM Priority (Payload Serialization & Export Variance)
+9. **`Microsoft.Authorization/roleDefinitions/write` & `roleAssignments/write` / `delete`** — Confirm `properties.requestbody` and `properties.responseBody` presence across Activity Log JSON vs. `AzureActivity` Log Analytics table exports.
+10. **`Admin Registered Security Info` & `Update User Authentication Methods`** — Confirm `additionalDetails` key naming (`UserAgent` vs. `User-Agent`, `AuthenticationMethod`) and whether real tenants redact/omit `PhoneNumber` digits.
+11. **`Consent To Application`** — Verify `ConsentAction.Permissions` and `ConsentContext.*` string serialization across user consent vs. tenant-wide admin consent (`AllPrincipals`).
+12. **`Microsoft.Directory/servicePrincipals/credentials/update`** — Verify exact `KeyDescription` string format for password vs. X.509 certificate credentials.
+13. **`Microsoft.Compute/disks/beginGetAccess/action` & `snapshots/beginGetAccess/action`** — Verify `properties.requestbody` (`access`, `durationInSeconds`, `getSecureVMGuestStateSAS`) and follow-up async completion record after HTTP `202`.
+14. **`Microsoft.Compute/virtualMachines/extensions/write` & AKS `runCommand/action`** — Verify `properties.requestbody` capture (`settings.fileUris`, `command`) vs. omission of `protectedSettings` / cluster tokens.
+15. **Key Vault `AuditEvent` (`SecretGet`, `SecretDelete`, `CertificateGet`, `KeyGet`) & `accessPolicies/write`** — Verify `AzureDiagnostics` vs. resource-specific `KeyVaultAuditLogs` schemas (`identity.claim` keys, uppercase `resourceId`) and `operationKind` (`add`/`replace`/`remove`) in Activity Log URLs.
+16. **`Microsoft.OperationalInsights/workspaces/delete` & `Microsoft.Security/pricings/write`** — Verify `&force=true` URL query preservation on workspace delete and modern `2024-01-01` `subPlan`/`extensions[]` body logging on Defender pricing writes.
+17. **`Update Conditional Access Policy` & `Update Named Location`** — Verify `ConditionalAccessPolicy` and `ipRanges`/`isTrusted` `modifiedProperties` formatting in Graph vs. Log Analytics `AuditLogs`.
+
+#### LOW Priority (Minor Field Formatting Verification)
+18. **`Add App Role Assignment To Service Principal`** — Verify whether `targetResources[]` emits a second entry for the resource service principal (`resourceId`).
+19. **`Microsoft.Automation/automationAccounts/webhooks/action`** — Verify `operationName.value` and `httpRequest.url` on `POST .../webhooks/generateUri`.
+20. **`Microsoft.SerialConsole/serialPorts/connect/action` & `VaultPatch`** — Verify `serialPorts/0` `resourceId` suffix and `localizedValue: VaultPatch` vs. `Create or Update Key Vault`.
+
+---
+
+### 3. Comprehensive Azure & Microsoft Entra ID Gap-Analysis Report
+
+#### Current Azure Coverage Snapshot (Post Pass-2 Audit)
+- **79 Azure events** spanning **23 services** and **32 unique ATT&CK v19.1 techniques**, across **52 Azure Activity Log**, **20 Entra ID Audit Log**, **4 Key Vault `AuditEvent` Diagnostic**, **2 `StorageBlobLogs`**, and **1 unlogged ARM `GET`** records.
+- **Tactic distribution (10 / 12 covered — 2 tactics at ZERO!):**
+  - Persistence: 25 | Defense Impairment: 25 | Privilege Escalation: 19 | Credential Access: 12 | Impact: 12 | Execution: 5 | Collection: 4 | Discovery: 3 | Exfiltration: 2 | Lateral Movement: 1 | **Initial Access: 0** | **Stealth: 0**.
+- **Critical Architectural Blind Spots (0 events today):**
+  1. **Microsoft Entra ID Sign-In Logs** (`SigninLogs`, `AADNonInteractiveUserSignInLogs`, `AADServicePrincipalSignInLogs`, `AADManagedIdentitySignInLogs`) — zero visibility into interactive logins, device-code phishing, token replay, service-principal credential use, or IMDS managed-identity token issuance (leaving **Initial Access** and **Stealth** completely empty!).
+  2. **Microsoft Graph Activity Logs (`MicrosoftGraphActivityLogs`)** — zero visibility into AzureHound / ROADtools / GraphRunner identity reconnaissance or M365 Graph data harvesting (`GET /users`, `GET /messages`, `GET /files`).
+  3. **Entra Domain Federation & Cross-Tenant Access** (`Set federation settings on domain`, `Set domain authentication`, `Update cross-tenant access policy`, `Delete conditional access policy`).
+  4. **Entra PIM Activation & Policy Weakening** (`Add member to role completed (PIM activation)`, `Update role setting in PIM`).
+  5. **Azure Policy & Management Group Governance** (`Microsoft.Authorization/policyAssignments/delete`, `policyExemptions/write`, `managementGroups/write` — parity with AWS Organizations SCP & GCP Org Policy).
+  6. **Microsoft Sentinel SIEM Tampering** (`Microsoft.SecurityInsights/alertRules/delete`, `automationRules/delete`, `dataConnectors/delete`).
+  7. **AKS Kubernetes Audit Logs (`kube-audit` / `kube-audit-admin`)** — zero pod-level execution, RBAC binding, or cluster secret reads (parity with AWS EKS & GCP GKE).
+  8. **Azure Serverless, PaaS & ARM Deployment Execution** (Azure Functions / App Service code deployment & Kudu, Logic Apps, Container Instances, ARM Deployment Scripts).
+  9. **Azure Resource Graph & Storage Data-Plane Exfiltration / SAS Minting** (`Microsoft.ResourceGraph/resources/action`, `StorageBlobLogs` `GetBlob`, `listAccountSas/action` / `listServiceSas/action`, `storageAccounts/write` firewall/public-access weakening, Key Vault `SecretList` & `SecretPurge`).
+
+> [!NOTE]
+> Adding `SigninLogs` / `AADServicePrincipalSignInLogs` / `MicrosoftGraphActivityLogs` / AKS `kube-audit` events in a future Tier-1 expansion will also benefit from a small, targeted extension to `src/utils/logInspector.ts` so Quick Hunt emits exact `SigninLogs`, `AADServicePrincipalSignInLogs`, `MicrosoftGraphActivityLogs`, and `AKSAuditAdmin` Sentinel KQL queries automatically.
+
+#### Tier 1 — Critical Gaps (30 Highest-Value Azure & Entra ID Events to Add Next)
+
+| # | Proposed Event (`Log Source` / Operation) | Primary ATT&CK v19.1 Mapping | Why It Should Be Added |
+| --- | --- | --- | --- |
+| 1 | **`SigninLogs` — Interactive User Sign-In (Device Code / Legacy Auth / MFA Anomaly)** (`Entra SignInLogs`) | `initial-access`, `stealth`, `credential-access` (`T1078.004`, `T1528`) | Anchors empty Azure **Initial Access** and **Stealth** columns; captures user authentication, device-code phishing (`authenticationProtocol: deviceCode`), Conditional Access outcome, and risk signals (parity with AWS `ConsoleLogin`). |
+| 2 | **`AADNonInteractiveUserSignInLogs` — Token Refresh / Replay Anomaly** (`Entra NonInteractiveSignInLogs`) | `initial-access`, `stealth`, `lateral-movement` (`T1078.004`, `T1550.001`) | Detects stolen refresh-token / PRT replay from anomalous IPs, ASNs, or FOCI clients (`tokenIssuerType`, `originalTransferMethod`, `sessionId`) without interactive prompts. |
+| 3 | **`AADServicePrincipalSignInLogs` — Workload Identity Authentication** (`Entra ServicePrincipalSignInLogs`) | `initial-access`, `stealth` (`T1078.004`, `T1550.001`) | Closes the critical blind spot after `Add Service Principal Credentials` or `Add Federated Identity Credential` — proves actual secret, certificate, or federated OIDC token exchange! |
+| 4 | **`AADManagedIdentitySignInLogs` — Managed Identity Token Issuance** (`Entra ManagedIdentitySignInLogs`) | `credential-access`, `privilege-escalation`, `stealth` (`T1528`, `T1078.004`) | Directly follows `userAssignedIdentities/assign/action` — records when a VM, Function, or Automation Account exchanges IMDS tokens for ARM/Graph/Key Vault access. |
+| 5 | **`Set federation settings on domain` / `Set domain authentication`** (`Entra AuditLogs`) | `defense-impairment`, `privilege-escalation`, `persistence` (`T1484.002`, `T1556`) | Direct follow-up to `Add Verified Domain` — configuring a malicious SAML/WS-Fed IdP signing certificate enables Golden SAML / federated domain backdooring (parity with AWS `CreateSAMLProvider`). |
+| 6 | **`Update cross-tenant access policy`** (`Entra AuditLogs`) | `defense-impairment`, `persistence`, `initial-access` (`T1484.002`, `T1556`) | Weakening B2B inbound/outbound trust or trusting external MFA/device claims from an attacker-controlled Entra tenant. |
+| 7 | **`Delete conditional access policy`** (`Entra AuditLogs`) | `defense-impairment` (`T1556.009`) | Outright removal of MFA/device-compliance Conditional Access policies (companion to `Update Conditional Access Policy`). |
+| 8 | **`Add member to role completed (PIM activation)`** (`Entra AuditLogs`) | `privilege-escalation` (`T1098.003`, `T1548`) | Records actual just-in-time activation of Global Admin / Privileged Role Admin eligibility (closes the gap after `Add Eligible Member To Role In PIM Completed`). |
+| 9 | **`Update role setting in PIM`** (`Entra AuditLogs`) | `defense-impairment`, `privilege-escalation` (`T1556.006`, `T1685`) | Weakening PIM activation guardrails (disabling MFA-on-activation, removing approval requirements, or extending max activation duration). |
+| 10 | **`Update application - Certificates and secrets management` (Client Secret / Cert Added)** (`Entra AuditLogs`) | `persistence`, `privilege-escalation` (`T1098.001`) | Dedicated page for password/X.509 secret backdooring on an Entra **Application Registration** object (distinct from `Add service principal credentials` and federated credentials). |
+| 11 | **`Register device` / `Add registered owner to device`** (`Entra AuditLogs`) | `persistence`, `privilege-escalation`, `defense-impairment` (`T1098.005`) | Enrolling a rogue Entra Joined / Registered device to satisfy device-based Conditional Access or obtain a Primary Refresh Token (PRT). |
+| 12 | **`MicrosoftGraphActivityLogs` — Directory & Role Reconnaissance (`GET /users`, `/servicePrincipals`, `/roleAssignments`)** (`MicrosoftGraphActivityLogs`) | `discovery` (`T1087.004`, `T1069.003`) | Captures AzureHound, ROADrecon, and GraphRunner directory enumeration bursts — Azure's direct equivalent of AWS `GetAccountAuthorizationDetails` and GCP `SearchAllIamPolicies`. |
+| 13 | **`Microsoft.ResourceGraph/resources/action`** (`AzureActivity` / Resource Graph) | `discovery` (`T1580`) | Single-call subscription/tenant-wide Azure resource and RBAC inventory query used heavily by cloud recon tooling (parity with GCP `SearchAllResources`). |
+| 14 | **`Microsoft.Authorization/policyAssignments/delete`** (`AzureActivity`) | `defense-impairment` (`T1685`) | Deleting Azure Policy security guardrails (for example, denying public storage, enforcing Defender/AMA deployment, or restricting allowed VM SKUs) — parity with AWS SCP `DetachPolicy` & GCP `OrgPolicy.DeletePolicy`. |
+| 15 | **`Microsoft.Authorization/policyExemptions/write`** (`AzureActivity`) | `defense-impairment` (`T1685`) | Stealthier alternative to policy deletion — carving out specific subscriptions, resource groups, or resources from Azure Policy enforcement. |
+| 16 | **`Microsoft.SecurityInsights/alertRules/delete`** (`AzureActivity` / Sentinel) | `defense-impairment` (`T1685`) | Deleting Microsoft Sentinel scheduled/NRT analytics detection rules to blind the SOC during an intrusion. |
+| 17 | **`Microsoft.SecurityInsights/dataConnectors/delete`** (`AzureActivity` / Sentinel) | `defense-impairment` (`T1685.002`) | Disconnecting Entra ID, Defender, or Azure Activity telemetry feeds from Microsoft Sentinel. |
+| 18 | **`Microsoft.Web/sites/config/write` & `publishxml/action`** (`AzureActivity` / App Service & Functions) | `execution`, `persistence`, `credential-access` (`T1648`, `T1552`, `T1546`) | Deploying malicious serverless code, reading `appSettings` secrets, or downloading FTP/Kudu publishing credentials on Azure Functions & App Services (parity with AWS Lambda `CreateFunction`/`UpdateFunctionCode` & GCP Cloud Functions). |
+| 19 | **`Microsoft.Logic/workflows/write`** (`AzureActivity` / Logic Apps) | `execution`, `persistence`, `privilege-escalation` (`T1648`, `T1546`, `T1548`) | Creating or trojanizing an Azure Logic App workflow with HTTP triggers and an attached privileged Managed Identity or OAuth API connection. |
+| 20 | **`Microsoft.ContainerInstance/containerGroups/write`** (`AzureActivity` / ACI) | `execution`, `defense-impairment`, `impact` (`T1610`, `T1578.002`, `T1496.001`) | Launching serverless containers for cryptojacking, C2, or VNet-injected internal scanning with an attached Managed Identity (parity with AWS ECS `RunTask` & GCP Cloud Run `CreateService`). |
+| 21 | **`Microsoft.Resources/deployments/write` (ARM/Bicep Deployment & `deploymentScripts`)** (`AzureActivity`) | `execution`, `persistence` (`T1072`, `T1651`) | Deploying malicious ARM/Bicep templates or `Microsoft.Resources/deploymentScripts` containers running arbitrary PowerShell/CLI code under an attached Managed Identity (parity with AWS CloudFormation `CreateStack`). |
+| 22 | **AKS `kube-audit-admin`: `pods/exec` (`create`)** (`AzureDiagnostics` / `AKSAuditAdmin`) | `execution`, `lateral-movement` (`T1609`) | Interactive `kubectl exec` into running AKS pods (first AKS Kubernetes API audit event; parity with AWS ECS `ExecuteCommand` & GCP GKE `pods.exec.create`). |
+| 23 | **AKS `kube-audit-admin`: `clusterrolebindings` (`create`)** (`AzureDiagnostics` / `AKSAuditAdmin`) | `persistence`, `privilege-escalation` (`T1098.006`) | Binding `cluster-admin` or privileged Kubernetes RBAC inside AKS (parity with AWS EKS `AssociateAccessPolicy` & GCP GKE `clusterrolebindings.create`). |
+| 24 | **`StorageBlobLogs` — `GetBlob`** (`StorageBlobLogs` / `StorageRead`) | `collection` (`T1530`) | Foundational Azure Blob Storage object read signal for data exfiltration detection (parity with AWS `s3:GetObject` & GCP `storage.objects.get`). |
+| 25 | **`Microsoft.Storage/storageAccounts/listAccountSas/action` & `listServiceSas/action`** (`AzureActivity`) | `credential-access`, `collection` (`T1552`, `T1530`) | Minting long-lived Account or Service SAS tokens via ARM without calling `listKeys` — bypasses alerts tuned solely on `listKeys/action`. |
+| 26 | **`Microsoft.Storage/storageAccounts/write` (Public Blob Access / Firewall / SharedKey Weakening)** (`AzureActivity`) | `defense-impairment`, `exfiltration` (`T1686.001`, `T1537`) | Enabling `allowBlobPublicAccess: true`, re-enabling `allowSharedKeyAccess: true`, or flipping `networkAcls.defaultAction` to `Allow` (companion to Key Vault `VaultPatch` & AWS S3 `PutBucketPublicAccessBlock`). |
+| 27 | **`Microsoft.KeyVault/vaults/secrets/read` companion: `SecretList` & `SecretPurge`** (`AzureDiagnostics` / Key Vault `AuditEvent`) | `discovery`, `impact` (`T1526`, `T1485`, `T1490`) | `SecretList` captures secret enumeration bursts prior to `SecretGet` (parity with AWS/GCP `ListSecrets`); `SecretPurge` captures irreversible post-delete destruction of soft-deleted secrets. |
+| 28 | **`Microsoft.Compute/snapshots/write`** (`AzureActivity`) | `collection`, `defense-impairment` (`T1530`, `T1578.001`) | Creating a managed-disk snapshot (the step directly preceding `snapshots/beginGetAccess/action` — parity with AWS `CreateSnapshot` & GCP `compute.snapshots.insert`). |
+| 29 | **`Microsoft.Sql/servers/firewallRules/write`** (`AzureActivity` / Azure SQL) | `defense-impairment` (`T1686.001`) | Adding permissive `0.0.0.0`–`255.255.255.255` or attacker IP rules on Azure SQL logical servers prior to data extraction (parity with AWS RDS `ModifyDBInstance` & GCP Cloud SQL). |
+| 30 | **`Microsoft.Network/bastionHosts` / `Microsoft.Compute/virtualMachines/login` (Azure Bastion / Entra SSH)** (`AzureActivity` / `BastionAuditLogs`) | `lateral-movement` (`T1021.008`) | Out-of-band browser/native SSH/RDP tunneling into private-subnet VMs without public IPs (parity with AWS SSM `StartSession` & GCP IAP `AuthorizeUser`). |
+
+#### Tier 2 — High-Value Gaps (Entra Governance, Key Vault Crypto, Sentinel Automation, Hybrid & Databases)
+
+| Proposed Event (`Log Source` / Operation) | Primary ATT&CK v19.1 Mapping | Why It Should Be Added |
+| --- | --- | --- |
+| **`Microsoft.KeyVault/vaults/keys/decrypt` (`KeyDecrypt` / `KeyUnwrap`)** (`Key Vault AuditEvent`) | `credential-access`, `collection` (`T1555.006`) | Detects cryptographic misuse of CMEK / data-encryption keys via Key Vault data plane (distinct from metadata-only `KeyGet`). |
+| **`Microsoft.KeyVault/vaults/write` (`enableRbacAuthorization` / `enablePurgeProtection`)** (`AzureActivity`) | `defense-impairment`, `persistence` (`T1098.003`, `T1685`) | Switching a vault between Access Policy and Azure RBAC models to bypass existing access controls or review assumptions. |
+| **`Microsoft.Authorization/managementGroups/write` & `subscriptions/write`** (`AzureActivity`) | `privilege-escalation`, `defense-impairment` (`T1098.003`, `T1685`) | Moving a subscription out of a guarded Management Group to escape inherited Azure Policies or Defender/Sentinel governance. |
+| **`Microsoft.SecurityInsights/automationRules/delete` & `watchlists/delete`** (`AzureActivity` / Sentinel) | `defense-impairment` (`T1685`) | Disabling automated SOAR containment playbooks or alert enrichment watchlists inside Microsoft Sentinel. |
+| **`Microsoft.Authorization/denyAssignments` / `Microsoft.Insights/diagnosticSettings/write`** (`AzureActivity`) | `defense-impairment` (`T1685.002`) | Stealthy modification of existing diagnostic settings (removing `Administrative` / `Security` categories or redirecting to an attacker workspace without triggering `diagnosticSettings/delete`). |
+| **`Microsoft.ContainerRegistry/registries/importImage/action` & `ContainerRegistryRepositoryEvents` (`Push`)** (`AzureActivity` / `ACR`) | `persistence`, `initial-access` (`T1525`) | Pushing or importing backdoored container images into ACR consumed by AKS/App Service/ACI (parity with AWS ECR `PutImage`). |
+| **`Microsoft.Sql/servers/administrators/write`** (`AzureActivity` / Azure SQL) | `privilege-escalation`, `persistence` (`T1098.003`) | Replacing the Azure SQL logical server's Microsoft Entra Administrator with an attacker-controlled user, group, or service principal. |
+| **`Microsoft.DocumentDB/databaseAccounts/listKeys/action` & `listConnectionStrings/action`** (`AzureActivity` / Cosmos DB) | `credential-access` (`T1552`) | Retrieving Cosmos DB master read-write keys / connection strings (high-value data plane credential harvest). |
+| **`Microsoft.HybridCompute/machines/extensions/write` (Arc Run Command / Custom Script)** (`AzureActivity` / Azure Arc) | `execution`, `lateral-movement` (`T1651`, `T1072`) | Executing arbitrary scripts from Azure control plane onto on-premises or AWS/GCP servers enrolled in Azure Arc (major cloud-to-on-prem pivot!). |
+| **`Update authorization policy` & `Update consent policy`** (`Entra AuditLogs`) | `defense-impairment`, `persistence` (`T1556`, `T1098`) | Loosening tenant-wide guest invitation rules, default user app-registration permissions, or user OAuth consent restrictions. |
+| **`Microsoft.Web/sites/extensions/write` / `Kudu` SCM deployment** (`AzureActivity` / App Service) | `execution`, `persistence` (`T1648`, `T1505.003`) | Installing malicious site extensions or triggering zip/Kudu deployments to execute code inside App Services & Functions with Managed Identity access. |
+| **`Microsoft.RecoveryServices/vaults/backupconfig/write` (Disable Soft-Delete / Security Settings)** (`AzureActivity` / Azure Backup) | `impact`, `defense-impairment` (`T1490`, `T1685`) | Weakening Recovery Services vault soft-delete or security PIN settings before deleting backup items (classic ransomware precursor). |
+
+#### Tier 3 — Emerging & Specialized Gaps
+
+- **Azure AI Foundry / Azure OpenAI & Machine Learning (`Microsoft.CognitiveServices/accounts/listKeys/action`, `Microsoft.MachineLearningServices/workspaces/computes/write`):** Harvesting OpenAI API keys (`T1552`), spinning up GPU ML compute instances (`T1496.001`), or executing notebooks under privileged ML Managed Identities (`T1548`).
+- **Azure Data Factory & Synapse Analytics (`Microsoft.DataFactory/factories/pipelines/createRun/action`, `linkedservices/write`):** Abusing Self-Hosted Integration Runtimes (SHIR) to pivot into on-premises networks and extract linked-service credentials (`T1072`, `T1552`).
+- **Azure DevOps Audit Logs (`Pipelines`, `Library.VariableGroup`, `ServiceConnection`):** Backdooring CI/CD pipelines and Federated Service Connections that hold subscription `Owner`/`Contributor` roles into Azure.
+- **Azure Firewall & Route Tables (`Microsoft.Network/azureFirewalls/write`, `routeTables/routes/write`):** Modifying UDRs (`0.0.0.0/0` next-hop) or Azure Firewall policy rules to bypass hub inspection (`T1599`, `T1686.001`).
+- **Entra Connect / Hybrid Sync Abuse (`Set-ADSync` / `Update synchronization` / `On-Premises Directory Synchronization Service Account`):** Detecting Seamless SSO (`AZUREADSSOACC`) tampering, PTA agent registration (`Add/Update agent`), and password hash sync abuse in hybrid estates.
+- **Microsoft 365 Unified Audit Log Boundary (Optional Future Scope):** Exchange (`New-InboxRule`, `Add-MailboxPermission`, `MailItemsAccessed`), SharePoint/OneDrive (`FileDownloaded`, `SharingSet`), and Teams — tightly coupled to Entra ID compromises (`Consent To Application`, `SigninLogs`), worth deciding explicitly whether M365 stays out of IaaS/Entra scope or joins as a dedicated future section.
+
+### 4. Final Build & All-322-Event Validation
+
+- Ran `ASTRO_TELEMETRY_DISABLED=1 XDG_CONFIG_HOME=/tmp npm run build` — **481 static pages built** (Pagefind indexed 478 pages / 11,856 words; `dist/layers/azure.json` exports **32** unique ATT&CK v19.1 techniques; `dist/layers/combined.json` exports **53**). Note: `npm run build` validates content collection schemas and static generation, not a standalone TypeScript check.
+- Ran `validate_azure_audit.mjs --html` across **all 79 Azure events** — **0 errors** (caught and fixed 3 internal links referencing raw filename parentheses on `azure-microsoft-compute-virtualmachines-write-(customscript).md` vs. Astro's normalized `/events/azure-microsoft-compute-virtualmachines-write-customscript/` route; confirmed 0 broken `/events/` hrefs across all built Azure HTML pages).
+- Re-ran `validate_aws_audit.mjs --html` across **all 174 AWS events** — **0 errors** (zero regressions).
+- Re-ran `validate_gcp_audit.mjs --html` across **all 69 GCP events** — **0 errors** (zero regressions).
+- Ran `git diff --check` — **0 whitespace/EOF issues**.

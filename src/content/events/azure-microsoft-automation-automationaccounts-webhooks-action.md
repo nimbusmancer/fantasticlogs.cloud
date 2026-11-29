@@ -1,39 +1,45 @@
 ---
 title: Microsoft.Automation/automationAccounts/webhooks/action
 description: "Generates a URI for an Azure Automation webhook."
-tactics: []
-techniques: []
+tactics:
+  - persistence
+techniques:
+  - T1546
 csp: Azure
 service: Azure - Automation
 tags: ["Azure", "Automation"]
-reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
 
-Microsoft’s Automation operation catalog defines webhooks/action as webhook URI generation. The corresponding management API is POST on the Automation account’s webhooks/generateUri endpoint. It does not invoke a runbook, bind the URI to a runbook, or establish an executed job.
+Microsoft’s Automation operation catalog defines `webhooks/action` as webhook URI generation. The corresponding management API is `POST` on the Automation account’s `webhooks/generateUri` endpoint, producing the unique secret bearer URL used when provisioning a webhook. It does not invoke a runbook, bind the URI to a runbook, or establish an executed job.
 
 ### Security Context
 
-Unexpected URI generation can precede an unauthorized webhook setup, but it is not execution evidence; no ATT&CK technique is assigned here. Approved webhook provisioning uses this operation. Do not infer that the caller is always the Automation account identity.
+Unexpected URI generation is the immediate precursor step to unauthorized event-triggered persistence via an Automation webhook (contextual `T1546`), since creating a webhook requires first generating a bearer URI before binding it via `webhooks/write`. It is not execution evidence on its own, and approved webhook provisioning uses this same operation. Do not infer that the caller is always the Automation account identity.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Automation/automationAccounts/webhooks/action`. Inspect status/subStatus and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Automation/automationAccounts/webhooks/action`. Inspect `status`/`subStatus` and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent, and the generated secret token URL is not written into Activity Logs.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `operationName.value, httpRequest` | Operation and authenticated ARM generateUri request. |
-| `caller, resourceId` | Requesting identity and Automation account context. |
+| `operationName.value` | ARM webhook URI generation (`Microsoft.Automation/automationAccounts/webhooks/action`). |
+| `caller` | Principal generating the secret webhook URI; inspect `claims` for object ID and tenant context. |
+| `resourceId` | Targeted Azure Automation account where the webhook URI is minted. |
+| `httpRequest.url` | Confirms the `POST .../webhooks/generateUri` endpoint and originating `httpRequest.clientIpAddress`. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value`. |
+| `correlationId` | Correlates URI generation with the immediately following `webhooks/write` binding call. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
 2. Verify the actor’s authority and approved webhook provisioning request.
-3. Correlate [webhook creation](/events/azure-microsoft-automation-automationaccounts-webhooks-write/) and subsequent configuration without exposing the generated secret URL.
-4. Use separate webhook/job evidence to establish invocation; this operation alone says nothing about runbook execution.
+3. Correlate [webhook creation](/events/azure-microsoft-automation-automationaccounts-webhooks-write/) and [runbook updates](/events/azure-microsoft-automation-automationaccounts-runbooks-write/) without exposing any generated secret URL.
+4. Use separate webhook/job evidence (such as [job submissions](/events/azure-microsoft-automation-automationaccounts-jobs-write/) and Automation `JobLogs`) to establish invocation; this operation alone says nothing about runbook execution.
 
 ### Sample Event
 
@@ -113,5 +119,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/automation/operations/list?view=rest-automation-2024-10-23)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/automation/webhook/generate-uri?view=rest-automation-2024-10-23)
+- [Azure REST API: Automation Operations - List](https://learn.microsoft.com/en-us/rest/api/automation/operations/list?view=rest-automation-2024-10-23)
+- [Azure REST API: Automation Webhook - Generate Uri](https://learn.microsoft.com/en-us/rest/api/automation/webhook/generate-uri?view=rest-automation-2024-10-23)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
+- [MITRE ATT&CK T1546](https://attack.mitre.org/techniques/T1546/)

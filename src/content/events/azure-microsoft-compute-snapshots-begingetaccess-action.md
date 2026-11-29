@@ -8,33 +8,37 @@ techniques:
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]
-reviewNote: "Documentation reviewed: October 4, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and asynchronous status progression await lab capture."
 ---
 
 ### Event
 
-Requests time-limited SAS access to a managed-disk snapshot. Inspect access mode and duration; the illustrative request asks for Read. A 202 response can represent asynchronous acceptance and must be followed to final status. Availability and use depend on resource state and configured export/network controls.
+Requests time-limited SAS access to a managed-disk snapshot. Inspect access mode and duration; the illustrative request asks for `Read`. A `202` response represents asynchronous acceptance and must be followed to final status. Availability and use depend on resource state and configured export/network controls.
 
 ### Security Context
 
-Unauthorized export access can prepare cloud-data collection (contextual T1530). Backup and migration are common. Issuing a SAS does not prove bytes were downloaded or transferred to a different cloud account, so T1537 is not assigned to this event alone.
+Unauthorized snapshot export access can prepare cloud-data collection (contextual `T1530`) without detaching or interrupting the source VM. Backup and migration are common. Issuing a SAS does not prove bytes were downloaded or transferred to a different cloud account, so `T1537` is not assigned to this event alone.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Compute/snapshots/beginGetAccess/action`. Inspect status/subStatus and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Compute/snapshots/beginGetAccess/action`. Inspect `status`/`subStatus` and related records; an accepted asynchronous request (`202 Accepted`) is not final resource-state evidence. Request and response bodies are optional and export-dependent, and the generated SAS URI is not logged.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `resourceId, properties.requestbody` | Target, access mode, duration, and optional guest-state request. |
-| `status, subStatus, correlationId` | Request and asynchronous outcome; no live SAS belongs in investigation notes. |
+| `operationName.value` | ARM snapshot SAS export request (`Microsoft.Compute/snapshots/beginGetAccess/action`). |
+| `caller` | Principal requesting snapshot export access; inspect `claims.ipaddr` and `claims.appid` for client context. |
+| `resourceId` | Full ARM path naming the targeted snapshot and resource group. |
+| `properties.requestbody` | Captures `access` mode (`Read`) and `durationInSeconds` when included in the Activity Log export. |
+| `status.value` | Request outcome paired with `subStatus.value` (`Accepted` HTTP 202 vs. final completion); no live SAS belongs in notes. |
+| `correlationId` | Correlates asynchronous acceptance/completion records with preceding snapshot creation or disk export calls. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Verify export approval, resource ownership, disk/snapshot state, and applicable network/authentication restrictions.
-3. Confirm final access-grant outcome, expiration/revocation, and any resulting transfer evidence.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
+2. Verify export approval, resource ownership, snapshot creation provenance, and applicable network/Private Link export restrictions (`networkAccessPolicy`).
+3. Confirm final access-grant outcome, expiration or `endGetAccess` revocation, and check for companion [managed disk SAS exports](/events/azure-microsoft-compute-disks-begingetaccess-action/).
 4. Identify actual destination and bytes accessed before claiming exfiltration. An unrelated [CopyBlob](/events/azure-copyblob/) example is not corroborating evidence.
 
 ### Sample Event
@@ -122,6 +126,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/rest/api/compute/snapshots/grant-access?view=rest-compute-2026-04-01)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/virtual-machines/disks-enable-private-links-for-import-export-portal)
+- [Azure REST API: Snapshots - Grant Access](https://learn.microsoft.com/en-us/rest/api/compute/snapshots/grant-access?view=rest-compute-2026-04-01)
+- [Azure Virtual Machines: Restrict disk import/export with private links](https://learn.microsoft.com/en-us/azure/virtual-machines/disks-enable-private-links-for-import-export-portal)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)

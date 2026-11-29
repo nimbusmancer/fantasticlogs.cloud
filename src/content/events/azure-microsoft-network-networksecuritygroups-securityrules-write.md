@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Network Security Group
 tags: ["Azure", "Network Security Group"]
-reviewNote: "Documentation reviewed: October 5, 2026. Samples are synthetic illustrations, not captured production logs or lab-validated fixtures."
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
@@ -17,27 +17,29 @@ Writes a rule’s direction, priority, protocol, address/port matches, and allow
 
 ### Security Context
 
-Unauthorized permissive rules can impair cloud-firewall controls (T1686.001). Approved connectivity changes are common. A wildcard destination in this sample is not a specific VM private IP, and internet-wide reachability still requires a viable network path.
+Unauthorized permissive rules can impair cloud-firewall controls (`T1686.001`). Approved connectivity changes are common. A wildcard destination in this sample is not a specific VM private IP, and internet-wide reachability still requires a viable network path.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Network/networkSecurityGroups/securityRules/write`. Correlate status, subStatus, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Network/networkSecurityGroups/securityRules/write`. Correlate `status`, `subStatus`, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `caller, claims, authorization` | Recorded actor and authorization context; verify effective permissions. |
-| `resourceId, correlationId` | Exact target and related operations. |
-| `status, subStatus` | Outcome, including acceptance versus final completion. |
-| `properties.requestbody, httpRequest` | Submitted configuration or request URL where available; secret material may be omitted. |
+| `operationName.value` | ARM NSG security rule write (`Microsoft.Network/networkSecurityGroups/securityRules/write`). |
+| `caller` | Principal creating or editing the firewall rule; inspect `claims.ipaddr` and `claims.appid`. |
+| `resourceId` | Full ARM path naming the parent NSG and created/modified rule name. |
+| `properties.requestbody` | Submitted rule JSON (`direction`, `access`, `priority`, `protocol`, `sourceAddressPrefix`, `destinationPortRange`) when exported. |
+| `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`Created` vs. `OK`). |
+| `correlationId` | Correlates rule writes with companion NSG deletions, VNet peerings, or flow-log changes. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with the approved workflow.
-2. Compare the prior/new rule and approved purpose, including priority and wildcard source/destination ranges.
-3. Inspect subnet/NIC associations, effective rules, public IP/NAT, routing, host firewall, and service state.
-4. Correlate actual connection attempts and authentication outcomes before asserting RDP access or lateral movement.
+1. Confirm the recorded outcome and compare actor, target, and timing with an approved change ticket.
+2. Compare the prior/new rule and approved purpose, including priority and wildcard source/destination ranges (`*`, `0.0.0.0/0`, `Internet`).
+3. Inspect subnet/NIC associations, effective rules, public IP/NAT, routing, host firewall, and companion [NSG deletions](/events/azure-microsoft-network-networksecuritygroups-delete/) or [VNet peerings](/events/azure-microsoft-network-virtualnetworkpeerings-write/).
+4. Correlate actual connection attempts and authentication outcomes before asserting RDP/SSH access or lateral movement.
 
 ### Sample Event
 
@@ -119,6 +121,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/virtual-network/manage-network-security-group)
-- [Microsoft documentation](https://learn.microsoft.com/en-us/azure/virtual-network/network-security-groups-overview)
+- [Azure Virtual Network: Create, change, or delete a network security group](https://learn.microsoft.com/en-us/azure/virtual-network/manage-network-security-group)
+- [Azure network security groups overview](https://learn.microsoft.com/en-us/azure/virtual-network/network-security-groups-overview)
+- [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1686.001](https://attack.mitre.org/techniques/T1686/001/)
