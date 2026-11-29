@@ -38,7 +38,7 @@ Google Cloud Audit Logs (**Data Access — `DATA_WRITE`**, `cloudaudit.googleapi
 ### What to Investigate
 
 1. Confirm the caller is an authorized security analyst and verify the muted finding's category, severity, affected resource, and underlying threat details in Security Command Center.
-2. Check for bursts of `SetMute`, `BulkMuteFindings`, or mute-rule creation (`CreateMuteConfig`) from the same caller, as well as organization-level SCC tampering ([securitycenter.settings.update](/events/gcp-securitycenter-settings-update/)).
+2. Check for bursts of `SetMute`, `BulkMuteFindings`, or mute-rule creation ([SecurityCenter.CreateMuteConfig](/events/gcp-securitycenter-createmuteconfig/)) from the same caller, as well as organization-level SCC tampering ([securitycenter.settings.update](/events/gcp-securitycenter-settings-update/)).
 3. Review Pub/Sub notification filters and SIEM ingestion queries to confirm whether muted findings are still forwarded to your detection pipeline.
 4. Pivot on the finding's underlying compromised principal or resource in Cloud Audit Logs — attackers often mute Event Threat Detection alerts (such as `Persistence: IAM Anomalous Grant` or `Defense Evasion: Cloud Logging Tampering`) right after triggering them.
 

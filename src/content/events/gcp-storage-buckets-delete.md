@@ -38,7 +38,7 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 
 1. Confirm the deletion succeeded (`protoPayload.status` empty/OK) and compare actor, bucket, and timing against approved decommissioning or Terraform runs.
 2. Check immediately whether the bucket is recoverable via Cloud Storage soft-delete (`gcloud storage buckets list --soft-deleted`) before the retention window lapses.
-3. Search Data Access logs **before** `timestamp` for bulk [storage.objects.delete](/events/gcp-storage-objects-delete/) or `storage.objects.get` (exfiltration-then-wipe) calls by the same principal or IP, and inspect prior [storage.setIamPermissions](/events/gcp-storage-setiampermissions/) changes.
+3. Search Data Access logs **before** `timestamp` for bulk [storage.objects.delete](/events/gcp-storage-objects-delete/) or [storage.objects.get](/events/gcp-storage-objects-get/) (exfiltration-then-wipe) calls by the same principal or IP, and inspect prior [storage.setIamPermissions](/events/gcp-storage-setiampermissions/) changes.
 4. Check whether the bucket was a Cloud Logging sink destination ([logging.sinks.delete](/events/gcp-logging-sinks-delete/)), backup repository, or Terraform state backend, and assess downstream impact.
 
 ### Sample Event

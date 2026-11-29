@@ -38,7 +38,7 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 ### What to Investigate
 
 1. Confirm the outcome and verify actor, excluded `projectIds`, `inclusionMode`, and timing against approved Security Command Center administration.
-2. Check modern Security Command Center service settings (`securitycentermanagement.googleapis.com`), Event Threat Detection / Security Health Analytics module enablement states, and mute rules (`CreateMuteConfig` / [google.cloud.securitycenter.v1.SecurityCenter.SetMute](/events/gcp-google-cloud-securitycenter-v1-securitycenter-setmute/)).
+2. Check modern Security Command Center service settings (`securitycentermanagement.googleapis.com`), Event Threat Detection / Security Health Analytics module enablement states, and mute rules ([SecurityCenter.CreateMuteConfig](/events/gcp-securitycenter-createmuteconfig/) / [google.cloud.securitycenter.v1.SecurityCenter.SetMute](/events/gcp-google-cloud-securitycenter-v1-securitycenter-setmute/)).
 3. Inspect Cloud Audit Logs inside any newly excluded project (`fantasticlogs-prod`) for concurrent compromise activity.
 4. Confirm whether any independent CSPM or SIEM alerting remains active for the targeted organization and projects.
 

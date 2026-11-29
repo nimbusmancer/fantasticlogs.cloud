@@ -38,7 +38,7 @@ Google Cloud Audit Logs (**Data Access — `DATA_WRITE`**, `cloudaudit.googleapi
 
 1. Confirm the deletion succeeded and look for high-volume deletion bursts from the same `principalEmail` or `callerIp` across buckets or prefixes.
 2. Check Object Versioning, soft-delete retention (`gcloud storage ls --soft-deleted`), bucket retention policies, and object holds immediately so recoverable objects can be restored before expiration.
-3. Correlate preceding `storage.objects.get` (exfiltration before wipe), [storage.hmacKeys.create](/events/gcp-storage-hmackeys-create/) (S3 XML API access), and subsequent [storage.buckets.delete](/events/gcp-storage-buckets-delete/) events.
+3. Correlate preceding [storage.objects.get](/events/gcp-storage-objects-get/) (exfiltration before wipe), [storage.hmacKeys.create](/events/gcp-storage-hmackeys-create/) (S3 XML API access), and subsequent [storage.buckets.delete](/events/gcp-storage-buckets-delete/) events.
 4. If the deleted object resided in a log-archive sink bucket, verify whether `_Required` Cloud Logging buckets or independent SIEM copies still hold the archived records.
 
 ### Sample Event

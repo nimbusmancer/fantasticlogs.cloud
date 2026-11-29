@@ -2605,3 +2605,76 @@ All 37 logged GCP samples remain synthetic documentation-reviewed illustrations 
 - **Cloud DNS & VPC Routing Interception:** `dns.googleapis.com` (`changes.create`), `compute.googleapis.com` (`routes.insert`, `networks.addPeering`).
 - **Cloud Storage Retention Lock & Soft-Delete Weakening:** `storage.buckets.update` (disabling `softDeletePolicy` or `versioning` prior to ransomware wiping — `T1490`).
 - **Backup and DR Service:** `backupdr.googleapis.com` (`DeleteBackup`, `DeleteBackupVault` — parity with AWS Backup `DeleteRecoveryPoint` / `DeleteBackupVault`).
+
+---
+
+## 2026-11-28 — GCP Tier-1 Catalog Expansion (30 new events: Batches A, B, C)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Added all 30 Tier-1 GCP Cloud Audit Log events from the 2026-11-28 GCP Gap-Analysis Report in 3 batches of 10 per `AGENTS.md`, plus updated 8 existing GCP companion pages with clickable cross-links.
+- **Review level:** Authored directly to Pass-2 forensic standards against Google Cloud primary API / Cloud Audit Logging docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). All 30 samples are synthetic documentation-reviewed records; no live GCP lab captures were run.
+
+### New GCP Batch A — Discovery, Federation, Identity & Serverless Start (10 events)
+
+| Event (`serviceName`) | Tactics / MITRE v19.1 | Notes & Key Cloud Audit Nuances |
+| --- | --- | --- |
+| [AssetService.SearchAllIamPolicies](src/content/events/gcp-cloudasset-searchalliampolicies.md) (`cloudasset.googleapis.com`) | `discovery` / `T1087.004`, `T1069.003` | First Cloud Asset Inventory event; `ADMIN_READ` (disabled by default); single-call org/folder/project IAM policy recon dump. |
+| [google.iam.admin.v1.ListServiceAccounts](src/content/events/gcp-iam-listserviceaccounts.md) (`iam.googleapis.com`) | `discovery` / `T1087.004` | `ADMIN_READ` (disabled by default); project service-account enumeration preceding impersonation/key theft. |
+| [SecretManagerService.ListSecrets](src/content/events/gcp-secretmanagerservice-listsecrets.md) (`secretmanager.googleapis.com`) | `discovery` / `T1526` | `ADMIN_READ` (disabled by default); secret inventory recon precursor to `AccessSecretVersion` bursts. |
+| [storage.buckets.list](src/content/events/gcp-storage-buckets-list.md) (`storage.googleapis.com`) | `discovery` / `T1580` | `ADMIN_READ` (disabled by default); Cloud Storage bucket enumeration. |
+| [compute.instances.list](src/content/events/gcp-compute-instances-list.md) (`compute.googleapis.com`) | `discovery` / `T1580` | `ADMIN_READ` (disabled by default); GCE VM enumeration (also note `aggregatedList`); returns custom metadata to caller. |
+| [WorkloadIdentityPools.CreateWorkloadIdentityPoolProvider](src/content/events/gcp-iam-createworkloadidentitypoolprovider.md) (`iam.googleapis.com`) | `defense-impairment`, `persistence`, `privilege-escalation` / `T1484.002`, `T1556` | Admin Activity; external OIDC/AWS/SAML federation trust backdoor bypassing SA key org policies. |
+| [SecurityTokenService.ExchangeToken](src/content/events/gcp-sts-exchangetoken.md) (`sts.googleapis.com`) | `initial-access`, `privilege-escalation`, `stealth`, `lateral-movement` / `T1078.004`, `T1550.001` | First STS event; Data Access (disabled by default); external-to-GCP Workload Identity token exchange (`metadata.mapped_principal`). |
+| [google.iam.admin.v1.CreateServiceAccount](src/content/events/gcp-iam-createserviceaccount.md) (`iam.googleapis.com`) | `persistence` / `T1136.003` | Admin Activity; creating a new backdoor service account identity. |
+| [iamcredentials.GenerateIdToken](src/content/events/gcp-iamcredentials-generateidtoken.md) (`iamcredentials.googleapis.com`) | `privilege-escalation` / `T1548.005` | `DATA_READ` (disabled by default); mints Google-signed OIDC ID tokens for IAP/Cloud Run/Functions auth or cross-cloud federation. |
+| [FunctionService.CreateFunction](src/content/events/gcp-cloudfunctions-createfunction.md) (`cloudfunctions.googleapis.com`) | `execution`, `privilege-escalation`, `persistence` / `T1648`, `T1548`, `T1546` | First Cloud Functions event; Admin Activity LRO; serverless code execution + `actAs` privilege escalation. |
+
+### New GCP Batch B — Serverless, Containers, GKE, Compute/IAP & Collection (10 events)
+
+| Event (`serviceName`) | Tactics / MITRE v19.1 | Notes & Key Cloud Audit Nuances |
+| --- | --- | --- |
+| [FunctionService.UpdateFunction](src/content/events/gcp-cloudfunctions-updatefunction.md) (`cloudfunctions.googleapis.com`) | `execution`, `persistence` / `T1648`, `T1546` | Admin Activity LRO; trojanizing an existing Cloud Function's code or attached service account. |
+| [run.Services.CreateService](src/content/events/gcp-run-services-create.md) (`run.googleapis.com`) | `execution`, `privilege-escalation` / `T1610`, `T1548` | First Cloud Run event; Admin Activity LRO; serverless container deployment + `actAs` escalation. |
+| [CloudBuild.CreateBuild](src/content/events/gcp-cloudbuild-createbuild.md) (`cloudbuild.googleapis.com`) | `execution`, `privilege-escalation` / `T1648`, `T1548` | First Cloud Build event; Admin Activity LRO; arbitrary build steps running as default/custom Cloud Build service account. |
+| [compute.instances.insert](src/content/events/gcp-compute-instances-insert.md) (`compute.googleapis.com`) | `defense-impairment`, `impact`, `privilege-escalation` / `T1578.002`, `T1496.001`, `T1548` | Admin Activity LRO; VM creation for cryptojacking, rogue jump hosts, or `actAs` + `startup-script` escalation. |
+| [io.k8s.core.v1.pods.exec.create](src/content/events/gcp-gke-pods-exec-create.md) (`k8s.io`) | `execution` / `T1609` | First GKE event; Kubernetes API Data Access log (`resource.type: k8s_cluster`) for interactive `kubectl exec` into containers. |
+| [io.k8s.authorization.rbac.v1.clusterrolebindings.create](src/content/events/gcp-gke-clusterrolebindings-create.md) (`k8s.io`) | `persistence`, `privilege-escalation` / `T1098.006` | GKE Kubernetes API Admin Activity log for `cluster-admin` / cluster-wide RBAC persistence. |
+| [ClusterManager.UpdateCluster](src/content/events/gcp-container-updatecluster.md) (`container.googleapis.com`) | `defense-impairment` / `T1685.002`, `T1686.001` | GKE control-plane Admin Activity LRO; opening master authorized networks (`0.0.0.0/0`) or weakening cluster logging/security posture. |
+| [iap.AuthorizeUser](src/content/events/gcp-iap-authorizeuser.md) (`iap.googleapis.com`) | `lateral-movement` / `T1021.008` | First IAP event; `DATA_READ` (disabled by default); IAP TCP/SSH tunneling directly into private VMs (`iap.tunnelInstances.accessViaIAP`). |
+| [storage.objects.get](src/content/events/gcp-storage-objects-get.md) (`storage.googleapis.com`) | `collection` / `T1530` | `DATA_READ` (disabled by default); authenticated GCS object download (anonymous `allUsers` reads are unlogged). |
+| [compute.snapshots.insert](src/content/events/gcp-compute-snapshots-insert.md) (`compute.googleapis.com`) | `collection`, `defense-impairment` / `T1530`, `T1578.001` | Admin Activity LRO (also monitor `disks.createSnapshot`); point-in-time persistent disk snapshotting. |
+
+### New GCP Batch C — Snapshot Sharing, Org Policies, VPC-SC, Firewalls, Audit Configs, SCC, KMS & Impact (10 events)
+
+| Event (`serviceName`) | Tactics / MITRE v19.1 | Notes & Key Cloud Audit Nuances |
+| --- | --- | --- |
+| [compute.snapshots.setIamPolicy](src/content/events/gcp-compute-snapshots-setiampolicy.md) (`compute.googleapis.com`) | `exfiltration`, `persistence`, `privilege-escalation` / `T1537`, `T1098.003` | Admin Activity; cross-project persistent disk snapshot sharing to external accounts. |
+| [OrgPolicy.UpdatePolicy](src/content/events/gcp-orgpolicy-updatepolicy.md) (`orgpolicy.googleapis.com`) | `defense-impairment` / `T1685` | First Organization Policy event; Admin Activity; weakening org/folder/project guardrails (`disableServiceAccountKeyCreation`, `vmExternalIpAccess`, etc.). |
+| [OrgPolicy.DeletePolicy](src/content/events/gcp-orgpolicy-deletepolicy.md) (`orgpolicy.googleapis.com`) | `defense-impairment` / `T1685` | Admin Activity; deleting organization-wide security policy constraints outright. |
+| [AccessContextManager.UpdateServicePerimeter](src/content/events/gcp-accesscontextmanager-updateserviceperimeter.md) (`accesscontextmanager.googleapis.com`) | `defense-impairment` / `T1685`, `T1686.001` | First VPC Service Controls event; Admin Activity LRO; weakening VPC-SC boundaries or adding external `egressPolicies`. |
+| [compute.firewalls.insert](src/content/events/gcp-compute-firewalls-insert.md) (`compute.googleapis.com`) | `defense-impairment` / `T1686.001` | Admin Activity LRO; creating permissive new VPC firewall rules (`alloweds` protobuf array flagged for lab capture). |
+| [SetIamPolicy (auditConfigs)](src/content/events/gcp-resourcemanager-setiampolicy-auditconfigs.md) (`cloudresourcemanager.googleapis.com`) | `defense-impairment` / `T1685.002` | Admin Activity; disabling Data Access audit logs or adding `exemptedMembers` inside IAM `auditConfigs` (`auditConfigDeltas`). |
+| [SecurityCenter.CreateMuteConfig](src/content/events/gcp-securitycenter-createmuteconfig.md) (`securitycenter.googleapis.com`) | `defense-impairment` / `T1685` | Admin Activity; creating persistent automatic SCC mute rules silencing future threat findings. |
+| [KeyManagementService.DestroyCryptoKeyVersion](src/content/events/gcp-cloudkms-destroycryptokeyversion.md) (`cloudkms.googleapis.com`) | `impact` / `T1485`, `T1490` | First Cloud KMS event; Admin Activity; scheduling CMEK key destruction (crypto-shredding, recoverable via `RestoreCryptoKeyVersion` until `destroyTime`). |
+| [compute.instances.delete](src/content/events/gcp-compute-instances-delete.md) (`compute.googleapis.com`) | `defense-impairment`, `impact` / `T1578.003`, `T1485` | Admin Activity LRO; anti-forensic VM deletion and destructive server removal. |
+| [compute.snapshots.delete](src/content/events/gcp-compute-snapshots-delete.md) (`compute.googleapis.com`) | `impact` / `T1485`, `T1490` | Admin Activity LRO; permanent deletion of disk backup snapshots (no recycle bin). |
+
+### Companion Cross-Links Updated (8 existing GCP events)
+
+- [compute.disks.setIamPolicy](src/content/events/gcp-compute-disks-setiampolicy.md) → linked `[compute.snapshots.insert](/events/gcp-compute-snapshots-insert/)`.
+- [compute.firewalls.delete](src/content/events/gcp-compute-firewalls-delete.md) → linked `[compute.firewalls.insert](/events/gcp-compute-firewalls-insert/)`.
+- [SecurityCenter.SetMute](src/content/events/gcp-google-cloud-securitycenter-v1-securitycenter-setmute.md) & [SecurityCenter.UpdateOrganizationSettings](src/content/events/gcp-securitycenter-settings-update.md) → linked `[SecurityCenter.CreateMuteConfig](/events/gcp-securitycenter-createmuteconfig/)`.
+- [SecretManagerService.AccessSecretVersion](src/content/events/gcp-secretmanagerservice-accesssecretversion.md) → linked `[SecretManagerService.ListSecrets](/events/gcp-secretmanagerservice-listsecrets/)`.
+- [storage.buckets.delete](src/content/events/gcp-storage-buckets-delete.md), [storage.hmacKeys.create](src/content/events/gcp-storage-hmackeys-create.md), and [storage.objects.delete](src/content/events/gcp-storage-objects-delete.md) → linked `[storage.objects.get](/events/gcp-storage-objects-get/)`.
+
+### Additional GCP Lab-Capture Verification Items (from New Tier-1 Events)
+
+- **HIGH:** `SecurityTokenService.ExchangeToken` (`sts.googleapis.com` — confirm `metadata.mapped_principal` & `authenticationInfo.principalSubject`), `SetIamPolicy (auditConfigs)` (`auditConfigDeltas` key names), `compute.firewalls.insert` (`alloweds` vs. `allowed`), `iap.AuthorizeUser` (TCP-tunnel `resource` & `authorizationInfo` shape), `io.k8s.core.v1.pods.exec.create` (`k8s.io` query-string & `request` logging).
+- **MEDIUM:** `WorkloadIdentityPools.CreateWorkloadIdentityPoolProvider` (`v1` vs. `admin.v1` `methodName`), `FunctionService.CreateFunction`/`UpdateFunction` (v2 LRO fields), `run.Services.CreateService` (v2 LRO fields), `CloudBuild.CreateBuild` (`build.steps` logging vs. truncation), `AccessContextManager.UpdateServicePerimeter` (`servicePerimeter.status` nesting), `compute.snapshots.setIamPolicy` (`globalSetPolicyRequest` vs. `policy`).
+
+### Validation & Updated GCP Coverage Snapshot
+
+- Ran `ASTRO_TELEMETRY_DISABLED=1 XDG_CONFIG_HOME=/tmp npm run build` — **483 static pages built** (Pagefind indexed 480 pages / 11,723 words; `dist/layers/gcp.json` exports **38** ATT&CK v19.1 techniques). Note: `npm run build` validates content collection schemas and static generation, not a standalone TypeScript check.
+- Ran `validate_gcp_audit.mjs --html` across **all 69 GCP events** (39 Pass-2 audited + 30 new Tier-1 events) — **0 errors** (including 5-tab Quick Hunt bars on all 67 logged events, honest unlogged panels on both OS Login pages, exact LRO timestamps, and Pass-2 `reviewNote`).
+- Re-ran `validate_aws_audit.mjs --html` across **all 174 AWS events** — **0 errors** (zero regressions).
+- Updated GCP coverage: **69 GCP events** (total catalog: **322 events** — 174 AWS, 69 GCP, 79 Azure) spanning **20 GCP services** (doubled from 10 → 20; +10 new: Cloud Asset Inventory, Cloud Build, Cloud Functions, Cloud KMS, Cloud Run, GKE, Identity-Aware Proxy, Organization Policy, Security Token Service, VPC Service Controls) and **38 unique ATT&CK v19.1 techniques** (more than doubled from 18 → 38), with **all 12 tactics now covered** (Privilege Escalation: 19 → 28; Defense Impairment: 10 → 21; Persistence: 15 → 21; Impact: 6 → 10; Discovery: 0 → 5; Execution: 0 → 5; Collection: 2 → 4; Exfiltration: 2 → 3; Lateral Movement: 1 → 3; Stealth: 1 → 2; Credential Access: 1; Initial Access: 0 → 1).

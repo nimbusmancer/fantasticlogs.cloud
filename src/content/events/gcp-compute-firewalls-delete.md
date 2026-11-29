@@ -38,7 +38,7 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 ### What to Investigate
 
 1. Confirm deletion completed by matching `operation.id` to the `operation.last: true` record and checking for operation errors; compare caller and timing with approved network change windows.
-2. Recover the deleted rule's prior specification from Cloud Asset Inventory history, IaC state, or earlier `firewalls.insert` / [compute.firewalls.patch](/events/gcp-compute-firewalls-patch/) audit records (action `ALLOW`/`DENY`, direction, priority, source/destination ranges, target tags/service accounts).
+2. Recover the deleted rule's prior specification from Cloud Asset Inventory history, IaC state, or earlier [compute.firewalls.insert](/events/gcp-compute-firewalls-insert/) / [compute.firewalls.patch](/events/gcp-compute-firewalls-patch/) audit records (action `ALLOW`/`DENY`, direction, priority, source/destination ranges, target tags/service accounts).
 3. Evaluate remaining VPC firewall rules and hierarchical/network firewall policies to determine whether ingress or egress exposure actually widened.
 4. Correlate VPC Flow Logs, Firewall Rules Logging, and nearby [compute.instances.addAccessConfig](/events/gcp-compute-instances-addaccessconfig/) events for affected workloads.
 

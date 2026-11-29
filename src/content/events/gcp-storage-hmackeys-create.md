@@ -40,7 +40,7 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 
 1. Confirm the outcome and verify whether the caller and target service account have an approved S3-interoperability use case; unexpected `storage.hmacKeys.create` events in modern GCP estates are high-priority alerts.
 2. Audit every Cloud Storage bucket the target service account (`serviceAccountEmail`) can read, write, or delete across all projects.
-3. Search Cloud Storage Data Access logs (if enabled) for XML API `storage.objects.get`, `storage.objects.list`, or [storage.objects.delete](/events/gcp-storage-objects-delete/) activity attributed to `serviceAccountEmail`, especially from external IPs.
+3. Search Cloud Storage Data Access logs (if enabled) for XML API [storage.objects.get](/events/gcp-storage-objects-get/), `storage.objects.list`, or [storage.objects.delete](/events/gcp-storage-objects-delete/) activity attributed to `serviceAccountEmail`, especially from external IPs.
 4. During containment, deactivate (`state: INACTIVE`) and delete the HMAC key via `gcloud storage hmac update` / `delete` — deleting IAM keys on the service account leaves HMAC keys active.
 
 ### Sample Event

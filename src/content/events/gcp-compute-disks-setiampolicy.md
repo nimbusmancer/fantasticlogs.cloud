@@ -41,7 +41,7 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 1. Confirm the outcome and verify caller, target disk, and timing against approved backup, disaster-recovery, or image-sharing workflows.
 2. Inspect `bindingDeltas` for external service accounts, unfamiliar users, or broad storage roles (`roles/compute.storageAdmin`, `roles/compute.admin`, `roles/owner`).
 3. Check whether the disk is encrypted with a Cloud KMS CMEK key (which also restricts unauthorized cross-project copies) and whether `constraints/iam.allowedPolicyMemberDomains` applies.
-4. Search Compute Engine Admin Activity logs for follow-up `compute.snapshots.insert`, `compute.images.insert`, or `compute.instances.attachDisk` calls referencing this disk before concluding data exfiltration.
+4. Search Compute Engine Admin Activity logs for follow-up [compute.snapshots.insert](/events/gcp-compute-snapshots-insert/), `compute.images.insert`, or `compute.instances.attachDisk` calls referencing this disk before concluding data exfiltration.
 
 ### Sample Event
 

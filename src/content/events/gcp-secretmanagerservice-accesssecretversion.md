@@ -37,7 +37,7 @@ Google Cloud Audit Logs (**Data Access — `DATA_READ`**, `cloudaudit.googleapis
 ### What to Investigate
 
 1. Confirm the read succeeded (`protoPayload.status` empty/OK) and compare `principalEmail`, `serviceAccountDelegationInfo`, `callerIp`, and `callerSuppliedUserAgent` against expected application workloads.
-2. Check for bursts of `AccessSecretVersion` or preceding `ListSecrets` calls across unrelated secrets by the same caller — a strong indicator of automated secret harvesting.
+2. Check for bursts of `AccessSecretVersion` or preceding [SecretManagerService.ListSecrets](/events/gcp-secretmanagerservice-listsecrets/) calls across unrelated secrets by the same caller — a strong indicator of automated secret harvesting.
 3. Correlate upstream impersonation ([generateAccessToken](/events/gcp-generateaccesstoken/)), key creation ([google.iam.admin.v1.CreateServiceAccountKey](/events/gcp-google-iam-admin-v1-createserviceaccountkey/)), or follow-on log wiping ([google.logging.v2.LoggingServiceV2.DeleteLog](/events/gcp-google-logging-v2-loggingservicev2-deletelog/)) and secret sabotage ([secretmanager.secrets.delete](/events/gcp-secretmanager-secrets-delete/)).
 4. Rotate every exposed secret on its downstream system (database, SaaS API, third-party provider) — disabling or destroying the Secret Manager version alone does not revoke the leaked credential.
 
