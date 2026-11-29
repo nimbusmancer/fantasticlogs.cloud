@@ -3256,3 +3256,47 @@ Because Pass 2 is a **primary-documentation forensic audit** (synthetic samples 
 
 - **Lab-capture priorities:** `PutObjectLockRetention` (confirm exact CloudTrail `eventName` and `x-amz-bypass-governance-retention` / `Retention` nesting), `GetSnapshotBlock` (EBS Data Event `blockToken` redaction), `InvokeModel` (`modelId` & `bedrock-runtime` host header), `OpenTunnel` (`remotePort` type), and EKS CloudWatch `audit.k8s.io/v1` (`user.extra` keys & `requestObject` depth under default EKS audit policy).
 - **Validation:** `validate_aws_audit.mjs --html` across **all 194 AWS events** — **0 errors** (including 5-tab Quick Hunt bars on both new EKS Kubernetes Audit pages).
+
+
+---
+
+## 2026-11-29 — Azure Tier-2 & Tier-3 Catalog Expansion (20 new events: Batches D, E)
+
+- **Branch:** `content/full-event-audit`
+- **Status:** Added all 20 Tier-2 & Tier-3 Azure, Entra ID, Hybrid, AI/ML, and Azure DevOps events (saving Microsoft 365 Unified Audit Logs and GitHub as dedicated future provider/feature expansions per user guidance), wired up 4-tab Quick Hunt support for **Azure DevOps Audit Logs** (`AzureDevOpsAuditing`) in `src/utils/logInspector.ts`, and updated 3 existing Azure companion pages with reciprocal cross-links.
+- **Review level:** Authored directly to Pass-2 forensic standards against Microsoft Learn docs and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`). All 20 samples are synthetic documentation-reviewed records; no live Azure/Entra/DevOps lab captures were run.
+
+### New Azure Batch D — Key Vault Crypto/RBAC/Purge, Management Groups, Sentinel SOAR, Diagnostics, ACR, SQL, Cosmos & Azure Arc (10 events)
+
+| Event (`Log Source`) | Tactics / MITRE v19.1 | Notes & Key Forensic Nuances |
+| --- | --- | --- |
+| [Key Vault KeyDecrypt](src/content/events/azure-microsoft-keyvault-vaults-keys-decrypt.md) (`Key Vault AuditEvent`) | `credential-access`, `collection` / `T1555.006`, `T1530` | Data-plane CMK decryption (`KeyUnwrapKey` companion noted); parity with AWS `kms:Decrypt`. |
+| [Microsoft.KeyVault/vaults/write](src/content/events/azure-microsoft-keyvault-vaults-write.md) (`AzureActivity` / Key Vault) | `defense-impairment`, `persistence`, `privilege-escalation` / `T1098.003`, `T1685` | Switching `enableRbacAuthorization` between Access Policies and Azure RBAC or opening network access via full vault PUT. |
+| [Key Vault SecretPurge](src/content/events/azure-microsoft-keyvault-vaults-secrets-purge.md) (`Key Vault AuditEvent`) | `impact` / `T1485`, `T1490` | Irreversible purge of soft-deleted secrets (`KeyPurge` companion noted; rejected when `enablePurgeProtection: true`). |
+| [Microsoft.Management/managementGroups/subscriptions/write](src/content/events/azure-microsoft-authorization-managementgroups-write.md) (`AzureActivity` / Authorization) | `defense-impairment`, `privilege-escalation`, `persistence` / `T1685`, `T1098.003` | Reparenting a subscription out of a guarded Management Group to escape inherited Azure Policies or Defender governance. |
+| [Microsoft.SecurityInsights/automationRules/delete](src/content/events/azure-microsoft-securityinsights-automationrules-delete.md) (`AzureActivity` / Sentinel) | `defense-impairment` / `T1685` | Disabling automated Sentinel SOAR containment/paging rules (`automationRules/write` auto-close & `watchlists/delete` noted). |
+| [Microsoft.Insights/diagnosticSettings/write](src/content/events/azure-microsoft-insights-diagnosticsettings-write.md) (`AzureActivity` / Monitor) | `defense-impairment` / `T1685.002` | Stealthy in-place diagnostic setting overwrite removing categories or redirecting sinks without triggering `diagnosticSettings/delete`. |
+| [Microsoft.ContainerRegistry/registries/importImage/action](src/content/events/azure-microsoft-containerregistry-registries-importimage-action.md) (`AzureActivity` / ACR) | `persistence` / `T1525` | Importing backdoored container images from external registries into ACR (`ContainerRegistryRepositoryEvents` `Push` noted). |
+| [Microsoft.Sql/servers/administrators/write](src/content/events/azure-microsoft-sql-servers-administrators-write.md) (`AzureActivity` / Azure SQL) | `privilege-escalation`, `persistence` / `T1098.003` | Replacing the Azure SQL logical server's Microsoft Entra Administrator for full server-wide data-plane takeover. |
+| [Microsoft.DocumentDB/databaseAccounts/listKeys/action](src/content/events/azure-microsoft-documentdb-databaseaccounts-listkeys-action.md) (`AzureActivity` / Cosmos DB) | `credential-access` / `T1552` | First Cosmos DB event; retrieving static read-write master keys (`listConnectionStrings/action` & `disableLocalAuth` noted). |
+| [Microsoft.HybridCompute/machines/extensions/write](src/content/events/azure-microsoft-hybridcompute-machines-extensions-write.md) (`AzureActivity` / Azure Arc) | `execution`, `lateral-movement` / `T1651`, `T1072` | Deploying `CustomScriptExtension`/`RunCommand` from Azure onto on-premises or AWS/GCP Arc-enrolled servers as `SYSTEM`/`root`. |
+
+### New Azure Batch E — Entra Policies, App Service Extensions, Backup Soft-Delete, AI Foundry/OpenAI, Azure ML, Data Factory SHIR, DevOps, UDR/Firewall & Entra Connect (10 events)
+
+| Event (`Log Source`) | Tactics / MITRE v19.1 | Notes & Key Forensic Nuances |
+| --- | --- | --- |
+| [Update Authorization Policy](src/content/events/azure-update-authorization-policy.md) (`Entra AuditLogs`) | `defense-impairment`, `persistence` / `T1556`, `T1098` | Relaxing tenant-wide `AllowInvitesFrom`, `AllowedToCreateApps`, or user OAuth consent restrictions (`Update consent policy` noted). |
+| [Microsoft.Web/sites/extensions/write](src/content/events/azure-microsoft-web-sites-extensions-write.md) (`AzureActivity` / Web) | `execution`, `persistence` / `T1648`, `T1505.003` | Installing malicious site extensions or triggering `MSDeploy`/Kudu package pushes into App Services & Function Apps. |
+| [Microsoft.RecoveryServices/vaults/backupconfig/write](src/content/events/azure-microsoft-recoveryservices-vaults-backupconfig-write.md) (`AzureActivity` / Backup) | `impact`, `defense-impairment` / `T1490`, `T1685` | Disabling soft-delete or security PIN protections on a Recovery Services vault prior to ransomware backup wiping. |
+| [Microsoft.CognitiveServices/accounts/listKeys/action](src/content/events/azure-microsoft-cognitiveservices-accounts-listkeys-action.md) (`AzureActivity` / AI Services) | `credential-access`, `impact` / `T1552`, `T1496.004` | First AI Services event; Azure OpenAI / AI Foundry API key harvesting and LLMjacking (`disableLocalAuth` noted). |
+| [Microsoft.MachineLearningServices/workspaces/computes/write](src/content/events/azure-microsoft-machinelearningservices-workspaces-computes-write.md) (`AzureActivity` / Machine Learning) | `impact`, `privilege-escalation`, `execution` / `T1496.001`, `T1548`, `T1651` | First Azure ML event; provisioning GPU compute clusters for cryptojacking or notebooks attached to privileged Managed Identities. |
+| [Microsoft.DataFactory/factories/pipelines/createRun/action](src/content/events/azure-microsoft-datafactory-factories-pipelines-createrun-action.md) (`AzureActivity` / Data Factory) | `execution`, `lateral-movement`, `credential-access` / `T1072`, `T1552` | First Data Factory event; abusing Self-Hosted Integration Runtimes (SHIR) to pivot on-prem and extract linked-service credentials. |
+| [Azure DevOps Audit: ServiceConnection / Library Modified](src/content/events/azure-devops-serviceconnection-modified.md) (`AzureDevOpsAuditing`) | `persistence`, `privilege-escalation`, `credential-access` / `T1098.001`, `T1552` | First Azure DevOps event; modifying ARM Service Connections (`AllPipelinesAuthorized: true`) or secret Variable Groups; unlocks 4-tab DevOps Quick Hunt. |
+| [Microsoft.Network/routeTables/routes/write](src/content/events/azure-microsoft-network-routetables-routes-write.md) (`AzureActivity` / Network) | `defense-impairment` / `T1599`, `T1686.001` | Inserting UDR `nextHopType: Internet` overrides to bypass hub Azure Firewall inspection. |
+| [Microsoft.Network/azureFirewalls/write](src/content/events/azure-microsoft-network-azurefirewalls-write.md) (`AzureActivity` / Network) | `defense-impairment` / `T1686.001` | Weakening hub Azure Firewall rules, `threatIntelMode`, or IDPS (`firewallPolicies/ruleCollectionGroups/write` noted). |
+| [Add Agent / Update Synchronization (Entra Connect Hybrid Sync)](src/content/events/azure-entra-hybrid-sync-agent-change.md) (`Entra AuditLogs`) | `defense-impairment`, `persistence`, `credential-access` / `T1556`, `T1098.001` | Rogue Pass-Through Authentication (`Add agent`) enrollment, Seamless SSO `AZUREADSSOACC` tampering, and hybrid sync abuse. |
+
+### Azure T2/T3 Validation & Lab-Capture Priorities
+
+- **Lab-capture priorities:** `AzureDevOpsAuditing` (`Library.ServiceEndpoint.Modified` / `Library.VariableGroup.Modified` `data` schema), `Add agent` (PTA/Provisioning agent `loggedByService` & `modifiedProperties` keys), `Update authorization policy` (`modifiedProperties` keys), `KeyDecrypt` & `SecretPurge` (`AuditEvent` `httpStatusCode: 204` / `properties.id`), and `Microsoft.Management/managementGroups/subscriptions/write` (tenant vs. subscription Activity Log routing).
+- **Validation:** `validate_azure_audit.mjs` across **all 129 Azure events** — **0 errors** (including `ADO_AUDIT` Quick Hunt verification on build).

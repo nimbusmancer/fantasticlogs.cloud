@@ -39,7 +39,7 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 
 1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
 2. Resolve the protected workload and exact item ID, and verify approved stop-protection/delete intent (check companion [management lock removal](/events/azure-microsoft-authorization-locks-delete/)).
-3. Follow the operation result and inspect soft-deleted items, retention, vault immutability, and Multi-User Authorization (MUA) controls.
+3. Follow the operation result and inspect soft-deleted items, retention, preceding [soft-delete / vault backupconfig writes](/events/azure-microsoft-recoveryservices-vaults-backupconfig-write/), vault immutability, and Multi-User Authorization (MUA) controls.
 4. Inventory remaining recovery points and independent backups, and check for parallel [VM deletions](/events/azure-microsoft-compute-virtualmachines-delete/) or [SQL database deletions](/events/azure-microsoft-sql-servers-databases-delete/) before claiming no recovery path remains.
 
 ### Sample Event

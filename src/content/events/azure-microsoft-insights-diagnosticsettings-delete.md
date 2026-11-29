@@ -38,7 +38,7 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 
 1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
 2. Recover the exact resource scope, enabled categories, and destinations from prior configuration.
-3. Review effective caller permissions and approved routing changes, including any replacement setting or companion [Event Hub](/events/azure-microsoft-eventhub-namespaces-eventhubs-delete/) and [Log Analytics workspace deletions](/events/azure-microsoft-operationalinsights-workspaces-delete/).
+3. Review effective caller permissions and approved routing changes, including any [diagnostic setting overwrites](/events/azure-microsoft-insights-diagnosticsettings-write/) or companion [Event Hub](/events/azure-microsoft-eventhub-namespaces-eventhubs-delete/) and [Log Analytics workspace deletions](/events/azure-microsoft-operationalinsights-workspaces-delete/).
 4. Confirm destination ingestion gaps and remaining routes; preserve existing source (90-day Activity Log) and destination records.
 
 ### Sample Event

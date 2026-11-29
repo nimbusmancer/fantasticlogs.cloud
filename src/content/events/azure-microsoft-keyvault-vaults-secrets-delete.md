@@ -37,7 +37,7 @@ Azure Key Vault resource logs, `AuditEvent` category, with `operationName: Secre
 ### What to Investigate
 
 1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
-2. Confirm the secret name, outcome, retention, purge protection, and any recovery, purge, or [vault deletion](/events/azure-microsoft-keyvault-vaults-delete/) records.
+2. Confirm the secret name, outcome, retention, purge protection, and any recovery, [SecretPurge](/events/azure-microsoft-keyvault-vaults-secrets-purge/), or [vault deletion](/events/azure-microsoft-keyvault-vaults-delete/) records.
 3. Review dependent applications and observed retrieval failures, including caches and alternative credentials.
 4. Coordinate recovery or downstream credential rotation according to the actual incident; check separately for prior [secret reads](/events/azure-microsoft-keyvault-vaults-secrets-read/) rather than inferring exfiltration.
 

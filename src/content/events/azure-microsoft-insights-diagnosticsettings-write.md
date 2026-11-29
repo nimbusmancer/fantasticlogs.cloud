@@ -1,0 +1,121 @@
+---
+title: Microsoft.Insights/diagnosticSettings/write
+description: "Creates or modifies an Azure Monitor diagnostic setting on a subscription, Entra tenant, or resource—enabling stealthy log-category removal or sink redirection."
+tactics:
+  - defense-impairment
+techniques:
+  - T1685.002
+csp: Azure
+service: Azure - Monitor
+tags: ["Azure", "Monitor", "Diagnostic Settings", "Defense Impairment"]
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log request-body omission and ARM Change Analysis diffing for diagnosticSettings/write await lab capture."
+---
+
+### Event
+
+Creates or overwrites an Azure Monitor diagnostic setting (`Microsoft.Insights/diagnosticSettings/write`) on an Azure resource (Key Vault, Storage, AKS, Bastion, SQL), an entire subscription (`ActivityLog` export), or Microsoft Entra ID (`Microsoft.aadiam` — Sign-In, Audit, and Graph logs). Unlike `diagnosticSettings/delete`, an overwrite can silently flip critical categories (`AuditEvent`, `Administrative`, `Security`, `kube-audit-admin`, `SignInLogs`) from `enabled: true` to `enabled: false`, or redirect the destination `workspaceId` / `eventHubAuthorizationRuleId` away from the production SIEM.
+
+### Security Context
+
+Editing diagnostic settings in place is a stealthier cloud logging impairment technique than `diagnosticSettings/delete` (`T1685.002`), directly mirroring AWS `UpdateTrail` / `PutEventSelectors` and GCP `UpdateSink`. Security teams frequently alert on `diagnosticSettings/delete` while ignoring `diagnosticSettings/write`, allowing an adversary to keep the diagnostic setting resource present while stripping out `Administrative`, `AuditEvent`, or `StorageRead` log categories. Because landing-zone Azure Policies (`DeployIfNotExists`) and Terraform legitimately create diagnostic settings, prioritize edits (`subStatus: OK`) on existing subscription/Key Vault/Entra/AKS settings by interactive users or non-IaC principals.
+
+### Log Source
+
+Azure Activity Log (`Administrative` category), with `operationName.value: Microsoft.Insights/diagnosticSettings/write`. Because `AzureActivity` does not reliably include the modified `logs[]` array or destination `workspaceId`, inspect the live diagnostic setting (`az monitor diagnostic-settings show`) or Azure Resource Graph `ResourceChanges` during triage.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `operationName.value` | Diagnostic setting creation or silent overwrite (`Microsoft.Insights/diagnosticSettings/write`). |
+| `caller` | Principal modifying telemetry routing; distinguish landing-zone Policy/Terraform identities from interactive callers. |
+| `resourceId` | Identifies the exact protected resource or subscription AND the modified diagnostic setting name. |
+| `claims.ipaddr` | Source IP issuing the change; correlate with `claims.appid` and Entra sign-in logs. |
+| `subStatus.value` | `OK` indicates modification of an existing diagnostic setting (higher tampering suspicion than initial `Created`). |
+| `correlationId` | Correlates stealthy log blinding with immediately following Key Vault, AKS, or Storage operations. |
+
+### What to Investigate
+
+1. Inspect the modified diagnostic setting (`az monitor diagnostic-settings show`) to verify whether critical log categories (`AuditEvent`, `Administrative`, `Security`, `StorageRead`, `kube-audit-admin`) were toggled `enabled: false` or whether `workspaceId` / `storageAccountId` was repointed.
+2. Check for companion telemetry-blinding actions: [diagnosticSettings/delete](/events/azure-microsoft-insights-diagnosticsettings-delete/), [Sentinel data connector deletions](/events/azure-microsoft-securityinsights-dataconnectors-delete/), [Activity Log alert deletions](/events/azure-microsoft-insights-activitylogalerts-delete/), or [Storage logging disablement](/events/azure-microsoft-storage-storageaccounts-stoplogging-action/).
+3. Check the Log Analytics workspace's `Usage` / heartbeat tables for sudden ingestion drops from the target resource right after `eventTimestamp`.
+4. Restore the hardened diagnostic setting configuration via IaC/Azure Policy and investigate all resource activity during the blind gap.
+
+### Sample Event
+
+**Synthetic scenario.** Draco overwrites the existing diagnostic setting (`send-kv-to-sentinel`) on `kv-bowtruckle-prod` (`subStatus: OK`) via Azure CLI right before accessing Key Vault secrets. Exact `properties` serialization remains unverified against a live lab capture.
+
+```json
+{
+  "authorization": {
+    "action": "Microsoft.Insights/diagnosticSettings/write",
+    "scope": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-bowtruckle-vault/providers/Microsoft.KeyVault/vaults/kv-bowtruckle-prod/providers/Microsoft.Insights/diagnosticSettings/send-kv-to-sentinel"
+  },
+  "caller": "draco@fantasticlogs.cloud",
+  "channels": "Operation",
+  "claims": {
+    "appid": "04b07795-8ddb-461a-bbee-02f9e1bf7b46",
+    "ipaddr": "203.0.113.66",
+    "name": "Draco Malfoy",
+    "http://schemas.microsoft.com/identity/claims/objectidentifier": "30000000-0000-4000-8000-001010011010",
+    "http://schemas.microsoft.com/identity/claims/tenantid": "10000000-0000-4000-8000-000000000001",
+    "http://schemas.xmlsoap.org/ws/2005/05/identity/claims/upn": "draco@fantasticlogs.cloud",
+    "uti": "diagWr006ExampleUtid01",
+    "ver": "1.0"
+  },
+  "correlationId": "90000000-0000-4000-8000-000400000051",
+  "description": "",
+  "eventDataId": "90000000-0000-4000-8000-000400000052",
+  "eventName": {
+    "value": "EndRequest",
+    "localizedValue": "End request"
+  },
+  "category": {
+    "value": "Administrative",
+    "localizedValue": "Administrative"
+  },
+  "eventTimestamp": "2026-04-15T19:19:40.8192044Z",
+  "level": "Informational",
+  "operationId": "90000000-0000-4000-8000-000400000053",
+  "operationName": {
+    "value": "Microsoft.Insights/diagnosticSettings/write",
+    "localizedValue": "Create or Update Diagnostic Setting"
+  },
+  "resourceGroupName": "rg-bowtruckle-vault",
+  "resourceProviderName": {
+    "value": "Microsoft.Insights",
+    "localizedValue": "Microsoft.Insights"
+  },
+  "resourceType": {
+    "value": "Microsoft.Insights/diagnosticSettings",
+    "localizedValue": "Microsoft.Insights/diagnosticSettings"
+  },
+  "resourceId": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-bowtruckle-vault/providers/Microsoft.KeyVault/vaults/kv-bowtruckle-prod/providers/Microsoft.Insights/diagnosticSettings/send-kv-to-sentinel",
+  "status": {
+    "value": "Succeeded",
+    "localizedValue": "Succeeded"
+  },
+  "subStatus": {
+    "value": "OK",
+    "localizedValue": "OK (HTTP Status Code: 200)"
+  },
+  "submissionTimestamp": "2026-04-15T19:19:41.5019283Z",
+  "subscriptionId": "20000000-0000-4000-8000-000000000001",
+  "tenantId": "10000000-0000-4000-8000-000000000001",
+  "properties": {
+    "statusCode": "OK",
+    "serviceRequestId": null,
+    "eventCategory": "Administrative",
+    "entity": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-bowtruckle-vault/providers/Microsoft.KeyVault/vaults/kv-bowtruckle-prod/providers/Microsoft.Insights/diagnosticSettings/send-kv-to-sentinel",
+    "message": "Microsoft.Insights/diagnosticSettings/write",
+    "hierarchy": "10000000-0000-4000-8000-000000000001/20000000-0000-4000-8000-000000000001"
+  },
+  "relatedEvents": []
+}
+```
+
+### Sources
+
+- [Azure Monitor REST API: Diagnostic Settings - Create Or Update](https://learn.microsoft.com/en-us/rest/api/monitor/diagnostic-settings/create-or-update)
+- [Diagnostic settings in Azure Monitor](https://learn.microsoft.com/en-us/azure/azure-monitor/essentials/diagnostic-settings)
+- [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)
