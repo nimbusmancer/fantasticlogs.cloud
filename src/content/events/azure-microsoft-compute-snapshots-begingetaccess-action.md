@@ -37,7 +37,7 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 ### What to Investigate
 
 1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
-2. Verify export approval, resource ownership, snapshot creation provenance, and applicable network/Private Link export restrictions (`networkAccessPolicy`).
+2. Verify export approval, resource ownership, [snapshot creation](/events/azure-microsoft-compute-snapshots-write/) provenance, and applicable network/Private Link export restrictions (`networkAccessPolicy`).
 3. Confirm final access-grant outcome, expiration or `endGetAccess` revocation, and check for companion [managed disk SAS exports](/events/azure-microsoft-compute-disks-begingetaccess-action/).
 4. Identify actual destination and bytes accessed before claiming exfiltration. An unrelated [CopyBlob](/events/azure-copyblob/) example is not corroborating evidence.
 

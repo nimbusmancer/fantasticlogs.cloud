@@ -39,7 +39,7 @@ Microsoft Entra directory audit logs (`category: DirectoryManagement`). The samp
 
 1. Confirm the recorded outcome and compare actor, target, and timing with an approved change ticket.
 2. Verify domain ownership and the approved tenant onboarding request.
-3. Inspect actual domain authentication settings and monitor closely for subsequent federation configuration changes (`Set federation settings on domain`, `Set domain authentication`) or [federated workload trusts](/events/azure-add-federated-identity-credential/).
+3. Inspect actual domain authentication settings and monitor closely for subsequent [federation configuration changes](/events/azure-set-federation-settings-on-domain/) (`Set federation settings on domain`, `Set domain authentication`) or [federated workload trusts](/events/azure-add-federated-identity-credential/).
 4. Correlate [new user creation](/events/azure-add-user/) under the new domain suffix and sign-ins. Do not infer a DNS record type, an earlier event, or tenant-wide impersonation from this record alone.
 
 ### Sample Event

@@ -38,8 +38,8 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 
 1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
 2. Verify approved retrieval and effective management-plane authorization.
-3. Inspect `allowSharedKeyAccess`, the targeted storage service, network restrictions, and companion [key regeneration](/events/azure-microsoft-storage-storageaccounts-regeneratekey-action/) events.
-4. Correlate storage resource logs (`StorageBlobLogs`, including [CopyBlob](/events/azure-copyblob/) with `AuthenticationType == "AccountKey"` or `"SAS"`) and check for [account deletion](/events/azure-microsoft-storage-storageaccounts-delete/); protect returned keys out of notes.
+3. Inspect `allowSharedKeyAccess`, the targeted storage service, network restrictions, and companion [Account SAS generation](/events/azure-microsoft-storage-storageaccounts-listaccountsas-action/) or [key regeneration](/events/azure-microsoft-storage-storageaccounts-regeneratekey-action/) events.
+4. Correlate storage resource logs (`StorageBlobLogs`, including [GetBlob](/events/azure-getblob/) and [CopyBlob](/events/azure-copyblob/) with `AuthenticationType == "AccountKey"` or `"SAS"`) and check for [account deletion](/events/azure-microsoft-storage-storageaccounts-delete/); protect returned keys out of notes.
 
 ### Sample Event
 

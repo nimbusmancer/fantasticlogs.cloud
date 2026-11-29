@@ -70,10 +70,21 @@ function renderAnnotatedLines(value: unknown): { num: number; path: string; key:
   return out.map((l, idx) => ({ num: idx + 1, ...l }));
 }
 
+const ENTRA_SIGNIN_TABLES: Record<string, string> = {
+  SignInLogs: 'SigninLogs',
+  NonInteractiveUserSignInLogs: 'AADNonInteractiveUserSignInLogs',
+  ServicePrincipalSignInLogs: 'AADServicePrincipalSignInLogs',
+  ManagedIdentitySignInLogs: 'AADManagedIdentitySignInLogs',
+};
+
 function detectLogLabel(parsed: any, csp?: string): string {
   if (parsed?.eventSource && parsed?.eventName) return 'AWS CloudTrail';
   if (parsed?.protoPayload?.methodName) return 'GCP Cloud Audit';
   if (parsed?.activityDisplayName) return 'Entra ID Audit';
+  if (typeof parsed?.category === 'string' && parsed.category in ENTRA_SIGNIN_TABLES) return 'Entra ID Sign-In';
+  if (parsed?.Category === 'MicrosoftGraphActivityLogs') return 'Microsoft Graph Log';
+  if ((parsed?.Category === 'kube-audit-admin' || parsed?.Category === 'kube-audit') && parsed?.Verb) return 'AKS Kubernetes Audit';
+  if (parsed?.Category === 'BastionAuditLogs' && parsed?.OperationName) return 'Azure Bastion Log';
   if (parsed?.authorization?.action || parsed?.operationName?.value) return 'Azure Activity Log';
   if (parsed?.OperationName && parsed?.AccountName) return 'Azure Storage Log';
   if (parsed?.operationName) return 'Azure Resource Log';
@@ -127,6 +138,80 @@ function buildHuntQueries(parsed: any): HuntQuery[] {
       { id: 'kql', label: 'Sentinel KQL', query: `AuditLogs\n| where OperationName == "${act}"` },
       { id: 'spl', label: 'Splunk', query: `sourcetype=azure:aad:audit activityDisplayName="${act}"` },
       { id: 'sigma', label: 'Sigma', query: `logsource:\n  product: azure\n  service: auditlogs\ndetection:\n  selection:\n    properties.message: '${act}'\n  condition: selection` },
+    ];
+  }
+
+  // 3b. Microsoft Entra ID Sign-In Logs
+  if (typeof parsed?.category === 'string' && parsed.category in ENTRA_SIGNIN_TABLES) {
+    const cat = parsed.category;
+    const table = ENTRA_SIGNIN_TABLES[cat];
+    const proto = typeof parsed?.properties?.authenticationProtocol === 'string' ? parsed.properties.authenticationProtocol : '';
+    const op = typeof parsed?.operationName === 'string' ? parsed.operationName : 'Sign-in activity';
+    const fieldsQ = proto
+      ? `category: "${cat}"  AND  properties.authenticationProtocol: "${proto}"`
+      : `category: "${cat}"  AND  operationName: "${op}"`;
+    const kqlQ = proto
+      ? `${table}\n| where AuthenticationProtocol == "${proto}" and ResultType == "0"`
+      : `${table}\n| where ResultType == "0"`;
+    const splQ = proto
+      ? `sourcetype=azure:aad:signin category="${cat}" properties.authenticationProtocol="${proto}"`
+      : `sourcetype=azure:aad:signin category="${cat}" resultType="0"`;
+    const sigmaSel = proto
+      ? `    category: '${cat}'\n    properties.authenticationProtocol: '${proto}'`
+      : `    category: '${cat}'\n    resultType: '0'`;
+    return [
+      { id: 'fields', label: 'Fields', query: fieldsQ },
+      { id: 'kql', label: 'Sentinel KQL', query: kqlQ },
+      { id: 'spl', label: 'Splunk', query: splQ },
+      { id: 'sigma', label: 'Sigma', query: `logsource:\n  product: azure\n  service: signinlogs\ndetection:\n  selection:\n${sigmaSel}\n  condition: selection` },
+    ];
+  }
+
+  // 3c. Microsoft Graph Activity Logs
+  if (parsed?.Category === 'MicrosoftGraphActivityLogs' && typeof parsed?.RequestMethod === 'string' && typeof parsed?.RequestUri === 'string') {
+    const method = parsed.RequestMethod;
+    const uriPath = parsed.RequestUri.replace(/^https:\/\/graph\.microsoft\.com/i, '').split('?')[0];
+    return [
+      { id: 'fields', label: 'Fields', query: `RequestMethod: ${method}  AND  RequestUri: ${uriPath}` },
+      { id: 'kql', label: 'Sentinel KQL', query: `MicrosoftGraphActivityLogs\n| where RequestMethod == "${method}" and RequestUri has "${uriPath}"` },
+      { id: 'spl', label: 'Splunk', query: `sourcetype=azure:monitor:aad Category="MicrosoftGraphActivityLogs" RequestMethod="${method}" RequestUri="*${uriPath}*"` },
+      { id: 'sigma', label: 'Sigma', query: `logsource:\n  product: azure\n  service: graphactivitylogs\ndetection:\n  selection:\n    RequestMethod: '${method}'\n    RequestUri|contains: '${uriPath}'\n  condition: selection` },
+    ];
+  }
+
+  // 3d. AKS Kubernetes Audit Logs (AKSAuditAdmin / kube-audit)
+  if ((parsed?.Category === 'kube-audit-admin' || parsed?.Category === 'kube-audit') && typeof parsed?.Verb === 'string' && parsed?.ObjectRef?.resource) {
+    const verb = parsed.Verb;
+    const res = parsed.ObjectRef.resource;
+    const sub = parsed.ObjectRef.subresource ? String(parsed.ObjectRef.subresource) : '';
+    const table = parsed.Category === 'kube-audit-admin' ? 'AKSAuditAdmin' : 'AKSAudit';
+    const fieldsQ = sub
+      ? `Verb: ${verb}  AND  ObjectRef.resource: ${res}  AND  ObjectRef.subresource: ${sub}`
+      : `Verb: ${verb}  AND  ObjectRef.resource: ${res}`;
+    const kqlQ = sub
+      ? `${table}\n| where Verb == "${verb}" and ObjectRef.resource == "${res}" and ObjectRef.subresource == "${sub}"`
+      : `${table}\n| where Verb == "${verb}" and ObjectRef.resource == "${res}"`;
+    const splQ = sub
+      ? `sourcetype=azure:monitor:aks Category="${parsed.Category}" Verb="${verb}" ObjectRef.resource="${res}" ObjectRef.subresource="${sub}"`
+      : `sourcetype=azure:monitor:aks Category="${parsed.Category}" Verb="${verb}" ObjectRef.resource="${res}"`;
+    const sigmaSel = sub
+      ? `    verb: '${verb}'\n    objectRef.resource: '${res}'\n    objectRef.subresource: '${sub}'`
+      : `    verb: '${verb}'\n    objectRef.resource: '${res}'`;
+    return [
+      { id: 'fields', label: 'Fields', query: fieldsQ },
+      { id: 'kql', label: 'Sentinel KQL', query: kqlQ },
+      { id: 'spl', label: 'Splunk', query: splQ },
+      { id: 'sigma', label: 'Sigma', query: `logsource:\n  product: kubernetes\n  service: audit\ndetection:\n  selection:\n${sigmaSel}\n  condition: selection` },
+    ];
+  }
+
+  // 3e. Azure Bastion Audit Logs
+  if (parsed?.Category === 'BastionAuditLogs' && typeof parsed?.OperationName === 'string') {
+    const op = parsed.OperationName;
+    return [
+      { id: 'fields', label: 'Fields', query: `Category: BastionAuditLogs  AND  OperationName: ${op}` },
+      { id: 'kql', label: 'Sentinel KQL', query: `MicrosoftAzureBastionAuditLogs\n| where OperationName =~ "${op}"` },
+      { id: 'spl', label: 'Splunk', query: `sourcetype=azure:diagnostics Category="BastionAuditLogs" OperationName="${op}"` },
     ];
   }
 

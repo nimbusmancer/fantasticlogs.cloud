@@ -39,8 +39,8 @@ Microsoft Entra directory audit logs (`category: ApplicationManagement`), illust
 
 1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
 2. Confirm the target [service principal](/events/azure-add-service-principal/) object ID, initiating authority, any preceding [ownership changes](/events/azure-add-owner-to-application/), and approved credential rotation.
-3. Inspect credential type, key ID, validity, [federated identity credentials](/events/azure-add-federated-identity-credential/), and previous/new credential inventory; avoid exposing secret values.
-4. Correlate service-principal sign-ins, effective [app role assignments](/events/azure-add-app-role-assignment-to-service-principal/), and Azure resource use; do not assume the new credential was used.
+3. Inspect credential type, key ID, validity, [application registration credential updates](/events/azure-update-application-certificates-and-secrets/), [federated identity credentials](/events/azure-add-federated-identity-credential/), and previous/new credential inventory; avoid exposing secret values.
+4. Correlate [service-principal sign-ins](/events/azure-entra-signinlogs-serviceprincipal/), effective [app role assignments](/events/azure-add-app-role-assignment-to-service-principal/), and Azure resource use; do not assume the new credential was used.
 
 ### Sample Event
 

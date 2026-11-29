@@ -39,7 +39,7 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 1. Confirm the recorded outcome and compare actor, target, and timing with an approved support ticket.
 2. Verify Azure authorization, boot/console configuration, and the approved troubleshooting request.
 3. Correlate guest login (`ttyS0` / SAC) and command/process evidence; distinguish opening a console from authenticating to the OS.
-4. Review nearby [Run Command](/events/azure-microsoft-compute-virtualmachines-runcommand-action/) or [VM extension](/events/azure-microsoft-compute-virtualmachines-extensions-write/) password-reset changes and actual workload access without assuming a stored or default password.
+4. Review nearby [Azure Bastion sessions](/events/azure-bastion-connect/), [Run Command](/events/azure-microsoft-compute-virtualmachines-runcommand-action/), or [VM extension](/events/azure-microsoft-compute-virtualmachines-extensions-write/) password-reset changes and actual workload access without assuming a stored or default password.
 
 ### Sample Event
 

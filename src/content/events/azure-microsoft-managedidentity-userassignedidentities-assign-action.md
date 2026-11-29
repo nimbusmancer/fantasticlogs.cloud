@@ -41,7 +41,7 @@ There is **no** standalone `Microsoft.ManagedIdentity/userAssignedIdentities/ass
 1. Confirm the recorded outcome and compare actor, target host resource, attached identity, and timing with an approved deployment.
 2. Verify both host-resource write and identity-assignment authority, and compare the resource’s previous and new `identity` blocks (check companion [VM write](/events/azure-microsoft-compute-virtualmachines-write-customscript/) and [Run Command](/events/azure-microsoft-compute-virtualmachines-runcommand-action/) events).
 3. Resolve the managed identity’s Entra service-principal ID and actual [Azure RBAC role assignments](/events/azure-microsoft-authorization-roleassignments-write/), scopes, and access restrictions.
-4. Correlate Entra Managed Identity Sign-in logs (`AADManagedIdentitySignInLogs`) and downstream resource activity before asserting privilege escalation.
+4. Correlate [Entra Managed Identity sign-in logs](/events/azure-entra-signinlogs-managedidentity/) (`AADManagedIdentitySignInLogs`) and downstream resource activity before asserting privilege escalation.
 
 ### Sample Event
 

@@ -40,9 +40,9 @@ Azure Storage resource logs, `StorageBlobLogs` when routed in resource-specific 
 ### What to Investigate
 
 1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
-2. Resolve source/destination ownership, authorizations (including any prior [storage account key listing](/events/azure-microsoft-storage-storageaccounts-listkeys-action/)), and diagnostic coverage for both accounts (check for [logging impairment](/events/azure-microsoft-storage-storageaccounts-stoplogging-action/)).
+2. Resolve source/destination ownership, authorizations (including any prior [storage account key listing](/events/azure-microsoft-storage-storageaccounts-listkeys-action/) or [storage account network/access writes](/events/azure-microsoft-storage-storageaccounts-write/)), and diagnostic coverage for both accounts (check for [logging impairment](/events/azure-microsoft-storage-storageaccounts-stoplogging-action/)).
 3. Confirm copy ID/status and destination contents using approved evidence; a zero-byte response is not the amount copied.
-4. Correlate source `StorageRead` events and downstream access. Do not link an unrelated blob path to a managed-disk SAS event.
+4. Correlate source `StorageRead` events (such as [GetBlob](/events/azure-getblob/)) and downstream access. Do not link an unrelated blob path to a managed-disk SAS event.
 
 ### Sample Event
 

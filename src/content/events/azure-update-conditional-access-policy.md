@@ -38,8 +38,8 @@ Microsoft Entra directory audit logs (`loggedByService: Conditional Access`, `ca
 
 1. Confirm the recorded outcome and compare actor, target, and timing with an approved change ticket.
 2. Compare full `oldValue` vs. `newValue` policy JSON, including `state`, included roles, applications, exclusions, and grant/session controls.
-3. Verify approval and check companion [named location updates](/events/azure-update-named-location/) or [per-user MFA disablement](/events/azure-disable-strong-authentication/).
-4. Correlate sign-in Conditional Access evaluation results (`conditionalAccessStatus`) and authentication details before claiming MFA bypass.
+3. Verify approval and check companion [policy deletions](/events/azure-delete-conditional-access-policy/), [named location updates](/events/azure-update-named-location/), or [per-user MFA disablement](/events/azure-disable-strong-authentication/).
+4. Correlate [interactive sign-in](/events/azure-entra-signinlogs-interactive/) Conditional Access evaluation results (`conditionalAccessStatus`) and authentication details before claiming MFA bypass.
 
 ### Sample Event
 

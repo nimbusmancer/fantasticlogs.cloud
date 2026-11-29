@@ -40,7 +40,7 @@ Microsoft Entra directory audit logs (`loggedByService: PIM`, `category: RoleMan
 1. Confirm the recorded outcome and compare actor, target, and timing with an approved change ticket.
 2. Verify assignment approval and the actor’s actual directory-role authority (for example, Privileged Role Administrator or Global Administrator).
 3. Resolve the role definition, target principal, scope (`/` tenant-wide vs. administrative unit), eligibility schedule, and activation policy.
-4. Correlate later PIM activation events, [direct role assignments](/events/azure-add-member-to-role/), and privileged actions; permanent eligibility is not a permanently active role.
+4. Correlate later [PIM activation events](/events/azure-pim-role-activation-completed/), [PIM role-setting changes](/events/azure-update-role-setting-in-pim/), [direct role assignments](/events/azure-add-member-to-role/), and privileged actions; permanent eligibility is not a permanently active role.
 
 ### Sample Event
 

@@ -1,0 +1,74 @@
+---
+title: Azure Bastion Session Connect (BastionAuditLogs)
+description: "Records an SSH or RDP remote session established to a private Azure Virtual Machine through Azure Bastion."
+tactics:
+  - lateral-movement
+techniques:
+  - T1021.008
+csp: Azure
+service: Azure - Bastion
+tags: ["Azure", "Bastion", "Lateral Movement"]
+reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; MicrosoftAzureBastionAuditLogs column casing and OperationName values for Portal vs. native-client tunnels await lab capture."
+---
+
+### Event
+
+Records the establishment of a browser-based or native-client (`az network bastion ssh` / `rdp` / `tunnel`) remote session through Azure Bastion to a target Virtual Machine's private IP over SSH (`22`) or RDP (`3389`), without exposing public SSH/RDP ports on the VM. Companion `Microsoft.Network/BastionHost/disconnect` entries log session termination.
+
+### Security Context
+
+Azure Bastion is Azure's cloud-native remote administration proxy (`T1021.008`, analogous to AWS SSM Session Manager and GCP IAP TCP Forwarding). If an adversary compromises a cloud user with `Reader` on the VM, `Reader` on the VM NIC, and `Reader` on the Bastion resource—plus valid guest SSH keys, local credentials, or Entra SSH login—they can pivot seamlessly from the Azure control plane straight into private VNet Virtual Machines without touching external firewalls or VPNs. Bastion audit logs record session metadata (who connected, client IP, target VM, protocol, guest username) but do **not** capture interactive commands unless Bastion Session Recording (Premium SKU) or guest OS auditing is enabled. Routine sysadmin maintenance uses Bastion heavily; alert on unexpected `ClientIpAddress` values, off-hours sessions, native-client tunneling to sensitive Tier-0 VMs, or Bastion logins right after SSH key or credential changes.
+
+### Log Source
+
+Azure Bastion resource logs (`Category: BastionAuditLogs`), routed via Diagnostic Settings on the `Microsoft.Network/bastionHosts` resource to Log Analytics (`MicrosoftAzureBastionAuditLogs` table in resource-specific mode, or `AzureDiagnostics` in legacy mode). **Not enabled by default:** Diagnostic Settings must be explicitly configured on every Azure Bastion host.
+
+### Key Fields
+
+| Field | Investigation value |
+| --- | --- |
+| `Category` | Identifies Azure Bastion session telemetry (`BastionAuditLogs` -> `MicrosoftAzureBastionAuditLogs`). |
+| `OperationName` | Session lifecycle action (`Microsoft.Network/BastionHost/connect` vs. `Microsoft.Network/BastionHost/disconnect`). |
+| `UserName` | Guest OS account name used to authenticate to the target VM (note: verify the Entra user from correlated Portal/CLI sign-in or ARM shareable-link logs). |
+| `Protocol` | Remote protocol tunneled (`ssh` or `rdp`). |
+| `ClientIpAddress` | Client source IP initiating the Bastion session (paired with `ClientPort`). |
+| `TargetResourceId` | Full ARM resource ID of the target Virtual Machine (paired with private `TargetVMIPAddress`). |
+| `SessionStartTime` | Timestamp the remote tunnel opened; correlate with guest OS `/var/log/auth.log` or Windows Security Event `4624`. |
+
+### What to Investigate
+
+1. Correlate `ClientIpAddress` and `SessionStartTime` with [Entra interactive sign-ins](/events/azure-entra-signinlogs-interactive/) to attribute the Bastion session to an Entra ID principal (especially when `UserName` is a generic local admin such as `azureuser` or `Administrator`).
+2. Check for preceding control-plane credential or access prep on the target VM: [SSH public key writes](/events/azure-microsoft-compute-sshpublickeys-write/), [VM extensions](/events/azure-microsoft-compute-virtualmachines-extensions-write/), [VM Run Command](/events/azure-microsoft-compute-virtualmachines-runcommand-action/), [Serial Console connections](/events/azure-microsoft-serialconsole-serialports-connect-action/), or `Microsoft.Network/bastionHosts/createShareableLinks/action`.
+3. Inspect guest OS authentication logs (`4624`/`4688` on Windows, `sshd`/auditd on Linux) on `TargetVMIPAddress` during the session window (`connect` through `disconnect`), and review Defender for Servers / EDR telemetry.
+4. Audit [Managed Identity sign-ins](/events/azure-entra-signinlogs-managedidentity/) for the target VM's Managed Identity to check for IMDS token theft during the interactive session.
+
+### Sample Event
+
+**Synthetic scenario.** The sample records an SSH Bastion session (`Microsoft.Network/BastionHost/connect`) from an external client IP (`203.0.113.66`) into private VM `vm-occamy-jump01` (`10.20.4.15`) as guest user `azureadmin`.
+
+Exact field presence, `OperationName` casing, and native-client `tunnel` event variations remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
+
+```json
+{
+  "TimeGenerated": "2026-04-15T19:15:33.1094822Z",
+  "Category": "BastionAuditLogs",
+  "OperationName": "Microsoft.Network/BastionHost/connect",
+  "Protocol": "ssh",
+  "ResourceType": "VM",
+  "UserName": "azureadmin",
+  "ClientIpAddress": "203.0.113.66",
+  "ClientPort": 53812,
+  "TargetResourceId": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Compute/virtualMachines/vm-occamy-jump01",
+  "TargetVMIPAddress": "10.20.4.15",
+  "SessionStartTime": "2026-04-15T19:15:32.9841020Z",
+  "Message": "Successfully Connected.",
+  "_ResourceId": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-network-hub/providers/Microsoft.Network/bastionHosts/bas-hub-prod",
+  "TenantId": "70000000-0000-4000-8000-000000000001"
+}
+```
+
+### Sources
+
+- [Azure Bastion: Enable and view resource logs](https://learn.microsoft.com/en-us/azure/bastion/diagnostic-logs)
+- [Azure Monitor Logs table reference: MicrosoftAzureBastionAuditLogs](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/microsoftazurebastionauditlogs)
+- [MITRE ATT&CK T1021.008](https://attack.mitre.org/techniques/T1021/008/)

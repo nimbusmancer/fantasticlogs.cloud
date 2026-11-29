@@ -38,7 +38,7 @@ Azure Key Vault resource logs, `AuditEvent` category, with `operationName: Secre
 
 1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
 2. Verify the caller, effective vault authorization (check recent [access-policy changes](/events/azure-microsoft-keyvault-vaults-accesspolicies-write/) or [Key Vault network patches](/events/azure-vaultpatch/)), secret name/version, and result.
-3. Compare retrieval timing and volume with the application’s normal behavior, and check companion [certificate reads](/events/azure-microsoft-keyvault-vaults-certificates-read/) or [secret deletions](/events/azure-microsoft-keyvault-vaults-secrets-delete/).
+3. Compare retrieval timing and volume with the application’s normal behavior, and check preceding [secret listings](/events/azure-microsoft-keyvault-vaults-secrets-list/) plus companion [certificate reads](/events/azure-microsoft-keyvault-vaults-certificates-read/) or [secret deletions](/events/azure-microsoft-keyvault-vaults-secrets-delete/).
 4. Correlate downstream authentication and access evidence securely; avoid placing secret values in incident notes.
 
 ### Sample Event

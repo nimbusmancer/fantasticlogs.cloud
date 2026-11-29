@@ -40,7 +40,7 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
 2. Verify approved command content, management permissions, and companion [admin](/events/azure-microsoft-containerservice-managedclusters-listclusteradmincredential-action/) or [user kubeconfig listings](/events/azure-microsoft-containerservice-managedclusters-listclusterusercredential-action/).
 3. Follow the asynchronous operation to its result, exit code, and logs; inspect command-pod scheduling failures.
-4. For secret queries, use Kubernetes audit logs (`kube-audit` / `kube-audit-admin`) and command-result evidence to determine what was actually returned; do not assume a complete dump.
+4. For secret queries, use Kubernetes audit logs (`kube-audit` / `kube-audit-admin`, including [AKS pods/exec](/events/azure-aks-kube-audit-pods-exec/) and [ClusterRoleBinding creation](/events/azure-aks-kube-audit-clusterrolebindings-create/)) and command-result evidence to determine what was actually returned; do not assume a complete dump.
 
 ### Sample Event
 
