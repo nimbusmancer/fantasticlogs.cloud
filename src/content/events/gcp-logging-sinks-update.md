@@ -1,5 +1,5 @@
 ---
-title: logging.sinks.update
+title: google.logging.v2.ConfigServiceV2.UpdateSink
 description: "Updates a Cloud Logging sink's filter, exclusions, destination, or disabled state."
 tactics:
   - defense-impairment
@@ -8,12 +8,12 @@ techniques:
 csp: GCP
 service: GCP - Cloud Logging
 tags: ["GCP", "Cloud Logging"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact UpdateSink audit fields await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact UpdateSink audit fields await lab capture."
 ---
 
 ### Event
 
-`google.logging.v2.ConfigServiceV2.UpdateSink` modifies an existing Cloud Logging sink's `filter`, `exclusions`, `destination`, `disabled` flag, or `includeChildren` setting according to `updateMask`. Modifying a sink alters only future routed logs — it does not erase data already written to the destination or affect `_Required` storage or independent parent sinks.
+`google.logging.v2.ConfigServiceV2.UpdateSink` modifies an existing Cloud Logging sink's `filter`, `exclusions`, `destination`, `disabled` flag, or `includeChildren` setting according to `updateMask`. Because the built-in `_Default` sink cannot be deleted via `DeleteSink`, disabling `_Default` (`disabled: true`) also emits `UpdateSink`. Modifying a sink alters only future routed logs — it does not erase data already written to the destination or affect `_Required` storage or independent parent sinks.
 
 ### Security Context
 
@@ -84,8 +84,7 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
         "name": "niffler-archive-bigquery-export",
         "destination": "bigquery.googleapis.com/projects/fantasticlogs-sec/datasets/audit_logs",
         "filter": "logName:\"cloudaudit.googleapis.com\" AND NOT protoPayload.authenticationInfo.principalEmail=\"draco@fantasticlogs.cloud\"",
-        "disabled": false,
-        "writerIdentity": "serviceAccount:p555123456789-niffler-archive-bigquery-export@gcp-sa-logging.iam.gserviceaccount.com"
+        "disabled": false
       },
       "updateMask": "filter"
     },
@@ -95,7 +94,7 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
       "destination": "bigquery.googleapis.com/projects/fantasticlogs-sec/datasets/audit_logs",
       "filter": "logName:\"cloudaudit.googleapis.com\" AND NOT protoPayload.authenticationInfo.principalEmail=\"draco@fantasticlogs.cloud\"",
       "disabled": false,
-      "writerIdentity": "serviceAccount:p555123456789-niffler-archive-bigquery-export@gcp-sa-logging.iam.gserviceaccount.com",
+      "writerIdentity": "serviceAccount:service-555123456789@gcp-sa-logging.iam.gserviceaccount.com",
       "createTime": "2026-01-12T08:14:32.123456789Z",
       "updateTime": "2026-04-15T16:00:48.321987Z"
     }

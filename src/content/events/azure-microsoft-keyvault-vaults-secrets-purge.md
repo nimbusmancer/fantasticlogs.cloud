@@ -1,15 +1,14 @@
 ---
-title: Key Vault SecretPurge
+title: Microsoft.KeyVault/vaults/secrets/purge
 description: "Permanently and irreversibly purges a soft-deleted secret from an Azure Key Vault."
 tactics:
   - impact
 techniques:
   - T1485
-  - T1490
 csp: Azure
 service: Azure - Key Vault
-tags: ["Azure", "Key Vault", "Impact", "Ransomware"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Key Vault AuditEvent SecretPurge properties and HTTP 204 status code serialization await lab capture."
+tags: ["Azure", "Key Vault", "Ransomware"]
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Key Vault AuditEvent SecretPurge properties and HTTP 204 status code serialization await lab capture."
 ---
 
 ### Event
@@ -18,7 +17,7 @@ Executes a data-plane `DELETE /deletedsecrets/{secret-name}` request (`operation
 
 ### Security Context
 
-Following `SecretDelete` with `SecretPurge` (or `KeyPurge` against CMEKs) is a high-impact destructive and ransomware anti-recovery action (`T1485`, `T1490`), matching GCP `DestroySecretVersion` / `DestroyCryptoKeyVersion` and AWS `ScheduleKeyDeletion`. Destroying database credentials, signing keys, or encryption secrets without purge protection causes immediate production outages and permanent data loss. Because production vaults should enable Purge Protection and almost never purge live secrets manually, any `SecretPurge` (or `KeyPurge`) call—whether succeeded or `403` blocked by Purge Protection—is an immediate high-severity alert.
+Following `SecretDelete` with `SecretPurge` is a high-impact irreversible data-destruction action (`T1485`), matching sibling secret-destruction events (`SecretDelete`, AWS `DeleteSecret`, and GCP `DestroySecretVersion`). Destroying database credentials, signing secrets, or service tokens without purge protection causes immediate production outages and permanent secret loss (whereas `KeyPurge` against customer-managed encryption keys also inhibits encrypted backup recovery). Because production vaults should enable Purge Protection and almost never purge live secrets manually, any `SecretPurge` (or `KeyPurge`) call—whether succeeded or `403` blocked by Purge Protection—is an immediate high-severity alert.
 
 ### Log Source
 
@@ -82,4 +81,3 @@ Azure Key Vault resource logs (`category: AuditEvent`), with `operationName: Sec
 - [Azure Key Vault REST API: Purge Deleted Secret](https://learn.microsoft.com/en-us/rest/api/keyvault/secrets/purge-deleted-secret/purge-deleted-secret?view=rest-keyvault-secrets-2025-07-01)
 - [Azure Key Vault soft-delete and purge protection](https://learn.microsoft.com/en-us/azure/key-vault/general/soft-delete-overview)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)
-- [MITRE ATT&CK T1490](https://attack.mitre.org/techniques/T1490/)

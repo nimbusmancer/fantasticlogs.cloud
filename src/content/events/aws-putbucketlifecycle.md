@@ -3,13 +3,15 @@ title: PutBucketLifecycle
 description: "Creates or replaces S3 lifecycle rules for expiration and storage management."
 tactics:
   - impact
+  - defense-impairment
 techniques:
-  - T1485
+  - T1485.001
   - T1490
+  - T1685.002
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; XML-like LifecycleConfiguration serialization requires lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; XML-like LifecycleConfiguration serialization requires lab capture."
 ---
 
 ### Event
@@ -18,7 +20,7 @@ Replaces the bucket lifecycle configuration. The legacy `PutBucketLifecycle` API
 
 ### Security Context
 
-Unauthorized expiration of backup buckets can destroy data (T1485) or inhibit system recovery (T1490). Approved retention and cost management are common. A one-day rule on a prefix does not erase the entire bucket exactly 24 hours after this request.
+Unauthorized short-window expiration rules trigger lifecycle-based data destruction (`T1485.001`), inhibit recovery when targeting backup buckets (`T1490`), and impair cloud log retention when targeting CloudTrail, VPC Flow Log, or SIEM archive buckets (`T1685.002`). Approved retention and storage-tiering management are common. A one-day rule on a prefix is evaluated asynchronously based on object age and does not erase the entire bucket exactly 24 hours after this request.
 
 ### Log Source
 
@@ -39,7 +41,7 @@ CloudTrail management event with `eventSource: s3.amazonaws.com` and `eventName:
 1. Confirm the recorded outcome and compare caller, target bucket, and timing with the approved workflow.
 2. Compare the entire previous and submitted configuration; check both added rules and omitted existing rules.
 3. Resolve matching prefixes, object ages, versions, and Object Lock protections. Establish which objects become eligible rather than assuming all data is deleted.
-4. Correlate resulting lifecycle actions and surviving versions; see [PutBucketLifecycleConfiguration](/events/aws-putbucketlifecycleconfiguration/) for the related log-impairment scenario.
+4. Correlate resulting lifecycle actions, [DeleteObjects](/events/aws-deleteobjects/), [PutObjectLockRetention](/events/aws-putobjectlockretention/), and surviving versions; restore approved retention rules promptly on backup or CloudTrail log buckets.
 
 ### Sample Event
 
@@ -73,7 +75,9 @@ CloudTrail management event with `eventSource: s3.amazonaws.com` and `eventName:
       "Rule": [
         {
           "ID": "wipe-backups",
-          "Prefix": "snapshots/",
+          "Filter": {
+            "Prefix": "snapshots/"
+          },
           "Status": "Enabled",
           "Expiration": {
             "Days": 1
@@ -107,9 +111,11 @@ CloudTrail management event with `eventSource: s3.amazonaws.com` and `eventName:
 
 ### Sources
 
+- [PutBucketLifecycleConfiguration API](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutBucketLifecycleConfiguration.html)
 - [PutBucketLifecycle API (Deprecated)](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutBucketLifecycle.html)
 - [Expiration and versioning](https://docs.aws.amazon.com/AmazonS3/latest/userguide/lifecycle-expire-general-considerations.html)
 - [CloudTrail lifecycle event name](https://docs.aws.amazon.com/securityhub/latest/userguide/cloudwatch-controls.html)
 - [S3 CloudTrail logging](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html)
-- [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)
+- [MITRE ATT&CK T1485.001](https://attack.mitre.org/techniques/T1485/001/)
 - [MITRE ATT&CK T1490](https://attack.mitre.org/techniques/T1490/)
+- [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

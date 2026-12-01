@@ -1,24 +1,23 @@
 ---
 title: DeleteTable
-description: "Permanently deletes an Amazon DynamoDB table and all of its items, indexes, and Point-in-Time Recovery (PITR) history."
+description: "Permanently deletes an Amazon DynamoDB table and all of its items and indexes."
 tactics:
   - impact
 techniques:
   - T1485
-  - T1490
 csp: AWS
 service: AWS - DynamoDB
-tags: ["AWS", "DynamoDB", "Impact"]
-reviewNote: "Full audit reviewed: November 29, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+tags: ["AWS", "DynamoDB"]
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Permanently deletes an Amazon DynamoDB table (`tableName`) along with all stored items, local/global secondary indexes, and active Point-in-Time Recovery (PITR) continuous backup state (unless deletion protection is enabled via `deletionProtectionEnabled: true`, which requires a prior `UpdateTable` call to disable). Companion `DeleteBackup` calls destroy on-demand DynamoDB backups.
+Permanently deletes an Amazon DynamoDB table (`tableName`) along with all stored items and local/global secondary indexes (unless deletion protection is enabled via `deletionProtectionEnabled: true`, which requires a prior `UpdateTable` call to disable). `DeleteTable` does **not** delete existing on-demand backups, and when Point-in-Time Recovery (PITR) is enabled at deletion time, DynamoDB automatically captures a 35-day `$DeletedTableBackup` system backup; destroying backups requires separate `dynamodb:DeleteBackup` or AWS Backup `DeleteRecoveryPoint` calls.
 
 ### Security Context
 
-Deleting production DynamoDB tables—often preceded by `ExportTableToPointInTime` for extortion, `UpdateTable` disabling deletion protection, and `DeleteBackup` / `DeleteRecoveryPoint` wiping snapshots—is a high-impact destructive/ransomware operation (`T1485`, `T1490`). While ephemeral dev/test environments regularly tear down tables via Terraform/CloudFormation, any `DeleteTable` or `DeleteBackup` call in a production account outside an approved release pipeline is a critical alert.
+Deleting production DynamoDB tables—often preceded by `ExportTableToPointInTime` for extortion, `UpdateTable` disabling deletion protection, and companion `DeleteBackup` / `DeleteRecoveryPoint` calls wiping snapshots—is a high-impact data-destruction operation (`T1485`). While ephemeral dev/test environments regularly tear down tables via Terraform/CloudFormation, any `DeleteTable` call in a production account outside an approved release pipeline is a critical alert.
 
 ### Log Source
 
@@ -95,4 +94,3 @@ AWS CloudTrail management event (`managementEvent: true`) with `eventSource: dyn
 - [Amazon DynamoDB API: DeleteTable](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_DeleteTable.html)
 - [Logging Amazon DynamoDB API calls with AWS CloudTrail](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)
-- [MITRE ATT&CK T1490](https://attack.mitre.org/techniques/T1490/)

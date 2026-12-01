@@ -3,14 +3,14 @@ title: Microsoft.Storage/storageAccounts/write
 description: "Creates or updates an Azure Storage account, including public network access, firewall rules, anonymous blob access, and Shared Key authentication settings."
 tactics:
   - defense-impairment
-  - exfiltration
+  - collection
 techniques:
   - T1686.001
-  - T1537
+  - T1530
 csp: Azure
 service: Azure - Azure Storage
 tags: ["Azure", "Azure Storage", "Firewall"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log request-body omission and ARM Change Analysis diffing for storageAccounts/write await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log request-body omission and ARM Change Analysis diffing for storageAccounts/write await lab capture."
 ---
 
 ### Event
@@ -19,7 +19,7 @@ Creates a new Azure Storage account or modifies security, network, and access pr
 
 ### Security Context
 
-Relaxing a storage account's firewall or re-enabling `allowSharedKeyAccess` or `allowBlobPublicAccess` is a high-frequency cloud defense-impairment (`T1686.001`) and data-exfiltration staging (`T1537`) step—analogous to AWS `PutBucketPublicAccessBlock` / `PutBucketPolicy` changes. Even when an attacker already holds storage keys or Entra Storage Blob Data Reader permissions, private-endpoint-only storage accounts block external downloads until the attacker flips `publicNetworkAccess: Enabled`, adds their IP to `networkAcls.ipRules`, or opens `defaultAction: Allow`. Routine storage provisioning and IaC updates also emit `storageAccounts/write`, so correlate with Azure Resource Graph / Change Analysis diffs to catch security regressions specifically.
+Relaxing a storage account's firewall or re-enabling `allowSharedKeyAccess` or `allowBlobPublicAccess` is a high-frequency cloud defense-impairment (`T1686.001`) and cloud-storage collection staging (`T1530`) step—analogous to AWS `PutBucketPublicAccessBlock` / `PutAccountPublicAccessBlock`. Even when an attacker already holds storage keys or Entra Storage Blob Data Reader permissions, private-endpoint-only storage accounts block external downloads until the attacker flips `publicNetworkAccess: Enabled`, adds their IP to `networkAcls.ipRules`, or opens `defaultAction: Allow`. Routine storage provisioning and IaC updates also emit `storageAccounts/write`, so correlate with Azure Resource Graph / Change Analysis diffs to catch security regressions specifically.
 
 ### Log Source
 
@@ -123,4 +123,4 @@ Exact field presence, `properties` serialization, and ARM Change Analysis correl
 - [Azure Storage REST API: Storage Accounts - Update](https://learn.microsoft.com/en-us/rest/api/storagerp/storage-accounts/update)
 - [Azure Storage: Configure Azure Storage firewalls and virtual networks](https://learn.microsoft.com/en-us/azure/storage/common/storage-network-security)
 - [MITRE ATT&CK T1686.001](https://attack.mitre.org/techniques/T1686/001/)
-- [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)
+- [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)

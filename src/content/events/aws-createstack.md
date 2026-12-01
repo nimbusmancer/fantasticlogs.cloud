@@ -3,12 +3,14 @@ title: CreateStack
 description: "Requests provisioning of a CloudFormation stack from a template."
 tactics:
   - execution
+  - privilege-escalation
 techniques:
   - T1072
+  - T1548.005
 csp: AWS
 service: AWS - CloudFormation
 tags: ["AWS", "CloudFormation"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -17,7 +19,7 @@ Starts asynchronous provisioning of an AWS CloudFormation stack from a template 
 
 ### Security Context
 
-Unauthorized CloudFormation deployment can abuse infrastructure-as-code orchestration to deploy backdoors, IAM roles, or compute workloads under a privileged CloudFormation service role (`T1072`). Legitimate CI/CD deployments generate the same event routinely; inspect the actual template before drawing conclusions.
+Unauthorized CloudFormation deployment can abuse infrastructure-as-code orchestration (`T1072`) to deploy backdoors, IAM roles, or compute workloads, and passing a higher-privileged CloudFormation service role via `roleARN` (`iam:PassRole`) enables privilege escalation (`T1548.005`). Legitimate CI/CD deployments generate the same event routinely; inspect the actual template and passed role before drawing conclusions.
 
 ### Log Source
 
@@ -92,3 +94,4 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: cloudform
 - [CreateStack API](https://docs.aws.amazon.com/AWSCloudFormation/latest/APIReference/API_CreateStack.html)
 - [Logging AWS CloudFormation API calls with CloudTrail](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1072](https://attack.mitre.org/techniques/T1072/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

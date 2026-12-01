@@ -4,14 +4,12 @@ description: "Records an administrator registering user authentication informati
 tactics:
   - persistence
   - privilege-escalation
-  - defense-impairment
 techniques:
-  - T1556.006
   - T1098.005
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Authentication Methods additionalDetails keys and modifiedProperties serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; Authentication Methods additionalDetails keys and modifiedProperties serialization await lab capture."
 ---
 
 ### Event
@@ -20,7 +18,7 @@ Records administrative registration of security information for a user. Determin
 
 ### Security Context
 
-Unauthorized method registration can manipulate MFA controls (`T1556.006`) and register an attacker-controlled authentication device or phone factor for persistent access (`T1098.005`). Legitimate account recovery uses this workflow. A phone method does not automatically allow password reset: SSPR eligibility, accepted methods, required method count, and administrative-account restrictions matter.
+Unauthorized method registration enrolls an attacker-controlled authentication device or phone factor for persistent access or account takeover (`T1098.005`, matching AWS `EnableMFADevice`). Legitimate account recovery uses this workflow. A phone method does not automatically allow password reset: SSPR eligibility, accepted methods, required method count, and administrative-account restrictions matter.
 
 ### Log Source
 
@@ -33,7 +31,7 @@ Microsoft Entra directory audit logs (`loggedByService: Authentication Methods`,
 | `initiatedBy.user.userPrincipalName` | Administrator registering the authentication method (verify Authentication Administrator or Privileged Authentication Administrator authority). |
 | `initiatedBy.user.ipAddress` | Source IP recorded for the initiating administrator; correlate with Entra sign-in logs. |
 | `targetResources[].id` | Affected user’s stable object ID paired with `targetResources[].userPrincipalName`. |
-| `additionalDetails` | Captures `AuthenticationMethod` (for example, `Phone`, `Microsoft Authenticator`, `FIDO2`) and `UserAgent` where present; `Phone` alone reveals neither the number nor its owner. |
+| `additionalDetails` | Captures `AuthenticationMethod` (for example, `Phone`, `Microsoft Authenticator`, `FIDO2`) and `User-Agent` where present; `Phone` alone reveals neither the number nor its owner. |
 | `result` | Recorded outcome (`success` or `failure`) alongside `resultReason`. |
 | `correlationId` | Links this registration with companion password resets or MFA policy changes. |
 
@@ -86,7 +84,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
       "value": "Phone"
     },
     {
-      "key": "UserAgent",
+      "key": "User-Agent",
       "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     }
   ]
@@ -98,5 +96,4 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 - [Microsoft Entra: Manage user authentication methods for MFA](https://learn.microsoft.com/en-us/entra/identity/authentication/howto-mfa-userdevicesettings)
 - [Microsoft Entra: How self-service password reset works](https://learn.microsoft.com/en-us/entra/identity/authentication/concept-sspr-howitworks)
 - [Microsoft Entra audit log activity reference](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
-- [MITRE ATT&CK T1556.006](https://attack.mitre.org/techniques/T1556/006/)
 - [MITRE ATT&CK T1098.005](https://attack.mitre.org/techniques/T1098/005/)

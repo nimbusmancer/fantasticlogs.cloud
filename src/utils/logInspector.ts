@@ -86,7 +86,7 @@ function detectLogLabel(parsed: any, csp?: string): string {
   if (parsed?.activityDisplayName) return 'Entra ID Audit';
   if (typeof parsed?.category === 'string' && parsed.category in ENTRA_SIGNIN_TABLES) return 'Entra ID Sign-In';
   if (parsed?.Category === 'MicrosoftGraphActivityLogs') return 'Microsoft Graph Log';
-  if ((parsed?.Category === 'kube-audit-admin' || parsed?.Category === 'kube-audit') && parsed?.Verb) return 'AKS Kubernetes Audit';
+  if (((parsed?.Category === 'kube-audit-admin' || parsed?.Category === 'kube-audit') || (typeof parsed?.AuditId === 'string' && parsed?.ObjectRef?.resource)) && parsed?.Verb) return 'AKS Kubernetes Audit';
   if (parsed?.Category === 'BastionAuditLogs' && parsed?.OperationName) return 'Azure Bastion Log';
   if (typeof parsed?.actionId === 'string' && typeof parsed?.area === 'string' && typeof parsed?.actorUPN === 'string') {
     return 'Azure DevOps Audit';
@@ -220,12 +220,17 @@ function buildHuntQueries(parsed: any): HuntQuery[] {
     ];
   }
 
-  // 3d. AKS Kubernetes Audit Logs (AKSAuditAdmin / kube-audit)
-  if ((parsed?.Category === 'kube-audit-admin' || parsed?.Category === 'kube-audit') && typeof parsed?.Verb === 'string' && parsed?.ObjectRef?.resource) {
+  // 3d. AKS Kubernetes Audit Logs (AKSAudit / AKSAuditAdmin / legacy kube-audit)
+  if (
+    ((parsed?.Category === 'kube-audit-admin' || parsed?.Category === 'kube-audit') || typeof parsed?.AuditId === 'string') &&
+    typeof parsed?.Verb === 'string' &&
+    parsed?.ObjectRef?.resource
+  ) {
     const verb = parsed.Verb;
     const res = parsed.ObjectRef.resource;
     const sub = parsed.ObjectRef.subresource ? String(parsed.ObjectRef.subresource) : '';
     const table = parsed.Category === 'kube-audit-admin' ? 'AKSAuditAdmin' : 'AKSAudit';
+    const catFilter = parsed.Category ? ` Category="${parsed.Category}"` : '';
     const fieldsQ = sub
       ? `Verb: ${verb}  AND  ObjectRef.resource: ${res}  AND  ObjectRef.subresource: ${sub}`
       : `Verb: ${verb}  AND  ObjectRef.resource: ${res}`;
@@ -233,8 +238,8 @@ function buildHuntQueries(parsed: any): HuntQuery[] {
       ? `${table}\n| where Verb == "${verb}" and ObjectRef.resource == "${res}" and ObjectRef.subresource == "${sub}"`
       : `${table}\n| where Verb == "${verb}" and ObjectRef.resource == "${res}"`;
     const splQ = sub
-      ? `sourcetype=azure:monitor:aks Category="${parsed.Category}" Verb="${verb}" ObjectRef.resource="${res}" ObjectRef.subresource="${sub}"`
-      : `sourcetype=azure:monitor:aks Category="${parsed.Category}" Verb="${verb}" ObjectRef.resource="${res}"`;
+      ? `sourcetype=azure:monitor:aks${catFilter} Verb="${verb}" ObjectRef.resource="${res}" ObjectRef.subresource="${sub}"`
+      : `sourcetype=azure:monitor:aks${catFilter} Verb="${verb}" ObjectRef.resource="${res}"`;
     const sigmaSel = sub
       ? `    verb: '${verb}'\n    objectRef.resource: '${res}'\n    objectRef.subresource: '${sub}'`
       : `    verb: '${verb}'\n    objectRef.resource: '${res}'`;

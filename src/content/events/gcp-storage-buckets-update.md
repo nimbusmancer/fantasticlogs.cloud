@@ -6,20 +6,21 @@ tactics:
   - defense-impairment
 techniques:
   - T1490
-  - T1685
+  - T1485.001
+  - T1685.002
 csp: GCP
 service: GCP - Cloud Storage
 tags: ["GCP", "Cloud Storage", "Ransomware"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; Cloud Storage storage.buckets.update softDeletePolicy/versioning request serialization awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; Cloud Storage storage.buckets.update softDeletePolicy/versioning request serialization awaits lab capture."
 ---
 
 ### Event
 
-Modifies configuration on a Google Cloud Storage bucket (`storage.buckets.update` or `storage.buckets.patch`). Critical security and anti-ransomware properties controlled here include `softDeletePolicy.retentionDurationSeconds` (setting to `0` disables the default 7-day soft-delete recycle window!), `versioning.enabled` (disabling object versioning), `retentionPolicy` (removing/shortening unlocked bucket retention policies), `lifecycle.rule` (adding a 0-day auto-delete rule), `iamConfiguration.publicAccessPrevention` (`enforced` -> `inherited`), and `logging` (disabling GCS access log delivery).
+Modifies configuration on a Google Cloud Storage bucket (`storage.buckets.update` or `storage.buckets.patch`). Critical security and anti-ransomware properties controlled here include `softDeletePolicy.retentionDurationSeconds` (setting to `0` disables the default 7-day soft-delete recycle window), `versioning.enabled` (disabling object versioning), `retentionPolicy` (removing/shortening unlocked bucket retention policies), `lifecycle.rule` (adding a 0-day/1-day auto-delete rule), `iamConfiguration.publicAccessPrevention` (`enforced` -> `inherited`), and `logging` (disabling GCS bucket access log delivery).
 
 ### Security Context
 
-Disabling GCS `softDeletePolicy` (`retentionDurationSeconds: 0`) and `versioning.enabled: false` (or injecting an aggressive 1-day `Delete` lifecycle rule) is the GCP ransomware precursor directly preceding `storage.objects.delete` (`T1490`, `T1685`)—completing 3-cloud storage anti-recovery parity alongside AWS S3 Object Lock bypass / lifecycle abuse and Azure Backup soft-delete disablement! Note that locked bucket retention policies (`retentionPolicy.isLocked: true`) cannot be removed or shortened via `storage.buckets.update`. Because production bucket protection settings are configured via Terraform and rarely downgraded, alert on `retentionDurationSeconds: 0`, `versioning.enabled: false`, `publicAccessPrevention: inherited`, or unexpected lifecycle `Delete` rules.
+Disabling GCS `softDeletePolicy` (`retentionDurationSeconds: 0`) and `versioning.enabled: false` is a primary GCP anti-recovery precursor directly preceding `storage.objects.delete` (`T1490`), while injecting an aggressive 0-day or 1-day lifecycle `Delete` rule enables lifecycle-triggered bulk data destruction (`T1485.001`, parity with AWS `PutBucketLifecycle`) and clearing bucket `logging` impairs cloud access logging (`T1685.002`). Note that locked bucket retention policies (`retentionPolicy.isLocked: true`) cannot be removed or shortened via `storage.buckets.update`. Because production bucket protection settings are configured via Terraform and rarely downgraded, alert on `retentionDurationSeconds: 0`, `versioning.enabled: false`, `publicAccessPrevention: inherited`, cleared `logging`, or unexpected lifecycle `Delete` rules.
 
 ### Log Source
 
@@ -74,7 +75,6 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
     ],
     "resourceName": "projects/_/buckets/fantasticlogs-prod-backups",
     "request": {
-      "@type": "type.googleapis.com/google.storage.v1.UpdateBucketRequest",
       "softDeletePolicy": {
         "retentionDurationSeconds": "0"
       },
@@ -105,4 +105,5 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
 - [Google Cloud Storage JSON API: buckets.update](https://cloud.google.com/storage/docs/json_api/v1/buckets/update)
 - [Google Cloud Storage: Soft delete](https://cloud.google.com/storage/docs/soft-delete)
 - [MITRE ATT&CK T1490](https://attack.mitre.org/techniques/T1490/)
-- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)
+- [MITRE ATT&CK T1485.001](https://attack.mitre.org/techniques/T1485/001/)
+- [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

@@ -5,11 +5,11 @@ tactics:
   - persistence
   - privilege-escalation
 techniques:
-  - T1098
+  - T1098.003
 csp: AWS
 service: AWS - KMS
 tags: ["AWS", "KMS"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -18,11 +18,11 @@ Replaces the named KMS key policy (normally `default`). It can broaden or restri
 
 ### Security Context
 
-Unauthorized key-policy changes can manipulate access for persistence or privilege escalation (contextual T1098), while approved key administration is routine. Account-principal delegation does not give everyone in an external account automatic decryption rights. KMS authorization alone does not supply ciphertext, grant access to S3/EBS/RDS storage, or satisfy encryption-context conditions.
+Unauthorized key-policy changes can manipulate access for persistence or privilege escalation (contextual `T1098.003`, Additional Cloud Roles — parity with Azure Key Vault access policies and GCP Cloud KMS `SetIamPolicy`), while approved key administration is routine. Account-principal delegation does not give everyone in an external account automatic decryption rights. KMS authorization alone does not supply ciphertext, grant access to S3/EBS/RDS storage, or satisfy encryption-context conditions.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: kms.amazonaws.com` and `eventName: PutKeyPolicy`. Check `errorCode`, `errorMessage`, and resulting key policy state; `responseElements: null` does not by itself indicate failure.
+CloudTrail management event with `eventSource: kms.amazonaws.com` and `eventName: PutKeyPolicy`. Check `errorCode`, `errorMessage`, resulting key policy state (`responseElements: null` does not by itself indicate failure), and whether `kms.amazonaws.com` is excluded via your trail's `excludeManagementEventSources`.
 
 ### Key Fields
 
@@ -97,4 +97,4 @@ CloudTrail management event with `eventSource: kms.amazonaws.com` and `eventName
 - [PutKeyPolicy API](https://docs.aws.amazon.com/kms/latest/APIReference/API_PutKeyPolicy.html)
 - [Allowing users in other accounts to use a KMS key](https://docs.aws.amazon.com/kms/latest/developerguide/key-policy-modifying-external-accounts.html)
 - [KMS CloudTrail logging](https://docs.aws.amazon.com/kms/latest/developerguide/logging-using-cloudtrail.html)
-- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

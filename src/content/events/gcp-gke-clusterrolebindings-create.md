@@ -9,7 +9,7 @@ techniques:
 csp: GCP
 service: GCP - GKE
 tags: ["GCP", "GKE", "Kubernetes"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact GKE RBAC request payload serialization awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; exact GKE RBAC request payload serialization awaits lab capture."
 ---
 
 ### Event
@@ -18,7 +18,7 @@ reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE A
 
 ### Security Context
 
-Creating a malicious `ClusterRoleBinding` (especially binding `cluster-admin` or `system:anonymous` / `system:authenticated`) establishes durable container-cluster persistence and privilege escalation (`T1098.006`, GCP parity with AWS `eks:AssociateAccessPolicy`), surviving GCP IAM role removals if bound to an in-cluster Kubernetes `ServiceAccount` token or external OIDC subject. Legitimate GitOps controllers (ArgoCD, Flux, Helm) also create `ClusterRoleBinding` objects during chart installs.
+Creating a malicious `ClusterRoleBinding` (especially binding `cluster-admin` or `system:anonymous` / `system:authenticated`) establishes durable container-cluster persistence and privilege escalation (`T1098.006`, GCP parity with [AWS EKS Kubernetes Audit: clusterrolebindings (create)](/events/aws-eks-kube-audit-clusterrolebindings-create/), [Azure AKS Kubernetes Audit: clusterrolebindings (create)](/events/azure-aks-kube-audit-clusterrolebindings-create/), and AWS `eks:AssociateAccessPolicy`), surviving GCP IAM role removals if bound to an in-cluster Kubernetes `ServiceAccount` token or external OIDC subject. Legitimate GitOps controllers (ArgoCD, Flux, Helm) also create `ClusterRoleBinding` objects during chart installs.
 
 ### Log Source
 
@@ -29,7 +29,7 @@ Google Cloud Audit Logs for GKE (**Admin Activity**, `cloudaudit.googleapis.com%
 | Field | Investigation value |
 | --- | --- |
 | `protoPayload.authenticationInfo.principalEmail` | Authenticated GCP user or Kubernetes ServiceAccount creating the binding. |
-| `protoPayload.resourceName` | Created `ClusterRoleBinding` resource path (`authorization.k8s.io/v1/clusterrolebindings/{name}`). |
+| `protoPayload.resourceName` | Created `ClusterRoleBinding` resource path (`rbac.authorization.k8s.io/v1/clusterrolebindings/{name}`). |
 | `protoPayload.request.roleRef.name` | Granted `ClusterRole` (high alert for `cluster-admin`, `admin`, `edit`, or custom wildcard roles). |
 | `protoPayload.request.subjects` | Bound principals (`User`, `Group`, `ServiceAccount`, namespace) — watch for external accounts, `system:unauthenticated`, or workload ServiceAccounts. |
 | `resource.labels.cluster_name`, `resource.labels.location` | Target GKE cluster name and region/zone. |
@@ -67,12 +67,12 @@ Google Cloud Audit Logs for GKE (**Admin Activity**, `cloudaudit.googleapis.com%
     "methodName": "io.k8s.authorization.rbac.v1.clusterrolebindings.create",
     "authorizationInfo": [
       {
-        "resource": "authorization.k8s.io/v1/clusterrolebindings/ops-debug-admin",
+        "resource": "rbac.authorization.k8s.io/v1/clusterrolebindings/ops-debug-admin",
         "permission": "io.k8s.authorization.rbac.v1.clusterrolebindings.create",
         "granted": true
       }
     ],
-    "resourceName": "authorization.k8s.io/v1/clusterrolebindings/ops-debug-admin",
+    "resourceName": "rbac.authorization.k8s.io/v1/clusterrolebindings/ops-debug-admin",
     "request": {
       "@type": "rbac.authorization.k8s.io/v1.ClusterRoleBinding",
       "metadata": {

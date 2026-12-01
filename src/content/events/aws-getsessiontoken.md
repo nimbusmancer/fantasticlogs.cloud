@@ -2,16 +2,13 @@
 title: GetSessionToken
 description: "Issues temporary credentials for an IAM user, optionally with MFA context."
 tactics:
-  - initial-access
-  - persistence
-  - privilege-escalation
   - stealth
 techniques:
   - T1078.004
 csp: AWS
 service: AWS - STS
 tags: ["AWS", "STS"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; responseElements.credentials serialization requires lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; responseElements.credentials serialization requires lab capture."
 ---
 
 ### Event

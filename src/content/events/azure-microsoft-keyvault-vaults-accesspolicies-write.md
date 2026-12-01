@@ -9,7 +9,7 @@ techniques:
 csp: Azure
 service: Azure - Key Vault
 tags: ["Azure", "Key Vault"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
@@ -44,7 +44,7 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 
 ### Sample Event
 
-**Synthetic scenario.** The submitted entry grants keys get/list and secrets get/list, with an empty certificates permission list. It does not grant certificate reads. The request URL and subsequent access are absent.
+**Synthetic scenario.** The submitted `add` request grants keys get/list and secrets get/list, with an empty certificates permission list. It does not grant certificate reads, and subsequent data-plane access is absent.
 
 Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
@@ -88,14 +88,20 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
     "value": "Microsoft.KeyVault/vaults/accessPolicies/write",
     "localizedValue": "Update Access Policy"
   },
+  "httpRequest": {
+    "clientRequestId": "90000000-0000-4000-8000-000100000099",
+    "clientIpAddress": "203.0.113.66",
+    "method": "PUT",
+    "uri": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-bowtruckle-vault/providers/Microsoft.KeyVault/vaults/kv-bowtruckle-prod/accessPolicies/add?api-version=2023-07-01"
+  },
   "resourceGroupName": "rg-bowtruckle-vault",
   "resourceProviderName": {
     "value": "Microsoft.KeyVault",
     "localizedValue": "Microsoft.KeyVault"
   },
   "resourceType": {
-    "value": "Microsoft.KeyVault/vaults/accessPolicies",
-    "localizedValue": "Microsoft.KeyVault/vaults/accessPolicies"
+    "value": "Microsoft.KeyVault/vaults",
+    "localizedValue": "Microsoft.KeyVault/vaults"
   },
   "resourceId": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-bowtruckle-vault/providers/Microsoft.KeyVault/vaults/kv-bowtruckle-prod",
   "status": {

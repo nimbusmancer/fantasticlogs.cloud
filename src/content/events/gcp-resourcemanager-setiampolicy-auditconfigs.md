@@ -8,12 +8,12 @@ techniques:
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM", "Cloud Logging"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact SetIamPolicy auditConfigDeltas serialization awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact SetIamPolicy auditConfigDeltas serialization awaits lab capture."
 ---
 
 ### Event
 
-In Google Cloud, Data Access audit log collection (`ADMIN_READ`, `DATA_READ`, `DATA_WRITE`) and per-principal logging exemptions (`exemptedMembers`) are stored directly inside Resource Manager IAM policies under `auditConfigs` — and modified via `cloudresourcemanager.googleapis.com` `SetIamPolicy` (the exact same method used by [add-iam-policy-binding](/events/gcp-add-iam-policy-binding/), passing `updateMask` including `auditConfigs`). Because `auditConfigs` are additive across the hierarchy, removing a project-level `auditConfig` disables Data Access logging unless a parent folder or organization enforces it, and adding an attacker's email to `exemptedMembers` stops Data Access logs for that identity even when logging stays enabled for everyone else!
+In Google Cloud, Data Access audit log collection (`ADMIN_READ`, `DATA_READ`, `DATA_WRITE`) and per-principal logging exemptions (`exemptedMembers`) are stored directly inside Resource Manager IAM policies under `auditConfigs` — and modified via `cloudresourcemanager.googleapis.com` `SetIamPolicy` (the exact same method used by [add-iam-policy-binding](/events/gcp-add-iam-policy-binding/), passing `updateMask` including `auditConfigs`). Both `auditConfigs` and `exemptedMembers` are **unioned additively** down the Organization → Folder → Project hierarchy: removing a project-level `auditConfig` leaves parent org/folder Data Access logging active, **but** adding a principal to `exemptedMembers` at the project level stops Data Access logging for that identity even when parent policies enable logging (only the Org Policy constraint `constraints/iam.disableAuditLoggingExemption` blocks project-level exemptions).
 
 ### Security Context
 
@@ -38,13 +38,13 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 ### What to Investigate
 
 1. Confirm the outcome and inspect `auditConfigDeltas` for any `REMOVE` of `DATA_READ`/`DATA_WRITE`/`ADMIN_READ` or any `ADD` of `exemptedMember` (especially human users or workload service accounts!).
-2. Check parent folder and organization IAM `auditConfigs` to determine whether Data Access logging actually stopped or remained enforced from a higher hierarchy level.
+2. Check parent folder and organization IAM `auditConfigs` (to verify whether removed `logType` entries remain enabled above the project) and verify whether `constraints/iam.disableAuditLoggingExemption` is enforced—remember that `exemptedMembers` unions additively down the hierarchy, so parent `auditConfigs` alone do **not** override a child project's `exemptedMembers`.
 3. Investigate what the newly exempted principal (or caller) did immediately after `timestamp` — correlate Admin Activity logs and watch for missing Data Access trails around [SecretManagerService.AccessSecretVersion](/events/gcp-secretmanagerservice-accesssecretversion/), [generateAccessToken](/events/gcp-generateaccesstoken/), [storage.objects.get](/events/gcp-storage-objects-get/), or [cloudsql.instances.export](/events/gcp-cloudsql-instances-export/).
 4. Check companion logging tampering: [logging.projects.exclusions.create](/events/gcp-logging-projects-exclusions-create/), [logging.sinks.update](/events/gcp-logging-sinks-update/), [logging.sinks.delete](/events/gcp-logging-sinks-delete/), and [google.logging.v2.LoggingServiceV2.DeleteLog](/events/gcp-google-logging-v2-loggingservicev2-deletelog/).
 
 ### Sample Event
 
-**Synthetic scenario.** `draco@fantasticlogs.cloud` calls Resource Manager `SetIamPolicy` (`updateMask: "auditConfigs,etag"`) on `projects/fantasticlogs-prod` to add `user:draco@fantasticlogs.cloud` to `exemptedMembers` for `allServices` `DATA_READ` and `DATA_WRITE` Data Access logs. Parent organization `auditConfigs` enforcement is not shown. Exact `auditConfigDeltas` field names remain unverified against a live lab capture.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` calls Resource Manager `SetIamPolicy` (`updateMask: "auditConfigs,etag"`) on `projects/fantasticlogs-prod` to add `user:draco@fantasticlogs.cloud` to `exemptedMembers` for `allServices` `DATA_READ` and `DATA_WRITE` Data Access logs. Because `exemptedMembers` unions additively down Organization → Folder → Project, parent `auditConfigs` do not override this exemption unless `constraints/iam.disableAuditLoggingExemption` blocks it. Exact `auditConfigDeltas` field names remain unverified against a live lab capture.
 
 ```json
 {

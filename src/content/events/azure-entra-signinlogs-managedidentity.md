@@ -6,12 +6,13 @@ tactics:
   - stealth
   - privilege-escalation
 techniques:
+  - T1552.005
   - T1528
   - T1078.004
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID", "Sign-In Logs", "Managed Identity"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Diagnostic Settings ManagedIdentitySignInLogs JSON nesting and Azure infrastructure IP attribution await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Diagnostic Settings ManagedIdentitySignInLogs JSON nesting and Azure infrastructure IP attribution await lab capture."
 ---
 
 ### Event
@@ -20,11 +21,11 @@ Records an authentication event where an Azure resource—such as a Virtual Mach
 
 ### Security Context
 
-Managed Identities eliminate static secrets, but attackers who achieve code execution, SSRF, or control-plane write access on a resource routinely harvest Managed Identity tokens from IMDS (`T1528`) or attach a privileged user-assigned identity to an attacker-controlled resource to escalate privileges and blend in with native workloads (`T1078.004`). Because `AADManagedIdentitySignInLogs` captures token *issuance* (which occurs from Azure's host/fabric infrastructure rather than the attacker's external IP), a token stolen via IMDS and replayed from an external attacker IP will show an Azure IP here—making correlation of `uniqueTokenIdentifier` (`uti`) against downstream ARM, Key Vault, and Storage logs critical. Unexpected target `resourceId` requests (for example, a VM Managed Identity suddenly requesting a Microsoft Graph or Key Vault token for the first time) are high-fidelity abuse indicators.
+Managed Identities eliminate static secrets, but attackers who achieve code execution, SSRF, or control-plane write access on a resource routinely harvest Managed Identity tokens from Azure IMDS (`169.254.169.254`, `T1552.005`, `T1528`) or attach a privileged user-assigned identity to an attacker-controlled resource to escalate privileges and blend in with native workloads (`T1078.004`). Because `AADManagedIdentitySignInLogs` captures token *issuance* (which occurs from Azure's host/fabric infrastructure rather than the attacker's external IP), a token stolen via IMDS and replayed from an external attacker IP will show an Azure IP here—making correlation of `uniqueTokenIdentifier` (`uti`) against downstream ARM, Key Vault, and Storage logs critical. Unexpected target `resourceId` requests (for example, a VM Managed Identity suddenly requesting a Microsoft Graph or Key Vault token for the first time) are high-fidelity abuse indicators.
 
 ### Log Source
 
-Microsoft Entra ID Managed Identity Sign-in Logs (`category: ManagedIdentitySignInLogs`), exported via Entra Diagnostic Settings to Log Analytics (`AADManagedIdentitySignInLogs` table), Storage, or Event Hubs. Must be explicitly enabled in Entra Diagnostic Settings; this stream is separate from `SigninLogs` and `AADServicePrincipalSignInLogs`.
+Microsoft Entra ID Managed Identity Sign-in Logs (`category: ManagedIdentitySignInLogs`), exported via Entra Diagnostic Settings (requires Entra ID P1/P2 licensing) to Log Analytics (`AADManagedIdentitySignInLogs` table), Storage, or Event Hubs. Must be explicitly enabled in Entra Diagnostic Settings; this stream is separate from `SigninLogs` and `AADServicePrincipalSignInLogs`. **Log Analytics schema note:** JSON `properties.resourceId` flattens to the `ResourceIdentity` column in `AADManagedIdentitySignInLogs` (do not confuse it with the top-level `ResourceId` column).
 
 ### Key Fields
 
@@ -32,7 +33,7 @@ Microsoft Entra ID Managed Identity Sign-in Logs (`category: ManagedIdentitySign
 | --- | --- |
 | `category` | Identifies Managed Identity token acquisitions (`ManagedIdentitySignInLogs`) routed to `AADManagedIdentitySignInLogs`. |
 | `properties.servicePrincipalId` | Object ID of the Managed Identity's backing service principal; pair with `properties.servicePrincipalName` and `properties.appId`. |
-| `properties.resourceId` | Audience requested for the Managed Identity token (for example, `cfa8b339-82a2-471a-a3c9-0fc0be7a4093` for Azure Key Vault, `797f4846-ba00-4fd7-ba43-dac1f8f63013` for ARM, or `00000003-0000-0000-c000-000000000000` for Graph). |
+| `properties.resourceId` | Audience requested for the Managed Identity token (`ResourceIdentity` column in Log Analytics `AADManagedIdentitySignInLogs`, e.g., `cfa8b339-82a2-471a-a3c9-0fc0be7a4093` for Azure Key Vault, `797f4846-ba00-4fd7-ba43-dac1f8f63013` for ARM, or `00000003-0000-0000-c000-000000000000` for Graph). |
 | `properties.ipAddress` | Azure host or regional egress IP issuing the token request; note that later external replay of the token appears in downstream resource logs, not here. |
 | `properties.uniqueTokenIdentifier` | Token identifier (`uti`) that bridges Managed Identity token issuance to downstream `AzureActivity`, Key Vault `AuditEvent`, or `StorageBlobLogs` entries. |
 | `properties.status.errorCode` | Numeric sign-in result (`0` = token issued). |
@@ -96,5 +97,6 @@ Exact field presence, `resourceId` GUID versus URI formatting, and Diagnostic Se
 
 - [Microsoft Entra sign-in logs: Managed identities for Azure resources sign-ins](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/concept-sign-ins#managed-identities-for-azure-resources-sign-ins)
 - [Azure Monitor Logs table reference: AADManagedIdentitySignInLogs](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/aadmanagedidentitysigninlogs)
+- [MITRE ATT&CK T1552.005](https://attack.mitre.org/techniques/T1552/005/)
 - [MITRE ATT&CK T1528](https://attack.mitre.org/techniques/T1528/)
 - [MITRE ATT&CK T1078.004](https://attack.mitre.org/techniques/T1078/004/)

@@ -2,14 +2,15 @@
 title: storage.setIamPermissions
 description: "Modifies the IAM allow policy on a Cloud Storage bucket (including public or cross-project grants)."
 tactics:
-  - persistence
-  - privilege-escalation
+  - collection
+  - exfiltration
 techniques:
-  - T1098.003
+  - T1530
+  - T1537
 csp: GCP
 service: GCP - Cloud Storage
 tags: ["GCP", "Cloud Storage"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact storage.setIamPermissions policyDelta nesting awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact storage.setIamPermissions policyDelta nesting awaits lab capture."
 ---
 
 ### Event
@@ -18,7 +19,7 @@ Cloud Storage records bucket IAM policy changes (`buckets.setIamPolicy` in the J
 
 ### Security Context
 
-Granting unauthorized bucket IAM roles to external accounts or public principals (`allUsers` / `allAuthenticatedUsers`) establishes persistent data access (`T1098.003`) and is a common staging step for anonymous download or cross-project exfiltration (for example, granting a Cloud SQL instance service account write access before [cloudsql.instances.export](/events/gcp-cloudsql-instances-export/)). **Critical visibility caveat:** Cloud Audit Logs do **not** log anonymous/unauthenticated reads by `allUsers`, so making a bucket public creates a major exfiltration blind spot unless Cloud Storage usage logs or Cloud Monitoring egress metrics are configured.
+Granting unauthorized bucket IAM roles to public principals (`allUsers` / `allAuthenticatedUsers`) exposes cloud storage objects for anonymous collection (`T1530`), while granting access to external accounts or service accounts enables cross-project cloud data transfer (`T1537`, directly paralleling AWS `PutBucketPolicy`—for example, granting a Cloud SQL instance service account write access before [cloudsql.instances.export](/events/gcp-cloudsql-instances-export/)). **Critical visibility caveat:** Cloud Audit Logs do **not** log anonymous/unauthenticated reads by `allUsers`, so making a bucket public creates a major exfiltration blind spot unless Cloud Storage usage logs or Cloud Monitoring egress metrics are configured.
 
 ### Log Source
 
@@ -116,4 +117,5 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 - [Cloud Storage JSON API: buckets.setIamPolicy](https://docs.cloud.google.com/storage/docs/json_api/v1/buckets/setIamPolicy)
 - [Cloud Storage: Public Access Prevention](https://docs.cloud.google.com/storage/docs/public-access-prevention)
 - [Cloud Storage Audit Logging](https://docs.cloud.google.com/storage/docs/audit-logging)
-- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)
+- [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)
+- [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)

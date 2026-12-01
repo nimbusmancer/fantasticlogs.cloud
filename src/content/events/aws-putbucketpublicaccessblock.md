@@ -3,12 +3,14 @@ title: PutBucketPublicAccessBlock
 description: "Sets the four bucket-level S3 Block Public Access controls."
 tactics:
   - collection
+  - defense-impairment
 techniques:
   - T1530
+  - T1686.001
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -17,11 +19,11 @@ Sets `BlockPublicAcls`, `IgnorePublicAcls`, `BlockPublicPolicy`, and `RestrictPu
 
 ### Security Context
 
-Weakening Block Public Access can prepare unauthorized collection (contextual T1530), while migration or public-asset hosting changes can be legitimate. A specific external-account grant is not necessarily classified as a public policy, so disabling Block Public Access is not a prerequisite for every cross-account grant.
+Weakening Block Public Access impairs cloud storage public-access guardrails (`T1686.001`) and can prepare unauthorized collection (`T1530`, aligning with `PutAccountPublicAccessBlock` and Azure `storageAccounts/write`), while migration or public-asset hosting changes can be legitimate. A specific external-account grant is not necessarily classified as a public policy, so disabling Block Public Access is not a prerequisite for every cross-account grant.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: s3.amazonaws.com` and `eventName: PutBucketPublicAccessBlock`. The REST API is named `PutPublicAccessBlock`, while CloudTrail logs bucket-level changes as `PutBucketPublicAccessBlock` (and account-level changes via `s3control.amazonaws.com`). Check `errorCode`, `errorMessage`, and resulting effective settings.
+CloudTrail management event with `eventSource: s3.amazonaws.com` and `eventName: PutBucketPublicAccessBlock`. The REST API is named `PutPublicAccessBlock`, while CloudTrail logs bucket-level changes as `PutBucketPublicAccessBlock` and account-level S3 Control changes as `PutAccountPublicAccessBlock` (also recorded under `eventSource: s3.amazonaws.com`). Check `errorCode`, `errorMessage`, and resulting effective settings.
 
 ### Key Fields
 
@@ -104,3 +106,4 @@ CloudTrail management event with `eventSource: s3.amazonaws.com` and `eventName:
 - [Blocking public access to Amazon S3 storage](https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html)
 - [S3 CloudTrail logging](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html)
 - [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)
+- [MITRE ATT&CK T1686.001](https://attack.mitre.org/techniques/T1686/001/)

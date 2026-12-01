@@ -4,11 +4,11 @@ description: "Adds an external IPv4 NAT access configuration to a Compute Engine
 tactics:
   - defense-impairment
 techniques:
-  - T1578.005
+  - T1578
 csp: GCP
 service: GCP - Compute Engine
 tags: ["GCP", "Compute Engine"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; Compute Engine addAccessConfig request wrapper awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; Compute Engine addAccessConfig request wrapper awaits lab capture."
 ---
 
 ### Event
@@ -17,7 +17,7 @@ reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE A
 
 ### Security Context
 
-Attaching an unauthorized external IP to a previously private-only VM modifies cloud compute infrastructure network exposure (`T1578.005`), potentially bypassing bastion/IAP-only access paths or direct egress restrictions (when not blocked by the `constraints/compute.vmExternalIpAccess` Organization Policy). However, adding an access configuration alone does not prove inbound connectivity or external service login — effective VPC firewall rules, firewall policies, routing, listening services, and host authentication must be evaluated separately.
+Attaching an unauthorized external IP to a previously private-only VM modifies cloud compute infrastructure network exposure (`T1578`), potentially bypassing bastion/IAP-only access paths or direct egress restrictions (when not blocked by the `constraints/compute.vmExternalIpAccess` Organization Policy). However, adding an access configuration alone does not prove inbound connectivity or external service login — effective VPC firewall rules, firewall policies, routing, listening services, and host authentication must be evaluated separately.
 
 ### Log Source
 
@@ -142,4 +142,4 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 - [VPC Firewall Rules Overview](https://docs.cloud.google.com/firewall/docs/firewalls)
 - [Compute Engine Audit Logging](https://docs.cloud.google.com/compute/docs/logging/audit-logging)
 - [Compute Engine API Long-Running Operations](https://docs.cloud.google.com/compute/docs/api/how-tos/api-requests-responses)
-- [MITRE ATT&CK T1578.005](https://attack.mitre.org/techniques/T1578/005/)
+- [MITRE ATT&CK T1578](https://attack.mitre.org/techniques/T1578/)

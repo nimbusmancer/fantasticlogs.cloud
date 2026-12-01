@@ -9,7 +9,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID", "Device Registration"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Device Registration Service modifiedProperties and DeviceTrustType serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; Device Registration Service modifiedProperties and DeviceTrustType serialization await lab capture."
 ---
 
 ### Event
@@ -112,7 +112,7 @@ Exact field presence, `loggedByService` attribution (`Core Directory` vs. `Devic
   "additionalDetails": [
     {
       "key": "User-Agent",
-      "value": "python/3.12.7 (Linux-6.8.0-1015-azure-x86_64-with-glibc2.39) AZURECLI/2.67.0 (DEB)"
+      "value": "Dsreg/10.0 (Windows 10.0.22631)"
     }
   ]
 }

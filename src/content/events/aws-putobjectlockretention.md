@@ -3,14 +3,12 @@ title: PutObjectLockRetention
 description: "Modifies or overrides Amazon S3 Object Lock Governance-mode retention on an object version using BypassGovernanceRetention."
 tactics:
   - impact
-  - defense-impairment
 techniques:
   - T1490
-  - T1685
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3", "Object Lock", "Ransomware"]
-reviewNote: "Full audit reviewed: November 29, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; CloudTrail S3 Data Event eventName (PutObjectLockRetention vs. PutObjectRetention) and BypassGovernanceRetention parameter serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; CloudTrail S3 Data Event eventName (PutObjectLockRetention vs. PutObjectRetention) and BypassGovernanceRetention parameter serialization await lab capture."
 ---
 
 ### Event
@@ -19,7 +17,7 @@ Places, shortens, or clears an Amazon S3 Object Lock retention period (`Retentio
 
 ### Security Context
 
-Overriding Governance-mode S3 Object Lock retention (paired with `DeleteObject` / `DeleteObjects` passing `BypassGovernanceRetention: true`) is a classic cloud ransomware anti-recovery maneuver (`T1490`, `T1685`) targeting backup, log-archive, and immutable data buckets. Because S3 has no standalone `DeleteObjectRetention` API, attackers holding `s3:BypassGovernanceRetention` either shorten `RetainUntilDate` to the past via `PutObjectLockRetention` or directly delete locked object versions with the governance-bypass header. Compliance-driven retention extensions (`RetainUntilDate` pushed forward without bypass) are routine, whereas **any** `x-amz-bypass-governance-retention: true` override on backup or CloudTrail buckets demands immediate triage.
+Overriding Governance-mode S3 Object Lock retention (paired with `DeleteObject` / `DeleteObjects` passing `BypassGovernanceRetention: true`) is a classic cloud ransomware anti-recovery maneuver (`T1490`) targeting backup, log-archive, and immutable data buckets. Because S3 has no standalone `DeleteObjectRetention` API, attackers holding `s3:BypassGovernanceRetention` either shorten `RetainUntilDate` to the past via `PutObjectLockRetention` or directly delete locked object versions with the governance-bypass header. Compliance-driven retention extensions (`RetainUntilDate` pushed forward without bypass) are routine, whereas **any** `x-amz-bypass-governance-retention: true` override on backup or CloudTrail buckets demands immediate triage.
 
 ### Log Source
 
@@ -34,12 +32,13 @@ AWS CloudTrail **Data Events** (`managementEvent: false`, `eventCategory: Data`)
 | `requestParameters.key` | Targeted object key (paired with `requestParameters.versionId`). |
 | `requestParameters.x-amz-bypass-governance-retention` | `true` confirms an active Governance-mode WORM override using `s3:BypassGovernanceRetention`. |
 | `requestParameters.Retention` | Shows the new `Mode` (`GOVERNANCE`) and shortened `RetainUntilDate` timestamp. |
+| `additionalEventData.objectRetentionInfo` | Summarizes effective S3 Object Lock retention mode and `retainUntilDate` recorded by CloudTrail where emitted. |
 | `userIdentity.arn` | Principal bypassing WORM lock; very few break-glass roles should ever hold `s3:BypassGovernanceRetention`. |
 
 ### What to Investigate
 
 1. Alert immediately on any `PutObjectLockRetention`, [DeleteObject](/events/aws-deleteobject/), or [DeleteObjects](/events/aws-deleteobjects/) call where `x-amz-bypass-governance-retention` is `true` or `RetainUntilDate` is shortened.
-2. Check for companion [PutObjectLegalHold](/events/aws-putobjectlegalhold/) calls clearing `Status: OFF`, [PutBucketLifecycleConfiguration](/events/aws-putbucketlifecycleconfiguration/) accelerated expiration rules, and [DeleteRecoveryPoint](/events/aws-deleterecoverypoint/) calls in AWS Backup.
+2. Check for companion [PutObjectLegalHold](/events/aws-putobjectlegalhold/) calls clearing `Status: OFF`, [PutBucketLifecycle](/events/aws-putbucketlifecycle/) accelerated expiration rules, and [DeleteRecoveryPoint](/events/aws-deleterecoverypoint/) calls in AWS Backup.
 3. Audit IAM policies granting `s3:BypassGovernanceRetention` and verify whether critical backup/log buckets should be migrated from **Governance** mode to **Compliance** mode.
 4. Review whether `DeleteObject` / `DeleteObjects` already succeeded against the unlocked object versions and check cross-Region replication buckets for intact copies.
 
@@ -81,7 +80,11 @@ AWS CloudTrail **Data Events** (`managementEvent: false`, `eventCategory: Data`)
     "SignatureVersion": "SigV4",
     "CipherSuite": "TLS_AES_128_GCM_SHA256",
     "AuthenticationMethod": "AuthHeader",
-    "x-amz-id-2": "ExampleS3Id2TokenForPutObjectLockRetention01="
+    "x-amz-id-2": "ExampleS3Id2TokenForPutObjectLockRetention01=",
+    "objectRetentionInfo": {
+      "retentionMode": "GOVERNANCE",
+      "retainUntilDate": "2026-04-15T20:41:00Z"
+    }
   },
   "requestID": "90000000-0000-4000-8000-000300000071",
   "eventID": "90000000-0000-4000-8000-000300000072",
@@ -114,4 +117,3 @@ AWS CloudTrail **Data Events** (`managementEvent: false`, `eventCategory: Data`)
 - [Amazon S3 API: PutObjectRetention](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObjectRetention.html)
 - [Locking objects with S3 Object Lock](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock-overview.html)
 - [MITRE ATT&CK T1490](https://attack.mitre.org/techniques/T1490/)
-- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

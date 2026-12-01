@@ -3,14 +3,12 @@ title: InvokeModel
 description: "Invokes an Amazon Bedrock foundation model, provisioned throughput, or custom fine-tuned model for generative AI inference."
 tactics:
   - impact
-  - collection
 techniques:
   - T1496.004
-  - T1530
 csp: AWS
 service: AWS - Bedrock
 tags: ["AWS", "Bedrock", "AI Security", "LLMjacking"]
-reviewNote: "Full audit reviewed: November 29, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; Bedrock InvokeModel CloudTrail requestParameters.modelId and managementEvent behavior await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; Bedrock InvokeModel CloudTrail requestParameters.modelId and managementEvent behavior await lab capture."
 ---
 
 ### Event
@@ -19,7 +17,7 @@ Executes a synchronous inference request (`bedrock:InvokeModel`) against an Amaz
 
 ### Security Context
 
-Stolen AWS IAM credentials are actively targeted for **LLMjacking** (`T1496.004` — Cloud Service Hijacking), where adversaries exploit victim AWS accounts to proxy and resell expensive frontier-model API tokens (such as Claude Opus/Sonnet, Llama, or Nova) at scale, running up tens of thousands of dollars in inference charges within hours. Attackers can also query private fine-tuned models or RAG pipelines to extract proprietary training knowledge (`T1530`)—often first probing `ListFoundationModels` / `GetModelInvocationLoggingConfiguration` and enabling unactivated models (`PutFoundationModelEntitlement`). Production AI apps generate high volumes of `InvokeModel` calls from dedicated workload IAM roles, so alert on first-time callers, long-term IAM user keys (`AKIA...`), unusual `awsRegion` bursts, or invocations right after logging disablement.
+Stolen AWS IAM credentials are actively targeted for **LLMjacking** (`T1496.004` — Cloud Service Hijacking), where adversaries exploit victim AWS accounts to proxy and resell expensive frontier-model API tokens (such as Claude Opus/Sonnet, Llama, or Nova) at scale, running up tens of thousands of dollars in inference charges within hours. Attackers may also probe `ListFoundationModels` / `GetModelInvocationLoggingConfiguration`, activate restricted models via `PutUseCaseForModelAccess` or `aws-marketplace:Subscribe`, or query private fine-tuned models. Production AI apps generate high volumes of `InvokeModel` calls from dedicated workload IAM roles, so alert on first-time callers, long-term IAM user keys (`AKIA...`), unusual `awsRegion` bursts, or invocations right after logging disablement.
 
 ### Log Source
 
@@ -90,4 +88,3 @@ AWS CloudTrail management event (`managementEvent: true`) with `eventSource: bed
 - [Amazon Bedrock Runtime API: InvokeModel](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_InvokeModel.html)
 - [Logging Amazon Bedrock API calls with AWS CloudTrail](https://docs.aws.amazon.com/bedrock/latest/userguide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1496.004](https://attack.mitre.org/techniques/T1496/004/)
-- [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)

@@ -2,14 +2,13 @@
 title: DeleteVirtualMFADevice
 description: Deletes an unassigned virtual MFA device resource.
 tactics:
-  - persistence
   - defense-impairment
 techniques:
   - T1556.006
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -39,7 +38,7 @@ CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName
 
 1. Confirm approval and inspect errors, including `DeleteConflict`.
 2. Recover the prior device association and locate [DeactivateMFADevice](/events/aws-deactivatemfadevice/) for the same serial number.
-3. Check remaining devices and subsequent [CreateVirtualMFADevice](/events/aws-createvirtualmfadevice/) or `EnableMFADevice` enrollment; distinguish legitimate replacement from unauthorized control.
+3. Check remaining devices and subsequent [CreateVirtualMFADevice](/events/aws-createvirtualmfadevice/) or [EnableMFADevice](/events/aws-enablemfadevice/) enrollment; distinguish legitimate replacement from unauthorized control.
 4. Review sign-in and API activity around the actual deactivation interval, not only the later deletion.
 
 ### Sample Event

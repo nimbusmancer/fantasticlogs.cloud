@@ -11,12 +11,12 @@ techniques:
 csp: GCP
 service: GCP - Cloud DNS
 tags: ["GCP", "Cloud DNS", "DNS"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; Cloud DNS dns.changes.create request.additions serialization awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; Cloud DNS dns.changes.create request.change serialization awaits lab capture."
 ---
 
 ### Event
 
-Submits an atomic DNS transaction (`dns.changes.create`) adding (`additions[]`) or deleting (`deletions[]`) resource record sets (`A`, `AAAA`, `CNAME`, `MX`, `TXT`, `NS`) in a Google Cloud DNS public or private managed zone (also monitor `dns.resourceRecordSets.create` / `patch` in modern API flows).
+Submits an atomic DNS transaction (`dns.changes.create`) adding (`change.additions[]`) or deleting (`change.deletions[]`) resource record sets (`A`, `AAAA`, `CNAME`, `MX`, `TXT`, `NS`) in a Google Cloud DNS public or private managed zone (also monitor `dns.resourceRecordSets.create` / `patch` in modern API flows). Repointing an existing record via `changes.create` requires deleting the prior record set in `change.deletions[]` alongside the replacement in `change.additions[]` (otherwise Cloud DNS returns `409 Already Exists`).
 
 ### Security Context
 
@@ -24,7 +24,7 @@ Unauthorized Cloud DNS mutations enable traffic hijacking and AiTM credential in
 
 ### Log Source
 
-Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: dns.googleapis.com` and `protoPayload.methodName: dns.changes.create` (also monitor `dns.resourceRecordSets.create` and `dns.resourceRecordSets.patch`).
+Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: dns.googleapis.com` and `protoPayload.methodName: dns.changes.create` (also monitor `dns.resourceRecordSets.create` and `dns.resourceRecordSets.patch`). **Schema nuance:** Cloud Audit Logs nest record arrays under `protoPayload.request.change.additions[]` and `protoPayload.request.change.deletions[]` (not directly under `protoPayload.request`), and serialize the record-value array as singular `rrdata` rather than the REST API's plural `rrdatas`.
 
 ### Key Fields
 
@@ -32,21 +32,21 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
 | --- | --- |
 | `protoPayload.methodName` | Atomic Cloud DNS record mutation (`dns.changes.create`; also watch `dns.resourceRecordSets.patch`). |
 | `protoPayload.resourceName` | Targeted Cloud DNS managed zone (`projects/<project>/managedZones/<zone>`). |
-| `protoPayload.request.additions` | Newly added/repointed DNS records (`name`, `type`, `ttl`, `rrdata` target IPs/hostnames). |
-| `protoPayload.request.deletions` | Previous DNS records removed or replaced as part of the hijack. |
+| `protoPayload.request.change.additions` | Newly added/repointed DNS records (`name`, `type`, `ttl`, and `rrdata` target IPs/hostnames — singular `rrdata` in Audit Logs vs. `rrdatas` in REST). |
+| `protoPayload.request.change.deletions` | Previous DNS records removed or replaced as part of the atomic swap/hijack. |
 | `protoPayload.authenticationInfo.principalEmail` | Principal modifying DNS; distinguish `external-dns`/Terraform service accounts from interactive users. |
 | `protoPayload.requestMetadata.callerIp` | Source IP submitting the DNS change; correlate with `callerSuppliedUserAgent`. |
 
 ### What to Investigate
 
-1. Inspect `request.additions[]` and `request.deletions[]` for repointed `A`/`CNAME` records on auth/API subdomains, new `NS` delegations, `MX`/`TXT` email tampering, or `_acme-challenge` TXT entries.
+1. Inspect `request.change.additions[]` and `request.change.deletions[]` for repointed `A`/`CNAME` records on auth/API subdomains, new `NS` delegations, `MX`/`TXT` email tampering, or `_acme-challenge` TXT entries.
 2. Check whether target IPs in `rrdata` belong to corporate/GCP infrastructure or unfamiliar external VPS providers.
 3. Correlate with companion VPC network tampering: [compute.routes.insert](/events/gcp-compute-routes-insert/), [compute.networks.addPeering](/events/gcp-compute-networks-addpeering/), and [compute.firewalls.insert](/events/gcp-compute-firewalls-insert/).
 4. Revert unauthorized DNS records immediately and check Certificate Transparency logs for rogue TLS certificates issued during the exposure window.
 
 ### Sample Event
 
-**Synthetic scenario.** `draco@fantasticlogs.cloud` repoints `sso.fantasticlogs.cloud.` (`A`, TTL `60`) to external IP `203.0.113.66` in managed zone `fantasticlogs-public-zone`. Exact `request.additions` field formatting remains unverified against a live lab capture.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` atomically repoints `sso.fantasticlogs.cloud.` (`A`) in managed zone `fantasticlogs-public-zone`, deleting the prior IP (`198.51.100.10`) in `request.change.deletions[]` and adding external IP `203.0.113.66` (TTL `60`) in `request.change.additions[]`. Exact `request.change` field formatting remains unverified against a live lab capture.
 
 ```json
 {
@@ -75,17 +75,29 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
     ],
     "resourceName": "projects/fantasticlogs-prod/managedZones/fantasticlogs-public-zone",
     "request": {
-      "@type": "type.googleapis.com/cloud.dns.v1.ChangesCreateRequest",
-      "additions": [
-        {
-          "name": "sso.fantasticlogs.cloud.",
-          "type": "A",
-          "ttl": 60,
-          "rrdata": [
-            "203.0.113.66"
-          ]
-        }
-      ]
+      "@type": "type.googleapis.com/cloud.dns.api.ChangesCreateRequest",
+      "change": {
+        "deletions": [
+          {
+            "name": "sso.fantasticlogs.cloud.",
+            "type": "A",
+            "ttl": 300,
+            "rrdata": [
+              "198.51.100.10"
+            ]
+          }
+        ],
+        "additions": [
+          {
+            "name": "sso.fantasticlogs.cloud.",
+            "type": "A",
+            "ttl": 60,
+            "rrdata": [
+              "203.0.113.66"
+            ]
+          }
+        ]
+      }
     },
     "status": {}
   },

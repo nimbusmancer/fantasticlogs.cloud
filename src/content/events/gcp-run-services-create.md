@@ -6,11 +6,11 @@ tactics:
   - privilege-escalation
 techniques:
   - T1610
-  - T1548
+  - T1548.005
 csp: GCP
 service: GCP - Cloud Run
 tags: ["GCP", "Cloud Run"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact Cloud Run v2 Services.CreateService LRO fields await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact Cloud Run v2 Services.CreateService LRO fields await lab capture."
 ---
 
 ### Event
@@ -19,7 +19,7 @@ reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE A
 
 ### Security Context
 
-Deploying a container on Cloud Run lets an attacker run arbitrary Linux binaries or reverse shells serverlessly (`T1610`, GCP parity with AWS `ecs:RunTask`) and escalate privileges (`T1548`) by attaching a higher-privileged service account and reading OAuth tokens from `http://metadata.google.internal`. Pairing `CreateService` with `roles/run.invoker` granted to `allUsers` exposes an unauthenticated HTTPS command endpoint. Routine microservice deployments call the same API.
+Deploying a container on Cloud Run lets an attacker run arbitrary Linux binaries or reverse shells serverlessly (`T1610`, GCP parity with AWS `ecs:RunTask`) and escalate privileges (`T1548.005`) by attaching a higher-privileged service account and reading OAuth tokens from `http://metadata.google.internal`. Pairing `CreateService` with `roles/run.invoker` granted to `allUsers` exposes an unauthenticated HTTPS command endpoint. Routine microservice deployments call the same API.
 
 ### Log Source
 
@@ -32,7 +32,7 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 | `protoPayload.authenticationInfo.principalEmail` | Identity deploying the Cloud Run service. |
 | `protoPayload.resourceName`, `protoPayload.request.serviceId` | Target project, region, and service name. |
 | `protoPayload.request.service.template.serviceAccount` | Attached runtime service account — primary `actAs` privilege-escalation pivot. |
-| `protoPayload.request.service.template.containers` | Container `image` URI (watch for untrusted external registries like `docker.io` / `ghcr.io`), overridden `command`/`args`, and mounted secrets. |
+| `protoPayload.request.service.template.containers` | Container `image` URI (watch for direct Docker Hub `docker.io` images or Artifact Registry remote-repository proxies mirroring external registries like `ghcr.io`), overridden `command`/`args`, and mounted secrets. |
 | `protoPayload.request.service.ingress` | Network ingress exposure (`INGRESS_TRAFFIC_ALL` vs. internal-only). |
 | `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `run.services.create` and `iam.serviceAccounts.actAs` permissions plus outcome. |
 | `operation.id`, `operation.first`, `protoPayload.requestMetadata.callerIp`, `timestamp` | LRO correlation ID, source IP, and deployment time. |
@@ -124,4 +124,4 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 - [Cloud Run v2 API: projects.locations.services.create](https://docs.cloud.google.com/run/docs/reference/rest/v2/projects.locations.services/create)
 - [Cloud Run Audit Logging](https://docs.cloud.google.com/run/docs/audit-logging)
 - [MITRE ATT&CK T1610](https://attack.mitre.org/techniques/T1610/)
-- [MITRE ATT&CK T1548](https://attack.mitre.org/techniques/T1548/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

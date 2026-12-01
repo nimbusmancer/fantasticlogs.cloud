@@ -9,7 +9,7 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -22,7 +22,7 @@ Unauthorized key preparation can support persistence when a key is actually inst
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: ImportKeyPair`. Check `errorCode` and `errorMessage`; a `null` response alone does not establish success or failure.
+AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: ImportKeyPair`. CloudTrail populates `responseElements.keyPairId` and `keyFingerprint` on success, while `errorCode` and `errorMessage` (including `DryRunOperation`) explain failed calls where `responseElements` is `null`.
 
 ### Key Fields
 

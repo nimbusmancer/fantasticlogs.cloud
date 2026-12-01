@@ -7,12 +7,12 @@ tactics:
   - persistence
 techniques:
   - T1648
-  - T1548
+  - T1548.005
   - T1546
 csp: AWS
 service: AWS - Lambda
 tags: ["AWS", "Lambda"]
-reviewNote: "Full audit reviewed: November 28, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ Creates a new AWS Lambda function using a ZIP deployment package (inline `zipFil
 
 ### Security Context
 
-`lambda:CreateFunction` paired with `iam:PassRole` and `lambda:InvokeFunction` (or an EventBridge/API/Function URL trigger) is one of the classic AWS privilege-escalation, serverless execution, and persistence paths (T1548, T1648, T1546). Normal CI/CD and Infrastructure-as-Code pipelines create Lambda functions routinely, so alert on manual CLI/console creation, unexpected callers passing high-privilege roles, external Lambda layers, or immediate invocation/public URL exposure.
+`lambda:CreateFunction` paired with `iam:PassRole` and `lambda:InvokeFunction` (or an EventBridge/API/Function URL trigger) is one of the classic AWS privilege-escalation, serverless execution, and persistence paths (`T1548.005`, `T1648`, `T1546` — matching GCP `FunctionService.CreateFunction` and Azure `Microsoft.Logic/workflows/write`). Normal CI/CD and Infrastructure-as-Code pipelines create Lambda functions routinely, so alert on manual CLI/console creation, unexpected callers passing high-privilege roles, external Lambda layers, or immediate invocation/public URL exposure.
 
 ### Log Source
 
@@ -109,5 +109,5 @@ AWS CloudTrail management event with `eventSource: lambda.amazonaws.com` and `ev
 - [CreateFunction API](https://docs.aws.amazon.com/lambda/latest/api/API_CreateFunction.html)
 - [Lambda CloudTrail logging](https://docs.aws.amazon.com/lambda/latest/dg/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1648](https://attack.mitre.org/techniques/T1648/)
-- [MITRE ATT&CK T1548](https://attack.mitre.org/techniques/T1548/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)
 - [MITRE ATT&CK T1546](https://attack.mitre.org/techniques/T1546/)

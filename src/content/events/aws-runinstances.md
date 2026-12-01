@@ -4,13 +4,15 @@ description: "Launches one or more Amazon EC2 instances with specified AMI, sizi
 tactics:
   - defense-impairment
   - impact
+  - privilege-escalation
 techniques:
   - T1578.002
   - T1496.001
+  - T1548.005
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Full audit reviewed: November 28, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -19,7 +21,7 @@ Launches one or more EC2 instances in the targeted Region using the specified `i
 
 ### Security Context
 
-Adversaries abuse `RunInstances` for two primary patterns: launching high-cost GPU or compute-optimized fleets (`p4d`, `p5`, `g5`, `c7i`) across unused Regions for Compute Hijacking / cryptojacking (T1496.001), or spinning up rogue instances with permissive security groups, attacker SSH keys, or privileged IAM instance profiles to evade existing host controls and EDR agents (T1578.002 — Create Cloud Instance). Normal autoscaling and provisioning invoke `RunInstances` continuously, so prioritize detections on unusual Regions, high-cost GPU instance types, anomalous `iamInstanceProfile` attachments, or unexpected callers.
+Adversaries abuse `RunInstances` for three primary patterns: launching high-cost GPU or compute-optimized fleets (`p4d`, `p5`, `g5`, `c7i`) across unused Regions for Compute Hijacking / cryptojacking (`T1496.001`), spinning up rogue instances with permissive security groups or attacker SSH keys outside existing host controls and EDR agents (`T1578.002` — Create Cloud Instance), or attaching a privileged `iamInstanceProfile` via `iam:PassRole` (`T1548.005`) to escalate privileges by reading role credentials from IMDS. Normal autoscaling and provisioning invoke `RunInstances` continuously, so prioritize detections on unusual Regions, high-cost GPU instance types, anomalous `iamInstanceProfile` attachments, or unexpected callers.
 
 ### Log Source
 
@@ -46,7 +48,7 @@ AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `event
 
 ### Sample Event
 
-**Synthetic scenario.** Draco launches four `g5.12xlarge` GPU instances in `ap-east-1` with a custom key pair and redacted `userData` using a long-term IAM user access key. The response shows the instances in `pending` state and does not prove cryptomining execution without host/network telemetry. Exact CloudTrail field presence remains unverified against a captured event.
+**Synthetic scenario.** Draco launches four `g5.12xlarge` GPU instances in `ap-east-1` with a custom key pair and redacted `userData` using a long-term IAM user access key (`responseElements.instancesSet.items` is truncated to one representative `pending` instance entry out of the four requested). The record does not prove cryptomining execution without host/network telemetry. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
@@ -120,3 +122,4 @@ AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `event
 - [EC2 CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
 - [MITRE ATT&CK T1578.002](https://attack.mitre.org/techniques/T1578/002/)
 - [MITRE ATT&CK T1496.001](https://attack.mitre.org/techniques/T1496/001/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

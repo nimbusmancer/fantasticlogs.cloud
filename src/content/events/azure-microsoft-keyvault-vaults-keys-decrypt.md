@@ -2,15 +2,13 @@
 title: Key Vault KeyDecrypt
 description: "Uses an Azure Key Vault cryptographic key to decrypt ciphertext or unwrap a Data Encryption Key (DEK) over the Key Vault data plane."
 tactics:
-  - credential-access
   - collection
 techniques:
-  - T1555.006
   - T1530
 csp: Azure
 service: Azure - Key Vault
 tags: ["Azure", "Key Vault", "Encryption"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Key Vault AuditEvent KeyDecrypt and KeyUnwrap properties serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Key Vault AuditEvent KeyDecrypt and KeyUnwrap properties serialization await lab capture."
 ---
 
 ### Event
@@ -19,7 +17,7 @@ Executes a data-plane cryptographic decryption (`operationName: KeyDecrypt`) or 
 
 ### Security Context
 
-Abusing `KeyDecrypt` or `KeyUnwrapKey` enables unauthorized decryption of protected cloud datasets and credentials (`T1555.006`, `T1530`)—Azure's direct counterpart to AWS `kms:Decrypt`. Attackers who harvest encrypted backups, encrypted blob payloads, or application tokens—or who grant themselves `Key Vault Crypto User` permissions—must invoke Key Vault's data plane to unwrap or decrypt them. High-volume applications using envelope encryption emit `KeyUnwrapKey` / `KeyDecrypt` legitimately from workload Managed Identities, so focus detections on interactive user UPNs (`upn`), Azure CLI (`04b07795-8ddb-461a-bbee-02f9e1bf7b46`), external `callerIpAddress` values, or first-time principals calling `KeyDecrypt`.
+Abusing `KeyDecrypt` or `KeyUnwrapKey` enables unauthorized decryption of CMK-protected cloud datasets and storage/disk encryption keys (`T1530`)—Azure's counterpart to AWS `kms:Decrypt` for customer-managed data encryption (unlike AWS Secrets Manager, reading Key Vault secrets invokes `SecretGet` rather than `KeyDecrypt`). Attackers who harvest encrypted backups, encrypted blob payloads, or application ciphertext—or who grant themselves `Key Vault Crypto User` permissions—must invoke Key Vault's data plane to unwrap or decrypt them. High-volume applications using envelope encryption emit `KeyUnwrapKey` / `KeyDecrypt` legitimately from workload Managed Identities, so focus detections on interactive user UPNs (`upn`), Azure CLI (`04b07795-8ddb-461a-bbee-02f9e1bf7b46`), external `callerIpAddress` values, or first-time principals calling `KeyDecrypt`.
 
 ### Log Source
 
@@ -82,5 +80,4 @@ Azure Key Vault resource logs (`category: AuditEvent`), with `operationName: Key
 
 - [Azure Key Vault REST API: Decrypt](https://learn.microsoft.com/en-us/rest/api/keyvault/keys/decrypt/decrypt?view=rest-keyvault-keys-2025-07-01)
 - [Azure Key Vault logging](https://learn.microsoft.com/en-us/azure/key-vault/general/logging)
-- [MITRE ATT&CK T1555.006](https://attack.mitre.org/techniques/T1555/006/)
 - [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)

@@ -5,48 +5,47 @@ tactics:
   - execution
 techniques:
   - T1651
-  - T1059
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and script-field serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; ARM Activity Log omits POST runCommand/action request bodies."
 ---
 
 ### Event
 
-Action Run Command invokes a script through the Azure VM agent. Linux scripts run as `root`; Windows scripts run as `SYSTEM`. Direct inbound SSH/RDP is unnecessary, but a functioning agent, required outbound connectivity, and management-plane authorization are still needed. Managed Run Command uses a separate `runCommands` resource workflow.
+Action Run Command invokes a script through the Azure VM agent (`Microsoft.Compute/virtualMachines/runCommand/action`). Linux scripts run as `root`; Windows scripts run as `SYSTEM`. Direct inbound SSH/RDP is unnecessary, but a functioning agent, required outbound connectivity, and management-plane authorization are still needed. Managed Run Command uses a separate ARM resource workflow (`Microsoft.Compute/virtualMachines/runCommands/write`) that supports concurrent scripts and output redirection to Storage.
 
 ### Security Context
 
-Unauthorized commands can support cloud administration command execution (`T1651`) and command/script interpretation (`T1059`). Legitimate troubleshooting uses the same facility. A requested `authorized_keys` change is not proof that the file changed or an SSH login occurred.
+Unauthorized commands enable cloud administration command execution (`T1651`) directly inside guest VMs without SSH/RDP or inbound firewall exposure. Legitimate troubleshooting uses the same facility. Because Azure Activity Logs do **not** record the submitted `commandId` or script text, control-plane logs alone establish only *who* invoked Run Command on *which VM* and *when*—not what ran inside the guest OS.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Compute/virtualMachines/runCommand/action`. Inspect `status`/`subStatus` and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Compute/virtualMachines/runCommand/action` (also monitor Managed Run Command `Microsoft.Compute/virtualMachines/runCommands/write`). **Critical blind spot:** real `AzureActivity` **omits `properties.requestbody` for `POST .../runCommand/action`**, so detections attempting to match PowerShell/Bash keywords directly in `AzureActivity` will miss real executions. Recover the actual executed script and output from guest VM agent logs/downloads (`C:\WindowsAzure\Logs\Plugins\Microsoft.CPlat.Core.RunCommandWindows\` and `C:\Packages\Plugins\Microsoft.CPlat.Core.RunCommandWindows\...\Downloads\` on Windows; `/var/log/azure/run-command/` and `/var/lib/waagent/run-command/download/` on Linux) and EDR/process telemetry.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `operationName.value` | ARM VM Run Command action (`Microsoft.Compute/virtualMachines/runCommand/action`). |
+| `operationName.value` | ARM VM Action Run Command invocation (`Microsoft.Compute/virtualMachines/runCommand/action`). |
 | `caller` | Principal invoking guest-level command execution; inspect `claims.ipaddr` and `claims.appid`. |
 | `resourceId` | Full ARM path identifying the targeted VM and resource group. |
-| `properties.requestbody` | Captures `commandId` (`RunShellScript` / `RunPowerShellScript`) and `script` array when included; presence is not guaranteed in Activity Logs. |
-| `status.value` | Outcome paired with `subStatus.value` (`OK` or `Accepted`); check guest exit code separately. |
+| `claims.ipaddr` | Client source IP submitting the Run Command request; correlate with Entra sign-ins. |
+| `status.value` | Outcome paired with `subStatus.value` (`OK` or `Accepted`); check guest exit code and agent logs separately. |
 | `correlationId` | Correlates `Started`/`Succeeded` lifecycle records with companion extensions or Serial Console sessions. |
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
-2. Verify caller authorization and approved command content; treat script strings as evidence, not commands to execute.
-3. Correlate Run Command output, exit status, agent health, [VM extension writes](/events/azure-microsoft-compute-virtualmachines-extensions-write/), [Serial Console connections](/events/azure-microsoft-serialconsole-serialports-connect-action/), and guest filesystem/process evidence.
-4. For key installation attempts, check [SSH public key writes](/events/azure-microsoft-compute-sshpublickeys-write/), actual `authorized_keys` changes, and SSH authentication separately.
+1. Confirm the recorded outcome and compare actor, target VM, source IP, and timing with an approved change or troubleshooting ticket.
+2. Because ARM Activity Logs omit the `runCommand/action` request body, pivot immediately onto the target VM's guest agent directories (`C:\Packages\Plugins\Microsoft.CPlat.Core.RunCommandWindows\` / `C:\WindowsAzure\Logs\Plugins\` on Windows; `/var/lib/waagent/run-command/` / `/var/log/azure/run-command/` on Linux) and EDR/PowerShell/auditd logs to recover the exact script executed.
+3. Correlate companion [Managed Run Command writes](https://learn.microsoft.com/en-us/azure/virtual-machines/linux/run-command-managed) (`Microsoft.Compute/virtualMachines/runCommands/write`), [VM extension writes](/events/azure-microsoft-compute-virtualmachines-extensions-write/), and [Serial Console connections](/events/azure-microsoft-serialconsole-serialports-connect-action/).
+4. Check for post-execution persistence or credential theft on the guest (modified `authorized_keys`, new local admins, [SSH public key writes](/events/azure-microsoft-compute-sshpublickeys-write/), or anomalous [Managed Identity sign-ins](/events/azure-entra-signinlogs-managedidentity/)).
 
 ### Sample Event
 
-**Synthetic scenario.** The inert script text requests installation of an illustrative RSA public key under root. Its private key was discarded when the example key was generated. This review did not execute the script or change any VM.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` invokes Action Run Command (`POST .../runCommand`) against `vm-occamy-ingest-001` via Azure CLI. Consistent with real ARM Activity Log behavior, the HTTP request body (`commandId` and `script`) is omitted—guest agent logs or EDR telemetry are required to inspect what executed.
 
-Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
+Exact field presence, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -108,7 +107,6 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
   "properties": {
     "statusCode": "OK",
     "serviceRequestId": null,
-    "requestbody": "{\"commandId\":\"RunShellScript\",\"script\":[\"mkdir -p /root/.ssh && echo 'ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQCSFAOzPrWNzzx1t+oKZz+tec7iBOVi7G8Qqt0pR7IgPqkM+d/ZoTjNQNveR6ZBbXkECM0a/hmYp31MsoILkko0HXPunBEvi6mvjwbC0fSIOY1meuDuckdVUgfvoyyJSKbRh3gQKNuYlD6rDOsedot7u3zXD0wUgnFrL7kBSoOmc7s4EV0FNC8dyoaQd0fLXbyKguQLYFx9ddrd5QwQccCV4TnSaXIwvgCYYFCi5RLDJjN/nlB8aJkI2HJIbSbcE1MbvqO6ffnjnF/gVzbI/vA5LlLNvdsdYd3Z0Wbs/GiIVoP4P7oTeg1e9Sgo5Qo+xRD3KM1iyQjAn83U6bGPp+UX synthetic-review-example' >> /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys\"]}",
     "eventCategory": "Administrative",
     "entity": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/virtualMachines/vm-occamy-ingest-001",
     "message": "Microsoft.Compute/virtualMachines/runCommand/action",
@@ -130,4 +128,3 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 - [Azure Virtual Machines: Run scripts in a Linux VM using Action Run Commands](https://learn.microsoft.com/en-us/azure/virtual-machines/linux/run-command)
 - [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1651](https://attack.mitre.org/techniques/T1651/)
-- [MITRE ATT&CK T1059](https://attack.mitre.org/techniques/T1059/)

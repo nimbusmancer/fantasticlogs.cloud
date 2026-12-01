@@ -2,26 +2,26 @@
 title: "Vertex AI: NotebookService.CreateInstance"
 description: "Provisions a Google Cloud Vertex AI Workbench JupyterLab VM instance with optional NVIDIA GPUs, startup scripts, and an attached GCP Service Account."
 tactics:
+  - defense-impairment
   - impact
   - privilege-escalation
-  - execution
 techniques:
+  - T1578.002
   - T1496.001
-  - T1548
-  - T1651
+  - T1548.005
 csp: GCP
 service: GCP - Vertex AI
 tags: ["GCP", "Vertex AI", "AI Security", "Cryptojacking"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; Vertex AI Workbench v2 NotebookService.CreateInstance request.instance nesting awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; Vertex AI Workbench v2 NotebookService.CreateInstance request.instance nesting awaits lab capture."
 ---
 
 ### Event
 
-Creates a Vertex AI Workbench managed JupyterLab VM instance (`google.cloud.notebooks.v2.NotebookService.CreateInstance`, or legacy `v1` `CreateInstance`). A Workbench instance runs on Compute Engine with optional NVIDIA GPU accelerators (`acceleratorConfigs`), a custom `postStartupScript`, an attached Google Cloud Service Account (`gceSetup.serviceAccounts[].email`), and a Google-managed HTTPS proxy URL (`proxyUri`) that gives browser-based root/Jupyter terminal access even when the VM has no public SSH access.
+Creates a Vertex AI Workbench managed JupyterLab VM instance (`google.cloud.notebooks.v2.NotebookService.CreateInstance`, or legacy `v1` `CreateInstance`). A Workbench instance runs on Compute Engine with optional NVIDIA GPU accelerators (`acceleratorConfigs` on N1 shapes, or GPU-embedded `a2-*`/`g2-*` machine types), a custom `postStartupScript`, an attached Google Cloud Service Account (`gceSetup.serviceAccounts[].email`), and a Google-managed HTTPS proxy URL (`proxyUri`) that gives browser-based root/Jupyter terminal access even when the VM has no public SSH access.
 
 ### Security Context
 
-Vertex AI Workbench instances combine **GPU cryptojacking** (`T1496.001`), **Service Account `actAs` privilege escalation** (`T1548`), and **stealthy browser-proxied code execution** (`T1651`)—GCP's direct counterpart to Azure ML `workspaces/computes/write`. An attacker who holds `notebooks.instances.create` and `iam.serviceAccounts.actAs` on a high-privilege service account (even without `compute.instances.create`!) can launch a Workbench instance attached to that service account, run an arbitrary `postStartupScript` or open a Jupyter terminal over the Google proxy, and harvest fresh OAuth tokens straight from the metadata server. Data-science projects create Workbench notebooks legitimately, so alert on non-ML projects, high-cost GPU configs (`NVIDIA_TESLA_A100`/`H100`), external `postStartupScript` URLs, or privileged attached service accounts.
+Vertex AI Workbench instances combine **shadow compute provisioning** (`T1578.002`), **GPU cryptojacking** (`T1496.001`), and **Service Account `actAs` privilege escalation** (`T1548.005`)—GCP's direct counterpart to Azure ML `workspaces/computes/write`. An attacker who holds `notebooks.instances.create` and `iam.serviceAccounts.actAs` on a high-privilege service account (even without `compute.instances.create`) can launch a Workbench instance attached to that service account, run an arbitrary `postStartupScript` or open a Jupyter terminal over the Google proxy, and harvest fresh OAuth tokens straight from the metadata server. Data-science projects create Workbench notebooks legitimately, so alert on non-ML projects, high-cost GPU configs (`NVIDIA_TESLA_V100`/`A100`/`H100`, `a2-*`/`g2-*`), external `postStartupScript` URLs, or privileged attached service accounts.
 
 ### Log Source
 
@@ -33,7 +33,7 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
 | --- | --- |
 | `protoPayload.methodName` | Vertex AI Workbench instance creation (`google.cloud.notebooks.v2.NotebookService.CreateInstance`). |
 | `protoPayload.request.instance.gceSetup.serviceAccounts` | GCP Service Account attached to the notebook VM—check immediately for `actAs` escalation into privileged SAs. |
-| `protoPayload.request.instance.gceSetup.acceleratorConfigs` | Attached GPU type and count (high-signal indicator of GPU cryptojacking). |
+| `protoPayload.request.instance.gceSetup.machineType`, `protoPayload.request.instance.gceSetup.acceleratorConfigs` | Machine shape (including GPU-embedded `a2-*`/`g2-*`) and attached GPU accelerators on N1 shapes (high-signal cryptojacking indicators). |
 | `protoPayload.request.instance.gceSetup.metadata` | Captures `post-startup-script`, `proxy-mode`, and `enable-oslogin` overrides. |
 | `protoPayload.authenticationInfo.principalEmail` | Caller provisioning the Workbench VM; verify against authorized data-science users. |
 | `protoPayload.requestMetadata.callerIp` | Source IP issuing the creation request; correlate with `callerSuppliedUserAgent`. |
@@ -47,7 +47,7 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
 
 ### Sample Event
 
-**Synthetic scenario.** `draco@fantasticlogs.cloud` launches a GPU-equipped Vertex AI Workbench instance (`wb-gpu-a100-01`) attached to privileged service account `ml-prod-admin@fantasticlogs-prod.iam.gserviceaccount.com` with an external `post-startup-script`. Exact `gceSetup` field serialization remains unverified against a live lab capture.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` launches a GPU-equipped Vertex AI Workbench instance (`wb-gpu-v100-01`) on `n1-standard-8` with an attached `NVIDIA_TESLA_V100` accelerator, attached to privileged service account `ml-prod-admin@fantasticlogs-prod.iam.gserviceaccount.com` with an external `post-startup-script`. Exact `gceSetup` field serialization remains unverified against a live lab capture.
 
 ```json
 {
@@ -72,19 +72,24 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
         "resource": "projects/fantasticlogs-prod/locations/us-central1-a",
         "permission": "notebooks.instances.create",
         "granted": true
+      },
+      {
+        "resource": "projects/-/serviceAccounts/ml-prod-admin@fantasticlogs-prod.iam.gserviceaccount.com",
+        "permission": "iam.serviceAccounts.actAs",
+        "granted": true
       }
     ],
-    "resourceName": "projects/fantasticlogs-prod/locations/us-central1-a/instances/wb-gpu-a100-01",
+    "resourceName": "projects/fantasticlogs-prod/locations/us-central1-a/instances/wb-gpu-v100-01",
     "request": {
       "@type": "type.googleapis.com/google.cloud.notebooks.v2.CreateInstanceRequest",
       "parent": "projects/fantasticlogs-prod/locations/us-central1-a",
-      "instanceId": "wb-gpu-a100-01",
+      "instanceId": "wb-gpu-v100-01",
       "instance": {
         "gceSetup": {
-          "machineType": "a2-highgpu-1g",
+          "machineType": "n1-standard-8",
           "acceleratorConfigs": [
             {
-              "type": "NVIDIA_TESLA_A100",
+              "type": "NVIDIA_TESLA_V100",
               "coreCount": "1"
             }
           ],
@@ -121,6 +126,6 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
 
 - [Google Cloud Vertex AI Workbench API: instances.create](https://cloud.google.com/vertex-ai/docs/workbench/reference/rest/v2/projects.locations.instances/create)
 - [Vertex AI Audit Logging](https://cloud.google.com/vertex-ai/docs/general/audit-logging)
+- [MITRE ATT&CK T1578.002](https://attack.mitre.org/techniques/T1578/002/)
 - [MITRE ATT&CK T1496.001](https://attack.mitre.org/techniques/T1496/001/)
-- [MITRE ATT&CK T1548](https://attack.mitre.org/techniques/T1548/)
-- [MITRE ATT&CK T1651](https://attack.mitre.org/techniques/T1651/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

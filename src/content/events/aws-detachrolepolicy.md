@@ -2,14 +2,16 @@
 title: DetachRolePolicy
 description: Detaches a managed policy from an IAM role without deleting the policy.
 tactics:
-  - persistence
   - privilege-escalation
+  - persistence
+  - impact
 techniques:
-  - T1098.003
+  - T1098
+  - T1531
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -18,7 +20,7 @@ Removes a managed-policy attachment from the named role. It does not delete the 
 
 ### Security Context
 
-Removing allows can reduce access; removing explicit denies can expand access where valid grants remain. Approved policy cleanup or replacement is common. T1098.003 applies contextually to unauthorized cloud role permission manipulation, not to every detachment. Recover the active policy version and evaluate other controls before asserting escalation or loss of response capability.
+Detaching an allowing managed policy from a legitimate or incident-response role can strip access (`T1531` — Account Access Removal), while detaching a restrictive explicit-deny managed policy can expand effective permissions where valid grants remain (`T1098` — Account Manipulation). Approved policy cleanup or replacement is common. Recover the active policy version and evaluate other controls before asserting escalation or loss of response capability.
 
 The mapping describes a possible adversarial sequence, not a verdict on every occurrence.
 
@@ -90,4 +92,5 @@ CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName
 - [Policy evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html)
 - [DeleteRolePermissionsBoundary API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_DeleteRolePermissionsBoundary.html)
 - [IAM CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
-- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)
+- [MITRE ATT&CK T1531](https://attack.mitre.org/techniques/T1531/)

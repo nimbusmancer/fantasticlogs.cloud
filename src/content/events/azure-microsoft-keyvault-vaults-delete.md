@@ -5,10 +5,11 @@ tactics:
   - impact
 techniques:
   - T1485
+  - T1490
 csp: Azure
 service: Azure - Key Vault
 tags: ["Azure", "Key Vault"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
@@ -17,7 +18,7 @@ Deletion makes the vault unavailable for normal use. Soft-delete is enabled by d
 
 ### Security Context
 
-Malicious deletion can disrupt workloads or destroy cryptographic/secret availability (contextual `T1485`), but a delete event alone does not establish permanent loss. Application impact depends on caching, redundancy, and dependencies.
+Malicious deletion disrupts workloads and destroys access to secrets and customer-managed encryption keys (contextual `T1485`), inhibiting recovery of CMEK-encrypted backups, disks, and databases (`T1490`, aligning with AWS `ScheduleKeyDeletion` and GCP `DestroyCryptoKeyVersion`). A delete event alone does not establish permanent loss when soft-delete and purge protection remain active. Application impact depends on caching, redundancy, and dependencies.
 
 ### Log Source
 
@@ -125,3 +126,4 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 - [Azure Key Vault soft-delete overview](https://learn.microsoft.com/en-us/azure/key-vault/general/soft-delete-overview)
 - [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)
+- [MITRE ATT&CK T1490](https://attack.mitre.org/techniques/T1490/)

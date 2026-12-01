@@ -3,14 +3,12 @@ title: PutObjectLegalHold
 description: "Applies or removes an Amazon S3 Object Lock Legal Hold (ON/OFF) on a specific object version."
 tactics:
   - impact
-  - defense-impairment
 techniques:
   - T1490
-  - T1685
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3", "Object Lock", "Ransomware"]
-reviewNote: "Full audit reviewed: November 29, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; CloudTrail S3 Data Event LegalHold requestParameters serialization awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; CloudTrail S3 Data Event LegalHold requestParameters serialization awaits lab capture."
 ---
 
 ### Event
@@ -19,7 +17,7 @@ Sets (`Status: ON`) or removes (`Status: OFF`) an Amazon S3 Object Lock **Legal 
 
 ### Security Context
 
-Clearing Legal Holds (`LegalHold.Status: "OFF"`) in bursts across backup, forensic-evidence, or compliance archive buckets is a high-signal ransomware and anti-forensics preparation step (`T1490`, `T1685`). Because Legal Holds have no expiration date and cannot be bypassed via `BypassGovernanceRetention`, attackers targeting immutable S3 archives must first issue `PutObjectLegalHold` (`OFF`) before deleting versions with `DeleteObject`/`DeleteObjects`. Conversely, setting Legal Holds `ON` is standard for e-discovery/litigation holds, so alert specifically on `Status: OFF` events or bulk `PutObjectLegalHold` bursts from non-compliance principals.
+Clearing Legal Holds (`LegalHold.Status: "OFF"`) in bursts across backup, forensic-evidence, or compliance archive buckets is a high-signal ransomware and anti-recovery preparation step (`T1490`). Because Legal Holds have no expiration date and cannot be bypassed via `BypassGovernanceRetention`, attackers targeting immutable S3 archives must first issue `PutObjectLegalHold` (`OFF`) before deleting versions with `DeleteObject`/`DeleteObjects`. Conversely, setting Legal Holds `ON` is standard for e-discovery/litigation holds, so alert specifically on `Status: OFF` events or bulk `PutObjectLegalHold` bursts from non-compliance principals.
 
 ### Log Source
 
@@ -112,4 +110,3 @@ AWS CloudTrail **Data Events** (`managementEvent: false`, `eventCategory: Data`)
 - [Amazon S3 API: PutObjectLegalHold](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObjectLegalHold.html)
 - [Managing S3 Object Lock legal holds](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock-managing.html)
 - [MITRE ATT&CK T1490](https://attack.mitre.org/techniques/T1490/)
-- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

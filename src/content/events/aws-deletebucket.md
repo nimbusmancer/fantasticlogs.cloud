@@ -3,14 +3,12 @@ title: DeleteBucket
 description: Deletes an empty S3 bucket, after all object versions and delete markers are removed.
 tactics:
   - impact
-  - defense-impairment
 techniques:
   - T1485
-  - T1685.002
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -19,7 +17,7 @@ Deletes an S3 bucket only after it is completely empty, including all object ver
 
 ### Security Context
 
-Unauthorized bucket deletion can break a CloudTrail/Flow Log delivery sink (`T1685.002`) or cap a data-destruction sequence (`T1485`). Approved bucket retirement uses the same API. Deleting a bucket does not erase independent copies or stop CloudTrail Event history.
+Unauthorized bucket deletion caps a cloud storage data-destruction sequence (`T1485`) and can also disrupt downstream CloudTrail or Flow Log delivery sinks if the bucket stores logs. Approved bucket retirement uses the same API. Deleting a bucket does not erase independent copies or stop CloudTrail Event history.
 
 ### Log Source
 
@@ -37,7 +35,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: s3.amazon
 ### What to Investigate
 
 1. Confirm approval and inspect failures such as `BucketNotEmpty`. Verify whether the bucket was actually deleted.
-2. Reconstruct preceding [DeleteObjects](/events/aws-deleteobjects/), [DeleteObject](/events/aws-deleteobject/), or [PutBucketLifecycleConfiguration](/events/aws-putbucketlifecycleconfiguration/) activity.
+2. Reconstruct preceding [DeleteObjects](/events/aws-deleteobjects/), [DeleteObject](/events/aws-deleteobject/), or [PutBucketLifecycle](/events/aws-putbucketlifecycle/) activity.
 3. Identify dependent log producers (CloudTrail, VPC Flow Logs, ALB, GuardDuty) and verify whether independent copies exist.
 4. Correlate with [StopLogging](/events/aws-stoplogging/) and [DeleteTrail](/events/aws-deletetrail/).
 
@@ -101,4 +99,3 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: s3.amazon
 - [DeleteBucket API](https://docs.aws.amazon.com/AmazonS3/latest/API/API_DeleteBucket.html)
 - [CloudTrail logging](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)
-- [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

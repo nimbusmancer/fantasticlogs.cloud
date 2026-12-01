@@ -7,8 +7,8 @@ techniques:
   - T1685
 csp: GCP
 service: GCP - Service Usage
-tags: ["GCP", "Service Usage", "Defense Impairment"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; ServiceUsage DisableService LRO response structure awaits lab capture."
+tags: ["GCP", "Service Usage"]
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; ServiceUsage DisableService LRO response structure awaits lab capture."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ Disabling security, posture, or governance APIs via Service Usage is a blunt clo
 
 ### Log Source
 
-Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: serviceusage.googleapis.com` and `protoPayload.methodName: google.api.serviceusage.v1.ServiceUsage.DisableService` (monitor alongside `EnableService` and `BatchEnableServices`).
+Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: serviceusage.googleapis.com` and `protoPayload.methodName: google.api.serviceusage.v1.ServiceUsage.DisableService` (monitor alongside `EnableService` and `BatchEnableServices`). Because `DisableService` executes as a long-running operation, correlate `operation.id` from `operation.first: true` to `operation.last: true` to confirm whether disablement completed or was blocked by dependent services.
 
 ### Key Fields
 
@@ -39,7 +39,7 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
 1. Check which service API in `protoPayload.resourceName` was disabled—prioritize `securitycenter`, `accesscontextmanager`, `binaryauthorization`, `cloudasset`, `logging`, `monitoring`, and `ids`.
 2. Search `serviceusage.googleapis.com` for companion `EnableService` calls by the same principal activating attacker-useful APIs (`cloudbuild`, `cloudfunctions`, `run`, `notebooks`, `aiplatform`).
 3. Correlate with parallel defense impairment: [SecurityCenter.CreateMuteConfig](/events/gcp-securitycenter-createmuteconfig/), [OrgPolicy.DeletePolicy](/events/gcp-orgpolicy-deletepolicy/), [SetIamPolicy (auditConfigs)](/events/gcp-resourcemanager-setiampolicy-auditconfigs/), or [UpdateSink](/events/gcp-logging-sinks-update/).
-4. Re-enable disabled security APIs immediately and enforce `constraints/serviceuser.services` / IAM least privilege (`roles/serviceusage.serviceUsageAdmin`).
+4. Re-enable disabled security APIs immediately and enforce `constraints/gcp.restrictServiceUsage` / IAM least privilege (`roles/serviceusage.serviceUsageAdmin`).
 
 ### Sample Event
 
@@ -90,6 +90,11 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
   "timestamp": "2026-04-16T10:35:08.340000Z",
   "severity": "NOTICE",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Factivity",
+  "operation": {
+    "id": "operations/services.disable.synthetic-0011",
+    "producer": "serviceusage.googleapis.com",
+    "first": true
+  },
   "receiveTimestamp": "2026-04-16T10:35:08.920000Z"
 }
 ```

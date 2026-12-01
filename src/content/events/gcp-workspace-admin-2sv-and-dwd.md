@@ -4,37 +4,39 @@ description: "Weakens 2-Step Verification (2SV) enforcement or authorizes Domain
 tactics:
   - defense-impairment
   - persistence
-  - credential-access
+  - privilege-escalation
 techniques:
   - T1556.006
-  - T1528
+  - T1098.003
 csp: GCP
 service: GCP - Cloud Identity
 tags: ["GCP", "Cloud Identity", "Google Workspace", "MFA", "DWD"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Google Cloud & Workspace docs & MITRE ATT&CK v19.1). Sample is synthetic; admin.googleapis.com 2SV disablement and AUTHORIZE_API_CLIENT_ACCESS parameter structures await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud & Workspace docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; admin.googleapis.com 2SV disablement and AUTHORIZE_API_CLIENT_ACCESS parameter structures await lab capture."
 ---
 
 ### Event
 
-Records an administrative security-defense modification in Google Workspace / Cloud Identity (`protoPayload.serviceName: admin.googleapis.com`), specifically weakening 2-Step Verification (`CHANGE_TWO_STEP_VERIFICATION_ENFORCEMENT` / `TURN_OFF_2SV` / `2svDisable` in `login.googleapis.com`) or authorizing a GCP Service Account / external OAuth client for **Domain-Wide Delegation (DWD)** (`AUTHORIZE_API_CLIENT_ACCESS`). Domain-Wide Delegation allows a designated OAuth client ID (including any GCP Service Account's `uniqueId`) to impersonate **any** user in the Google Workspace organization—including Super Admins—across authorized OAuth scopes without user interaction or 2SV.
+Records an administrative security-defense modification in Google Workspace / Cloud Identity (`protoPayload.serviceName: admin.googleapis.com`), specifically weakening 2-Step Verification (`CHANGE_TWO_STEP_VERIFICATION_ENFORCEMENT` / `TURN_OFF_2SV` in `admin.googleapis.com`, or user-level `2svDisable` in `login.googleapis.com`) or authorizing a GCP Service Account / external OAuth client for **Domain-Wide Delegation (DWD)** (`AUTHORIZE_API_CLIENT_ACCESS`). Domain-Wide Delegation allows a designated OAuth client ID (including any GCP Service Account's `uniqueId`) to impersonate **any** user in the Google Workspace organization—including Super Admins—across authorized OAuth scopes without user interaction or 2SV.
 
 ### Security Context
 
-Disabling 2SV (`T1556.006`) or authorizing a rogue GCP service account for Domain-Wide Delegation (`T1528`) provides silent, persistent, MFA-bypassing organizational control—bridging directly between GCP service-account compromises and Workspace/Cloud Identity Super Admin takeover! If an attacker with Super Admin briefly authorizes a GCP service account `clientId` with `https://www.googleapis.com/auth/admin.directory.user` or `mail.google.com`, any actor who later compromises that GCP service account (or calls `iam.serviceAccounts.signJwt` on it!) can mint impersonated Super Admin tokens indefinitely.
+Disabling 2SV (`T1556.006`) or authorizing a rogue GCP service account for Domain-Wide Delegation (`T1098.003`, parallel to Azure `Add App Role Assignment To Service Principal`) provides silent, persistent, MFA-bypassing organizational control—bridging directly between GCP service-account compromises and Workspace/Cloud Identity Super Admin takeover. If an attacker with Super Admin briefly authorizes a GCP service account `clientId` with `https://www.googleapis.com/auth/admin.directory.user` or `mail.google.com`, any actor who later compromises that GCP service account (or calls `iam.serviceAccounts.signJwt` on it) can mint impersonated Super Admin tokens indefinitely.
 
 ### Log Source
 
-Google Cloud Audit Logs synced from Google Workspace / Cloud Identity (**Organization-level Admin Activity log**, `organizations/<org-id>/logs/cloudaudit.googleapis.com%2Factivity`), with `protoPayload.serviceName: admin.googleapis.com` (`AUTHORIZE_API_CLIENT_ACCESS`, `CHANGE_TWO_STEP_VERIFICATION_ENFORCEMENT`, `ALLOW_STRONG_AUTHENTICATION`) and `login.googleapis.com` (`2svDisable`). Requires Workspace Audit Log Sharing enabled.
+Google Cloud Audit Logs synced from Google Workspace / Cloud Identity across **two separate Organization-level streams** (both require **Google Workspace Audit Log Sharing** to be explicitly enabled in the Workspace Admin Console under *Account > Account settings > Legal and compliance > Sharing options*):
+- **Admin Activity (`organizations/<org-id>/logs/cloudaudit.googleapis.com%2Factivity`):** `protoPayload.serviceName: admin.googleapis.com` for `AUTHORIZE_API_CLIENT_ACCESS` (DWD), `CHANGE_TWO_STEP_VERIFICATION_ENFORCEMENT`, and `ALLOW_STRONG_AUTHENTICATION`.
+- **Data Access (`organizations/<org-id>/logs/cloudaudit.googleapis.com%2Fdata_access`):** `protoPayload.serviceName: login.googleapis.com` for `2svDisable` events. Filtering only `%2Factivity` misses `login.googleapis.com` `2svDisable` records.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.methodName` | Identifies high-impact Workspace security-setting edits (illustrated with `google.admin.AdminService.authorizeApiClientAccess`). |
-| `protoPayload.authenticationInfo.principalEmail` | Super Admin authorizing Domain-Wide Delegation or disabling 2SV. |
-| `protoPayload.metadata.event` | Captures `CLIENT_ID` (matches a GCP Service Account's numeric `uniqueId`!), `API_SCOPES`, or modified 2SV `NEW_VALUE` / `ORG_UNIT_NAME`. |
+| `protoPayload.serviceName`, `protoPayload.methodName` | Distinguishes `admin.googleapis.com` DWD/policy edits (`authorizeApiClientAccess`, `changeTwoStepVerificationEnforcement`) from `login.googleapis.com` `2svDisable`. |
+| `protoPayload.authenticationInfo.principalEmail` | Super Admin authorizing Domain-Wide Delegation or modifying 2SV enforcement. |
+| `protoPayload.metadata.event` | Captures `eventName` and parameters: `CLIENT_ID` (matches a GCP Service Account's numeric `uniqueId`) and `API_SCOPES` for DWD, or `NEW_VALUE` / `OLD_VALUE` / `ORG_UNIT_NAME` / `USER_EMAIL` for 2SV changes. |
 | `protoPayload.requestMetadata.callerIp` | Source IP executing the security weakening; correlate with Workspace login logs. |
-| `logName` | Organization-level Admin Activity stream (`organizations/<org-id>/logs/cloudaudit.googleapis.com%2Factivity`). |
+| `logName` | Organization-level Admin Activity (`%2Factivity`) for `admin.googleapis.com` or Data Access (`%2Fdata_access`) for `login.googleapis.com`. |
 | `timestamp` | Exact timestamp the DWD client or 2SV exemption took effect. |
 
 ### What to Investigate
@@ -114,4 +116,4 @@ Google Cloud Audit Logs synced from Google Workspace / Cloud Identity (**Organiz
 - [Google Workspace Admin SDK: Admin audit log events (DOMAIN_SETTINGS & SECURITY_SETTINGS)](https://developers.google.com/admin-sdk/reports/v1/appendix/activity/admin-domain-settings)
 - [Google Cloud: Best practices for mitigating Domain-Wide Delegation risks](https://cloud.google.com/iam/docs/best-practices-for-using-service-accounts-with-domain-wide-delegation)
 - [MITRE ATT&CK T1556.006](https://attack.mitre.org/techniques/T1556/006/)
-- [MITRE ATT&CK T1528](https://attack.mitre.org/techniques/T1528/)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

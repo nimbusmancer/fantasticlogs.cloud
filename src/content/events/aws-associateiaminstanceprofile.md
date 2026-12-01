@@ -2,14 +2,13 @@
 title: AssociateIamInstanceProfile
 description: "Associates an instance profile with a running or stopped EC2 instance."
 tactics:
-  - persistence
   - privilege-escalation
 techniques:
-  - T1098.003
+  - T1548.005
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; EC2 request/response wrapper nesting awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; EC2 request/response wrapper nesting awaits lab capture."
 ---
 
 ### Event
@@ -18,7 +17,7 @@ Associates an IAM instance profile with a running or stopped EC2 instance that d
 
 ### Security Context
 
-An attacker with code execution or shell access on an EC2 instance can exploit an unauthorized profile association to retrieve temporary IAM role credentials from the Instance Metadata Service (IMDS) (`T1098.003`). Approved application deployments use this API routinely. Effective permissions, EC2 trust policy, IMDS access, and actual credential use must be verified separately; a profile name does not prove administrator access.
+An attacker with code execution or shell access on an EC2 instance can exploit an unauthorized profile association (`iam:PassRole`) to retrieve temporary IAM role credentials from the Instance Metadata Service (IMDS) (`T1548.005` — Temporary Elevated Cloud Access, matching Azure `userAssignedIdentities/assign/action` and GCP `compute.instances.setServiceAccount`). Approved application deployments use this API routinely. Effective permissions, EC2 trust policy, IMDS access, and actual credential use must be verified separately; a profile name does not prove administrator access.
 
 ### Log Source
 
@@ -101,4 +100,4 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazo
 - [CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
 - [IAM PassRole guidance](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html)
 - [IAM roles for Amazon EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/iam-roles-for-amazon-ec2.html)
-- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

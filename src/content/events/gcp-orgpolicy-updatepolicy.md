@@ -4,11 +4,11 @@ description: "Modifies a GCP Organization Policy constraint at project, folder, 
 tactics:
   - defense-impairment
 techniques:
-  - T1685
+  - T1484
 csp: GCP
 service: GCP - Organization Policy
 tags: ["GCP", "Organization Policy"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact OrgPolicy v2 UpdatePolicy request/response fields await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact OrgPolicy v2 UpdatePolicy request/response fields await lab capture."
 ---
 
 ### Event
@@ -17,7 +17,7 @@ reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE A
 
 ### Security Context
 
-Weakening an Organization Policy constraint — or adding a child project override with `inheritFromParent: false` and `enforce: false` — strips away preventive security guardrails across the target scope (`T1685`, GCP direct parity with AWS `organizations:UpdatePolicy`). Attackers with `roles/orgpolicy.policyAdmin` routinely relax `disableServiceAccountKeyCreation` or `allowedPolicyMemberDomains` immediately before creating persistence keys or sharing resources externally.
+Weakening an Organization Policy constraint — or adding a child project override with `inheritFromParent: false` and `enforce: false` — strips away preventive security guardrails across the target scope (`T1484`, GCP direct parity with AWS `organizations:UpdatePolicy` and Azure `policyExemptions/write`). Attackers with `roles/orgpolicy.policyAdmin` routinely relax `disableServiceAccountKeyCreation` or `allowedPolicyMemberDomains` immediately before creating persistence keys or sharing resources externally.
 
 ### Log Source
 
@@ -120,4 +120,4 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 
 - [Organization Policy API v2: policies.patch](https://docs.cloud.google.com/resource-manager/docs/reference/orgpolicy/rest/v2/projects.policies/patch)
 - [Organization Policy Audit Logging](https://docs.cloud.google.com/resource-manager/docs/organization-policy/audit-logging)
-- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)
+- [MITRE ATT&CK T1484](https://attack.mitre.org/techniques/T1484/)

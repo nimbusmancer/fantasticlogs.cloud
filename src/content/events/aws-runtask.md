@@ -3,12 +3,16 @@ title: RunTask
 description: "Starts one or more standalone Amazon ECS tasks from a task definition, with optional command or role overrides."
 tactics:
   - execution
+  - privilege-escalation
+  - impact
 techniques:
   - T1610
+  - T1548.005
+  - T1496.001
 csp: AWS
 service: AWS - ECS
 tags: ["AWS", "ECS"]
-reviewNote: "Full audit reviewed: November 28, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -17,7 +21,7 @@ Launches standalone container tasks on AWS Fargate or EC2 capacity using a speci
 
 ### Security Context
 
-Adversaries invoke `RunTask` to deploy malicious containers, execute arbitrary shell payloads via `overrides.containerOverrides.command` inside an existing privileged task definition, or launch serverless Fargate cryptojacking fleets without triggering EC2 `RunInstances` alerts (T1610 — Deploy Container). Batch jobs and scheduled pipelines also call `RunTask` legitimately, so alert on `overrides.containerOverrides.command`, `overrides.taskRoleArn`, `enableExecuteCommand: true`, or unexpected callers and Regions.
+Adversaries invoke `RunTask` to deploy malicious containers or execute arbitrary shell payloads via `overrides.containerOverrides.command` inside an existing task definition (`T1610` — Deploy Container), escalate privileges by overriding `overrides.taskRoleArn` or `overrides.executionRoleArn` (`iam:PassRole`) or hijacking an existing privileged task role (`T1548.005` — Temporary Elevated Cloud Access), or launch serverless Fargate cryptojacking fleets without triggering EC2 `RunInstances` alerts (`T1496.001` — Compute Hijacking). Batch jobs and scheduled pipelines also call `RunTask` legitimately, so alert on `overrides.containerOverrides.command`, `overrides.taskRoleArn`, `enableExecuteCommand: true`, high `count` bursts, or unexpected callers and Regions.
 
 ### Log Source
 
@@ -111,3 +115,5 @@ AWS CloudTrail management event with `eventSource: ecs.amazonaws.com` and `event
 - [RunTask API](https://docs.aws.amazon.com/AmazonECS/latest/APIReference/API_RunTask.html)
 - [ECS CloudTrail logging](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1610](https://attack.mitre.org/techniques/T1610/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)
+- [MITRE ATT&CK T1496.001](https://attack.mitre.org/techniques/T1496/001/)

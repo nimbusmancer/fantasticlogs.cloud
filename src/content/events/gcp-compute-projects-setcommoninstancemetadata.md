@@ -4,12 +4,16 @@ description: "Replaces project-wide Compute Engine metadata inherited by eligibl
 tactics:
   - persistence
   - privilege-escalation
+  - execution
+  - defense-impairment
 techniques:
   - T1098.004
+  - T1059
+  - T1578
 csp: GCP
 service: GCP - Compute Engine
 tags: ["GCP", "Compute Engine"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; GceProjectAuditMetadata delta schema awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; GceProjectAuditMetadata delta schema awaits lab capture."
 ---
 
 ### Event
@@ -18,7 +22,7 @@ reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE A
 
 ### Security Context
 
-Adding an unauthorized public key to project-wide `ssh-keys` can grant persistent SSH and `google-sudoers` root access across an entire project's VM fleet in a single API call (`T1098.004`). Similarly, toggling project-wide `enable-oslogin: FALSE` weakens SSH governance where not locked by `constraints/compute.requireOsLogin`. VMs with OS Login enabled or `block-project-ssh-keys: TRUE` ignore project metadata SSH keys, and actual login still requires network reachability and a functioning guest agent.
+Adding an unauthorized public key to project-wide `ssh-keys` can grant persistent SSH and `google-sudoers` root access across an entire project's VM fleet in a single API call (`T1098.004`). Injecting `startup-script` or `shutdown-script` keys executes arbitrary commands as root on VM reboot across eligible instances (`T1059`), while toggling project-wide `enable-oslogin: FALSE` or `serial-port-enable: TRUE` weakens Compute Engine host controls (`T1578`) where not locked by `constraints/compute.requireOsLogin`. VMs with OS Login enabled or `block-project-ssh-keys: TRUE` ignore project metadata SSH keys, and actual login still requires network reachability and a functioning guest agent.
 
 ### Log Source
 
@@ -135,3 +139,5 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 - [Compute Engine Audit Logging](https://docs.cloud.google.com/compute/docs/logging/audit-logging)
 - [Compute Engine API Long-Running Operations](https://docs.cloud.google.com/compute/docs/api/how-tos/api-requests-responses)
 - [MITRE ATT&CK T1098.004](https://attack.mitre.org/techniques/T1098/004/)
+- [MITRE ATT&CK T1059](https://attack.mitre.org/techniques/T1059/)
+- [MITRE ATT&CK T1578](https://attack.mitre.org/techniques/T1578/)

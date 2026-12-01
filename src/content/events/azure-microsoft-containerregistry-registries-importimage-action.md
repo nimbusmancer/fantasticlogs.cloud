@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Container Registry
 tags: ["Azure", "Container Registry", "Containers", "Supply Chain"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log request-body serialization for importImage/action awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; Activity Log async lifecycle serialization for importImage/action awaits lab capture."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ Implanting a backdoored container image into an internal ACR (`T1525`, Azure par
 
 ### Log Source
 
-Azure Activity Log (`Administrative` category), with `operationName.value: Microsoft.ContainerRegistry/registries/importImage/action`. For direct `docker push` / OCI uploads, enable ACR Diagnostic Settings (`ContainerRegistryRepositoryEvents`, `OperationName == "Push"`, plus `ContainerRegistryLoginEvents`).
+Azure Activity Log (`Administrative` category), with `operationName.value: Microsoft.ContainerRegistry/registries/importImage/action`. Two key blind spots apply: (1) default `AzureActivity` records for `importImage/action` omit `requestbody` (hiding the external source registry/image URI, target tags, and `mode: Force`), and (2) `ContainerRegistryRepositoryEvents` (required both to inspect imported tags/digests and to see direct `docker push` / OCI uploads alongside `ContainerRegistryLoginEvents`) is **disabled by default** until ACR Diagnostic Settings are configured.
 
 ### Key Fields
 
@@ -31,7 +31,7 @@ Azure Activity Log (`Administrative` category), with `operationName.value: Micro
 | `caller` | Principal importing the external image; distinguish approved image-mirroring pipelines from interactive users. |
 | `resourceId` | Full ARM path naming the targeted internal Azure Container Registry. |
 | `claims.ipaddr` | Source IP issuing the import call; correlate with `claims.appid` and Entra sign-in logs. |
-| `status.value` | Recorded outcome (`Succeeded` / `Failed` / `Accepted`) paired with `subStatus.value`. |
+| `status.value` | Asynchronous lifecycle outcome (`Accepted` for HTTP 202 does not confirm import completion; watch for the subsequent `Succeeded` or `Failed` record). |
 | `correlationId` | Correlates image import with companion `ContainerRegistryRepositoryEvents` `Push`/`Pull` events and AKS/ACI rollouts. |
 
 ### What to Investigate
@@ -92,8 +92,8 @@ Azure Activity Log (`Administrative` category), with `operationName.value: Micro
   },
   "resourceId": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.ContainerRegistry/registries/acroccamyprod",
   "status": {
-    "value": "Succeeded",
-    "localizedValue": "Succeeded"
+    "value": "Accepted",
+    "localizedValue": "Accepted"
   },
   "subStatus": {
     "value": "Accepted",

@@ -4,15 +4,15 @@ description: "Launches a Google Cloud Vertex AI custom training container job ca
 tactics:
   - execution
   - privilege-escalation
-  - collection
+  - impact
 techniques:
   - T1610
-  - T1548
-  - T1530
+  - T1548.005
+  - T1496.001
 csp: GCP
 service: GCP - Vertex AI
 tags: ["GCP", "Vertex AI", "AI Security", "Containers"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; Vertex AI JobService.CreateCustomJob jobSpec request serialization awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; Vertex AI JobService.CreateCustomJob jobSpec request serialization awaits lab capture."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ Submits a Vertex AI serverless custom training job (`google.cloud.aiplatform.v1.
 
 ### Security Context
 
-Vertex AI `CreateCustomJob` is a lesser-known serverless container execution and privilege-escalation vector (`T1610`, `T1548`, `T1530`) that frequently slips past detections built solely around Compute Engine, Cloud Run, and Cloud Functions. An attacker holding `aiplatform.customJobs.create` and `iam.serviceAccounts.actAs` can run a short-lived custom container under a privileged ML/data service account—with zero persistent VM left behind—to exfiltrate GCS training corpora, proprietary model weights, or metadata-server OAuth tokens (or run GPU miners across multiple worker replicas). MLOps pipelines run training jobs regularly, so alert on unfamiliar public container registries (`docker.io/...`), inline shell `command` overrides (`["/bin/sh", "-c", ...]`), non-ML callers, or unexpected `serviceAccount` targets.
+Vertex AI `CreateCustomJob` is a lesser-known serverless container execution, privilege-escalation, and GPU compute-hijacking vector (`T1610`, `T1548.005`, `T1496.001`) that frequently slips past detections built solely around Compute Engine, Cloud Run, and Cloud Functions. An attacker holding `aiplatform.customJobs.create` and `iam.serviceAccounts.actAs` can run a short-lived custom container under a privileged ML/data service account—with zero persistent VM left behind—to harvest metadata-server OAuth tokens, access GCS training corpora, or run GPU miners across multiple worker replicas. MLOps pipelines run training jobs regularly, so alert on unfamiliar public container registries (`docker.io/...`), inline shell `command` overrides (`["/bin/sh", "-c", ...]`), non-ML callers, or unexpected `serviceAccount` targets.
 
 ### Log Source
 
@@ -72,9 +72,14 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
         "resource": "projects/fantasticlogs-prod/locations/us-central1",
         "permission": "aiplatform.customJobs.create",
         "granted": true
+      },
+      {
+        "resource": "projects/-/serviceAccounts/ml-prod-admin@fantasticlogs-prod.iam.gserviceaccount.com",
+        "permission": "iam.serviceAccounts.actAs",
+        "granted": true
       }
     ],
-    "resourceName": "projects/fantasticlogs-prod/locations/us-central1/customJobs/job-model-export-01",
+    "resourceName": "projects/fantasticlogs-prod/locations/us-central1/customJobs/6849201374859201536",
     "request": {
       "@type": "type.googleapis.com/google.cloud.aiplatform.v1.CreateCustomJobRequest",
       "parent": "projects/fantasticlogs-prod/locations/us-central1",
@@ -93,7 +98,7 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
                 "command": [
                   "/bin/sh",
                   "-c",
-                  "wget -qO- http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
+                  "wget -qO- --header=\"Metadata-Flavor: Google\" http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token"
                 ]
               }
             }
@@ -124,5 +129,5 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
 - [Google Cloud Vertex AI API: customJobs.create](https://cloud.google.com/vertex-ai/docs/reference/rest/v1/projects.locations.customJobs/create)
 - [Vertex AI Audit Logging](https://cloud.google.com/vertex-ai/docs/general/audit-logging)
 - [MITRE ATT&CK T1610](https://attack.mitre.org/techniques/T1610/)
-- [MITRE ATT&CK T1548](https://attack.mitre.org/techniques/T1548/)
-- [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)
+- [MITRE ATT&CK T1496.001](https://attack.mitre.org/techniques/T1496/001/)

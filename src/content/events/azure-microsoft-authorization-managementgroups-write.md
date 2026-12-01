@@ -6,12 +6,12 @@ tactics:
   - privilege-escalation
   - persistence
 techniques:
-  - T1685
+  - T1666
   - T1098.003
 csp: Azure
-service: Azure - Authorization
+service: Azure - Management Groups
 tags: ["Azure", "Management Groups", "Governance"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; tenant-level Directory Activity Log routing for Microsoft.Management/managementGroups operations awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; tenant-level Directory Activity Log routing for Microsoft.Management/managementGroups operations awaits lab capture."
 ---
 
 ### Event
@@ -20,7 +20,7 @@ Associates or moves an Azure subscription under a target Azure Management Group 
 
 ### Security Context
 
-Moving a production subscription out of a hardened landing-zone Management Group (for example, from `mg-prod-restricted` into `mg-sandbox` or the tenant root) allows an adversary with `Management Group Contributor` to strip inherited `Deny` Azure Policies and security RBAC controls in a single move without deleting any policy assignment directly (`T1685`, `T1098.003`)—Azure's equivalent of moving an AWS account out of an SCP-guarded OU or changing a GCP project's parent folder. Conversely, moving a subscription into a Management Group where the attacker holds `Owner` grants instant inherited access across that subscription. Because management-group restructures are rare, planned landing-zone events, any ad-hoc subscription reparenting is a high-signal governance alert.
+Moving a production subscription out of a hardened landing-zone Management Group (for example, from `mg-prod-restricted` into `mg-sandbox` or the tenant root) allows an adversary with `Management Group Contributor` to strip inherited `Deny` Azure Policies and security RBAC controls in a single move without deleting any policy assignment directly (`T1666`, `T1098.003`)—Azure's equivalent of moving an AWS account out of an SCP-guarded OU or changing a GCP project's parent folder. Conversely, moving a subscription into a Management Group where the attacker holds `Owner` grants instant inherited access across that subscription. Because management-group restructures are rare, planned landing-zone events, any ad-hoc subscription reparenting is a high-signal governance alert.
 
 ### Log Source
 
@@ -103,7 +103,7 @@ Azure Tenant-Level Directory Activity Log (`Administrative` category), with `ope
     "localizedValue": "OK (HTTP Status Code: 200)"
   },
   "submissionTimestamp": "2026-04-15T19:29:14.9012833Z",
-  "subscriptionId": "20000000-0000-4000-8000-000000000001",
+  "subscriptionId": "",
   "tenantId": "10000000-0000-4000-8000-000000000001",
   "properties": {
     "statusCode": "OK",
@@ -121,5 +121,5 @@ Azure Tenant-Level Directory Activity Log (`Administrative` category), with `ope
 
 - [Azure Management Groups REST API: Management Group Subscriptions - Create](https://learn.microsoft.com/en-us/rest/api/managementgroups/management-group-subscriptions/create)
 - [Organize your resources with Azure management groups](https://learn.microsoft.com/en-us/azure/governance/management-groups/overview)
-- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)
+- [MITRE ATT&CK T1666](https://attack.mitre.org/techniques/T1666/)
 - [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

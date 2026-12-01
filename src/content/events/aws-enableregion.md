@@ -2,13 +2,15 @@
 title: EnableRegion
 description: "Requests activation of an opt-in AWS Region for an account."
 tactics:
+  - defense-impairment
   - stealth
 techniques:
+  - T1578.005
   - T1535
 csp: AWS
 service: AWS - Account Management
 tags: ["AWS", "Account Management"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -17,7 +19,7 @@ reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19
 
 ### Security Context
 
-Unexpected activation of previously unused opt-in Regions can support Unused/Unsupported Cloud Regions (T1535), but enabling a Region does not guarantee a monitoring blind spot. Multi-Region CloudTrail trails extend to newly enabled Regions (subject to propagation and delivery delays), whereas regional security services such as GuardDuty, Security Hub, and AWS Config require individual verification or organization auto-enablement.
+Unexpected activation of previously unused opt-in Regions modifies account-level cloud compute availability (`T1578.005`) and can support Unused/Unsupported Cloud Regions (`T1535`), though enabling a Region does not guarantee a monitoring blind spot. Multi-Region CloudTrail trails extend to newly enabled Regions (subject to propagation and delivery delays), whereas regional security services such as GuardDuty, Security Hub, and AWS Config require individual verification or organization auto-enablement.
 
 ### Log Source
 
@@ -84,4 +86,5 @@ AWS CloudTrail management event with `eventSource: account.amazonaws.com` and `e
 - [EnableRegion API](https://docs.aws.amazon.com/accounts/latest/APIReference/API_EnableRegion.html)
 - [Account Management CloudTrail logging](https://docs.aws.amazon.com/accounts/latest/reference/logging-using-cloudtrail.html)
 - [CloudTrail multi-Region trails](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-multi-region-trails.html)
+- [MITRE ATT&CK T1578.005](https://attack.mitre.org/techniques/T1578/005/)
 - [MITRE ATT&CK T1535](https://attack.mitre.org/techniques/T1535/)

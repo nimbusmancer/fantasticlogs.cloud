@@ -4,11 +4,11 @@ description: Removes a specified member account from an AWS organization.
 tactics:
   - defense-impairment
 techniques:
-  - T1685
+  - T1666
 csp: AWS
 service: AWS - Organizations
 tags: ["AWS", "Organizations"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -17,7 +17,7 @@ The management account removes the specified member account from the AWS organiz
 
 ### Security Context
 
-Unauthorized departure can remove organization policy constraints and disrupt centralized oversight (T1685). Approved divestiture or account migration is also legitimate. Loss of SCP constraints does not grant permissions by itself: IAM and other applicable controls still matter. Verify each security service's post-departure state instead of assuming all monitoring stopped.
+Unauthorized removal alters the cloud resource hierarchy to strip organization policy constraints and disrupt centralized oversight (`T1666` — Modify Cloud Resource Hierarchy). Approved divestiture or account migration is also legitimate. Loss of SCP constraints does not grant permissions by itself: IAM and other applicable controls still matter. Verify each security service's post-departure state instead of assuming all monitoring stopped.
 
 The mapping describes a possible adversarial sequence, not a verdict on every occurrence.
 
@@ -99,4 +99,4 @@ CloudTrail management event with `eventSource: organizations.amazonaws.com` and 
 - [Account removal considerations](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_accounts_remove.html)
 - [Service control policies (SCPs)](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html)
 - [Organizations CloudTrail logging](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_cloudtrail-integration.html)
-- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)
+- [MITRE ATT&CK T1666](https://attack.mitre.org/techniques/T1666/)

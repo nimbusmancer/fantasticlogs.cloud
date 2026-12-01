@@ -2,14 +2,13 @@
 title: compute.disks.setIamPolicy
 description: "Replaces the IAM allow policy on a Compute Engine persistent disk."
 tactics:
-  - persistence
-  - privilege-escalation
+  - exfiltration
 techniques:
-  - T1098.003
+  - T1537
 csp: GCP
 service: GCP - Compute Engine
 tags: ["GCP", "Compute Engine"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact Compute Engine disks.setIamPolicy request/serviceData nesting awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact Compute Engine disks.setIamPolicy request/serviceData nesting awaits lab capture."
 ---
 
 ### Event
@@ -18,7 +17,7 @@ reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE A
 
 ### Security Context
 
-Unauthorized disk-level IAM grants add cloud roles directly on sensitive storage (`T1098.003`), often as a quieter cross-project staging step than modifying project-level IAM via [add-iam-policy-binding](/events/gcp-add-iam-policy-binding/). An external principal granted disk read/snapshot permissions can snapshot or image the disk into another project if not blocked by VPC Service Controls, CMEK key permissions, or Organization Policies. The policy change alone does not prove snapshot creation or data transfer occurred.
+Unauthorized disk-level IAM grants expose sensitive persistent disks to an external GCP project (`T1537`, aligning with `compute.snapshots.setIamPolicy` and AWS snapshot sharing), often as a quieter cross-project staging step than modifying project-level IAM via [add-iam-policy-binding](/events/gcp-add-iam-policy-binding/). An external principal granted disk read/snapshot permissions can snapshot or image the disk into another project if not blocked by VPC Service Controls, CMEK key permissions, or Organization Policies. The policy change alone does not prove snapshot creation or data transfer occurred.
 
 ### Log Source
 
@@ -144,4 +143,4 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 - [Compute Engine API: disks.setIamPolicy](https://docs.cloud.google.com/compute/docs/reference/rest/v1/disks/setIamPolicy)
 - [Compute Engine IAM Roles and Permissions](https://docs.cloud.google.com/compute/docs/access/iam)
 - [Compute Engine Audit Logging](https://docs.cloud.google.com/compute/docs/logging/audit-logging)
-- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)
+- [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)

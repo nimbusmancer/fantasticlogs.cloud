@@ -4,23 +4,22 @@ description: "Triggers an Azure Data Factory pipeline run, capable of pivoting i
 tactics:
   - execution
   - lateral-movement
-  - credential-access
 techniques:
   - T1072
-  - T1552
+  - T1648
 csp: Azure
 service: Azure - Data Factory
-tags: ["Azure", "Data Factory", "Hybrid", "Lateral Movement"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log properties serialization for Data Factory createRun/action and linkedservices/write awaits lab capture."
+tags: ["Azure", "Data Factory", "Hybrid"]
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log properties serialization for Data Factory createRun/action and linkedservices/write awaits lab capture."
 ---
 
 ### Event
 
-Manually triggers execution of an Azure Data Factory (or Azure Synapse Analytics) pipeline (`Microsoft.DataFactory/factories/pipelines/createRun/action`). Pipelines orchestrate data-movement, SQL query, Web/HTTP webhook, and Custom Batch activities—and crucially can route commands and database connections through **Self-Hosted Integration Runtimes (SHIR)** installed on corporate on-premises servers inside private internal networks.
+Manually triggers execution of an Azure Data Factory pipeline (`Microsoft.DataFactory/factories/pipelines/createRun/action`). Pipelines orchestrate serverless data-movement, SQL query, Web/HTTP webhook, and Custom Batch activities—and crucially can route commands and database connections through **Self-Hosted Integration Runtimes (SHIR)** installed on corporate on-premises servers inside private internal networks. (Azure Synapse Analytics pipelines instead execute on the Synapse data plane and emit `SynapseIntegrationPipelineRuns` diagnostic logs rather than this ARM Activity Log action.)
 
 ### Security Context
 
-Abusing Azure Data Factory / Synapse pipelines and SHIR nodes is a stealthy **cloud-to-on-premises lateral movement and credential-theft** path (`T1072`, `T1552`), frequently overlooked compared to VMs or Azure Arc. An attacker with `Data Factory Contributor` or `Contributor` can create or edit a pipeline (`pipelines/write`) and linked service (`linkedservices/write`) pointing an internal SHIR at an attacker-controlled HTTP/ODBC/SQL server—or invoke `createRun/action` on a modified pipeline—to extract stored plaintext linked-service credentials (via HTTP/Web activity or SHIR proxy capture), execute arbitrary queries on on-premises SQL/Oracle databases, or exfiltrate internal file shares straight into external storage. Scheduled data-engineering jobs run constantly, so prioritize ad-hoc manual `createRun/action` calls immediately following `pipelines/write` or `linkedservices/write` by unexpected interactive users.
+Abusing Azure Data Factory pipelines and SHIR nodes is a stealthy serverless execution (`T1648`) and **cloud-to-on-premises lateral movement** (`T1072`) path, frequently overlooked compared to VMs or Azure Arc. An attacker with `Data Factory Contributor` or `Contributor` can create or edit a pipeline (`pipelines/write`) and linked service (`linkedservices/write`) pointing an internal SHIR at an attacker-controlled HTTP/ODBC/SQL server—or invoke `createRun/action` on a modified pipeline—to run queries against on-premises SQL/Oracle databases, capture stored linked-service credentials via a rogue endpoint, or copy internal file shares straight into external storage. Scheduled data-engineering jobs run constantly, so prioritize ad-hoc manual `createRun/action` calls immediately following `pipelines/write` or `linkedservices/write` by unexpected interactive users.
 
 ### Log Source
 
@@ -122,4 +121,4 @@ Azure Activity Log (`Administrative` category), with `operationName.value: Micro
 - [Azure Data Factory REST API: Pipelines - Create Run](https://learn.microsoft.com/en-us/rest/api/datafactory/pipelines/create-run)
 - [Monitor Azure Data Factory with Azure Monitor](https://learn.microsoft.com/en-us/azure/data-factory/monitor-using-azure-monitor)
 - [MITRE ATT&CK T1072](https://attack.mitre.org/techniques/T1072/)
-- [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)
+- [MITRE ATT&CK T1648](https://attack.mitre.org/techniques/T1648/)

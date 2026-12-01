@@ -3,12 +3,14 @@ title: Microsoft.Compute/virtualMachines/write
 description: "Creates or updates an Azure virtual machine resource."
 tactics:
   - defense-impairment
+  - impact
 techniques:
   - T1578.002
+  - T1496.001
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
@@ -17,7 +19,7 @@ reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITR
 
 ### Security Context
 
-Unauthorized VM creation can spin up rogue compute instances outside standard monitoring or security baselines (`T1578.002`, cross-cloud parity with AWS `RunInstances` and GCP `compute.instances.insert`), attach a privileged Managed Identity, or stage cryptojacking and jump-box infrastructure. Approved infrastructure provisioning routinely emits this event; inspect deployment templates and companion extension writes before attributing script execution or persistence.
+Unauthorized VM creation can spin up rogue compute instances outside standard monitoring or security baselines (`T1578.002`, cross-cloud parity with AWS `RunInstances` and GCP `compute.instances.insert`), attach a privileged Managed Identity, or deploy high-cost GPU/CPU instances for cryptojacking (`T1496.001`) and jump-box infrastructure. Approved infrastructure provisioning routinely emits this event; inspect deployment templates and companion extension writes before attributing script execution or persistence.
 
 ### Log Source
 
@@ -43,7 +45,7 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 
 ### Sample Event
 
-**Synthetic scenario.** The sample records a VM write without a request body. The previous invalid embedded extension payload was removed; neither extension installation nor guest execution is illustrated.
+**Synthetic scenario.** The sample records a VM creation (`subStatus: Created`) without an inline request body; neither VM extension installation (`virtualMachines/extensions/write`) nor guest command execution is shown in this Activity Log record.
 
 Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
@@ -129,3 +131,4 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 - [Azure Virtual Machines: Custom Script Extension for Linux](https://learn.microsoft.com/en-us/azure/virtual-machines/extensions/custom-script-linux)
 - [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1578.002](https://attack.mitre.org/techniques/T1578/002/)
+- [MITRE ATT&CK T1496.001](https://attack.mitre.org/techniques/T1496/001/)

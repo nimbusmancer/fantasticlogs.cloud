@@ -3,14 +3,12 @@ title: Microsoft.Storage/storageAccounts/listAccountSas/action
 description: "Generates a management-plane Account Shared Access Signature (SAS) token granting broad, reusable data-plane access across an Azure Storage account."
 tactics:
   - credential-access
-  - collection
 techniques:
   - T1552
-  - T1530
 csp: Azure
 service: Azure - Azure Storage
 tags: ["Azure", "Azure Storage", "SAS"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log properties serialization for listAccountSas/action awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log properties serialization for listAccountSas/action awaits lab capture."
 ---
 
 ### Event
@@ -19,7 +17,7 @@ Invokes the ARM `listAccountSas` action to sign and return an Account Shared Acc
 
 ### Security Context
 
-Generating an Account SAS via ARM is a quieter credential-minting and collection persistence path than `listKeys/action` (`T1552`, `T1530`), because security teams frequently alert on `listKeys` while overlooking `listAccountSas/action` and `listServiceSas/action`. Both require `allowSharedKeyAccess` to remain enabled on the storage account; attackers who prefer Entra-backed tokens (when Shared Key is disabled) instead call `GetUserDelegationKey` on the data plane (`StorageBlobLogs`). Portal SAS generators and legacy data-transfer jobs also call `listAccountSas/action`, so baseline expected principals and investigate unexpected interactive calls.
+Generating an Account SAS via ARM is a quieter credential-minting path than `listKeys/action` (`T1552`), because security teams frequently alert on `listKeys` while overlooking `listAccountSas/action` and `listServiceSas/action` (actual blob reads occur separately on the data plane). Both require `allowSharedKeyAccess` to remain enabled on the storage account; attackers who prefer Entra-backed tokens (when Shared Key is disabled) instead call `GetUserDelegationKey` on the data plane (`StorageBlobLogs`). Portal SAS generators and legacy data-transfer jobs also call `listAccountSas/action`, so baseline expected principals and investigate unexpected interactive calls.
 
 ### Log Source
 
@@ -123,4 +121,3 @@ Exact field presence, `properties` serialization, and request-body omission rema
 - [Azure Storage REST API: Storage Accounts - List Account SAS](https://learn.microsoft.com/en-us/rest/api/storagerp/storage-accounts/list-account-sas)
 - [Azure Storage: Grant limited access using shared access signatures (SAS)](https://learn.microsoft.com/en-us/azure/storage/common/storage-sas-overview)
 - [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)
-- [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)

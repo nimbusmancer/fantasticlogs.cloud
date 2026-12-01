@@ -6,11 +6,11 @@ tactics:
   - defense-impairment
 techniques:
   - T1530
-  - T1685
+  - T1686.001
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
-reviewNote: "Full audit reviewed: November 28, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact S3 Control eventSource and requestParameters nesting require lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact S3 Control eventSource and requestParameters nesting require lab capture."
 ---
 
 ### Event
@@ -19,7 +19,7 @@ Sets the four **account-level** Amazon S3 Block Public Access controls (`BlockPu
 
 ### Security Context
 
-Unlike bucket-level `PutBucketPublicAccessBlock`, weakening account-level S3 Block Public Access immediately lowers the safety net for every bucket in the entire AWS account — potentially exposing legacy buckets that already had public ACLs or policies suppressed by the account-level override (T1685 — Disable or Modify Tools and T1530 — Data from Cloud Storage). Disabling account-level public-access protection is rare in production accounts and warrants high-priority alerting.
+Unlike bucket-level `PutBucketPublicAccessBlock`, weakening account-level S3 Block Public Access immediately lowers the access boundary for every bucket in the entire AWS account — potentially exposing legacy buckets that already had public ACLs or policies suppressed by the account-level override (`T1686.001` — Disable or Modify Cloud Firewall and `T1530` — Data from Cloud Storage, aligning with bucket-level `PutBucketPublicAccessBlock` and Azure `storageAccounts/write`). Disabling account-level public-access protection is rare in production accounts and warrants high-priority alerting.
 
 ### Log Source
 
@@ -96,4 +96,4 @@ AWS CloudTrail management event with `eventName: PutAccountPublicAccessBlock` (i
 - [Blocking public access to Amazon S3 storage](https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html)
 - [S3 CloudTrail logging](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html)
 - [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)
-- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)
+- [MITRE ATT&CK T1686.001](https://attack.mitre.org/techniques/T1686/001/)

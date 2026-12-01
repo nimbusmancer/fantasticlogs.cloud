@@ -1,6 +1,6 @@
 ---
 title: Microsoft.Network/azureFirewalls/write
-description: "Modifies an Azure Firewall resource, its threat-intelligence/IDPS mode, or associated rule collections—weakening hub perimeter inspection."
+description: "Modifies an Azure Firewall resource, its linked Firewall Policy reference, or classic Standard rule collections—weakening hub perimeter inspection."
 tactics:
   - defense-impairment
 techniques:
@@ -8,20 +8,20 @@ techniques:
 csp: Azure
 service: Azure - Network
 tags: ["Azure", "Network", "Azure Firewall", "Firewall"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log request-body omission for azureFirewalls/write and firewallPolicies/ruleCollectionGroups/write awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; Activity Log request-body omission for azureFirewalls/write and firewallPolicies/ruleCollectionGroups/write awaits lab capture."
 ---
 
 ### Event
 
-Creates or updates an Azure Firewall instance (`Microsoft.Network/azureFirewalls/write`), including altering its attached Firewall Policy, modifying classic network/application/DNAT rule collections, switching `threatIntelMode` (`Deny` -> `Alert` or `Off`), or modifying IDPS (`intrusionDetection.mode`) on Azure Firewall Premium. For modern Firewall Policy-managed firewalls, monitor companion `Microsoft.Network/firewallPolicies/write` and `Microsoft.Network/firewallPolicies/ruleCollectionGroups/write` alongside `azureFirewalls/write`.
+Creates or updates an Azure Firewall resource (`Microsoft.Network/azureFirewalls/write`), including swapping its attached `firewallPolicy` reference, updating IP configurations/SKU properties, or modifying classic Standard rule collections and classic `threatIntelMode` (`Deny` -> `Alert` or `Off`). **Important Premium / Firewall Policy distinction:** Azure Firewall Premium mandates management through a Firewall Policy—so Premium IDPS (`intrusionDetection.mode`), TLS inspection, and policy-managed rule collections log under `Microsoft.Network/firewallPolicies/write` and `Microsoft.Network/firewallPolicies/ruleCollectionGroups/write`, not `azureFirewalls/write`.
 
 ### Security Context
 
-Weakening Azure Firewall rules, adding permissive DNAT/egress allow rules, or flipping `threatIntelMode` / IDPS to `Off` directly impairs hub cloud firewall controls (`T1686.001`), exposing private spoke workloads to inbound C2 or enabling unobstructed outbound exfiltration. Network-security CI/CD pipelines update firewall rules during change windows, so alert on interactive CLI/Portal modifications, `threatIntelMode: Off`, IDPS downgrades, or any rule opening wildcard `*` destinations/ports.
+Swapping a firewall's linked `firewallPolicy` reference to a weaker policy, weakening classic Standard rule collections, or disabling `threatIntelMode` directly impairs hub cloud firewall controls (`T1686.001`), exposing private spoke workloads to inbound C2 or enabling unobstructed outbound exfiltration. Monitor `Microsoft.Network/firewallPolicies/write` and `Microsoft.Network/firewallPolicies/ruleCollectionGroups/write` alongside `azureFirewalls/write` to cover Firewall Policy and Premium IDPS downgrades. Network-security CI/CD pipelines update firewall resources during change windows, so alert on interactive CLI/Portal modifications, policy swaps, `threatIntelMode: Off`, IDPS downgrades, or wildcard `*` allow rules.
 
 ### Log Source
 
-Azure Activity Log (`Administrative` category), with `operationName.value: Microsoft.Network/azureFirewalls/write` (also monitor `Microsoft.Network/firewallPolicies/write` and `Microsoft.Network/firewallPolicies/ruleCollectionGroups/write`). Use **Azure Resource Graph `ResourceChanges`** or `az network firewall show` to inspect exact rule diffs omitted from `AzureActivity`.
+Azure Activity Log (`Administrative` category), with `operationName.value: Microsoft.Network/azureFirewalls/write` (always pair with `Microsoft.Network/firewallPolicies/write` and `Microsoft.Network/firewallPolicies/ruleCollectionGroups/write` for Firewall Policy-managed and Premium SKU firewalls). Use **Azure Resource Graph `ResourceChanges`** or `az network firewall show` to inspect exact property and policy-link diffs omitted from `AzureActivity`.
 
 ### Key Fields
 

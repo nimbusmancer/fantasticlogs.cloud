@@ -5,11 +5,11 @@ tactics:
   - privilege-escalation
   - persistence
 techniques:
-  - T1098
+  - T1098.003
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and modifiedProperties serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; targetResources ordering and modifiedProperties serialization await lab capture."
 ---
 
 ### Event
@@ -18,7 +18,7 @@ Adds ownership of a group, potentially delegating management of its properties a
 
 ### Security Context
 
-Unauthorized ownership changes may enable account manipulation (`T1098`). Role-assignable groups use assigned membership and additional protections; active owners can be delegated membership management. Risk depends on the group’s actual roles, assignments, and membership controls, not an administrative-sounding name.
+Unauthorized ownership changes confer delegated administrative permissions over an Entra identity group (`T1098.003`). Role-assignable groups use assigned membership and additional protections; active owners can be delegated membership management. Risk depends on the group’s actual roles, assignments, and membership controls, not an administrative-sounding name.
 
 ### Log Source
 
@@ -123,4 +123,4 @@ Exact field presence, target ordering, modified-property names, and payload seri
 - [Microsoft Entra PIM for Groups](https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/groups-renew-extend)
 - [Microsoft Entra audit log activity reference](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
 - [Microsoft Graph: directoryAudit resource type](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
-- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

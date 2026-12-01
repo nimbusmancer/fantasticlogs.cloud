@@ -2,16 +2,13 @@
 title: AssumeRoot
 description: "Issues short-lived, task-scoped root credentials for an AWS Organizations member account."
 tactics:
-  - initial-access
-  - persistence
   - privilege-escalation
-  - stealth
 techniques:
-  - T1078.004
+  - T1548.005
 csp: AWS
 service: AWS - STS
 tags: ["AWS", "STS"]
-reviewNote: "Full audit reviewed: November 28, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact AssumeRoot responseElements serialization requires lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; exact AssumeRoot responseElements serialization requires lab capture."
 ---
 
 ### Event
@@ -20,7 +17,7 @@ Part of AWS IAM Centralized Root Access: allows an authorized principal in the A
 
 ### Security Context
 
-Centralized root sessions eliminate standing member-account root credentials during normal administration, but an adversary who compromises the management account or delegated administrator can invoke `AssumeRoot` to unlock restrictive S3 bucket policies (`S3UnlockBucketPolicy`) or provision member-account root passwords (`IAMCreateRootUserPassword`) for high-privilege escalation and persistence (contextual T1078.004). Every `AssumeRoot` call warrants tight alerting and ticket correlation.
+Centralized root sessions eliminate standing member-account root credentials during normal administration, but an adversary who compromises the management account or delegated administrator can invoke `AssumeRoot` to obtain temporary task-scoped root privileges (`T1548.005` — Temporary Elevated Cloud Access, matching Azure PIM Role Activation and GCP `generateAccessToken`), such as unlocking restrictive S3 bucket policies (`S3UnlockBucketPolicy`) or provisioning member-account root credentials (`IAMCreateRootUserPassword`, where any durable persistence arises from subsequent member-account credential creation rather than the 15-minute `AssumeRoot` session itself). Every `AssumeRoot` call warrants tight alerting and ticket correlation.
 
 ### Log Source
 
@@ -112,4 +109,4 @@ AWS CloudTrail management event with `eventSource: sts.amazonaws.com` and `event
 - [AssumeRoot API](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRoot.html)
 - [Centrally manage root access for member accounts](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-enable-root-access.html)
 - [IAM and STS CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
-- [MITRE ATT&CK T1078.004](https://attack.mitre.org/techniques/T1078/004/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

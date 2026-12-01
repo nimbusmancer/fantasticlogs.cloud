@@ -1,6 +1,6 @@
 ---
 title: Delete Conditional Access Policy
-description: "Permanently deletes a Microsoft Entra Conditional Access policy."
+description: "Deletes a Microsoft Entra Conditional Access policy, stopping enforcement and moving it into 30-day soft-delete."
 tactics:
   - defense-impairment
 techniques:
@@ -8,12 +8,12 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID", "Conditional Access"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; deleted ConditionalAccessPolicy oldValue serialization awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; deleted ConditionalAccessPolicy oldValue serialization awaits lab capture."
 ---
 
 ### Event
 
-Permanently removes a Microsoft Entra Conditional Access policy from the tenant. Unlike editing a policy to report-only or adding an exclusion (`Update conditional access policy`), deletion strips all grant controls, session controls, location restrictions, and block rules enforced by that policy for every in-scope user and application. Remaining active policies continue to evaluate independently.
+Deletes a Microsoft Entra Conditional Access policy, immediately stopping enforcement and moving the policy into Entra's 30-day soft-deleted recycle bin (*Deleted policies*, where it remains recoverable until explicitly hard-deleted or permanently purged after 30 days). Unlike editing a policy to report-only or adding an exclusion (`Update conditional access policy`), deletion immediately strips all grant controls, session controls, location restrictions, and block rules enforced by that policy for every in-scope user and application. Remaining active policies continue to evaluate independently.
 
 ### Security Context
 
@@ -27,7 +27,7 @@ Microsoft Entra directory audit logs (`loggedByService: Conditional Access`, `ca
 
 | Field | Investigation value |
 | --- | --- |
-| `activityDisplayName` | Identifies permanent policy removal (`Delete conditional access policy`) as distinct from `Update conditional access policy`. |
+| `activityDisplayName` | Identifies policy deletion (`Delete conditional access policy`) as distinct from `Update conditional access policy`. |
 | `initiatedBy.user.userPrincipalName` | Actor deleting the policy (or `initiatedBy.app.servicePrincipalId`); verify Conditional Access Administrator or Global Administrator authorization. |
 | `initiatedBy.user.ipAddress` | Source IP of the actor; correlate with recent sign-in logs. |
 | `targetResources[].id` | Deleted Conditional Access policy GUID paired with `targetResources[].displayName`. |

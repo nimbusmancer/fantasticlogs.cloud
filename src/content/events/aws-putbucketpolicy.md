@@ -2,13 +2,15 @@
 title: PutBucketPolicy
 description: "Creates or replaces an S3 bucket resource policy."
 tactics:
+  - collection
   - exfiltration
 techniques:
+  - T1530
   - T1537
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -17,7 +19,7 @@ Replaces the complete S3 bucket policy, so inspect removed statements as well as
 
 ### Security Context
 
-Unauthorized external grants can prepare Transfer Data to Cloud Account (contextual T1537). Normal cross-account integrations use the same API. A policy change alone does not prove object reads or bypass every IAM control.
+Unauthorized external grants can prepare Transfer Data to Cloud Account (contextual `T1537`), while setting `"Principal": "*"` without restrictive conditions can expose cloud storage objects for anonymous collection (`T1530`, aligning with `PutBucketAcl`, `DeleteBucketPolicy`, and GCP `storage.setIamPermissions`). Normal cross-account integrations use the same API. A policy change alone does not prove object reads or bypass every IAM control.
 
 ### Log Source
 
@@ -117,4 +119,5 @@ CloudTrail management event with `eventSource: s3.amazonaws.com` and `eventName:
 - [Blocking public access to Amazon S3 storage](https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html)
 - [Cross-account policy evaluation logic](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic-cross-account.html)
 - [S3 CloudTrail logging](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html)
+- [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)
 - [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)

@@ -7,12 +7,12 @@ tactics:
   - persistence
 techniques:
   - T1648
-  - T1548
+  - T1548.005
   - T1546
 csp: GCP
 service: GCP - Cloud Functions
 tags: ["GCP", "Cloud Functions"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact v2 FunctionService.CreateFunction LRO and source fields await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact v2 FunctionService.CreateFunction LRO and source fields await lab capture."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE A
 
 ### Security Context
 
-Deploying a Cloud Function attached to a higher-privileged service account is one of the most well-known GCP privilege-escalation and serverless execution paths (`T1648`, `T1548`, GCP parity with AWS `lambda:CreateFunction20150331`). Pairing the function with an HTTP trigger (`ingressSettings: ALLOW_ALL`) and an `allUsers` `roles/run.invoker` policy creates an unauthenticated remote backdoor (`T1546`) that exfiltrates OAuth tokens from the metadata server on demand. Routine CI/CD deployments invoke the same API.
+Deploying a Cloud Function attached to a higher-privileged service account is one of the most well-known GCP privilege-escalation and serverless execution paths (`T1648`, `T1548.005`, GCP parity with AWS `lambda:CreateFunction20150331`). Pairing the function with an HTTP trigger (`ingressSettings: ALLOW_ALL`) and an `allUsers` `roles/run.invoker` policy creates an unauthenticated remote backdoor (`T1546`) that exfiltrates OAuth tokens from the metadata server on demand. Routine CI/CD deployments invoke the same API.
 
 ### Log Source
 
@@ -131,5 +131,5 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 - [Cloud Functions v2 API: projects.locations.functions.create](https://docs.cloud.google.com/functions/docs/reference/rest/v2/projects.locations.functions/create)
 - [Cloud Functions Audit Logging](https://docs.cloud.google.com/functions/docs/monitoring/audit-logging)
 - [MITRE ATT&CK T1648](https://attack.mitre.org/techniques/T1648/)
-- [MITRE ATT&CK T1548](https://attack.mitre.org/techniques/T1548/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)
 - [MITRE ATT&CK T1546](https://attack.mitre.org/techniques/T1546/)

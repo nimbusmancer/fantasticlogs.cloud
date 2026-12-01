@@ -9,12 +9,12 @@ techniques:
 csp: AWS
 service: AWS - Glue
 tags: ["AWS", "Glue"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Updates an existing AWS Glue development endpoint, including adding or removing SSH public keys (`addPublicKeys`, `deletePublicKeys`, `publicKey`) and modifying custom libraries or arguments. This API does not change the endpoint's IAM execution role. A submitted update does not prove a new SSH connection or that a library was loaded.
+Updates an existing AWS Glue development endpoint, including adding or removing SSH public keys (`addPublicKeys`, `deletePublicKeys`, `publicKey`) and modifying custom libraries or arguments. AWS deprecated Glue development endpoints in favor of Glue Interactive Sessions (Management Console support was removed on March 31, 2023, and legacy Glue 0.9/1.0 runtimes reached End of Support on April 1, 2026), making any observed `UpdateDevEndpoint` activity in modern accounts a high-signal anomaly. This API does not change the endpoint's IAM execution role. A submitted update does not prove a new SSH connection or that a library was loaded.
 
 ### Security Context
 

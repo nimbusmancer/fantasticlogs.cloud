@@ -3,13 +3,14 @@ title: Microsoft.Automation/automationAccounts/jobs/write
 description: "Creates an Azure Automation runbook job."
 tactics:
   - execution
+  - lateral-movement
 techniques:
-  - T1072
   - T1651
+  - T1072
 csp: Azure
 service: Azure - Automation
 tags: ["Azure", "Automation"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
@@ -18,11 +19,11 @@ Submits a job for a runbook, with parameters and an optional `runOn` Hybrid Runb
 
 ### Security Context
 
-Unauthorized runbook jobs can execute code via cloud administration and automation tooling (`T1651`, `T1072`), including pivoting onto on-premises or private-network hosts enrolled as Hybrid Runbook Workers. Routine operations are common. The runbook name does not establish malicious script content, on-premises reachability, or credential dumping.
+Unauthorized runbook jobs can execute code via cloud administration and automation tooling (`T1651`, `T1072`), including pivoting laterally onto on-premises or private-network hosts enrolled as Hybrid Runbook Workers. Routine operations are common. The runbook name does not establish malicious script content, on-premises reachability, or credential dumping.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Automation/automationAccounts/jobs/write`. Inspect `status`/`subStatus` and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent. Enable Automation `JobLogs` and `JobStreams` diagnostic logs for execution output.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Automation/automationAccounts/jobs/write`. Inspect `status`/`subStatus` and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent. **Important logging caveats:** Automation Account Diagnostic Settings (`AuditEvent`, `JobLogs`, `JobStreams`) are **disabled by default** and must be explicitly routed to Log Analytics/Event Hub for execution output and job lifecycle telemetry. In addition, jobs triggered via **unauthenticated webhooks** or **Automation schedules** do not emit ARM `jobs/write` Activity Logs—monitoring `JobLogs`/`JobStreams` is required to close that blind spot.
 
 ### Key Fields
 

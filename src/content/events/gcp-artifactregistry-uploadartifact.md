@@ -8,12 +8,12 @@ techniques:
 csp: GCP
 service: GCP - Artifact Registry
 tags: ["GCP", "Artifact Registry", "Containers", "Supply Chain"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; Artifact Registry Data Access Docker-PutManifest methodName and resourceName formatting await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; Artifact Registry Data Access Docker-PutManifest methodName and resourceName formatting await lab capture."
 ---
 
 ### Event
 
-Uploads or overwrites a Docker/OCI container image manifest (`protoPayload.methodName: Docker-PutManifest`)—or uploads a Maven/npm/PyPI package (`UploadArtifact`)—inside a Google Cloud Artifact Registry repository (`artifactregistry.googleapis.com`). Because container image pushes are Data Access write operations (`DATA_WRITE`), they are **not** captured in GCP Cloud Audit Logs unless `DATA_WRITE` audit logging is enabled on `artifactregistry.googleapis.com`.
+Uploads or overwrites a Docker/OCI container image manifest (`protoPayload.methodName: Docker-PutManifest`) or software package inside a Google Cloud Artifact Registry repository (`artifactregistry.googleapis.com`). Note that `UploadArtifact` in this page's title is a conceptual label reflecting the checked IAM permission (`artifactregistry.repositories.uploadArtifacts`): Artifact Registry Data Access `DATA_WRITE` logs emit **format-specific `methodName` values** (such as `Docker-PutManifest`, `Maven-Artifact-Upload`, `Npm-*`, and `Python-*`) rather than a single universal `UploadArtifact` method. Because artifact pushes are `DATA_WRITE` operations, they are **not** captured in GCP Cloud Audit Logs unless `DATA_WRITE` audit logging is enabled on `artifactregistry.googleapis.com`.
 
 ### Security Context
 
@@ -21,13 +21,13 @@ Implanting a trojanized container image into a production Artifact Registry repo
 
 ### Log Source
 
-Google Cloud Audit Logs (**Data Access `DATA_WRITE`**, disabled by default, `cloudaudit.googleapis.com%2Fdata_access`) with `protoPayload.serviceName: artifactregistry.googleapis.com` and `protoPayload.methodName: Docker-PutManifest` (also monitor `UploadArtifact` for language packages and `ArtifactRegistry.SetIamPolicy` for public/external repository exposure).
+Google Cloud Audit Logs (**Data Access `DATA_WRITE`**, disabled by default, `cloudaudit.googleapis.com%2Fdata_access`) with `protoPayload.serviceName: artifactregistry.googleapis.com`. For cross-format detection across Docker, Maven, npm, and Python repositories, filter on `protoPayload.authorizationInfo[].permission == "artifactregistry.repositories.uploadArtifacts"` or monitor format-specific `methodName` values (`Docker-PutManifest`, `Maven-Artifact-Upload`, etc.) alongside `ArtifactRegistry.SetIamPolicy` for repository exposure.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.methodName` | Container image manifest push (`Docker-PutManifest`; monitor `UploadArtifact` for non-Docker packages). |
+| `protoPayload.methodName`, `protoPayload.authorizationInfo[].permission` | Format-specific upload method (`Docker-PutManifest`, `Maven-Artifact-Upload`, etc.) and common checked permission (`artifactregistry.repositories.uploadArtifacts`). |
 | `protoPayload.authenticationInfo.principalEmail` | Identity pushing the image; alert immediately on human users or non-CI service accounts pushing to production repos. |
 | `protoPayload.resourceName` | Exact Artifact Registry project, region, repository, package, and tag/digest pushed. |
 | `protoPayload.requestMetadata.callerIp` | Source IP uploading the image; compare against Cloud Build or authorized GitHub/GitLab CI runner ranges. |
@@ -75,11 +75,11 @@ Google Cloud Audit Logs (**Data Access `DATA_WRITE`**, disabled by default, `clo
   },
   "insertId": "evt030000000005",
   "resource": {
-    "type": "audited_resource",
+    "type": "artifact_registry_repository",
     "labels": {
       "project_id": "fantasticlogs-prod",
-      "method": "Docker-PutManifest",
-      "service": "artifactregistry.googleapis.com"
+      "location": "us-central1",
+      "repository_name": "prod-containers"
     }
   },
   "timestamp": "2026-04-16T10:14:11.410000Z",

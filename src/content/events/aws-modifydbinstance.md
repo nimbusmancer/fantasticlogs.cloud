@@ -8,20 +8,20 @@ techniques:
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Changes requested RDS DB instance settings such as network associations, sizing, master credentials, and backup behavior. `ApplyImmediately` requests immediate application of eligible changes, but timing and reboot effects depend on the parameter and pending modifications. `PubliclyAccessible` does not independently grant network or database access without public routing and permissive security-group rules. Existing storage encryption cannot simply be disabled through this API.
+Changes requested RDS DB instance settings such as network associations, sizing, master credentials (`masterUserPassword`), backup retention (`backupRetentionPeriod`), `deletionProtection`, and CloudWatch log exports (`cloudwatchLogsExportConfiguration`). `ApplyImmediately` requests immediate application of eligible changes, but timing and reboot effects depend on the parameter and pending modifications. `PubliclyAccessible` does not independently grant network or database access without public routing and permissive security-group rules. Existing storage encryption cannot simply be disabled through this API.
 
 ### Security Context
 
-Unauthorized network exposure or firewall changes can weaken cloud firewall controls (contextual T1686.001). Ordinary maintenance uses the same broad API. A security-group ID does not disclose its rules; neither this event nor `publiclyAccessible: true` proves data collection or cross-account transfer.
+Unauthorized network exposure or firewall changes can weaken cloud firewall controls (contextual `T1686.001`). Adversaries also abuse `ModifyDBInstance` to force a `masterUserPassword` reset for unauthorized database takeover, set `backupRetentionPeriod: 0` or `deletionProtection: false` before destructive actions, or disable database audit/error log exports via `cloudwatchLogsExportConfiguration.disableLogTypes`. Ordinary maintenance uses the same broad API. A security-group ID does not disclose its rules; neither this event nor `publiclyAccessible: true` proves data collection or cross-account transfer.
 
 ### Log Source
 
-CloudTrail management event with `eventSource: rds.amazonaws.com` and `eventName: ModifyDBInstance`. Check `errorCode`, `errorMessage`, and resulting DB instance state; a `modifying` status does not confirm completed application.
+CloudTrail management event with `eventSource: rds.amazonaws.com` and `eventName: ModifyDBInstance`. Check `errorCode`, `errorMessage`, and resulting DB instance state; a `modifying` status does not confirm completed application. When `requestParameters.masterUserPassword` is modified, CloudTrail scrubs the plaintext password (`****` / redacted) while still recording that a password reset was submitted.
 
 ### Key Fields
 
@@ -29,6 +29,7 @@ CloudTrail management event with `eventSource: rds.amazonaws.com` and `eventName
 | --- | --- |
 | `requestParameters.dBInstanceIdentifier` | Target DB instance and deployment type. |
 | `requestParameters.publiclyAccessible`, `requestParameters.vpcSecurityGroupIds`, `requestParameters.applyImmediately` | Requested exposure, firewall association, and application timing; inspect actual security-group rules separately. |
+| `requestParameters.masterUserPassword`, `requestParameters.backupRetentionPeriod`, `requestParameters.deletionProtection`, `requestParameters.cloudwatchLogsExportConfiguration` | High-risk takeover, anti-recovery, or logging-impairment changes (CloudTrail scrubs the plaintext `masterUserPassword` value). |
 | `responseElements.dBInstanceStatus` | `modifying` indicates request acceptance, not completed application. |
 | `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and supporting client context. |
 | `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, RDS Region, account, and correlation identifiers. |
@@ -37,7 +38,7 @@ CloudTrail management event with `eventSource: rds.amazonaws.com` and `eventName
 ### What to Investigate
 
 1. Confirm the recorded outcome and compare caller, target, and timing with approved maintenance.
-2. Compare requested changes (including `masterUserPassword`, `publiclyAccessible`, `vpcSecurityGroupIds`, `backupRetentionPeriod`, or `deletionProtection`) against prior configuration.
+2. Compare requested changes—especially `masterUserPassword` (presence of the key indicates a password reset even though CloudTrail redacts the value), `publiclyAccessible`, `vpcSecurityGroupIds`, `backupRetentionPeriod: 0`, `deletionProtection: false`, and `cloudwatchLogsExportConfiguration.disableLogTypes`—against prior configuration.
 3. Verify actual VPC routes, subnet internet gateway routing, security-group rules, endpoint reachability, and database authentication after application.
 4. Correlate database authentication/query logs, [AuthorizeSecurityGroupIngress](/events/aws-authorizesecuritygroupingress/), and [GetSecretValue](/events/aws-getsecretvalue/) only when linked evidence supports it.
 

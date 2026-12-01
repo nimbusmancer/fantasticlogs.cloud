@@ -9,16 +9,16 @@ techniques:
 csp: AWS
 service: AWS - EKS
 tags: ["AWS", "EKS", "Kubernetes"]
-reviewNote: "Full audit reviewed: November 29, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; UpdateClusterConfig requestParameters nested logging/resourcesVpcConfig serialization awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; UpdateClusterConfig requestParameters nested logging/resourcesVpcConfig serialization awaits lab capture."
 ---
 
 ### Event
 
-Updates runtime security configuration on an Amazon EKS cluster (`eks:UpdateClusterConfig`), including flipping `resourcesVpcConfig.endpointPublicAccess` from `false` to `true`, widening `publicAccessCidrs` to `0.0.0.0/0`, disabling Kubernetes control-plane audit logs (`logging.clusterLogging[].enabled: false` for `types: ["audit", "authenticator"]`), or changing `accessConfig.authenticationMode`.
+Updates runtime security configuration on an Amazon EKS cluster (`eks:UpdateClusterConfig`), including flipping `resourcesVpcConfig.endpointPublicAccess` from `false` to `true`, widening `publicAccessCidrs` to `0.0.0.0/0`, disabling Kubernetes control-plane audit logs (`logging.clusterLogging[].enabled: false` for `types: ["audit", "authenticator"]`), or changing `accessConfig.authenticationMode`. Amazon EKS accepts only **one** update category per `UpdateClusterConfig` call (`EndpointAccessUpdate`, `LoggingUpdate`, `AccessConfigUpdate`, etc.); combining `resourcesVpcConfig` and `logging` in a single request fails with HTTP 400 `ClientException` (`Only one type of update can be allowed.`).
 
 ### Security Context
 
-Weakening an EKS cluster's control plane combines cloud firewall impairment (`T1686.001`) and cloud logging disablement (`T1685.002`), directly mirroring GCP's `ClusterManager.UpdateCluster`. An attacker who holds EKS IAM write access—but cannot reach a private-only EKS API server from external infrastructure—can call `UpdateClusterConfig` to expose `endpointPublicAccess: true` with `0.0.0.0/0` AND disable `audit`/`authenticator` CloudWatch logs before granting themselves cluster-admin access and executing inside pods unseen. Platform engineering upgrades and Terraform applies also call `UpdateClusterConfig`, so focus detections on `endpointPublicAccess: true`, `0.0.0.0/0` CIDRs, or any `enabled: false` toggle inside `clusterLogging`.
+Weakening an EKS cluster's control plane supports both cloud firewall impairment (`T1686.001`) and cloud logging disablement (`T1685.002`), directly mirroring GCP's `ClusterManager.UpdateCluster`. An attacker who holds EKS IAM write access—but cannot reach a private-only EKS API server from external infrastructure—can issue sequential `UpdateClusterConfig` calls to disable `audit`/`authenticator` CloudWatch logs (`LoggingUpdate`) and expose `endpointPublicAccess: true` with `0.0.0.0/0` (`EndpointAccessUpdate`) before granting themselves cluster-admin access and executing inside pods unseen. Platform engineering upgrades and Terraform applies also call `UpdateClusterConfig`, so focus detections on `endpointPublicAccess: true`, `0.0.0.0/0` CIDRs, or any `enabled: false` toggle inside `clusterLogging`.
 
 ### Log Source
 
@@ -44,7 +44,7 @@ AWS CloudTrail management event (`managementEvent: true`) with `eventSource: eks
 
 ### Sample Event
 
-**Synthetic scenario.** Draco updates EKS cluster `prod-payments-eks` to expose the Kubernetes API publicly (`0.0.0.0/0`) while simultaneously disabling `audit` and `authenticator` control-plane logging. Exact CloudTrail field serialization remains unverified against a live lab capture.
+**Synthetic scenario.** Draco submits a `LoggingUpdate` call on EKS cluster `prod-payments-eks` to disable `audit` and `authenticator` control-plane logging (modifying `resourcesVpcConfig` requires a separate sequential `EndpointAccessUpdate` call after the first update completes). Exact CloudTrail field serialization remains unverified against a live lab capture.
 
 ```json
 {
@@ -65,13 +65,6 @@ AWS CloudTrail management event (`managementEvent: true`) with `eventSource: eks
   "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/eks.update-cluster-config",
   "requestParameters": {
     "name": "prod-payments-eks",
-    "resourcesVpcConfig": {
-      "endpointPublicAccess": true,
-      "endpointPrivateAccess": true,
-      "publicAccessCidrs": [
-        "0.0.0.0/0"
-      ]
-    },
     "logging": {
       "clusterLogging": [
         {
@@ -88,7 +81,7 @@ AWS CloudTrail management event (`managementEvent: true`) with `eventSource: eks
     "update": {
       "id": "90000000-0000-4000-8000-000300000060",
       "status": "InProgress",
-      "type": "EndpointAccessUpdate"
+      "type": "LoggingUpdate"
     }
   },
   "requestID": "90000000-0000-4000-8000-000300000061",

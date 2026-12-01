@@ -3,6 +3,7 @@ title: UpdateLoginProfile
 description: "Updates an IAM user console password or password-reset requirement."
 tactics:
   - persistence
+  - privilege-escalation
   - impact
 techniques:
   - T1098
@@ -10,7 +11,7 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; password field omission vs. redaction when supplied requires lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; password field omission vs. redaction when supplied requires lab capture."
 ---
 
 ### Event
@@ -19,7 +20,7 @@ Updates an existing IAM user's console login profile. Both `password` and `passw
 
 ### Security Context
 
-An unauthorized password replacement can enable Account Manipulation (T1098) or deny the legitimate user console password access (T1531). Approved password resets are routine; an event changing only `passwordResetRequired` does not establish either outcome. This operation does not grant IAM permissions, remove MFA devices, or rotate access keys, and setting a password does not prove a subsequent console sign-in.
+An unauthorized password replacement can enable persistent access or effective privilege escalation when targeting a higher-privileged IAM user via `requestParameters.userName` (T1098), or deny the legitimate user console password access (T1531). Approved password resets are routine; an event changing only `passwordResetRequired` does not establish either outcome. While this operation attaches no new IAM policies to the target user, does not remove MFA devices, and does not rotate access keys, resetting a privileged user's password can elevate the caller's effective access once followed by console sign-in.
 
 ### Log Source
 

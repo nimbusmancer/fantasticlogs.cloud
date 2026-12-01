@@ -7,8 +7,8 @@ techniques:
   - T1526
 csp: Azure
 service: Azure - Key Vault
-tags: ["Azure", "Key Vault", "Discovery"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Key Vault AuditEvent SecretList properties serialization awaits lab capture."
+tags: ["Azure", "Key Vault"]
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; Key Vault AuditEvent SecretList properties serialization awaits lab capture."
 ---
 
 ### Event

@@ -3,15 +3,13 @@ title: GetAuthorizationToken
 description: "Requests a temporary authentication token for private Amazon ECR registries."
 tactics:
   - initial-access
-  - persistence
-  - privilege-escalation
   - stealth
 techniques:
   - T1078.004
 csp: AWS
 service: AWS - ECR
 tags: ["AWS", "ECR"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event

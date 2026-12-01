@@ -2,16 +2,13 @@
 title: GetFederationToken
 description: "Issues temporary federated-user credentials using long-term IAM-user credentials."
 tactics:
-  - initial-access
-  - persistence
-  - privilege-escalation
   - stealth
 techniques:
   - T1078.004
 csp: AWS
 service: AWS - STS
 tags: ["AWS", "STS"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event

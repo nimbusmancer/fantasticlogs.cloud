@@ -5,12 +5,13 @@ tactics:
   - execution
   - privilege-escalation
 techniques:
+  - T1677
   - T1648
-  - T1548
+  - T1548.005
 csp: GCP
 service: GCP - Cloud Build
 tags: ["GCP", "Cloud Build"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact CreateBuild step-payload logging awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact CreateBuild step-payload logging awaits lab capture."
 ---
 
 ### Event
@@ -19,7 +20,7 @@ reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE A
 
 ### Security Context
 
-Abusing `cloudbuild.builds.create` (`gcloud builds submit`) is one of the highest-impact GCP privilege-escalation techniques (`T1648`, `T1548`, GCP parity with AWS `codebuild:StartBuild`): an attacker with only Cloud Build submission permissions can run a one-line `curl` build step that exfiltrates the default Cloud Build service account's OAuth token (which frequently holds broad deploy/admin permissions across Cloud Run, GKE, GCS, and IAM). Legitimate CI/CD pipelines call `CreateBuild` continuously, so distinguish automated Git trigger builds from manual `gcloud.builds.submit` calls by human users or anomalous service accounts.
+Abusing `cloudbuild.builds.create` (`gcloud builds submit`) is one of the highest-impact GCP CI/CD pipeline execution and privilege-escalation techniques (`T1677` — Poisoned Pipeline Execution, `T1648`, `T1548.005`, GCP parity with AWS `codebuild:StartBuild`): an attacker with only Cloud Build submission permissions can run a one-line `curl` build step that exfiltrates the default Cloud Build service account's OAuth token (which frequently holds broad deploy/admin permissions across Cloud Run, GKE, GCS, and IAM). Legitimate CI/CD pipelines call `CreateBuild` continuously, so distinguish automated Git trigger builds from manual `gcloud.builds.submit` calls by human users or anomalous service accounts.
 
 ### Log Source
 
@@ -116,5 +117,6 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 
 - [Cloud Build API: projects.builds.create](https://docs.cloud.google.com/build/docs/api/reference/rest/v1/projects.builds/create)
 - [Cloud Build Audit Logging](https://docs.cloud.google.com/build/docs/audit-logging)
+- [MITRE ATT&CK T1677](https://attack.mitre.org/techniques/T1677/)
 - [MITRE ATT&CK T1648](https://attack.mitre.org/techniques/T1648/)
-- [MITRE ATT&CK T1548](https://attack.mitre.org/techniques/T1548/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

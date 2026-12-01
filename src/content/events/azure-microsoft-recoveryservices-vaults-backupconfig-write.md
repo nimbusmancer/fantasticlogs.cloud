@@ -3,23 +3,21 @@ title: Microsoft.RecoveryServices/vaults/backupconfig/write
 description: "Modifies Azure Recovery Services vault backup security configuration, including disabling soft-delete protection or security PIN requirements."
 tactics:
   - impact
-  - defense-impairment
 techniques:
   - T1490
-  - T1685
 csp: Azure
 service: Azure - Backup
 tags: ["Azure", "Backup", "Ransomware"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log sub-resource path (backupconfig/vaultconfig) and properties serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log sub-resource path (backupconfig/vaultconfig) and properties serialization await lab capture."
 ---
 
 ### Event
 
-Updates security and storage protection settings on an Azure Recovery Services vault (`Microsoft.RecoveryServices/vaults/backupconfig/write`, sub-resource `backupconfig/vaultconfig`). High-impact toggles include disabling `softDeleteFeatureState` (`Enabled` -> `Disabled` where not locked to `AlwaysOn`) or weakening `enhancedSecurityState` (Multi-User Authorization / security PIN protections) that prevent immediate permanent destruction of VM, SQL, and Azure Files backups.
+Updates security and storage protection settings on an Azure Recovery Services vault (`Microsoft.RecoveryServices/vaults/backupconfig/write`, sub-resource `backupconfig/vaultconfig`). High-impact toggles include disabling `softDeleteFeatureState` (`Enabled` -> `Disabled` where not locked to REST `AlwaysON` / CLI `AlwaysOn`) or weakening `enhancedSecurityState` (hybrid MARS/MABS/DPM Security PIN controls; note that Multi-User Authorization [MUA] is configured separately via a Resource Guard under `Microsoft.DataProtection/resourceGuards`) that prevent immediate permanent destruction of VM, SQL, and Azure Files backups.
 
 ### Security Context
 
-Disabling soft-delete on an Azure Recovery Services vault is the textbook cloud ransomware precursor immediately preceding `backupProtectedItems/delete` (`T1490`, `T1685`), achieving cross-cloud parity with AWS S3 Object Lock bypass and GCP Cloud Storage `softDeletePolicy` weakening. When soft-delete is enabled, deleted backup items remain recoverable for 14+ days; turning it off lets an adversary immediately delete and purge backups permanently. Because production Recovery Services vaults should enable immutable vaults and `AlwaysOn` soft-delete and never disable soft-delete ad-hoc, **any** `backupconfig/write` weakening protection on a production vault is a critical ransomware alert.
+Disabling soft-delete on an Azure Recovery Services vault is the textbook cloud ransomware anti-recovery precursor immediately preceding `backupProtectedItems/delete` (`T1490`), achieving cross-cloud parity with AWS S3 Object Lock bypass and GCP Cloud Storage `softDeletePolicy` weakening. When soft-delete is enabled, deleted backup items remain recoverable for 14+ days; turning it off lets an adversary immediately delete and purge backups permanently. Because production Recovery Services vaults should enable immutable vaults and `AlwaysOn`/`AlwaysON` soft-delete and never disable soft-delete ad-hoc, **any** `backupconfig/write` weakening protection on a production vault is a critical ransomware alert.
 
 ### Log Source
 
@@ -121,4 +119,3 @@ Azure Activity Log (`Administrative` category), with `operationName.value: Micro
 - [Azure Backup REST API: Backup Resource Vault Configs - Update](https://learn.microsoft.com/en-us/rest/api/backup/backup-resource-vault-configs/update)
 - [Soft delete for Azure Backup](https://learn.microsoft.com/en-us/azure/backup/soft-delete-virtual-machines)
 - [MITRE ATT&CK T1490](https://attack.mitre.org/techniques/T1490/)
-- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

@@ -5,14 +5,16 @@ tactics:
   - execution
   - defense-impairment
   - impact
+  - privilege-escalation
 techniques:
   - T1610
   - T1578.002
   - T1496.001
+  - T1548.005
 csp: Azure
 service: Azure - Container Instances
 tags: ["Azure", "Container Instances", "Containers"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log properties serialization for containerGroups/write awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log properties serialization for containerGroups/write awaits lab capture."
 ---
 
 ### Event
@@ -21,11 +23,11 @@ Creates or updates an Azure Container Instances (ACI) container group (`Microsof
 
 ### Security Context
 
-ACI is a frequent target for stealthy serverless container deployment (`T1610`), evading VM-based EDR/Defender for Servers agents (`T1578.002`), and large-scale cloud cryptojacking (`T1496.001`). Attackers with `Contributor` access can spin up dozens of high-CPU/GPU container groups running miners across unused Azure regions, or deploy a single lightweight container inside a private VNet with an attached user-assigned Managed Identity to pivot internally and harvest IMDS tokens with minimal VM-level visibility. Batch jobs, ephemeral CI/CD agents, and serverless microservices also deploy ACI container groups legitimately.
+ACI is a frequent target for stealthy serverless container deployment (`T1610`), evading VM-based EDR/Defender for Servers agents (`T1578.002`), large-scale cloud cryptojacking (`T1496.001`), and Managed Identity privilege escalation (`T1548.005`). Attackers with `Contributor` access can spin up dozens of high-CPU/GPU container groups running miners across unused Azure regions, or deploy a single lightweight container inside a private VNet with an attached user-assigned Managed Identity to pivot internally and harvest IMDS tokens with minimal VM-level visibility. Batch jobs, ephemeral CI/CD agents, and serverless microservices also deploy ACI container groups legitimately.
 
 ### Log Source
 
-Azure Activity Log (`Administrative` category), with `operationName.value: Microsoft.ContainerInstance/containerGroups/write`. Because the Activity Log omits the container image, entrypoint command, CPU/GPU allocation, and environment variables, inspect the live container group via ARM (`az container show`) or Azure Resource Graph—and check `ContainerInstanceLog_CL` / `ContainerEvent_CL` if diagnostic logging is configured.
+Azure Activity Log (`Administrative` category), with `operationName.value: Microsoft.ContainerInstance/containerGroups/write`. Because the Activity Log omits the container image, entrypoint command, CPU/GPU allocation, and environment variables, inspect the live container group via ARM (`az container show`) or Azure Resource Graph—and check Azure Monitor diagnostic tables (`ContainerInstanceLog`, `ContainerEvent`, or `AzureDiagnostics`; legacy workspaces may use `ContainerInstanceLog_CL` / `ContainerEvent_CL`) if diagnostic logging is configured.
 
 ### Key Fields
 
@@ -127,3 +129,4 @@ Exact field presence, `subStatus` values (`Created` vs. `Accepted`), and `proper
 - [MITRE ATT&CK T1610](https://attack.mitre.org/techniques/T1610/)
 - [MITRE ATT&CK T1578.002](https://attack.mitre.org/techniques/T1578/002/)
 - [MITRE ATT&CK T1496.001](https://attack.mitre.org/techniques/T1496/001/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

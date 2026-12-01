@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Defender for Cloud
 tags: ["Azure", "Microsoft Defender for Cloud"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
@@ -43,7 +43,7 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 
 ### Sample Event
 
-**Synthetic scenario.** The sample uses the documented wildcard alert type with a specific source-IP condition and an illustrative expiry. It does not suppress every source or show a matched alert; this replaces the unverified RDPBruteForce type and host-field combination.
+**Synthetic scenario.** The sample uses the documented wildcard alert type (`*`) scoped to a specific source-IP condition (`entities.ip.address`) and an illustrative expiry. It does not suppress alerts from other sources or demonstrate that any alert matched the rule.
 
 Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 

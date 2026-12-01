@@ -5,12 +5,12 @@ tactics:
   - collection
   - defense-impairment
 techniques:
-  - T1530
+  - T1213.006
   - T1578.001
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS", "Aurora", "Snapshots"]
-reviewNote: "Full audit reviewed: November 29, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -19,7 +19,7 @@ Creates a point-in-time manual snapshot (`dBClusterSnapshotIdentifier`) of an en
 
 ### Security Context
 
-Snapshotting a production Aurora cluster bypasses database-layer authentication, SQL query auditing, and VPC security groups on the live cluster (`T1530`, `T1578.001`). Attackers with RDS management permissions create a manual cluster snapshot—avoiding the need to know database passwords—and then either share it to an attacker AWS account (`ModifyDBClusterSnapshotAttribute`) or restore it locally (`RestoreDBClusterFromSnapshot`) to dump customer tables offline. Automated backups occur inside AWS service internals and do not emit manual user-initiated `CreateDBClusterSnapshot` calls; ad-hoc manual snapshots by unexpected callers are high-signal precursors to database exfiltration.
+Snapshotting a production Aurora cluster bypasses database-layer authentication, SQL query auditing, and VPC security groups on the live cluster (`T1213.006`, `T1578.001`). Attackers with RDS management permissions create a manual cluster snapshot—avoiding the need to know database passwords—and then either share it to an attacker AWS account (`ModifyDBClusterSnapshotAttribute`) or restore it locally (`RestoreDBClusterFromSnapshot`) to dump customer tables offline. Automated backups occur inside AWS service internals and do not emit manual user-initiated `CreateDBClusterSnapshot` calls; ad-hoc manual snapshots by unexpected callers are high-signal precursors to database exfiltration.
 
 ### Log Source
 
@@ -39,7 +39,7 @@ AWS CloudTrail management event (`managementEvent: true`) with `eventSource: rds
 ### What to Investigate
 
 1. Confirm whether the manual snapshot corresponds to a scheduled maintenance or schema-migration ticket; compare against standalone [CreateDBSnapshot](/events/aws-createdbsnapshot/) baselines.
-2. Immediately search CloudTrail for the same `dBClusterSnapshotIdentifier` in [ModifyDBClusterSnapshotAttribute](/events/aws-modifydbclustersnapshotattribute/) (cross-account sharing), `CopyDBClusterSnapshot` (re-encrypting with a customer KMS key), `RestoreDBClusterFromSnapshot`, or `StartExportTask` (direct export to S3).
+2. Immediately search CloudTrail for the same `dBClusterSnapshotIdentifier` in [ModifyDBClusterSnapshotAttribute](/events/aws-modifydbclustersnapshotattribute/) (cross-account sharing), `CopyDBClusterSnapshot` (re-encrypting with a customer KMS key), `RestoreDBClusterFromSnapshot`, or [StartExportTask](/events/aws-startexporttask/) (direct export to S3).
 3. Check if the cluster uses the AWS-managed `aws/rds` KMS key (which cannot be shared directly) and watch for `CopyDBClusterSnapshot` re-encrypting it under a customer-managed key followed by [PutKeyPolicy](/events/aws-putkeypolicy/) or [CreateGrant](/events/aws-creategrant/).
 4. Verify whether the snapshot was deleted shortly after (`DeleteDBClusterSnapshot`) to conceal staging.
 
@@ -98,5 +98,5 @@ AWS CloudTrail management event (`managementEvent: true`) with `eventSource: rds
 
 - [Amazon RDS API: CreateDBClusterSnapshot](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_CreateDBClusterSnapshot.html)
 - [Logging Amazon RDS API calls with AWS CloudTrail](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/logging-using-cloudtrail.html)
-- [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)
+- [MITRE ATT&CK T1213.006](https://attack.mitre.org/techniques/T1213/006/)
 - [MITRE ATT&CK T1578.001](https://attack.mitre.org/techniques/T1578/001/)

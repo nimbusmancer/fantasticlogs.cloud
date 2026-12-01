@@ -2,15 +2,13 @@
 title: compute.instances.setServiceAccount
 description: "Changes the attached service account and OAuth access scopes on a stopped Compute Engine VM."
 tactics:
-  - persistence
   - privilege-escalation
 techniques:
-  - T1098.003
-  - T1548
+  - T1548.005
 csp: GCP
 service: GCP - Compute Engine
 tags: ["GCP", "Compute Engine"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact setServiceAccount authorizationInfo and request fields await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact setServiceAccount authorizationInfo and request fields await lab capture."
 ---
 
 ### Event
@@ -19,7 +17,7 @@ reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE A
 
 ### Security Context
 
-Attaching a higher-privileged service account to an attacker-controlled VM (especially with the broad `https://www.googleapis.com/auth/cloud-platform` OAuth scope) binds additional cloud roles to that workload (`T1098.003`) and abuses `actAs` identity delegation (`T1548`) so code on the VM can pull OAuth access tokens from the GCE metadata server (`169.254.169.254`). Compare actual effective IAM roles before assuming privilege increased: `cloud-platform` removes OAuth scope restrictions but grants no IAM permissions by itself, and workload control plus subsequent API usage require separate evidence.
+Attaching a higher-privileged service account to an attacker-controlled VM (especially with the broad `https://www.googleapis.com/auth/cloud-platform` OAuth scope) passes an existing cloud identity onto a compute resource via `actAs` (`T1548.005`, cross-cloud parity with AWS `AssociateIamInstanceProfile` / `ReplaceIamInstanceProfileAssociation` and Azure `userAssignedIdentities/assign/action`), allowing code on the VM to pull OAuth access tokens from the GCE metadata server (`169.254.169.254`). Compare actual effective IAM roles before assuming privilege increased: `cloud-platform` removes OAuth scope restrictions but grants no IAM permissions by itself, and workload control plus subsequent API usage require separate evidence.
 
 ### Log Source
 
@@ -143,5 +141,4 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 - [Compute Engine Service Accounts Overview](https://docs.cloud.google.com/compute/docs/access/service-accounts)
 - [Compute Engine Audit Logging](https://docs.cloud.google.com/compute/docs/logging/audit-logging)
 - [Compute Engine API Long-Running Operations](https://docs.cloud.google.com/compute/docs/api/how-tos/api-requests-responses)
-- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)
-- [MITRE ATT&CK T1548](https://attack.mitre.org/techniques/T1548/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

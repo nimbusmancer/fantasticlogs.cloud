@@ -8,8 +8,8 @@ techniques:
   - T1098.003
 csp: Azure
 service: Azure - Azure SQL
-tags: ["Azure", "Azure SQL", "Privilege Escalation"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log request-body omission for SQL administrators/write awaits lab capture."
+tags: ["Azure", "Azure SQL"]
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; Activity Log request-body omission for SQL administrators/write awaits lab capture."
 ---
 
 ### Event

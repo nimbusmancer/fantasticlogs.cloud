@@ -3,13 +3,14 @@ title: Update Role Setting In PIM
 description: "Modifies Privileged Identity Management (PIM) activation, assignment, approval, MFA, or alert notification rules for a Microsoft Entra ID role."
 tactics:
   - defense-impairment
+  - privilege-escalation
 techniques:
+  - T1484
   - T1556.006
-  - T1685
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID", "PIM"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; PIM role-setting modifiedProperties rule-key serialization awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; PIM role-setting modifiedProperties rule-key serialization awaits lab capture."
 ---
 
 ### Event
@@ -18,7 +19,7 @@ Changes the Privileged Identity Management (PIM) policy governing how a Microsof
 
 ### Security Context
 
-Weakening PIM role settings silently dismantles privileged-access guardrails (`T1556.006`, `T1685`). An attacker who briefly holds Privileged Role Administrator or Global Administrator access can disable activation approval, remove MFA-on-activation, suppress email notifications, extend maximum activation duration, or allow permanent active assignments so that subsequent activations or backdoor role grants occur quietly without alerting defenders. Legitimate IAM governance tuning generates the same event, so always inspect the exact rule diff in `modifiedProperties`.
+Weakening PIM role settings modifies tenant privileged-access governance policies (`T1484`) and can remove MFA-on-activation requirements (`T1556.006`). An attacker who briefly holds Privileged Role Administrator or Global Administrator access can disable activation approval, remove MFA-on-activation, suppress email notifications, extend maximum activation duration, or allow permanent active assignments so that subsequent activations or backdoor role grants occur quietly without alerting defenders. Legitimate IAM governance tuning generates the same event, so always inspect the exact rule diff in `modifiedProperties`.
 
 ### Log Source
 
@@ -44,7 +45,7 @@ Microsoft Entra directory audit logs (`loggedByService: PIM`, `category: RoleMan
 
 ### Sample Event
 
-**Synthetic scenario.** The sample weakens the PIM settings for Global Administrator by disabling peer approval on activation and turning off activation alert notifications to security admins.
+**Synthetic scenario.** The sample weakens the PIM settings for Global Administrator by disabling peer approval (`ApprovalRule`), turning off MFA on activation (`MfaRule`), and suppressing activation alert notifications to security admins (`NotificationRule`).
 
 Exact field presence, rule-name keys inside `modifiedProperties`, and JSON string quoting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
@@ -107,5 +108,5 @@ Exact field presence, rule-name keys inside `modifiedProperties`, and JSON strin
 
 - [Microsoft Entra PIM: Configure Microsoft Entra role settings](https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/pim-how-to-change-default-settings)
 - [Microsoft Entra PIM: View audit history for Microsoft Entra roles](https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/pim-how-to-use-audit-log)
+- [MITRE ATT&CK T1484](https://attack.mitre.org/techniques/T1484/)
 - [MITRE ATT&CK T1556.006](https://attack.mitre.org/techniques/T1556/006/)
-- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

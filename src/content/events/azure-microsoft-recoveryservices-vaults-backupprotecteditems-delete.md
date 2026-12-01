@@ -9,7 +9,7 @@ techniques:
 csp: Azure
 service: Azure - Backup
 tags: ["Azure", "Backup"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
@@ -44,7 +44,7 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 
 ### Sample Event
 
-**Synthetic scenario.** The corrected sample targets an Azure VM backup item. It replaces the unsupported Azure SQL Database backup chain and does not show permanent purge or deletion of the source VM.
+**Synthetic scenario.** The sample targets an Azure VM backup protected item inside Recovery Services vault `rsv-phoenix-backup`. It does not show permanent purge of soft-deleted recovery points or deletion of the source VM.
 
 Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 

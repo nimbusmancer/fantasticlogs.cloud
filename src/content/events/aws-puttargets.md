@@ -3,12 +3,13 @@ title: PutTargets
 description: "Adds or updates targets associated with an EventBridge rule."
 tactics:
   - persistence
+  - privilege-escalation
 techniques:
   - T1546
 csp: AWS
 service: AWS - EventBridge
 tags: ["AWS", "EventBridge"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event

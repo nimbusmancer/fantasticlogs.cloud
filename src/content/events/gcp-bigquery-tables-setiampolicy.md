@@ -2,35 +2,32 @@
 title: bigquery.tables.setIamPolicy
 description: "Modifies IAM access bindings on a Google BigQuery table or view, enabling direct cross-project or public data sharing."
 tactics:
-  - persistence
-  - privilege-escalation
   - exfiltration
 techniques:
-  - T1098.003
   - T1537
 csp: GCP
 service: GCP - BigQuery
-tags: ["GCP", "BigQuery", "Exfiltration", "IAM"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; BigQuery TableService.SetIamPolicy bindingDeltas vs. dataset.patch ACL serialization awaits lab capture."
+tags: ["GCP", "BigQuery"]
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; BigQuery google.iam.v1.IAMPolicy.SetIamPolicy bindingDeltas vs. dataset.patch ACL serialization awaits lab capture."
 ---
 
 ### Event
 
-Sets or updates resource-level IAM bindings directly on a BigQuery table (`google.cloud.bigquery.v2.TableService.SetIamPolicy`), granting roles such as `roles/bigquery.dataViewer` or `roles/bigquery.dataOwner` to an external Google account, external-project service account, or `allUsers`/`allAuthenticatedUsers`. Companion dataset-level sharing uses `google.cloud.bigquery.v2.DatasetService.PatchDataset` / `UpdateDataset` (modifying the dataset's `access[]` ACL array) rather than `SetIamPolicy`.
+Sets or updates resource-level IAM bindings directly on a BigQuery table (`protoPayload.serviceName: bigquery.googleapis.com`, `protoPayload.methodName: google.iam.v1.IAMPolicy.SetIamPolicy`), granting roles such as `roles/bigquery.dataViewer` or `roles/bigquery.dataOwner` to an external Google account, external-project service account, or `allUsers`/`allAuthenticatedUsers`. Companion dataset-level sharing uses `google.cloud.bigquery.v2.DatasetService.PatchDataset` / `UpdateDataset` (modifying the dataset's `access[]` ACL array) rather than `SetIamPolicy`.
 
 ### Security Context
 
-Sharing a sensitive BigQuery table or dataset directly with an external Google identity lets an attacker query and export terabytes of warehouse data from their own external GCP project (`T1537`, `T1098.003`)—requiring zero `bigquery.jobs.insert` export jobs inside the victim project! Because resource-level table bindings do not appear in project IAM policy diffs, they also provide stealthy long-term data-access persistence. Analytics teams occasionally share specific views with business partners, so alert on `allUsers`, `allAuthenticatedUsers`, personal `@gmail.com` accounts, or external service accounts outside approved partner domains.
+Sharing a sensitive BigQuery table or dataset directly with an external Google identity lets an attacker query and export terabytes of warehouse data from their own external GCP project (`T1537`)—requiring zero `bigquery.jobs.insert` export jobs inside the victim project. Because resource-level table bindings do not appear in project IAM policy diffs, they also provide stealthy ongoing external data access. Analytics teams occasionally share specific views with business partners, so alert on `allUsers`, `allAuthenticatedUsers`, personal `@gmail.com` accounts, or external service accounts outside approved partner domains.
 
 ### Log Source
 
-Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: bigquery.googleapis.com` and `protoPayload.methodName: google.cloud.bigquery.v2.TableService.SetIamPolicy` (also monitor `google.cloud.bigquery.v2.DatasetService.PatchDataset` and `UpdateDataset` for dataset-level `access[]` ACL changes).
+Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: bigquery.googleapis.com` and `protoPayload.methodName: google.iam.v1.IAMPolicy.SetIamPolicy` (also monitor `google.cloud.bigquery.v2.DatasetService.PatchDataset` and `UpdateDataset` for dataset-level `access[]` ACL changes).
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.methodName` | Table-level IAM policy update (`google.cloud.bigquery.v2.TableService.SetIamPolicy`). |
+| `protoPayload.methodName` | Table-level IAM policy update (`google.iam.v1.IAMPolicy.SetIamPolicy` under `bigquery.googleapis.com`). |
 | `protoPayload.resourceName` | Full path identifying the exposed BigQuery dataset and table (`projects/.../datasets/.../tables/...`). |
 | `protoPayload.serviceData.policyDelta.bindingDeltas` | Added/removed `role` and `member` pairs (alert on external domains, `@gmail.com`, `allUsers`, or `dataViewer`/`dataOwner`). |
 | `protoPayload.authenticationInfo.principalEmail` | Principal sharing the table; verify against approved data-governance workflows. |
@@ -57,7 +54,7 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/515.0.0 command/bq.add-iam-policy-binding python/3.12.7 Linux/6.8.0-1015-gcp",
+      "callerSuppliedUserAgent": "bq/2.1.12 python/3.12.7 Linux/6.8.0-1015-gcp (gzip)",
       "requestAttributes": {
         "time": "2026-04-16T10:28:11.110000000Z",
         "auth": {}
@@ -65,7 +62,7 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
       "destinationAttributes": {}
     },
     "serviceName": "bigquery.googleapis.com",
-    "methodName": "google.cloud.bigquery.v2.TableService.SetIamPolicy",
+    "methodName": "google.iam.v1.IAMPolicy.SetIamPolicy",
     "authorizationInfo": [
       {
         "resource": "projects/fantasticlogs-prod/datasets/prod_analytics/tables/customer_pii",
@@ -107,5 +104,4 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
 
 - [Google BigQuery: Controlling access to tables with IAM](https://cloud.google.com/bigquery/docs/table-access-controls-intro)
 - [BigQuery Audit Logging](https://cloud.google.com/bigquery/docs/reference/auditlogs)
-- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)
 - [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)

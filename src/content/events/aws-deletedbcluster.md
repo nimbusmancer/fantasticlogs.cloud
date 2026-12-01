@@ -5,10 +5,11 @@ tactics:
   - impact
 techniques:
   - T1485
+  - T1490
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -17,7 +18,7 @@ Deletes an Aurora or Multi-AZ RDS DB cluster. Deletion protection and remaining 
 
 ### Security Context
 
-Unauthorized cluster deletion with `skipFinalSnapshot: true` and `deleteAutomatedBackups: true` can destroy production data and inhibit recovery (`T1485`). Routine decommissioning uses the same API; check independent manual snapshots and cross-Region backups before assessing irrecoverable loss.
+Unauthorized cluster deletion with `skipFinalSnapshot: true` and `deleteAutomatedBackups: true` destroys production data (`T1485`) and inhibits system recovery (`T1490`). Routine decommissioning uses the same API; check independent manual snapshots and cross-Region backups before assessing irrecoverable loss.
 
 ### Log Source
 
@@ -100,3 +101,4 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: rds.amazo
 - [Deleting an Aurora DB cluster](https://docs.aws.amazon.com/AmazonRDS/AuroraUserGuide/USER_DeleteCluster.html)
 - [Logging Amazon RDS API calls with CloudTrail](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)
+- [MITRE ATT&CK T1490](https://attack.mitre.org/techniques/T1490/)

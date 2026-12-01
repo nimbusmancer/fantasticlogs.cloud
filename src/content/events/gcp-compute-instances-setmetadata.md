@@ -4,12 +4,16 @@ description: "Replaces instance-level metadata on a Compute Engine VM (including
 tactics:
   - persistence
   - privilege-escalation
+  - execution
+  - defense-impairment
 techniques:
   - T1098.004
+  - T1059
+  - T1578
 csp: GCP
 service: GCP - Compute Engine
 tags: ["GCP", "Compute Engine"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; GceInstanceAuditMetadata delta field presence awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; GceInstanceAuditMetadata delta field presence awaits lab capture."
 ---
 
 ### Event
@@ -18,7 +22,7 @@ reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE A
 
 ### Security Context
 
-Injecting an unauthorized public key into instance `ssh-keys` establishes SSH persistence and typically grants `google-sudoers` root privileges on standard Google Linux images (`T1098.004`), while setting `enable-oslogin: FALSE` or `startup-script` can weaken SSH governance or run root commands on reboot. When OS Login is enforced on the VM or project, metadata `ssh-keys` are ignored. A metadata update alone does not prove SSH network reachability or successful guest login.
+Injecting an unauthorized public key into instance `ssh-keys` establishes SSH persistence and typically grants `google-sudoers` root privileges on standard Google Linux images (`T1098.004`), setting `startup-script` or `shutdown-script` executes arbitrary root commands on reboot (`T1059`), and modifying VM metadata flags such as `enable-oslogin: FALSE` or `serial-port-enable: TRUE` weakens compute access controls (`T1578`). When OS Login is enforced on the VM or project, metadata `ssh-keys` are ignored. A metadata update alone does not prove SSH network reachability or successful guest login.
 
 ### Log Source
 
@@ -137,3 +141,5 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 - [Compute Engine Audit Logging](https://docs.cloud.google.com/compute/docs/logging/audit-logging)
 - [Compute Engine API Long-Running Operations](https://docs.cloud.google.com/compute/docs/api/how-tos/api-requests-responses)
 - [MITRE ATT&CK T1098.004](https://attack.mitre.org/techniques/T1098/004/)
+- [MITRE ATT&CK T1059](https://attack.mitre.org/techniques/T1059/)
+- [MITRE ATT&CK T1578](https://attack.mitre.org/techniques/T1578/)

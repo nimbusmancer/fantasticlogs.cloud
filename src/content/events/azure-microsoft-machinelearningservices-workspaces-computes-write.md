@@ -2,17 +2,17 @@
 title: Microsoft.MachineLearningServices/workspaces/computes/write
 description: "Provisions or updates an Azure Machine Learning compute instance or GPU compute cluster capable of running notebooks and arbitrary code under a Managed Identity."
 tactics:
+  - defense-impairment
   - impact
   - privilege-escalation
-  - execution
 techniques:
+  - T1578.002
   - T1496.001
-  - T1548
-  - T1651
+  - T1548.005
 csp: Azure
 service: Azure - Machine Learning
 tags: ["Azure", "Azure ML", "AI Security", "Cryptojacking"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log properties serialization for MachineLearningServices computes/write awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log properties serialization for MachineLearningServices computes/write awaits lab capture."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ Creates or updates an Azure Machine Learning compute instance (`ComputeInstance`
 
 ### Security Context
 
-Azure ML compute provisioning is a dual-threat cloud AI signal covering **GPU cryptojacking** (`T1496.001`) and **Managed Identity privilege escalation / execution** (`T1548`, `T1651`)—Azure's direct counterpart to GCP Vertex AI `NotebookService.CreateInstance`. Because Azure ML workspaces commonly reside in subscriptions with elevated GPU vCPU quotas and broad access to training datasets, Key Vaults, and Container Registries, an attacker can launch GPU clusters for cryptomining or create a compute instance attached to a privileged user-assigned Managed Identity (or steal credentials from workspace datastores via `listSecrets/action`). Data scientists regularly spin up ML compute instances, so alert on unfamiliar callers, sudden GPU cluster scale-ups across regions, `enableNodePublicIp: true`, or SSH access enabled on sensitive workspaces.
+Azure ML compute provisioning is a multi-threat cloud AI signal covering rogue cloud compute creation (`T1578.002`), **GPU cryptojacking** (`T1496.001`), and **Managed Identity privilege escalation** (`T1548.005`)—Azure's direct counterpart to GCP Vertex AI `NotebookService.CreateInstance`. Because Azure ML workspaces commonly reside in subscriptions with elevated GPU vCPU quotas and broad access to training datasets, Key Vaults, and Container Registries, an attacker can launch GPU clusters for cryptomining or create a compute instance attached to a privileged user-assigned Managed Identity (or steal credentials from workspace datastores via `listSecrets/action`). Data scientists regularly spin up ML compute instances, so alert on unfamiliar callers, sudden GPU cluster scale-ups across regions, `enableNodePublicIp: true`, or SSH access enabled on sensitive workspaces.
 
 ### Log Source
 
@@ -122,6 +122,6 @@ Azure Activity Log (`Administrative` category), with `operationName.value: Micro
 
 - [Azure Machine Learning REST API: Compute - Create Or Update](https://learn.microsoft.com/en-us/rest/api/azureml/compute/create-or-update)
 - [Azure Machine Learning: Enterprise security and governance](https://learn.microsoft.com/en-us/azure/machine-learning/concept-enterprise-security)
+- [MITRE ATT&CK T1578.002](https://attack.mitre.org/techniques/T1578/002/)
 - [MITRE ATT&CK T1496.001](https://attack.mitre.org/techniques/T1496/001/)
-- [MITRE ATT&CK T1548](https://attack.mitre.org/techniques/T1548/)
-- [MITRE ATT&CK T1651](https://attack.mitre.org/techniques/T1651/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

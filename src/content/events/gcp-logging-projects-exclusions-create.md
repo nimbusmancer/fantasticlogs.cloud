@@ -1,5 +1,5 @@
 ---
-title: logging.projects.exclusions.create
+title: google.logging.v2.ConfigServiceV2.CreateExclusion
 description: "Creates a new Cloud Logging exclusion filter on a resource's _Default sink."
 tactics:
   - defense-impairment
@@ -8,7 +8,7 @@ techniques:
 csp: GCP
 service: GCP - Cloud Logging
 tags: ["GCP", "Cloud Logging"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact CreateExclusion audit fields await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact CreateExclusion audit fields await lab capture."
 ---
 
 ### Event

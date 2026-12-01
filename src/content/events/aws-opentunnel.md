@@ -7,8 +7,8 @@ techniques:
   - T1021.008
 csp: AWS
 service: AWS - EC2InstanceConnect
-tags: ["AWS", "EC2 Instance Connect", "Lateral Movement"]
-reviewNote: "Full audit reviewed: November 29, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; OpenTunnel requestParameters field types await lab capture."
+tags: ["AWS", "EC2InstanceConnect"]
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; OpenTunnel requestParameters field types await lab capture."
 ---
 
 ### Event

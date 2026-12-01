@@ -4,24 +4,25 @@ description: "Creates or updates an Azure Automation runbook resource."
 tactics:
   - execution
 techniques:
+  - T1651
   - T1072
 csp: Azure
 service: Azure - Automation
 tags: ["Azure", "Automation"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
 
-Writes runbook configuration such as type, runtime environment, logging, and optional content links. Draft upload/publish operations are separate workflows, but Create Or Update can also supply `publishContentLink`; it is not universally metadata-only. Resource creation or publishing does not itself execute a job.
+Writes runbook configuration such as type, runtime environment, logging, and optional content links. Draft upload (`runbooks/draft/content/write`) and publish (`runbooks/publish/action`) are separate ARM operations, though Create Or Update can also supply `publishContentLink`; it is not universally metadata-only. Resource creation or publishing does not itself execute a job.
 
 ### Security Context
 
-Unauthorized runbook changes can prepare abuse of automation tooling (contextual `T1072`). Production runbook updates can be legitimate. A metadata-only example does not establish an implanted script or a persistent trigger.
+Unauthorized runbook changes can prepare abuse of cloud administration commands and automation tooling (`T1651`, `T1072`, matching sibling `jobs/write`). Production runbook updates can be legitimate. A metadata-only example does not establish an implanted script or a persistent trigger.
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Automation/automationAccounts/runbooks/write`. Inspect `status`/`subStatus` and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Automation/automationAccounts/runbooks/write` (also monitor companion `Microsoft.Automation/automationAccounts/runbooks/draft/content/write` and `Microsoft.Automation/automationAccounts/runbooks/publish/action`). Inspect `status`/`subStatus` and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent. Enable opt-in (disabled-by-default) Automation Account Diagnostic Settings (`AuditEvent`, `JobLogs`, `JobStreams`) for complete runbook audit and execution visibility.
 
 ### Key Fields
 
@@ -128,4 +129,5 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 - [Azure REST API: Automation Runbook - Create Or Update](https://learn.microsoft.com/en-us/rest/api/automation/runbook/create-or-update?view=rest-automation-2024-10-23)
 - [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
+- [MITRE ATT&CK T1651](https://attack.mitre.org/techniques/T1651/)
 - [MITRE ATT&CK T1072](https://attack.mitre.org/techniques/T1072/)

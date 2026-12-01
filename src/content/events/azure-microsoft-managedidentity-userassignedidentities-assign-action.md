@@ -3,14 +3,12 @@ title: Microsoft.ManagedIdentity/userAssignedIdentities/assign/action
 description: "Authorizes attaching an existing user-assigned managed identity to a resource."
 tactics:
   - privilege-escalation
-  - persistence
 techniques:
-  - T1098.003
-  - T1548
+  - T1548.005
 csp: Azure
 service: Azure - Managed Identity
 tags: ["Azure", "Managed Identity"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Synthetic host-resource virtualMachines/write illustration; userAssignedIdentities/assign/action has no standalone Activity Log event."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Synthetic host-resource virtualMachines/write illustration; userAssignedIdentities/assign/action has no standalone Activity Log event."
 ---
 
 ### Event
@@ -19,7 +17,7 @@ reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITR
 
 ### Security Context
 
-Attaching a more privileged user-assigned managed identity to an attacker-controlled workload enables privilege escalation (`T1548`, cross-cloud parity with AWS `iam:PassRole` and GCP `iam.serviceAccounts.actAs`) and persistent cloud-role access (`T1098.003`) if the workload can request tokens from Azure IMDS (`169.254.169.254`) and use them. The identity name alone does not establish its grants, workload control, or successful token use.
+Attaching a more privileged user-assigned managed identity to an attacker-controlled workload passes an existing cloud identity onto a compute resource (`T1548.005`, cross-cloud parity with AWS `iam:PassRole` / `AssociateIamInstanceProfile` and GCP `iam.serviceAccounts.actAs` / `compute.instances.setServiceAccount`), enabling privilege escalation if the workload can request tokens from Azure IMDS (`169.254.169.254`) and use them. The identity name alone does not establish its grants, workload control, or successful token use.
 
 ### Log Source
 
@@ -131,5 +129,4 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 - [Managed identities for Azure resources FAQ](https://learn.microsoft.com/en-us/entra/identity/managed-identities-azure-resources/managed-identities-faq)
 - [Configure managed identities for Azure resources on a VM](https://learn.microsoft.com/en-us/entra/identity/managed-identities-azure-resources/how-to-configure-managed-identities)
 - [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
-- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)
-- [MITRE ATT&CK T1548](https://attack.mitre.org/techniques/T1548/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

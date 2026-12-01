@@ -3,14 +3,12 @@ title: ExecuteCommand
 description: "Executes an interactive command inside a running Amazon ECS container via ECS Exec (SSM)."
 tactics:
   - execution
-  - lateral-movement
 techniques:
   - T1609
-  - T1021.008
 csp: AWS
 service: AWS - ECS
 tags: ["AWS", "ECS"]
-reviewNote: "Full audit reviewed: November 28, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; responseElements.session redaction requires lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; responseElements.session redaction requires lab capture."
 ---
 
 ### Event
@@ -19,7 +17,7 @@ Runs an interactive command (commonly `/bin/sh` or `/bin/bash`) inside a running
 
 ### Security Context
 
-ECS Exec lets an adversary with `ecs:ExecuteCommand` jump straight into running production containers without SSH or inbound network exposure — accessing application memory, environment secrets, and the task's IAM role credentials via `169.254.170.2` (T1609 — Container Administration Command and T1021.008 — Direct Cloud VM Connections). Developers also use ECS Exec for debugging in non-production clusters, so alert tightly on production ECS clusters and unexpected callers.
+ECS Exec lets an adversary with `ecs:ExecuteCommand` jump straight into running production containers without SSH or inbound network exposure — accessing application memory, environment secrets, and the task's IAM role credentials via `169.254.170.2` (`T1609` — Container Administration Command, matching AKS and GKE `pods/exec`). Developers also use ECS Exec for debugging in non-production clusters, so alert tightly on production ECS clusters and unexpected callers.
 
 ### Log Source
 
@@ -104,4 +102,3 @@ AWS CloudTrail management event with `eventSource: ecs.amazonaws.com` and `event
 - [Using Amazon ECS Exec for debugging](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-exec.html)
 - [ECS CloudTrail logging](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1609](https://attack.mitre.org/techniques/T1609/)
-- [MITRE ATT&CK T1021.008](https://attack.mitre.org/techniques/T1021/008/)

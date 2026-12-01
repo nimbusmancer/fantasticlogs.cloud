@@ -2,16 +2,17 @@
 title: Consent To Application
 description: "Records consent to an application\u2019s requested permissions."
 tactics:
+  - credential-access
   - persistence
   - privilege-escalation
-  - credential-access
 techniques:
   - T1528
-  - T1098
+  - T1671
+  - T1098.003
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and ConsentAction/ConsentContext modifiedProperties serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and ConsentAction/ConsentContext modifiedProperties serialization await lab capture."
 ---
 
 ### Event
@@ -20,7 +21,7 @@ Records application consent; inspect the actual grants to distinguish delegated 
 
 ### Security Context
 
-Illicit consent can enable application-token abuse (contextual `T1528`) or persistent permission manipulation (`T1098`). Legitimate onboarding uses the same event. Delegated access acts on behalf of an authenticated user and is bounded by the granted scopes, the user’s access, and applicable policies; this event is not proof of stolen tokens or data reads.
+Illicit consent can enable application-token abuse (contextual `T1528`), establish persistent OAuth cloud application integration (`T1671`), or grant elevated cloud/directory API permissions (`T1098.003`). Legitimate onboarding uses the same event. Delegated access acts on behalf of an authenticated user and is bounded by the granted scopes, the user’s access, and applicable policies; this event is not proof of stolen tokens or data reads.
 
 ### Log Source
 
@@ -128,4 +129,5 @@ Exact field presence, target ordering, modified-property names, and payload seri
 - [Microsoft Entra audit log activity reference](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
 - [Microsoft Graph: directoryAudit resource type](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
 - [MITRE ATT&CK T1528](https://attack.mitre.org/techniques/T1528/)
-- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)
+- [MITRE ATT&CK T1671](https://attack.mitre.org/techniques/T1671/)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

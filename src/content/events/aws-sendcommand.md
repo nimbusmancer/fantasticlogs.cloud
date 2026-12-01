@@ -5,11 +5,10 @@ tactics:
   - execution
 techniques:
   - T1651
-  - T1059
 csp: AWS
 service: AWS - SSM
 tags: ["AWS", "SSM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; parameters redaction in requestParameters and responseElements requires lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; parameters redaction in requestParameters and responseElements requires lab capture."
 ---
 
 ### Event
@@ -18,7 +17,7 @@ Submits an AWS Systems Manager Run Command document with parameters to explicitl
 
 ### Security Context
 
-An unauthorized `AWS-RunShellScript` or `AWS-RunPowerShellScript` invocation can execute arbitrary commands across EC2 or hybrid managed nodes without SSH or RDP (T1651 and T1059). Legitimate fleet administration uses the same operation. Because AWS CloudTrail redacts `requestParameters.parameters` to `HIDDEN_DUE_TO_SECURITY_REASONS`, CloudTrail alone cannot reveal the executed commands — detections that match script text directly in CloudTrail will miss real executions.
+An unauthorized `AWS-RunShellScript` or `AWS-RunPowerShellScript` invocation can execute arbitrary commands across EC2 or hybrid managed nodes without SSH or RDP (`T1651`). Legitimate fleet administration uses the same operation. Because AWS CloudTrail redacts `requestParameters.parameters` to `HIDDEN_DUE_TO_SECURITY_REASONS`, CloudTrail alone cannot reveal the executed commands — detections that match script text directly in CloudTrail will miss real executions.
 
 ### Log Source
 
@@ -105,4 +104,3 @@ CloudTrail management event with `eventSource: ssm.amazonaws.com` and `eventName
 - [SendCommand API](https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_SendCommand.html)
 - [SSM CloudTrail logging](https://docs.aws.amazon.com/systems-manager/latest/userguide/monitoring-cloudtrail-logs.html)
 - [MITRE ATT&CK T1651](https://attack.mitre.org/techniques/T1651/)
-- [MITRE ATT&CK T1059](https://attack.mitre.org/techniques/T1059/)

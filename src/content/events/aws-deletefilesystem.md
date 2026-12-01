@@ -6,9 +6,9 @@ tactics:
 techniques:
   - T1485
 csp: AWS
-service: AWS - elasticfilesystem
-tags: ["AWS", "elasticfilesystem"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+service: AWS - EFS
+tags: ["AWS", "EFS"]
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event

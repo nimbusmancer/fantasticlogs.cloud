@@ -5,10 +5,11 @@ tactics:
   - impact
 techniques:
   - T1485
+  - T1490
 csp: Azure
 service: Azure - Authorization
 tags: ["Azure", "Authorization"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
@@ -17,7 +18,7 @@ Removes a specific `CanNotDelete` or `ReadOnly` lock. Locks govern control-plane
 
 ### Security Context
 
-Unauthorized removal may prepare destructive activity (contextual `T1485`). Approved maintenance also removes locks. Risk depends on the actual lock level, inherited locks, permissions, and subsequent operations; the lock’s name is not proof of its settings.
+Unauthorized removal may prepare destructive resource deletion (contextual `T1485`) or inhibit system recovery when removing locks protecting Azure Backup Recovery Services vaults (`T1490`). Approved maintenance also removes locks. Risk depends on the actual lock level, inherited locks, permissions, and subsequent operations; the lock’s name is not proof of its settings.
 
 ### Log Source
 
@@ -39,7 +40,7 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 1. Confirm the recorded outcome and compare actor, target, and timing with an approved maintenance window.
 2. Recover the lock’s previous level (`CanNotDelete` vs. `ReadOnly`) and maintenance approval.
 3. Check inherited locks, Azure Policy guardrails, and the actor’s effective permissions after removal.
-4. Correlate immediately following destructive events such as [storage account deletion](/events/azure-microsoft-storage-storageaccounts-delete/), [Key Vault deletion](/events/azure-microsoft-keyvault-vaults-delete/), or [VM deletion](/events/azure-microsoft-compute-virtualmachines-delete/); this record alone is not data destruction.
+4. Correlate immediately following destructive events such as [storage account deletion](/events/azure-microsoft-storage-storageaccounts-delete/), [Key Vault deletion](/events/azure-microsoft-keyvault-vaults-delete/), [Recovery Services backup deletion](/events/azure-microsoft-recoveryservices-vaults-backupprotecteditems-delete/), or [VM deletion](/events/azure-microsoft-compute-virtualmachines-delete/); this record alone is not data destruction.
 
 ### Sample Event
 
@@ -128,3 +129,4 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 - [Azure Resource Manager: Lock resources to protect infrastructure](https://learn.microsoft.com/en-us/azure/azure-resource-manager/management/lock-resources)
 - [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)
+- [MITRE ATT&CK T1490](https://attack.mitre.org/techniques/T1490/)

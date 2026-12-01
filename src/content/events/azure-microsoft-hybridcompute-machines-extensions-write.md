@@ -1,6 +1,6 @@
 ---
 title: Microsoft.HybridCompute/machines/extensions/write
-description: "Deploys or updates a VM extension (such as CustomScriptExtension or RunCommand) on an Azure Arc-enabled on-premises or multi-cloud server."
+description: "Deploys or updates a VM extension (such as CustomScriptExtension or CustomScript) on an Azure Arc-enabled on-premises or multi-cloud server."
 tactics:
   - execution
   - lateral-movement
@@ -9,17 +9,17 @@ techniques:
   - T1072
 csp: Azure
 service: Azure - Azure Arc
-tags: ["Azure", "Azure Arc", "Hybrid", "Execution"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log request-body serialization for HybridCompute extensions/write awaits lab capture."
+tags: ["Azure", "Azure Arc", "Hybrid"]
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; Activity Log request-body serialization for HybridCompute extensions/write awaits lab capture."
 ---
 
 ### Event
 
-Deploys or modifies an Azure Arc machine extension (`Microsoft.HybridCompute/machines/extensions/write`)—such as `CustomScriptExtension`, `CustomScript` (Linux), or `RunCommand`—on an on-premises, AWS, or GCP server enrolled in Azure Arc. The locally running Azure Connected Machine Agent (`himdsd` / `gcad`) polls Azure over outbound HTTPS and executes the extension payload directly on the hybrid host with `NT AUTHORITY\SYSTEM` (Windows) or `root` (Linux) privileges, requiring zero inbound firewall rules or VPN access into the corporate network.
+Deploys or modifies an Azure Arc machine extension (`Microsoft.HybridCompute/machines/extensions/write`)—such as `CustomScriptExtension` (Windows) or `CustomScript` (Linux)—on an on-premises, AWS, or GCP server enrolled in Azure Arc. The locally running Azure Connected Machine Agent (`azcmagent`) Extension Service (`ExtensionService` / `gc_extension_service`, alongside `himdsd`) polls Azure over outbound HTTPS and executes the extension payload directly on the hybrid host with `NT AUTHORITY\SYSTEM` (Windows) or `root` (Linux) privileges, requiring zero inbound firewall rules or VPN access into the corporate network. Note that Azure Arc Run Command is a separate resource operation (`Microsoft.HybridCompute/machines/runCommands/write`) rather than a machine extension.
 
 ### Security Context
 
-Azure Arc extension deployment is one of the highest-impact **cloud-to-on-premises lateral movement and execution** vectors in modern hybrid enterprises (`T1651`, `T1072`). An adversary who compromises an Azure RBAC `Azure Connected Machine Resource Administrator`, `Contributor`, or `Owner` on the resource group hosting Arc-enrolled on-premises Domain Controllers, SQL servers, or ESXi jump boxes can achieve instant `SYSTEM`/`root` code execution inside the corporate data center straight from the Azure control plane. Also monitor companion `Microsoft.HybridCompute/machines/runCommands/write`. Approved patching, Azure Monitor Agent (`AzureMonitorLinuxAgent`/`AzureMonitorWindowsAgent`), and Defender onboarding legitimately write Arc extensions, so alert aggressively on `CustomScriptExtension`, `CustomScript`, `RunCommand`, or interactive callers.
+Azure Arc extension deployment is one of the highest-impact **cloud-to-on-premises lateral movement and execution** vectors in modern hybrid enterprises (`T1651`, `T1072`). An adversary who compromises an Azure RBAC `Azure Connected Machine Resource Administrator`, `Contributor`, or `Owner` on the resource group hosting Arc-enrolled on-premises Domain Controllers, SQL servers, or ESXi jump boxes can achieve instant `SYSTEM`/`root` code execution inside the corporate data center straight from the Azure control plane. Also monitor companion `Microsoft.HybridCompute/machines/runCommands/write`. Approved patching, Azure Monitor Agent (`AzureMonitorLinuxAgent`/`AzureMonitorWindowsAgent`), and Defender onboarding legitimately write Arc extensions, so alert aggressively on `CustomScriptExtension`, `CustomScript`, `AdminCenter`, or interactive callers.
 
 ### Log Source
 

@@ -9,7 +9,7 @@ techniques:
 csp: AWS
 service: AWS - EKS
 tags: ["AWS", "EKS"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; EKS timestamp and ARN format await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; EKS timestamp and ARN format await lab capture."
 ---
 
 ### Event
@@ -22,7 +22,7 @@ Unauthorized EKS access-entry creation can establish persistent Kubernetes clust
 
 ### Log Source
 
-AWS CloudTrail management event (`readOnly: false`) with `eventSource: eks.amazonaws.com` and `eventName: CreateAccessEntry`. Inspect `errorCode`/`errorMessage` and check follow-up `AssociateAccessPolicy` calls and Kubernetes API server audit logs.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: eks.amazonaws.com` and `eventName: CreateAccessEntry`. Inspect `errorCode`/`errorMessage` and check follow-up `AssociateAccessPolicy` calls and Kubernetes API server audit logs (note: EKS control-plane `audit` logging is **disabled by default** and must be explicitly enabled on the cluster to observe subsequent Kubernetes API activity).
 
 ### Key Fields
 
@@ -38,7 +38,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: eks.amazo
 
 1. Confirm the recorded outcome and compare caller, `principalArn`, cluster, and timing with approved cluster onboarding or IaC runs.
 2. Check for an immediate follow-up [AssociateAccessPolicy](/events/aws-associateaccesspolicy/) call granting `AmazonEKSClusterAdminPolicy` or `AmazonEKSAdminPolicy` (and inspect its `accessScope`).
-3. Resolve any `kubernetesGroups` against Kubernetes `ClusterRoleBinding`/`RoleBinding` manifests (watch for `system:masters`).
+3. Resolve any `kubernetesGroups` against Kubernetes `ClusterRoleBinding`/`RoleBinding` manifests (note that EKS explicitly rejects `system:`-prefixed group names like `system:masters` on `STANDARD` access entries, so inspect custom group names bound to `cluster-admin` alongside `AssociateAccessPolicy` grants).
 4. Correlate EKS control-plane Kubernetes audit logs for subsequent API calls made as the mapped principal.
 
 ### Sample Event

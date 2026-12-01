@@ -2,14 +2,16 @@
 title: DetachUserPolicy
 description: Detaches a managed policy from an IAM user without deleting the policy.
 tactics:
-  - persistence
   - privilege-escalation
+  - persistence
+  - impact
 techniques:
-  - T1098.003
+  - T1098
+  - T1531
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -18,7 +20,7 @@ Removes a managed-policy attachment from the named user. It does not delete the 
 
 ### Security Context
 
-Removing allows can reduce access; removing explicit denies can expand access where valid grants remain. Approved policy cleanup or replacement is common. T1098.003 applies contextually to unauthorized cloud permission manipulation, not to every detachment. Recover the active policy version and evaluate other controls before asserting escalation or loss of response capability.
+Detaching an allowing managed policy can revoke legitimate user access (`T1531` — Account Access Removal), while detaching a restrictive explicit-deny managed policy can expand effective permissions where valid grants remain (`T1098` — Account Manipulation). Approved policy cleanup or replacement is common. Recover the active policy version and evaluate other controls before asserting escalation or loss of response capability.
 
 The mapping describes a possible adversarial sequence, not a verdict on every occurrence.
 
@@ -45,7 +47,7 @@ CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName
 
 ### Sample Event
 
-**Synthetic scenario.** Draco detaches a fictional managed permissions policy from his user using a long-term IAM user access key. Despite the policy's name, this is not removal of a permissions boundary or proof that privileged operations became allowed. No top-level error is shown; exact CloudTrail field presence remains unverified against a captured event.
+**Synthetic scenario.** Draco detaches a fictional managed permissions policy (`DenyDangerousActionsPolicy`) from his user using a long-term IAM user access key. This does not prove that privileged operations became allowed. No top-level error is shown; exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
@@ -66,7 +68,7 @@ CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName
   "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/iam.detach-user-policy",
   "requestParameters": {
     "userName": "draco",
-    "policyArn": "arn:aws:iam::555123456789:policy/DenyDangerousActionsBoundary"
+    "policyArn": "arn:aws:iam::555123456789:policy/DenyDangerousActionsPolicy"
   },
   "responseElements": null,
   "requestID": "90000000-0000-4000-8000-000100101110",
@@ -90,4 +92,5 @@ CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName
 - [Policy evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html)
 - [DeleteUserPermissionsBoundary API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_DeleteUserPermissionsBoundary.html)
 - [IAM CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
-- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)
+- [MITRE ATT&CK T1531](https://attack.mitre.org/techniques/T1531/)

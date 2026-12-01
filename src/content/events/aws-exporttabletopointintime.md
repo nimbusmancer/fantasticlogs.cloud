@@ -5,21 +5,21 @@ tactics:
   - collection
   - exfiltration
 techniques:
-  - T1530
+  - T1213.006
   - T1537
 csp: AWS
 service: AWS - DynamoDB
-tags: ["AWS", "DynamoDB", "Exfiltration"]
-reviewNote: "Full audit reviewed: November 29, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; ExportTableToPointInTime requestParameters/responseElements serialization awaits lab capture."
+tags: ["AWS", "DynamoDB"]
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; ExportTableToPointInTime requestParameters/responseElements serialization awaits lab capture."
 ---
 
 ### Event
 
-Triggers an asynchronous bulk export (`dynamodb:ExportTableToPointInTime`) of an entire Amazon DynamoDB table (at any point-in-time recovery timestamp) into an Amazon S3 bucket (`s3Bucket`, `s3BucketOwner`, `s3Prefix`) in DynamoDB JSON or Amazon Ion format. Unlike reading items via `Scan`/`Query` (which consumes table read capacity units and requires DynamoDB data-event logging to see), `ExportTableToPointInTime` dumps the entire table server-side with zero RCU impact and supports cross-account S3 bucket targets (`s3BucketOwner`).
+Triggers an asynchronous bulk export (`dynamodb:ExportTableToPointInTime`) of an entire Amazon DynamoDB table (at any point-in-time recovery timestamp) into an Amazon S3 bucket (`s3Bucket`, `s3BucketOwner`, `s3Prefix`) in DynamoDB JSON or Amazon Ion format. Point-in-Time Recovery (PITR) must be enabled on the table as a prerequisite, and cross-account exports require both `s3BucketOwner` and a destination bucket policy authorizing the caller's write actions. Unlike reading items via `Scan`/`Query` (which consumes table read capacity units and requires DynamoDB data-event logging to see), `ExportTableToPointInTime` dumps the entire table server-side with zero RCU impact.
 
 ### Security Context
 
-Exporting a DynamoDB table directly to an external or attacker-owned S3 bucket is a fast, quiet, single-API cloud data exfiltration vector (`T1530`, `T1537`) that bypasses DynamoDB query monitoring and leaves no VPC egress traffic. Even when exporting to a same-account S3 bucket, attackers often stage the export in an unmonitored bucket before downloading via `s3:GetObject`. Analytics pipelines and scheduled ETL jobs also call `ExportTableToPointInTime`, so alert immediately when `s3BucketOwner` differs from `recipientAccountId`, when `s3Bucket` is not a known data-lake bucket, or when an interactive IAM user initiates an export.
+Exporting a DynamoDB table directly to an external or attacker-owned S3 bucket is a fast, quiet, single-API cloud database collection and exfiltration vector (`T1213.006`, `T1537`) that bypasses DynamoDB query monitoring and leaves no VPC egress traffic. Even when exporting to a same-account S3 bucket, attackers often stage the export in an unmonitored bucket before downloading via `s3:GetObject`. Analytics pipelines and scheduled ETL jobs also call `ExportTableToPointInTime`, so alert immediately when `s3BucketOwner` differs from `recipientAccountId`, when `s3Bucket` is not a known data-lake bucket, or when an interactive IAM user initiates an export.
 
 ### Log Source
 
@@ -99,5 +99,5 @@ AWS CloudTrail management event (`managementEvent: true`) with `eventSource: dyn
 
 - [Amazon DynamoDB API: ExportTableToPointInTime](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_ExportTableToPointInTime.html)
 - [DynamoDB data export to Amazon S3](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/S3DataExport.HowItWorks.html)
-- [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)
+- [MITRE ATT&CK T1213.006](https://attack.mitre.org/techniques/T1213/006/)
 - [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)

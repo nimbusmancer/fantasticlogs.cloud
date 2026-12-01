@@ -4,12 +4,11 @@ description: "Records completion of a Privileged Identity Management (PIM) just-
 tactics:
   - privilege-escalation
 techniques:
-  - T1098.003
-  - T1548
+  - T1548.005
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID", "PIM"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; PIM activation modifiedProperties and resultReason justification formatting await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; PIM activation modifiedProperties and resultReason justification formatting await lab capture."
 ---
 
 ### Event
@@ -18,7 +17,7 @@ Records that an eligible principal completed just-in-time activation of a Micros
 
 ### Security Context
 
-Monitoring PIM activations is vital for spotting compromised eligible administrator accounts elevating into active Global Administrator, Privileged Role Administrator, or Application Administrator roles (`T1098.003`, `T1548`). Even when an organization enforces zero standing access with PIM, an attacker who compromises an eligible user's session or MFA can self-activate roles that do not require dual approval—or weaken the role's PIM settings first. Routine break-glass and maintenance elevations generate this event constantly; high-signal anomalies include off-hours activations, activations immediately following a new eligibility grant or PIM policy weakening, vague/placeholder justifications, and activations from unfamiliar IPs.
+Monitoring PIM activations is vital for spotting compromised eligible administrator accounts elevating via temporary just-in-time access into active Global Administrator, Privileged Role Administrator, or Application Administrator roles (`T1548.005`). Even when an organization enforces zero standing access with PIM, an attacker who compromises an eligible user's session or MFA can self-activate roles that do not require dual approval—or weaken the role's PIM settings first. Routine break-glass and maintenance elevations generate this event constantly; high-signal anomalies include off-hours activations, activations immediately following a new eligibility grant or PIM policy weakening, vague/placeholder justifications, and activations from unfamiliar IPs.
 
 ### Log Source
 
@@ -129,5 +128,4 @@ Exact field presence, `targetResources` element ordering, and `resultReason` jus
 
 - [Microsoft Entra PIM: View audit history for Microsoft Entra roles](https://learn.microsoft.com/en-us/entra/id-governance/privileged-identity-management/pim-how-to-use-audit-log)
 - [Microsoft Entra audit log activity reference](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
-- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)
-- [MITRE ATT&CK T1548](https://attack.mitre.org/techniques/T1548/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

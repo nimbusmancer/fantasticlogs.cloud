@@ -3,14 +3,13 @@ title: Update Authorization Policy
 description: "Modifies Microsoft Entra ID tenant-wide authorization settings, including default user app registration, guest invitation, and OAuth consent permissions."
 tactics:
   - defense-impairment
-  - persistence
+  - privilege-escalation
 techniques:
-  - T1556
-  - T1098
+  - T1484
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID", "Authorization Policy"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Entra Audit modifiedProperties keys for Update authorization policy and Update consent policy await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; Entra Audit modifiedProperties keys for Update authorization policy and Update consent policy await lab capture."
 ---
 
 ### Event
@@ -19,7 +18,7 @@ Updates Microsoft Entra ID's tenant-wide `authorizationPolicy` (`activityDisplay
 
 ### Security Context
 
-Loosening Entra's tenant-wide authorization or consent policy quietly opens tenant-wide backdoors (`T1556`, `T1098`): enabling `allowInvitesFrom: everyone` allows any compromised standard user to invite an external guest account; re-enabling `allowedToCreateApps: true` or relaxing user OAuth consent policies allows illicit consent-grant phishing (`Consent to application`) without admin approval; and raising `guestUserRoleId` expands directory visibility for external guests. Because tenant-wide authorization settings are hardened once and rarely relaxed, any modification outside a tracked IAM governance change requires immediate review.
+Loosening Entra's tenant-wide authorization or consent policy weakens centrally managed identity-tenant governance (`T1484` — Domain or Tenant Policy Modification): enabling `allowInvitesFrom: everyone` allows any compromised standard user to invite an external guest account; re-enabling `allowedToCreateApps: true` or relaxing user OAuth consent policies allows illicit consent-grant phishing (`Consent to application`) without admin approval; and raising `guestUserRoleId` expands directory visibility for external guests. Because tenant-wide authorization settings are hardened once and rarely relaxed, any modification outside a tracked IAM governance change requires immediate review.
 
 ### Log Source
 
@@ -38,7 +37,7 @@ Microsoft Entra directory audit logs (`category: Policy`, `loggedByService: Core
 
 ### What to Investigate
 
-1. Diff `oldValue` versus `newValue` inside `targetResources[].modifiedProperties` to identify weakened settings (`AllowInvitesFrom`, `AllowedToCreateApps`, `PermissionGrantPoliciesAssigned`, `BlockMsolPowerShell`).
+1. Diff `oldValue` versus `newValue` inside `targetResources[].modifiedProperties` to identify weakened settings (`AllowInvitesFrom`, `AllowedToCreateApps`, `PermissionGrantPoliciesAssigned`, `GuestUserRoleId`, `AllowedToReadOtherUsers`).
 2. Check for follow-on abuse exploiting the weakened defaults: [external user invitations](/events/azure-invite-external-user/), [new application registrations](/events/azure-add-application/), [OAuth app consents](/events/azure-consent-to-application/), or [cross-tenant access policy edits](/events/azure-update-cross-tenant-access-policy/).
 3. Verify the actor's recent [interactive sign-in](/events/azure-entra-signinlogs-interactive/) and confirm whether an approved change ticket exists.
 4. Revert unauthorized relaxations immediately via Microsoft Graph (`PATCH /policies/authorizationPolicy`).
@@ -101,5 +100,4 @@ Microsoft Entra directory audit logs (`category: Policy`, `loggedByService: Core
 
 - [Microsoft Graph: authorizationPolicy update](https://learn.microsoft.com/en-us/graph/api/authorizationpolicy-update?view=graph-rest-1.0)
 - [Microsoft Entra audit log activity reference](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
-- [MITRE ATT&CK T1556](https://attack.mitre.org/techniques/T1556/)
-- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)
+- [MITRE ATT&CK T1484](https://attack.mitre.org/techniques/T1484/)

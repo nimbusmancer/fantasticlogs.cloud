@@ -5,11 +5,10 @@ tactics:
   - defense-impairment
 techniques:
   - T1599
-  - T1686.001
 csp: Azure
 service: Azure - Network
 tags: ["Azure", "Network", "UDR", "Routing"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log request-body omission for routeTables/routes/write awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; Activity Log request-body omission for routeTables/routes/write awaits lab capture."
 ---
 
 ### Event
@@ -18,7 +17,7 @@ Adds or modifies a User-Defined Route (UDR) inside an Azure Route Table (`Micros
 
 ### Security Context
 
-Tampering with Azure UDRs bypasses network security boundaries and centralized egress filtering (`T1599`, `T1686.001`), giving full 3-cloud network-routing parity alongside AWS `CreateRoute` and GCP `compute.routes.insert`. Attackers who gain `Network Contributor` on a spoke resource group can carve out a `/32` or `/24` `nextHopType: Internet` route pointing straight to their exfiltration server—bypassing the hub Azure Firewall without touching any Firewall policy rules in the hub subscription! Because production route tables are tightly managed via landing-zone IaC, interactive UDR changes are high-signal network-evasion alerts.
+Tampering with Azure UDRs bridges network security boundaries and bypasses centralized egress inspection (`T1599`), giving full 3-cloud network-routing parity alongside AWS `CreateRoute` and GCP `compute.routes.insert`. Attackers who gain `Network Contributor` on a spoke resource group can carve out a `/32` or `/24` `nextHopType: Internet` route pointing straight to their exfiltration server—bypassing the hub Azure Firewall without touching any Firewall policy rules in the hub subscription. Because production route tables are tightly managed via landing-zone IaC, interactive UDR changes are high-signal network-evasion alerts.
 
 ### Log Source
 
@@ -120,4 +119,3 @@ Azure Activity Log (`Administrative` category), with `operationName.value: Micro
 - [Azure Virtual Network REST API: Routes - Create Or Update](https://learn.microsoft.com/en-us/rest/api/virtualnetwork/routes/create-or-update)
 - [Azure virtual network traffic routing (User-defined routes)](https://learn.microsoft.com/en-us/azure/virtual-network/virtual-networks-udr-overview)
 - [MITRE ATT&CK T1599](https://attack.mitre.org/techniques/T1599/)
-- [MITRE ATT&CK T1686.001](https://attack.mitre.org/techniques/T1686/001/)

@@ -8,10 +8,11 @@ tactics:
 techniques:
   - T1078.004
   - T1550.001
+  - T1550.004
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID", "Sign-In Logs"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Diagnostic Settings NonInteractiveUserSignInLogs JSON nesting and incomingTokenType values await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Diagnostic Settings NonInteractiveUserSignInLogs JSON nesting and incomingTokenType values await lab capture."
 ---
 
 ### Event
@@ -20,11 +21,11 @@ Records a sign-in performed silently on behalf of a user without presenting an i
 
 ### Security Context
 
-Non-interactive sign-in logs are essential for detecting stolen session cookies, replayed refresh tokens, and PRT theft (`T1550.001`) as well as quiet post-compromise cloud activity using valid credentials (`T1078.004`). When an attacker steals a session via AiTM phishing or extracts a PRT/refresh token from a compromised endpoint, the initial interactive login may belong to the legitimate victim while subsequent token redemptions from attacker infrastructure appear exclusively in `AADNonInteractiveUserSignInLogs`. Because modern clients constantly refresh tokens in the background, this stream has high volume; focus on IP/ASN shifts within the same `sessionId`, token exchanges to high-value resources (`797f4846-ba00-4fd7-ba43-dac1f8f63013` for ARM or `00000003-0000-0000-c000-000000000000` for Graph), and unexpected user-agents.
+Non-interactive sign-in logs are essential for detecting stolen session cookies (`T1550.004`), replayed refresh tokens and PRT theft (`T1550.001`), and quiet post-compromise cloud activity using valid credentials (`T1078.004`). When an attacker steals a session via AiTM phishing or extracts a PRT/refresh token from a compromised endpoint, the initial interactive login may belong to the legitimate victim while subsequent token redemptions from attacker infrastructure appear exclusively in `AADNonInteractiveUserSignInLogs`. Because modern clients constantly refresh tokens in the background, this stream has high volume; focus on IP/ASN shifts within the same `sessionId`, token exchanges to high-value resources (`797f4846-ba00-4fd7-ba43-dac1f8f63013` for ARM or `00000003-0000-0000-c000-000000000000` for Graph), and unexpected user-agents.
 
 ### Log Source
 
-Microsoft Entra ID Non-interactive User Sign-in Logs (`category: NonInteractiveUserSignInLogs`), streamed through Entra Diagnostic Settings to Log Analytics (`AADNonInteractiveUserSignInLogs` table), Storage, or Event Hubs. Diagnostic exports wrap attributes inside `properties`, whereas the Log Analytics table flattens fields and frequently stores nested arrays (such as `Status`, `DeviceDetail`, `LocationDetails`) as JSON strings requiring `parse_json()` in KQL.
+Microsoft Entra ID Non-interactive User Sign-in Logs (`category: NonInteractiveUserSignInLogs`), opt-in via Entra Diagnostic Settings (requires Entra ID P1/P2 licensing) to Log Analytics (`AADNonInteractiveUserSignInLogs` table), Storage, or Event Hubs. Plan Log Analytics ingestion budgets carefully—this table is routinely 10x–50x higher volume than `SigninLogs`. Diagnostic exports wrap attributes inside `properties`, whereas the Log Analytics table flattens fields and frequently stores nested arrays (such as `Status`, `DeviceDetail`, `LocationDetails`) as JSON strings requiring `parse_json()` in KQL.
 
 ### Key Fields
 
@@ -47,7 +48,7 @@ Microsoft Entra ID Non-interactive User Sign-in Logs (`category: NonInteractiveU
 
 ### Sample Event
 
-**Synthetic scenario.** The sample records a non-interactive sign-in using a `primaryRefreshToken` from an unexpected external IP address to obtain a Windows Azure Service Management API (ARM) access token using the same `sessionId` seen in an earlier session.
+**Synthetic scenario.** The sample records a non-interactive sign-in redeeming a `refreshToken` from the earlier unmanaged Linux Azure CLI `deviceCode` session (`sessionId: 90000000-0000-4000-8000-000200000003`) to mint a Windows Azure Service Management API (ARM) access token (stolen device-bound PRTs from managed Windows endpoints instead record `incomingTokenType: "primaryRefreshToken"` with a populated `deviceDetail.deviceId`).
 
 Exact field presence, `incomingTokenType` enumerations, and Diagnostic Settings versus Log Analytics schema serialization remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
@@ -83,7 +84,7 @@ Exact field presence, `incomingTokenType` enumerations, and Diagnostic Settings 
     "resourceDisplayName": "Windows Azure Service Management API",
     "resourceId": "797f4846-ba00-4fd7-ba43-dac1f8f63013",
     "authenticationRequirement": "singleFactorAuthentication",
-    "incomingTokenType": "primaryRefreshToken",
+    "incomingTokenType": "refreshToken",
     "tokenIssuerType": "AzureAD",
     "autonomousSystemNumber": 64512,
     "sessionId": "90000000-0000-4000-8000-000200000003",
@@ -93,12 +94,12 @@ Exact field presence, `incomingTokenType` enumerations, and Diagnostic Settings 
       "failureReason": "Other."
     },
     "deviceDetail": {
-      "deviceId": "50000000-0000-4000-8000-000000000777",
-      "displayName": "WKSTN-SLYTHERIN-01",
-      "operatingSystem": "Windows 11",
-      "browser": "Edge 131.0.0",
-      "isCompliant": true,
-      "isManaged": true
+      "deviceId": "",
+      "displayName": "",
+      "operatingSystem": "Linux",
+      "browser": "Python",
+      "isCompliant": false,
+      "isManaged": false
     },
     "location": {
       "city": "Ashburn",
@@ -114,4 +115,5 @@ Exact field presence, `incomingTokenType` enumerations, and Diagnostic Settings 
 - [Microsoft Entra sign-in logs: Non-interactive user sign-ins](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/concept-sign-ins#non-interactive-user-sign-ins)
 - [Azure Monitor Logs table reference: AADNonInteractiveUserSignInLogs](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/aadnoninteractiveusersigninlogs)
 - [MITRE ATT&CK T1078.004](https://attack.mitre.org/techniques/T1078/004/)
-- [MITRE ATT&CK T1550.001](https://attack.mitre.org/techniques/T1550.001/)
+- [MITRE ATT&CK T1550.001](https://attack.mitre.org/techniques/T1550/001/)
+- [MITRE ATT&CK T1550.004](https://attack.mitre.org/techniques/T1550/004/)

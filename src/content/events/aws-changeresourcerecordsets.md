@@ -11,7 +11,7 @@ techniques:
 csp: AWS
 service: AWS - Route53
 tags: ["AWS", "Route 53", "DNS"]
-reviewNote: "Full audit reviewed: November 29, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; ChangeResourceRecordSets changeBatch CloudTrail serialization awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; ChangeResourceRecordSets changeBatch CloudTrail serialization awaits lab capture."
 ---
 
 ### Event
@@ -75,7 +75,7 @@ AWS CloudTrail management event (`managementEvent: true`, **global service logge
           "resourceRecordSet": {
             "name": "login.fantasticlogs.cloud.",
             "type": "A",
-            "tTL": 60,
+            "TTL": 60,
             "resourceRecords": [
               {
                 "value": "203.0.113.66"

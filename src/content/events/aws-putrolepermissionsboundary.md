@@ -3,12 +3,14 @@ title: PutRolePermissionsBoundary
 description: "Sets or replaces the permissions boundary on an IAM role, potentially changing effective access."
 tactics:
   - privilege-escalation
+  - impact
 techniques:
   - T1548
+  - T1531
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -17,7 +19,7 @@ Sets a managed policy as the permissions boundary for the specified IAM role, re
 
 ### Security Context
 
-An unauthorized boundary change can enable privilege escalation when it replaces a restrictive boundary with a broader one on permissions granted elsewhere. Boundaries do not grant permissions themselves; other applicable controls and explicit denies still matter. Approved boundary maintenance is also normal. The T1548 mapping is contextual to abuse of this elevation control, not proof from the API name alone.
+An unauthorized boundary change can enable privilege escalation (`T1548`) when it replaces a restrictive boundary with a broader one on permissions granted elsewhere, or cause account access removal (`T1531`) when an attacker attaches an overly restrictive or deny-all boundary to an administrator or incident-response role to lock out defenders. Boundaries do not grant permissions themselves; other applicable controls and explicit denies still matter. Approved boundary maintenance is also normal. The T1548 and T1531 mappings are contextual to abuse of this control, not proof from the API name alone.
 
 Evaluate resource-based grants separately: within the same account, direct grants to an IAM user ARN or role-session ARN can escape a boundary's implicit deny. Explicit denies still apply. Do not treat the boundary as an absolute limit on every grant path.
 
@@ -97,3 +99,4 @@ AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `event
 - [Permissions boundaries](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_boundaries.html)
 - [IAM CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
 - [MITRE ATT&CK T1548](https://attack.mitre.org/techniques/T1548/)
+- [MITRE ATT&CK T1531](https://attack.mitre.org/techniques/T1531/)

@@ -3,12 +3,15 @@ title: Reset User Password
 description: "Records an administrative password reset for a Microsoft Entra user."
 tactics:
   - persistence
+  - privilege-escalation
+  - impact
 techniques:
   - T1098
+  - T1531
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and additionalDetails serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; targetResources ordering and additionalDetails serialization await lab capture."
 ---
 
 ### Event
@@ -17,7 +20,7 @@ Resets a user password through an authorized administrative workflow. Authority 
 
 ### Security Context
 
-Unauthorized password changes can support account manipulation (`T1098`). Approved help-desk recovery is common. This record does not prove a compromised Global Administrator, immediate takeover, or termination of every existing application session.
+Unauthorized password changes can support persistent account takeover or effective privilege escalation when targeting a higher-privileged user (`T1098`), while simultaneously locking the legitimate user out of their account (`T1531`, matching AWS `UpdateLoginProfile`). Approved help-desk recovery is common. This record does not prove a compromised Global Administrator, immediate takeover, or termination of every existing application session.
 
 ### Log Source
 
@@ -93,3 +96,4 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 - [Microsoft Entra audit log activity reference](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
 - [Microsoft Graph: directoryAudit resource type](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)
 - [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)
+- [MITRE ATT&CK T1531](https://attack.mitre.org/techniques/T1531/)

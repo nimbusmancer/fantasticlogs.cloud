@@ -3,14 +3,12 @@ title: compute.networks.addPeering
 description: "Peers a Google Cloud VPC network with another VPC—potentially across different GCP projects or external organizations."
 tactics:
   - defense-impairment
-  - exfiltration
 techniques:
   - T1599
-  - T1537
 csp: GCP
 service: GCP - Compute Engine
 tags: ["GCP", "Compute Engine", "VPC", "Networking"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; Compute Engine v1.compute.networks.addPeering request.networkPeering serialization awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; Compute Engine v1.compute.networks.addPeering request.networkPeering serialization awaits lab capture."
 ---
 
 ### Event
@@ -19,7 +17,7 @@ Adds a VPC Network Peering connection (`v1.compute.networks.addPeering`) linking
 
 ### Security Context
 
-Peering a production VPC to an attacker-controlled external GCP project bridges isolated private networks (`T1599`) and establishes a high-bandwidth private exfiltration channel (`T1537`) that completely bypasses Cloud NAT, internet gateways, and external egress proxies—completing 3-cloud VPC peering parity alongside AWS `CreateVpcPeeringConnection` and Azure `virtualNetworkPeerings/write`. Because VPC peering is rare and controlled centrally, **any** `networkPeering.network` referencing a project outside your GCP Organization is a critical alert.
+Peering a production VPC to an attacker-controlled external GCP project bridges isolated private networks (`T1599`), enabling private RFC 1918 routing over Google's backbone that bypasses Cloud NAT, internet gateways, and external egress proxies—completing 3-cloud VPC peering parity alongside AWS `CreateVpcPeeringConnection` and Azure `virtualNetworkPeerings/write`. Because VPC peering is rare and controlled centrally, **any** `networkPeering.network` referencing a project outside your GCP Organization is a critical alert.
 
 ### Log Source
 
@@ -112,4 +110,3 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
 - [Google Compute Engine API: networks.addPeering](https://cloud.google.com/compute/docs/reference/rest/v1/networks/addPeering)
 - [Google Cloud VPC: VPC Network Peering overview](https://cloud.google.com/vpc/docs/vpc-peering)
 - [MITRE ATT&CK T1599](https://attack.mitre.org/techniques/T1599/)
-- [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)

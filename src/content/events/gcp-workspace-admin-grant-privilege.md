@@ -8,13 +8,13 @@ techniques:
   - T1098.003
 csp: GCP
 service: GCP - Cloud Identity
-tags: ["GCP", "Cloud Identity", "Google Workspace", "Privilege Escalation"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Google Cloud & Workspace docs & MITRE ATT&CK v19.1). Sample is synthetic; admin.googleapis.com GRANT_ADMIN_PRIVILEGE methodName and parameter keys await lab capture."
+tags: ["GCP", "Cloud Identity", "Google Workspace"]
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud & Workspace docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; admin.googleapis.com GRANT_ADMIN_PRIVILEGE methodName and parameter keys await lab capture."
 ---
 
 ### Event
 
-Assigns a Google Workspace or Cloud Identity administrative role—such as **Super Admin** (`_SEED_ADMIN_ROLE`), Groups Admin, or User Management Admin—to a user (`protoPayload.serviceName: admin.googleapis.com`, `eventName: ASSIGN_ROLE` / `GRANT_ADMIN_PRIVILEGE`). In Google Cloud environments backed by Cloud Identity / Google Workspace, a **Super Admin** holds implicit root authority over the entire GCP Organization: they can re-grant themselves `roles/resourcemanager.organizationAdmin` at any time even if removed from GCP IAM policies!
+Assigns a Google Workspace or Cloud Identity administrative role—such as **Super Admin** (`_SEED_ADMIN_ROLE`), Groups Admin, or User Management Admin—to a user (`protoPayload.serviceName: admin.googleapis.com`, `eventName: ASSIGN_ROLE` under `DELEGATED_ADMIN_SETTINGS` or `GRANT_ADMIN_PRIVILEGE` under `USER_SETTINGS`). In Google Cloud environments backed by Cloud Identity / Google Workspace, a **Super Admin** holds implicit root authority over the entire GCP Organization: they can re-grant themselves `roles/resourcemanager.organizationAdmin` at any time even if removed from GCP IAM policies!
 
 ### Security Context
 
@@ -22,13 +22,13 @@ Granting Super Admin or elevated Cloud Identity roles is the ultimate GCP Organi
 
 ### Log Source
 
-Google Cloud Audit Logs synced from Google Workspace / Cloud Identity (**Organization-level Admin Activity log**, `organizations/<org-id>/logs/cloudaudit.googleapis.com%2Factivity`), with `protoPayload.serviceName: admin.googleapis.com` and `protoPayload.methodName: google.admin.AdminService.assignRole` (monitor `ASSIGN_ROLE`, `GRANT_ADMIN_PRIVILEGE`, and `ADD_GROUP_MEMBER` for admin groups). Requires Google Workspace Audit Log Sharing enabled in Admin Console.
+Google Cloud Audit Logs synced from Google Workspace / Cloud Identity (**Organization-level Admin Activity log**, `organizations/<org-id>/logs/cloudaudit.googleapis.com%2Factivity`), with `protoPayload.serviceName: admin.googleapis.com` and `protoPayload.methodName: google.admin.AdminService.assignRole` (`ASSIGN_ROLE` / `DELEGATED_ADMIN_SETTINGS`) or `google.admin.AdminService.grantAdminPrivilege` (`GRANT_ADMIN_PRIVILEGE` / `USER_SETTINGS`; also monitor `ADD_GROUP_MEMBER` for admin groups). Requires Google Workspace Audit Log Sharing enabled in Admin Console.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.methodName` | Workspace/Cloud Identity administrative role grant (`google.admin.AdminService.assignRole`). |
+| `protoPayload.methodName` | Workspace/Cloud Identity administrative role grant (`google.admin.AdminService.assignRole` or `google.admin.AdminService.grantAdminPrivilege`). |
 | `protoPayload.authenticationInfo.principalEmail` | Super Admin executing the privilege assignment; verify against approved break-glass change tickets. |
 | `protoPayload.metadata.event` | Captures `ROLE_NAME` (alert immediately on `_SEED_ADMIN_ROLE` / `Super Admin`) and `USER_EMAIL` receiving the role. |
 | `protoPayload.requestMetadata.callerIp` | Source IP issuing the role grant; correlate with `login.googleapis.com` sign-in events. |

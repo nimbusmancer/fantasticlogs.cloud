@@ -3,14 +3,12 @@ title: Microsoft.EventHub/namespaces/eventhubs/delete
 description: "Deletes an Event Hub entity within an Azure Event Hubs namespace."
 tactics:
   - impact
-  - defense-impairment
 techniques:
   - T1485
-  - T1685.002
 csp: Azure
 service: Azure - Event Hubs
 tags: ["Azure", "Event Hubs"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
@@ -19,7 +17,7 @@ Deletes the specified Event Hub entity, not the entire namespace. Producers and 
 
 ### Security Context
 
-Malicious deletion can cause data loss (`T1485`) or impair a confirmed security-log export route (`T1685.002`). A hub name alone does not prove SIEM impact. Approved retirement and migration use the same operation.
+Malicious deletion causes streaming data loss (`T1485`) and can disrupt a security-log export route when the deleted hub is configured as a Diagnostic Settings target. A hub name alone does not prove SIEM impact. Approved retirement and migration use the same operation.
 
 ### Log Source
 
@@ -130,4 +128,3 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 - [Azure REST API: Event Hubs - Delete](https://learn.microsoft.com/en-us/rest/api/eventhub/event-hubs/delete?view=rest-eventhub-2026-01-01)
 - [Azure Monitor Activity Log overview](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)
-- [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

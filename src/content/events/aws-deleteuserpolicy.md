@@ -2,14 +2,16 @@
 title: DeleteUserPolicy
 description: Deletes a named inline permissions policy from an IAM user.
 tactics:
-  - persistence
   - privilege-escalation
+  - persistence
+  - impact
 techniques:
-  - T1098.003
+  - T1098
+  - T1531
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -18,7 +20,7 @@ Deletes an inline policy embedded in the target user. Managed policies, group po
 
 ### Security Context
 
-Unauthorized removal of a restrictive policy may support cloud role and permission manipulation (T1098.003); removing an allow may reduce access instead. Approved maintenance can look the same. For MFA conditions, `aws:MultiFactorAuthPresent` is absent in long-term access-key requests. A `Bool` `false` condition and `BoolIfExists` `false` condition are not equivalent; recover the actual document before judging its protection.
+Unauthorized removal of a restrictive explicit-deny policy may expand effective permissions (`T1098` — Account Manipulation), whereas deleting an allowing inline policy can strip legitimate user access (`T1531` — Account Access Removal). Approved maintenance can look the same. For MFA conditions, `aws:MultiFactorAuthPresent` is absent in long-term access-key requests. A `Bool` `false` condition and `BoolIfExists` `false` condition are not equivalent; recover the actual document before judging its protection.
 
 The mapping describes a possible adversarial use, not a verdict on every occurrence.
 
@@ -90,4 +92,5 @@ CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName
 - [Policy evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html)
 - [MFA condition-key semantics](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html#condition-keys-multifactorauthpresent)
 - [IAM CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
-- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)
+- [MITRE ATT&CK T1531](https://attack.mitre.org/techniques/T1531/)

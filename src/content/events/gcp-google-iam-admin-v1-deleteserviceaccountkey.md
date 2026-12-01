@@ -2,15 +2,13 @@
 title: google.iam.admin.v1.DeleteServiceAccountKey
 description: "Permanently deletes a user-managed service-account key."
 tactics:
-  - stealth
   - impact
 techniques:
-  - T1070
   - T1531
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact DeleteServiceAccountKey audit fields await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; exact DeleteServiceAccountKey audit fields await lab capture."
 ---
 
 ### Event
@@ -19,7 +17,7 @@ reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE A
 
 ### Security Context
 
-Unauthorized key deletion serves two distinct adversary goals: cleaning up a short-lived backdoor key created earlier to hide persistence from live IAM inventories (`T1070`, contextual to evidenced cleanup intent), or disrupting legitimate production automation and integrations (`T1531`). Deletion never erases historical Cloud Audit Logs recording the key's creation or use. Routine key rotation and incident containment use the exact same API.
+Unauthorized key deletion can disrupt legitimate production automation, CI/CD pipelines, and external integrations relying on that service-account credential (`T1531`). Deletion never erases historical Cloud Audit Logs recording the key's creation or use. Routine key rotation and incident containment use the exact same API, and during incident response a key created and deleted within a short window should still be investigated as potential cleanup of a temporary backdoor key.
 
 ### Log Source
 
@@ -107,5 +105,4 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 - [IAM: Create and Delete Service Account Keys](https://docs.cloud.google.com/iam/docs/keys-create-delete)
 - [IAM Audit Logging Examples: Service Accounts](https://docs.cloud.google.com/iam/docs/audit-logging/examples-service-accounts)
 - [IAM Audit Logging](https://docs.cloud.google.com/iam/docs/audit-logging)
-- [MITRE ATT&CK T1070](https://attack.mitre.org/techniques/T1070/)
 - [MITRE ATT&CK T1531](https://attack.mitre.org/techniques/T1531/)

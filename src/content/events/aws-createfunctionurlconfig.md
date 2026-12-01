@@ -8,12 +8,12 @@ techniques:
 csp: AWS
 service: AWS - Lambda
 tags: ["AWS", "Lambda"]
-reviewNote: "Full audit reviewed: November 28, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Creates a dedicated HTTPS endpoint (`https://<url-id>.lambda-url.<region>.on.aws/`) that directly invokes an AWS Lambda function or alias. `authType: AWS_IAM` requires SigV4-authenticated IAM callers; `authType: NONE` disables IAM authentication at the Function URL layer (when paired with a resource-based policy granting `lambda:InvokeFunctionUrl` to `*`, anyone on the internet can invoke the function directly over HTTPS).
+Creates a dedicated HTTPS endpoint (`https://<url-id>.lambda-url.<region>.on.aws/`) that directly invokes an AWS Lambda function or alias. `authType: AWS_IAM` requires SigV4-authenticated IAM callers; `authType: NONE` disables IAM authentication at the Function URL layer (under AWS's updated Function URL authorization model, unauthenticated internet invocation requires companion resource-based policy grants for **both** `lambda:InvokeFunctionUrl` and `lambda:InvokeFunction` to `*`).
 
 ### Security Context
 
@@ -36,14 +36,14 @@ AWS CloudTrail management event with `eventSource: lambda.amazonaws.com` and `ev
 
 ### What to Investigate
 
-1. Confirm approval and check `requestParameters.authType`; verify whether a companion [AddPermission20150331v2](/events/aws-addpermission20150331v2/) call granted `lambda:InvokeFunctionUrl` to `Principal: "*"` (making the URL publicly callable).
+1. Confirm approval and check `requestParameters.authType`; verify whether companion [AddPermission20150331v2](/events/aws-addpermission20150331v2/) calls granted both `lambda:InvokeFunctionUrl` and `lambda:InvokeFunction` to `Principal: "*"` (making the URL publicly callable).
 2. Inspect the function's code, execution role, and recent [CreateFunction20150331](/events/aws-createfunction20150331/) or [UpdateFunctionCode20150331v2](/events/aws-updatefunctioncode20150331v2/) changes.
 3. Check CloudWatch Logs and Lambda [Invoke](/events/aws-invoke/) data events (if enabled) for external HTTP requests hitting `responseElements.functionUrl`.
 4. Correlate `UpdateFunctionUrlConfig` changes that downgrade an existing URL from `AWS_IAM` to `NONE`.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco attaches an `authType: NONE` Function URL to `audit-helper-fn` using a long-term IAM user access key. Creating the URL config with `authType: NONE` still requires a matching resource-based policy (`lambda:InvokeFunctionUrl`) before unauthenticated public invocations succeed. Exact CloudTrail field presence remains unverified against a captured event.
+**Synthetic scenario.** Draco attaches an `authType: NONE` Function URL to `audit-helper-fn` using a long-term IAM user access key. Creating the URL config with `authType: NONE` still requires matching resource-based policy grants (`lambda:InvokeFunctionUrl` and `lambda:InvokeFunction`) before unauthenticated public invocations succeed. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {

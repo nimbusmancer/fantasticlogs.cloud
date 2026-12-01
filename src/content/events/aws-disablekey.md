@@ -4,11 +4,12 @@ description: "Disables a KMS key for cryptographic operations until re-enabled."
 tactics:
   - impact
 techniques:
-  - T1489
+  - T1486
+  - T1490
 csp: AWS
 service: AWS - KMS
 tags: ["AWS", "KMS"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -17,7 +18,7 @@ Changes an eligible KMS key to `Disabled`. This is a KMS key, not a plaintext da
 
 ### Security Context
 
-Unauthorized disablement may disrupt dependent services (contextual T1489). Incident containment and key administration also disable keys. Do not promise immediate universal data inaccessibility or one error type across all services.
+Unauthorized disablement withholds decryption access to KMS-encrypted datasets (`T1486` — Data Encrypted for Impact) and KMS-encrypted backups or snapshots (`T1490` — Inhibit System Recovery), disrupting dependent workloads until the key is re-enabled. Incident containment and key administration also disable keys. Do not promise immediate universal data inaccessibility or one error type across all services.
 
 ### Log Source
 
@@ -94,4 +95,5 @@ CloudTrail management event with `eventSource: kms.amazonaws.com` and `eventName
 - [Enabling and disabling KMS keys](https://docs.aws.amazon.com/kms/latest/developerguide/enabling-keys.html)
 - [KMS key states](https://docs.aws.amazon.com/kms/latest/developerguide/key-state.html)
 - [KMS CloudTrail logging](https://docs.aws.amazon.com/kms/latest/developerguide/logging-using-cloudtrail.html)
-- [MITRE ATT&CK T1489](https://attack.mitre.org/techniques/T1489/)
+- [MITRE ATT&CK T1486](https://attack.mitre.org/techniques/T1486/)
+- [MITRE ATT&CK T1490](https://attack.mitre.org/techniques/T1490/)

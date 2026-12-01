@@ -12,7 +12,7 @@ techniques:
 csp: GCP
 service: GCP - Security Token Service
 tags: ["GCP", "STS", "Workload Identity Federation"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact ExchangeToken metadata.mapped_principal and log stream fields await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact ExchangeToken metadata.mapped_principal and log stream fields await lab capture."
 ---
 
 ### Event
@@ -25,7 +25,7 @@ Token exchange is the keyless initial-access entry point for compromised CI/CD w
 
 ### Log Source
 
-Google Cloud Audit Logs (**Data Access**, `cloudaudit.googleapis.com%2Fdata_access`) with `protoPayload.serviceName: sts.googleapis.com` and `protoPayload.methodName: google.identity.sts.v1.SecurityTokenService.ExchangeToken`. **Critical blind spot:** `sts.googleapis.com` Data Access logs (`ADMIN_READ`/`DATA_READ`) are **disabled by default** — you must explicitly enable Data Access audit logs for `sts.googleapis.com` in the project hosting the Workload Identity Pool (and hold `roles/logging.privateLogViewer` to inspect `_Default`). External assertion tokens and returned access tokens are never logged.
+Google Cloud Audit Logs (**Data Access**, `cloudaudit.googleapis.com%2Fdata_access`) with `protoPayload.serviceName: sts.googleapis.com` and `protoPayload.methodName: google.identity.sts.v1.SecurityTokenService.ExchangeToken`. **Critical blind spot:** `sts.googleapis.com` **`ADMIN_READ`** Data Access audit logs are **disabled by default** — you must explicitly enable `ADMIN_READ` Data Access logging for `sts.googleapis.com` in the project hosting the Workload Identity Pool (and hold `roles/logging.privateLogViewer` to inspect `_Default`). External assertion tokens and returned access tokens are never logged.
 
 ### Key Fields
 
@@ -55,7 +55,7 @@ Google Cloud Audit Logs (**Data Access**, `cloudaudit.googleapis.com%2Fdata_acce
     "@type": "type.googleapis.com/google.cloud.audit.AuditLog",
     "status": {},
     "authenticationInfo": {
-      "principalSubject": "principal://iam.googleapis.com/projects/555123456789/locations/global/workloadIdentityPools/ci-federation-pool/subject/repo:draco-fork/ops-runner:ref:refs/heads/main"
+      "principalSubject": "repo:draco-fork/ops-runner:ref:refs/heads/main"
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
@@ -68,7 +68,7 @@ Google Cloud Audit Logs (**Data Access**, `cloudaudit.googleapis.com%2Fdata_acce
     },
     "serviceName": "sts.googleapis.com",
     "methodName": "google.identity.sts.v1.SecurityTokenService.ExchangeToken",
-    "resourceName": "//iam.googleapis.com/projects/555123456789/locations/global/workloadIdentityPools/ci-federation-pool/providers/external-oidc-backdoor",
+    "resourceName": "projects/555123456789/locations/global/workloadIdentityPools/ci-federation-pool/providers/external-oidc-backdoor",
     "request": {
       "@type": "type.googleapis.com/google.identity.sts.v1.ExchangeTokenRequest",
       "grantType": "urn:ietf:params:oauth:grant-type:token-exchange",

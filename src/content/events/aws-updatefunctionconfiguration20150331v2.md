@@ -6,10 +6,11 @@ tactics:
   - privilege-escalation
 techniques:
   - T1098.003
+  - T1546
 csp: AWS
 service: AWS - Lambda
 tags: ["AWS", "Lambda"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -18,7 +19,7 @@ Changes AWS Lambda function configuration such as execution `role`, `layers`, ru
 
 ### Security Context
 
-An unauthorized execution-role change (`requestParameters.role`) or external layer attachment (`requestParameters.layers`) can manipulate cloud role permissions and backdoor serverless workloads (contextual T1098.003). Changing `role` requires `iam:PassRole` on the new role and compatible Lambda trust; effective access remains bounded by the role's policies. Attaching a layer does not prove its code ran until the updated function version is invoked.
+An unauthorized execution-role change (`requestParameters.role`) can manipulate cloud role permissions (`T1098.003`), while attaching a malicious external Lambda layer (`requestParameters.layers`) or altering runtime settings backdoors event-triggered serverless workloads (`T1546`). Changing `role` requires `iam:PassRole` on the new role and compatible Lambda trust; effective access remains bounded by the role's policies. Attaching a layer does not prove its code ran until the updated function version is invoked.
 
 ### Log Source
 
@@ -87,7 +88,7 @@ CloudTrail management event with `eventSource: lambda.amazonaws.com` and `eventN
         "codeSize": 18271
       }
     ],
-    "revisionId": "90000000-0000-4000-8000-000111001100",
+    "revisionId": "90000000-0000-4000-8000-000111001199",
     "state": "Active",
     "lastUpdateStatus": "InProgress"
   },
@@ -111,3 +112,4 @@ CloudTrail management event with `eventSource: lambda.amazonaws.com` and `eventN
 - [UpdateFunctionConfiguration API](https://docs.aws.amazon.com/lambda/latest/api/API_UpdateFunctionConfiguration.html)
 - [Lambda CloudTrail logging](https://docs.aws.amazon.com/lambda/latest/dg/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)
+- [MITRE ATT&CK T1546](https://attack.mitre.org/techniques/T1546/)

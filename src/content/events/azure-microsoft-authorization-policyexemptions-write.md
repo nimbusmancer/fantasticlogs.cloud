@@ -4,11 +4,11 @@ description: "Creates or updates an Azure Policy exemption, selectively bypassin
 tactics:
   - defense-impairment
 techniques:
-  - T1685
+  - T1484
 csp: Azure
 service: Azure - Policy
 tags: ["Azure", "Azure Policy", "Governance"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody/properties serialization for policyExemptions/write awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody/properties serialization for policyExemptions/write awaits lab capture."
 ---
 
 ### Event
@@ -17,7 +17,7 @@ Creates or modifies an Azure Policy exemption (`Microsoft.Authorization/policyEx
 
 ### Security Context
 
-Creating a scoped policy exemption is a stealthier defense-impairment alternative to deleting an entire policy assignment (`T1685`). Whereas deleting a tenant or subscription policy assignment immediately trips drift alerts across all resources, carving out a single resource group or subscription exemption lets an attacker bypass `Deny` guardrails (such as allowed VM locations/SKUs, Key Vault firewall mandates, or public-access blocks) with minimal noise. Approved security exception processes also create time-bound exemptions, so check the exemption scope, expiration date (`expiresOn`), and ticket justification.
+Creating a scoped policy exemption is a stealthier tenant/governance policy modification alternative to deleting an entire policy assignment (`T1484`). Whereas deleting a tenant or subscription policy assignment immediately trips drift alerts across all resources, carving out a single resource group or subscription exemption lets an attacker bypass `Deny` guardrails (such as allowed VM locations/SKUs, Key Vault firewall mandates, or public-access blocks) with minimal noise. Approved security exception processes also create time-bound exemptions, so check the exemption scope, expiration date (`expiresOn`), and ticket justification.
 
 ### Log Source
 
@@ -120,4 +120,4 @@ Exact field presence, `properties` serialization, and request-body omission rema
 
 - [Azure Policy: Understand Azure Policy exemption structure](https://learn.microsoft.com/en-us/azure/governance/policy/concepts/exemption-structure)
 - [Azure Policy REST API: Policy Exemptions - Create Or Update](https://learn.microsoft.com/en-us/rest/api/policy/policy-exemptions/create-or-update)
-- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)
+- [MITRE ATT&CK T1484](https://attack.mitre.org/techniques/T1484/)

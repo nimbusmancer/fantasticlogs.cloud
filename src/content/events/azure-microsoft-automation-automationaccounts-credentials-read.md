@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Automation
 tags: ["Azure", "Automation"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). ARM GET read operations are not emitted to the default Azure Activity Log; no native audit JSON fixture is fabricated."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). ARM GET read operations are not emitted to the default Azure Activity Log; no native audit JSON fixture is fabricated."
 ---
 
 ### Event
@@ -21,16 +21,16 @@ Enumerating Automation credential assets provides cloud service discovery (conte
 
 ### Log Source
 
-This is an ARM RBAC permission / REST `GET` operation, **not a native Azure Activity Log event**. Azure Activity Log records `write`, `delete`, and `action` control-plane operations, and does **not** emit records for standard ARM `GET` read requests. To monitor Automation credential lifecycle changes and runtime usage, enable Azure Automation resource diagnostic logs (`AuditEvent` and `JobLogs` categories routed to `AzureDiagnostics`) and monitor companion `Microsoft.Automation/automationAccounts/runbooks/write` and `jobs/write` Activity Logs.
+This is an ARM RBAC permission / REST `GET` operation, **not a native Azure Activity Log event**. Azure Activity Log records `write`, `delete`, and `action` control-plane operations, and does **not** emit records for standard ARM `GET` read requests. To monitor Automation credential lifecycle mutations (create/update/delete; `AuditEvent` does not log ARM `GET` reads) and runtime usage, enable Azure Automation resource diagnostic logs (`AuditEvent` and `JobLogs` categories routed to `AzureDiagnostics`) and monitor companion `Microsoft.Automation/automationAccounts/runbooks/write` and `jobs/write` Activity Logs.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `resourceId` | Targeted Automation account and credential asset name (when observed via diagnostic `AuditEvent` or client telemetry). |
-| `operationName` | Operation recorded in Automation `AuditEvent` diagnostic logs when enabled, or companion `jobs/write` / `runbooks/write` in `AzureActivity`. |
+| `resourceId` | Targeted Automation account and credential asset name (when observed via diagnostic `AuditEvent` mutations or companion Activity logs). |
+| `operationName` | Create/update/delete mutation recorded in Automation `AuditEvent` diagnostic logs when enabled, or companion `jobs/write` / `runbooks/write` in `AzureActivity`. |
 | `caller` | Principal or managed identity accessing or modifying the Automation account (from companion Activity/Diagnostic logs). |
-| `properties.userName` | Returned asset username metadata (never includes password material). |
+| `properties.userName` | REST API response metadata field (not emitted to `AzureActivity` or `AuditEvent`); returns username only and never password material. |
 
 ### What to Investigate
 

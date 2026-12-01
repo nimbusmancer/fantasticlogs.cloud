@@ -8,7 +8,7 @@ techniques:
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact CreateServiceAccount audit fields await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; exact CreateServiceAccount audit fields await lab capture."
 ---
 
 ### Event
@@ -17,7 +17,7 @@ reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE A
 
 ### Security Context
 
-Creating a covert service account disguised with an infrastructure-like name (`monitoring-sync`, `backup-helper`) is a foundational cloud persistence step (`T1136.003`, GCP parity with AWS `iam:CreateUser` / `iam:CreateRole`), typically followed immediately by [add-iam-policy-binding](/events/gcp-add-iam-policy-binding/) and [google.iam.admin.v1.CreateServiceAccountKey](/events/gcp-google-iam-admin-v1-createserviceaccountkey/) or [google.iam.admin.v1.SetIAMPolicy](/events/gcp-google-iam-admin-v1-setiampolicy-or-setiampolicy/). Terraform and workload deployments create service accounts routinely, so correlate creation with subsequent role grants and key creation.
+Creating a covert service account disguised with an infrastructure-like name (`monitoring-sync`, `backup-helper`) is a foundational cloud persistence step (`T1136.003`, GCP parity with AWS `iam:CreateUser` and Azure `Add Service Principal` / `Add Application`), typically followed immediately by [add-iam-policy-binding](/events/gcp-add-iam-policy-binding/) and [google.iam.admin.v1.CreateServiceAccountKey](/events/gcp-google-iam-admin-v1-createserviceaccountkey/) or [google.iam.admin.v1.SetIAMPolicy](/events/gcp-google-iam-admin-v1-setiampolicy-or-setiampolicy/). Terraform and workload deployments create service accounts routinely, so correlate creation with subsequent role grants and key creation.
 
 ### Log Source
 

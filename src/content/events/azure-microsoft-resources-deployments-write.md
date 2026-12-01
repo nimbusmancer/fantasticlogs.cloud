@@ -5,11 +5,10 @@ tactics:
   - execution
 techniques:
   - T1072
-  - T1651
 csp: Azure
 service: Azure - Resource Manager
 tags: ["Azure", "ARM", "Deployments"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log nested template and deploymentScripts correlation fields await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; Activity Log nested template and deploymentScripts correlation fields await lab capture."
 ---
 
 ### Event
@@ -18,11 +17,11 @@ Submits an Azure Resource Manager (ARM) JSON template or compiled Bicep deployme
 
 ### Security Context
 
-ARM template deployments provide a native cloud orchestration and code-execution mechanism (`T1072`, `T1651`). Adversaries use ARM templates and `deploymentScripts` to deploy VM extensions at scale, run arbitrary PowerShell/Bash code with an attached user-assigned Managed Identity without logging into a VM, or use `Complete` deployment mode (`mode: "Complete"`) to destructively wipe unreferenced resources in a resource group. Because legitimate Terraform/Bicep pipelines and Azure Portal wizards emit `deployments/write` constantly, prioritize unexpected callers, interactive CLI/Portal submissions to production resource groups, deployments spawning `Microsoft.Resources/deploymentScripts/write`, and unexpected `Complete` mode runs.
+ARM template deployments provide a native cloud infrastructure-as-code orchestration mechanism (`T1072`, matching AWS CloudFormation `CreateStack`). Adversaries use ARM templates and `deploymentScripts` to deploy VM extensions at scale (which emit their own `extensions/write` events), run arbitrary PowerShell/Bash code with an attached user-assigned Managed Identity without logging into a VM, or use `Complete` deployment mode (`mode: "Complete"`) to destructively wipe unreferenced resources in a resource group. Because legitimate Terraform/Bicep pipelines and Azure Portal wizards emit `deployments/write` constantly, prioritize unexpected callers, interactive CLI/Portal submissions to production resource groups, deployments spawning `Microsoft.Resources/deploymentScripts/write`, and unexpected `Complete` mode runs.
 
 ### Log Source
 
-Azure Activity Log (`Administrative` category), with `operationName.value: Microsoft.Resources/deployments/write`. The Activity Log records the deployment metadata and status but does not inline the full template JSON; inspect the deployment history (`az deployment group show` / `Microsoft.Resources/deployments/operations`) and correlate child operations sharing the same `correlationId`.
+Azure Activity Log (`Administrative` category), with `operationName.value: Microsoft.Resources/deployments/write`. **Scope caveat:** resource-group and subscription deployments emit to the Subscription Activity Log, whereas **management-group and tenant-scoped deployments** log to the **Tenant / Directory Activity Log** (which requires a tenant-level Diagnostic Setting to collect centrally). The Activity Log records deployment metadata and status but does not inline the full template JSON; inspect deployment history (`az deployment group show` / `Microsoft.Resources/deployments/operations`) and correlate child operations sharing the same `correlationId`.
 
 ### Key Fields
 
@@ -122,4 +121,3 @@ Exact field presence, deployment-scope variations (subscription/tenant vs. resou
 - [Azure Resource Manager REST API: Deployments - Create Or Update](https://learn.microsoft.com/en-us/rest/api/resources/deployments/create-or-update)
 - [Azure Resource Manager: Use deployment scripts in Bicep and ARM templates](https://learn.microsoft.com/en-us/azure/azure-resource-manager/templates/deployment-script-template)
 - [MITRE ATT&CK T1072](https://attack.mitre.org/techniques/T1072/)
-- [MITRE ATT&CK T1651](https://attack.mitre.org/techniques/T1651/)

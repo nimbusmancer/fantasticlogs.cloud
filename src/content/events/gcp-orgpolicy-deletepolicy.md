@@ -4,11 +4,11 @@ description: "Deletes a GCP Organization Policy constraint from an organization,
 tactics:
   - defense-impairment
 techniques:
-  - T1685
+  - T1484
 csp: GCP
 service: GCP - Organization Policy
 tags: ["GCP", "Organization Policy"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact OrgPolicy v2 DeletePolicy audit fields await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact OrgPolicy v2 DeletePolicy audit fields await lab capture."
 ---
 
 ### Event
@@ -17,7 +17,7 @@ reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE A
 
 ### Security Context
 
-Deleting an organization-wide security policy constraint (such as `iam.allowedPolicyMemberDomains`, `storage.publicAccessPrevention`, `iam.disableServiceAccountKeyCreation`, or `compute.requireOsLogin`) immediately strips that preventive control across every inheriting folder and project in the organization (`T1685`, GCP direct parity with AWS `organizations:DetachPolicy`). Deleting a **project-level** override that had weakened a parent org policy can be benign hardening, so always check both the scope (`organizations/*` vs. `projects/*`) and the prior policy state.
+Deleting an organization-wide security policy constraint (such as `iam.allowedPolicyMemberDomains`, `storage.publicAccessPrevention`, `iam.disableServiceAccountKeyCreation`, or `compute.requireOsLogin`) immediately strips that preventive control across every inheriting folder and project in the organization (`T1484`, GCP direct parity with AWS `organizations:DetachPolicy` and Azure `policyAssignments/delete`). Deleting a **project-level** override that had weakened a parent org policy can be benign hardening, so always check both the scope (`organizations/*` vs. `projects/*`) and the prior policy state.
 
 ### Log Source
 
@@ -97,4 +97,4 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 
 - [Organization Policy API v2: organizations.policies.delete](https://docs.cloud.google.com/resource-manager/docs/reference/orgpolicy/rest/v2/organizations.policies/delete)
 - [Organization Policy Audit Logging](https://docs.cloud.google.com/resource-manager/docs/organization-policy/audit-logging)
-- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)
+- [MITRE ATT&CK T1484](https://attack.mitre.org/techniques/T1484/)

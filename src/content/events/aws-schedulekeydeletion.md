@@ -3,14 +3,13 @@ title: ScheduleKeyDeletion
 description: Schedules KMS key deletion and makes the pending key unavailable for cryptographic operations.
 tactics:
   - impact
-  - defense-impairment
 techniques:
   - T1485
-  - T1685
+  - T1490
 csp: AWS
 service: AWS - KMS
 tags: ["AWS", "KMS"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; deletionDate timestamp encoding requires lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; deletionDate timestamp encoding requires lab capture."
 ---
 
 ### Event
@@ -19,7 +18,7 @@ Schedules deletion of a KMS key with a 7–30 day waiting period, defaulting to 
 
 ### Security Context
 
-Unauthorized key destruction can cause data loss (T1485) and impair tools or logging pipelines that depend on it (T1685). Approved key retirement is also legitimate. Assess key type, replicas, dependent ciphertext, and independent recoverable copies rather than claiming every encrypted record is immediately erased.
+Unauthorized key destruction renders KMS-encrypted data irrecoverable (`T1485`) and destroys decryption access to KMS-encrypted backups, snapshots, and recovery points (`T1490`, matching GCP `DestroyCryptoKeyVersion` and Azure `KeyVault/vaults/delete`). Approved key retirement is also legitimate. Assess key type, replicas, dependent ciphertext, and independent recoverable copies rather than claiming every encrypted record is immediately erased.
 
 The mapping describes a possible adversarial sequence, not a verdict on every occurrence.
 
@@ -104,4 +103,4 @@ CloudTrail management event with `eventSource: kms.amazonaws.com` and `eventName
 - [CancelKeyDeletion API](https://docs.aws.amazon.com/kms/latest/APIReference/API_CancelKeyDeletion.html)
 - [KMS CloudTrail logging](https://docs.aws.amazon.com/kms/latest/developerguide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)
-- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)
+- [MITRE ATT&CK T1490](https://attack.mitre.org/techniques/T1490/)

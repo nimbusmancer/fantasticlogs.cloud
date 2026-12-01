@@ -3,12 +3,13 @@ title: DeactivateMFADevice
 description: Deactivates a specified MFA device and removes its association with a user.
 tactics:
   - defense-impairment
+  - persistence
 techniques:
   - T1556.006
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -17,7 +18,7 @@ Deactivates the specified MFA device and disassociates it from the target IAM us
 
 ### Security Context
 
-Unauthorized MFA deactivation weakens authentication controls (`T1556.006`). Device replacement, loss recovery, and offboarding are routine legitimate uses. A caller modifying their own device is not inherently malicious.
+Unauthorized MFA deactivation weakens authentication controls and can enable persistent password-only access to a compromised account (`T1556.006`). Device replacement, loss recovery, and offboarding are routine legitimate uses. A caller modifying their own device is not inherently malicious.
 
 ### Log Source
 

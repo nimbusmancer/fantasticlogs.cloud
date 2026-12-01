@@ -3,23 +3,21 @@ title: Microsoft.CognitiveServices/accounts/listKeys/action
 description: "Retrieves static API keys for an Azure OpenAI Service, Azure AI Foundry, or Azure AI Services account."
 tactics:
   - credential-access
-  - impact
 techniques:
   - T1552
-  - T1496.004
 csp: Azure
 service: Azure - AI Services
 tags: ["Azure", "Azure OpenAI", "AI Security", "LLMjacking"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log properties serialization for CognitiveServices listKeys/action awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log properties serialization for CognitiveServices listKeys/action awaits lab capture."
 ---
 
 ### Event
 
-Invokes the ARM `listKeys` action (`Microsoft.CognitiveServices/accounts/listKeys/action`) to retrieve static `key1` and `key2` API keys for an Azure OpenAI Service, Azure AI Foundry hub/services account, or Azure AI Services resource. Unless `disableLocalAuth: true` is enforced on the AI resource, these long-lived keys allow unauthenticated-by-Entra HTTPS calls to deploy or invoke frontier LLM endpoints (such as GPT-4o/o-series), query fine-tuned models, or access Assistants/Files stores from anywhere permitted by the resource's network firewall.
+Invokes the ARM `listKeys` action (`Microsoft.CognitiveServices/accounts/listKeys/action`) to retrieve static `key1` and `key2` API keys for an Azure OpenAI Service, Azure AI Foundry hub/services account, or Azure AI Services resource. Unless `disableLocalAuth: true` is enforced on the AI resource, these long-lived keys allow unauthenticated-by-Entra HTTPS calls to invoke frontier LLM endpoints (such as GPT-4o/o-series), query fine-tuned models, or access Assistants/Files stores from anywhere permitted by the resource's network firewall (creating new model deployments via `deployments/write` requires ARM/Entra RBAC rather than static data-plane API keys).
 
 ### Security Context
 
-Harvesting Azure OpenAI / AI Services API keys is the Azure counterpart to AWS Bedrock **LLMjacking** (`T1552`, `T1496.004`). Attackers with `Cognitive Services Contributor`, `Contributor`, or `Owner` harvest static API keys to resell high-quota GPT/frontier-model inference externally (running up massive token billing spikes), exfiltrate uploaded Assistants/fine-tuning datasets, or interact with enterprise RAG endpoints while bypassing Entra ID Conditional Access and sign-in monitoring entirely. IaC deployments and Azure AI Foundry Studio views also invoke `listKeys/action`, so baseline approved principals and disable local key auth (`disableLocalAuth: true`) in favor of Entra RBAC.
+Harvesting Azure OpenAI / AI Services API keys is a high-value cloud credential-access action (`T1552`, matching all sibling Azure `*listKeys/action` events) that frequently precedes Azure **LLMjacking**. Attackers with `Cognitive Services Contributor`, `Contributor`, or `Owner` harvest static API keys to resell high-quota GPT/frontier-model inference externally (running up massive token billing spikes), exfiltrate uploaded Assistants/fine-tuning datasets, or interact with enterprise RAG endpoints while bypassing Entra ID Conditional Access and sign-in monitoring entirely. IaC deployments and Azure AI Foundry Studio views also invoke `listKeys/action`, so baseline approved principals and disable local key auth (`disableLocalAuth: true`) in favor of Entra RBAC.
 
 ### Log Source
 
@@ -121,4 +119,3 @@ Azure Activity Log (`Administrative` category), with `operationName.value: Micro
 - [Azure AI Services REST API: Accounts - List Keys](https://learn.microsoft.com/en-us/rest/api/aiservices/accountmanagement/accounts/list-keys)
 - [Disable local authentication in Azure AI services](https://learn.microsoft.com/en-us/azure/ai-services/disable-local-auth)
 - [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)
-- [MITRE ATT&CK T1496.004](https://attack.mitre.org/techniques/T1496/004/)

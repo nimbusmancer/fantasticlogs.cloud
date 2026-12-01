@@ -4,11 +4,11 @@ description: "Creates a new RDS DB instance from a snapshot."
 tactics:
   - collection
 techniques:
-  - T1530
+  - T1213.006
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -17,7 +17,7 @@ Restores a DB snapshot into a new RDS DB instance rather than overwriting the so
 
 ### Security Context
 
-An unauthorized restore can stage Data from Cloud Storage (contextual T1530) — for example, restoring a production snapshot into a sandbox subnet with weaker network rules or resetting the master password afterward. Disaster recovery and testing commonly restore snapshots. A `creating` response is not an available database, and a different subnet-group name does not establish a different VPC or bypassed controls.
+An unauthorized restore can stage cloud database collection (contextual `T1213.006`) — for example, restoring a production snapshot into a sandbox subnet with weaker network rules or resetting the master password afterward. Disaster recovery and testing commonly restore snapshots. A `creating` response is not an available database, and a different subnet-group name does not establish a different VPC or bypassed controls.
 
 ### Log Source
 
@@ -113,4 +113,4 @@ AWS CloudTrail management event with `eventSource: rds.amazonaws.com` and `event
 - [RestoreDBInstanceFromDBSnapshot API](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_RestoreDBInstanceFromDBSnapshot.html)
 - [Sharing a DB snapshot](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ShareSnapshot.html)
 - [RDS CloudTrail logging](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/logging-using-cloudtrail.html)
-- [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)
+- [MITRE ATT&CK T1213.006](https://attack.mitre.org/techniques/T1213/006/)

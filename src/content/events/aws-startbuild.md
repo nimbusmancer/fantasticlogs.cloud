@@ -3,12 +3,15 @@ title: StartBuild
 description: "Starts a CodeBuild build with optional execution overrides."
 tactics:
   - execution
+  - privilege-escalation
 techniques:
-  - T1059
+  - T1677
+  - T1648
+  - T1548.005
 csp: AWS
 service: AWS - CodeBuild
 tags: ["AWS", "CodeBuild"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; buildspecOverride CloudTrail logging/truncation requires lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; buildspecOverride CloudTrail logging/truncation requires lab capture."
 ---
 
 ### Event
@@ -17,7 +20,7 @@ Starts a build for an AWS CodeBuild project, optionally overriding its source re
 
 ### Security Context
 
-An unauthorized `buildspecOverride` can execute arbitrary shell code inside the build container and access the project's CodeBuild IAM service role (T1059) — a common AWS privilege-escalation and credential-theft path when callers can trigger builds with higher-privileged roles. Normal CI/CD pipelines use the same API. Access is bounded by the actual service-role policies, VPC placement, and build environment.
+An unauthorized `buildspecOverride` can inject arbitrary commands into a managed CI/CD build pipeline (`T1677` — Poisoned Pipeline Execution) executing inside an ephemeral build container (`T1648` — Serverless Execution, matching GCP `CloudBuild.CreateBuild`) and access or override the project's privileged CodeBuild IAM service role (`T1548.005` — Temporary Elevated Cloud Access via `serviceRoleOverride`/`iam:PassRole` or project role inheritance). Normal CI/CD pipelines use the same API. Access is bounded by the actual service-role policies, VPC placement, and build environment.
 
 ### Log Source
 
@@ -103,4 +106,6 @@ CloudTrail management event with `eventSource: codebuild.amazonaws.com` and `eve
 
 - [StartBuild API](https://docs.aws.amazon.com/codebuild/latest/APIReference/API_StartBuild.html)
 - [CodeBuild CloudTrail logging](https://docs.aws.amazon.com/codebuild/latest/userguide/logging-using-cloudtrail.html)
-- [MITRE ATT&CK T1059](https://attack.mitre.org/techniques/T1059/)
+- [MITRE ATT&CK T1677](https://attack.mitre.org/techniques/T1677/)
+- [MITRE ATT&CK T1648](https://attack.mitre.org/techniques/T1648/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

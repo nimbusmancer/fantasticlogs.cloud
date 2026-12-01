@@ -3,14 +3,12 @@ title: ModifyDBClusterSnapshotAttribute
 description: "Shares an Amazon Aurora DB cluster snapshot with external AWS accounts or makes an unencrypted cluster snapshot public."
 tactics:
   - exfiltration
-  - collection
 techniques:
   - T1537
-  - T1530
 csp: AWS
 service: AWS - RDS
-tags: ["AWS", "RDS", "Aurora", "Exfiltration"]
-reviewNote: "Full audit reviewed: November 29, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+tags: ["AWS", "RDS", "Aurora", "Snapshots"]
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -19,7 +17,7 @@ Modifies access attributes (`attributeName: "restore"`) on a manual Amazon Auror
 
 ### Security Context
 
-Sharing an Aurora cluster snapshot to an unauthorized external AWS account or `"all"` is a direct cloud-to-cloud database exfiltration mechanism (`T1537`, `T1530`), matching `ModifyDBSnapshotAttribute` for standalone RDS instances. If the snapshot is encrypted with a customer-managed KMS key, the attacker must also grant the external account `kms:CreateGrant` / `kms:Decrypt` on that key (`PutKeyPolicy` or `CreateGrant`). Legitimate cross-account DR replication or staging-environment refreshes may share cluster snapshots to known internal AWS Organization accounts, so alert immediately on `"all"` or any destination account ID outside your AWS Organization.
+Sharing an Aurora cluster snapshot to an unauthorized external AWS account or `"all"` is a direct cloud-to-cloud database exfiltration mechanism (`T1537`), matching `ModifyDBSnapshotAttribute` for standalone RDS instances. If the snapshot is encrypted with a customer-managed KMS key, the attacker must also grant the external account `kms:CreateGrant` / `kms:Decrypt` on that key (`PutKeyPolicy` or `CreateGrant`). Legitimate cross-account DR replication or staging-environment refreshes may share cluster snapshots to known internal AWS Organization accounts, so alert immediately on `"all"` or any destination account ID outside your AWS Organization.
 
 ### Log Source
 
@@ -104,4 +102,3 @@ AWS CloudTrail management event (`managementEvent: true`) with `eventSource: rds
 - [Amazon RDS API: ModifyDBClusterSnapshotAttribute](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_ModifyDBClusterSnapshotAttribute.html)
 - [Sharing an Amazon Aurora DB cluster snapshot](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/USER_ShareSnapshot.html)
 - [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)
-- [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)

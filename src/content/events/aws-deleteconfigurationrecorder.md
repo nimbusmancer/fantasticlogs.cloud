@@ -4,11 +4,11 @@ description: Deletes a customer-managed AWS Config recorder in one Region.
 tactics:
   - defense-impairment
 techniques:
-  - T1685
+  - T1685.002
 csp: AWS
 service: AWS - Config
 tags: ["AWS", "Config"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -17,7 +17,7 @@ Deletes the named customer-managed AWS Config recorder in one Region. It does no
 
 ### Security Context
 
-Unauthorized recorder deletion blinds ongoing AWS Config change tracking and compliance rules (`T1685`), while approved retirement uses the same API.
+Unauthorized recorder deletion blinds ongoing AWS Config change tracking and compliance rules (`T1685.002`), while approved retirement uses the same API.
 
 ### Log Source
 
@@ -83,4 +83,4 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: config.am
 
 - [DeleteConfigurationRecorder API](https://docs.aws.amazon.com/config/latest/APIReference/API_DeleteConfigurationRecorder.html)
 - [Config API logging with CloudTrail](https://docs.aws.amazon.com/config/latest/developerguide/log-api-calls.html)
-- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)
+- [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

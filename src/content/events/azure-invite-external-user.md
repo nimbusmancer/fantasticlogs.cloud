@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and modifiedProperties serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; targetResources ordering and modifiedProperties serialization await lab capture."
 ---
 
 ### Event
@@ -70,7 +70,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
   "targetResources": [
     {
       "id": "30000000-0000-4000-8000-001010011100",
-      "displayName": "outside.draco_evilcorp.example#EXT#@fantasticlogs.cloud",
+      "displayName": "outside.draco",
       "type": "User",
       "userPrincipalName": "outside.draco_evilcorp.example#EXT#@fantasticlogs.cloud",
       "groupType": null,

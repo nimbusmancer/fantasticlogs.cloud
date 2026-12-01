@@ -7,8 +7,8 @@ techniques:
   - T1021.008
 csp: Azure
 service: Azure - Bastion
-tags: ["Azure", "Bastion", "Lateral Movement"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; MicrosoftAzureBastionAuditLogs column casing and OperationName values for Portal vs. native-client tunnels await lab capture."
+tags: ["Azure", "Bastion"]
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; MicrosoftAzureBastionAuditLogs column casing and OperationName values for Portal vs. native-client tunnels await lab capture."
 ---
 
 ### Event
@@ -29,7 +29,9 @@ Azure Bastion resource logs (`Category: BastionAuditLogs`), routed via Diagnosti
 | --- | --- |
 | `Category` | Identifies Azure Bastion session telemetry (`BastionAuditLogs` -> `MicrosoftAzureBastionAuditLogs`). |
 | `OperationName` | Session lifecycle action (`Microsoft.Network/BastionHost/connect` vs. `Microsoft.Network/BastionHost/disconnect`). |
-| `UserName` | Guest OS account name used to authenticate to the target VM (note: verify the Entra user from correlated Portal/CLI sign-in or ARM shareable-link logs). |
+| `UserEmail` | Entra ID user email/UPN initiating the Bastion session when populated (check first before falling back to IP/time sign-in correlation). |
+| `UserName` | Guest OS account name used to authenticate to the target VM (may be a generic local admin such as `azureuser` or `Administrator`). |
+| `TunnelId` | Unique session/tunnel identifier linking `connect`, `disconnect`, and session-recording events. |
 | `Protocol` | Remote protocol tunneled (`ssh` or `rdp`). |
 | `ClientIpAddress` | Client source IP initiating the Bastion session (paired with `ClientPort`). |
 | `TargetResourceId` | Full ARM resource ID of the target Virtual Machine (paired with private `TargetVMIPAddress`). |
@@ -37,7 +39,7 @@ Azure Bastion resource logs (`Category: BastionAuditLogs`), routed via Diagnosti
 
 ### What to Investigate
 
-1. Correlate `ClientIpAddress` and `SessionStartTime` with [Entra interactive sign-ins](/events/azure-entra-signinlogs-interactive/) to attribute the Bastion session to an Entra ID principal (especially when `UserName` is a generic local admin such as `azureuser` or `Administrator`).
+1. Check `UserEmail` and `TunnelId` first to identify the Entra principal and pair matching `connect`/`disconnect` records; where `UserEmail` is absent (for example, shareable links or native-client flows), correlate `ClientIpAddress` and `SessionStartTime` with [Entra interactive sign-ins](/events/azure-entra-signinlogs-interactive/).
 2. Check for preceding control-plane credential or access prep on the target VM: [SSH public key writes](/events/azure-microsoft-compute-sshpublickeys-write/), [VM extensions](/events/azure-microsoft-compute-virtualmachines-extensions-write/), [VM Run Command](/events/azure-microsoft-compute-virtualmachines-runcommand-action/), [Serial Console connections](/events/azure-microsoft-serialconsole-serialports-connect-action/), or `Microsoft.Network/bastionHosts/createShareableLinks/action`.
 3. Inspect guest OS authentication logs (`4624`/`4688` on Windows, `sshd`/auditd on Linux) on `TargetVMIPAddress` during the session window (`connect` through `disconnect`), and review Defender for Servers / EDR telemetry.
 4. Audit [Managed Identity sign-ins](/events/azure-entra-signinlogs-managedidentity/) for the target VM's Managed Identity to check for IMDS token theft during the interactive session.
@@ -55,7 +57,9 @@ Exact field presence, `OperationName` casing, and native-client `tunnel` event v
   "OperationName": "Microsoft.Network/BastionHost/connect",
   "Protocol": "ssh",
   "ResourceType": "VM",
+  "UserEmail": "draco@fantasticlogs.cloud",
   "UserName": "azureadmin",
+  "TunnelId": "90000000-0000-4000-8000-000600000011",
   "ClientIpAddress": "203.0.113.66",
   "ClientPort": 53812,
   "TargetResourceId": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Compute/virtualMachines/vm-occamy-jump01",

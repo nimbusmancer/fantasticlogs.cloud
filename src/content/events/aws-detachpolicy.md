@@ -4,11 +4,11 @@ description: "Detaches an AWS Organizations policy (such as an SCP or RCP) from 
 tactics:
   - defense-impairment
 techniques:
-  - T1685
+  - T1484
 csp: AWS
 service: AWS - Organizations
 tags: ["AWS", "Organizations"]
-reviewNote: "Full audit reviewed: November 28, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -17,7 +17,7 @@ Detaches an AWS Organizations policy (`policyId` — such as a Service Control P
 
 ### Security Context
 
-Organizations commonly use SCPs and RCPs to block `cloudtrail:StopLogging`, `guardduty:DeleteDetector`, `organizations:LeaveOrganization`, unapproved AWS Regions, or external data exfiltration. An attacker with management-account or delegated-administrator access who calls `DetachPolicy` removes those preventative guardrails across entire OUs or target accounts (T1685 — Disable or Modify Tools). Legitimate OU migrations and guardrail refactoring use the same API, so alert on every detachment and verify against approved governance tickets.
+Organizations commonly use SCPs and RCPs to block `cloudtrail:StopLogging`, `guardduty:DeleteDetector`, `organizations:LeaveOrganization`, unapproved AWS Regions, or external data exfiltration. An attacker with management-account or delegated-administrator access who calls `DetachPolicy` removes those preventative guardrails across entire OUs or target accounts (`T1484` — Domain or Tenant Policy Modification). Legitimate OU migrations and guardrail refactoring use the same API, so alert on every detachment and verify against approved governance tickets.
 
 ### Log Source
 
@@ -98,4 +98,4 @@ AWS CloudTrail management event with `eventSource: organizations.amazonaws.com` 
 - [DetachPolicy API](https://docs.aws.amazon.com/organizations/latest/APIReference/API_DetachPolicy.html)
 - [Service control policies (SCPs)](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html)
 - [Organizations CloudTrail logging](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_cloudtrail-integration.html)
-- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)
+- [MITRE ATT&CK T1484](https://attack.mitre.org/techniques/T1484/)

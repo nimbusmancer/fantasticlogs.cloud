@@ -8,11 +8,11 @@ tactics:
 techniques:
   - T1648
   - T1546
-  - T1548
+  - T1548.005
 csp: Azure
 service: Azure - Logic Apps
 tags: ["Azure", "Logic Apps", "Serverless"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log properties serialization for Logic Apps workflow writes awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log properties serialization for Logic Apps workflow writes awaits lab capture."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ Creates a new Azure Logic App (Consumption) workflow or overwrites the JSON work
 
 ### Security Context
 
-Abusing Azure Logic Apps—especially Microsoft Sentinel SOAR playbooks or automation workflows attached to high-privilege Managed Identities—is a well-documented serverless execution (`T1648`), event-triggered persistence (`T1546`), and privilege-escalation (`T1548`) vector. A `Logic App Contributor` or `Contributor` who modifies an existing Logic App inherits its already-granted Managed Identity roles and OAuth API connections, allowing them to call ARM or Graph endpoints or exfiltrate outputs to an external webhook via an HTTP action. Logic App Standard workflows instead run on App Service (`Microsoft.Web/sites/config/write`). Normal SOAR playbook development and business workflow updates emit this event routinely.
+Abusing Azure Logic Apps—especially Microsoft Sentinel SOAR playbooks or automation workflows attached to high-privilege Managed Identities—is a well-documented serverless execution (`T1648`), event-triggered persistence (`T1546`), and privilege-escalation (`T1548.005`) vector. A `Logic App Contributor` or `Contributor` who modifies an existing Logic App inherits its already-granted Managed Identity roles and OAuth API connections, allowing them to call ARM or Graph endpoints or exfiltrate outputs to an external webhook via an HTTP action. Logic App Standard workflows instead run on App Service (`Microsoft.Web/sites/config/write`). Normal SOAR playbook development and business workflow updates emit this event routinely.
 
 ### Log Source
 
@@ -126,4 +126,4 @@ Exact field presence, `subStatus` values (`OK` vs. `Created`), and `properties` 
 - [Azure Logic Apps: Monitor run status, review trigger history, and set up alerts](https://learn.microsoft.com/en-us/azure/logic-apps/monitor-workflows-collect-diagnostic-data)
 - [MITRE ATT&CK T1648](https://attack.mitre.org/techniques/T1648/)
 - [MITRE ATT&CK T1546](https://attack.mitre.org/techniques/T1546/)
-- [MITRE ATT&CK T1548](https://attack.mitre.org/techniques/T1548/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

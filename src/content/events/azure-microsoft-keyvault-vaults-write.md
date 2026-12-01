@@ -7,11 +7,11 @@ tactics:
   - privilege-escalation
 techniques:
   - T1098.003
-  - T1685
+  - T1686.001
 csp: Azure
 service: Azure - Key Vault
 tags: ["Azure", "Key Vault", "RBAC"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log request-body omission and ARM Change Analysis diffing for vaults/write await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log request-body omission and ARM Change Analysis diffing for vaults/write await lab capture."
 ---
 
 ### Event
@@ -20,7 +20,7 @@ Creates a new Azure Key Vault or performs a full `PUT` configuration update (`Mi
 
 ### Security Context
 
-Flipping `enableRbacAuthorization` on an existing Key Vault is a subtle privilege-escalation and defense-impairment pivot (`T1098.003`, `T1685`). Because Azure RBAC `Owner` or `Key Vault Contributor` can edit vault properties without holding data-plane secret-read permissions, an attacker can flip a RBAC-protected vault back to Access Policies (`enableRbacAuthorization: false`) and inject their own `accessPolicies[]` entry—or flip an Access Policy vault to RBAC (`true`) where they already inherit a subscription-level `Key Vault Administrator` role—while bypassing alerts tuned solely to `accessPolicies/write` or `VaultPatch`. Note that once `enablePurgeProtection: true` is enabled on a vault, it cannot be disabled via `vaults/write`.
+Flipping `enableRbacAuthorization` or weakening `publicNetworkAccess` / `networkAcls.defaultAction` on an existing Key Vault is a subtle privilege-escalation (`T1098.003`) and cloud-firewall impairment (`T1686.001`) pivot. Because Azure RBAC `Owner` or `Key Vault Contributor` can edit vault properties without holding data-plane secret-read permissions, an attacker can flip a RBAC-protected vault back to Access Policies (`enableRbacAuthorization: false`) and inject their own `accessPolicies[]` entry—or flip an Access Policy vault to RBAC (`true`) where they already inherit a subscription-level `Key Vault Administrator` role—and open `networkAcls.defaultAction: Allow` while bypassing alerts tuned solely to `accessPolicies/write` or `VaultPatch`. Note that once `enablePurgeProtection: true` is enabled on a vault, it cannot be disabled via `vaults/write`.
 
 ### Log Source
 
@@ -122,4 +122,4 @@ Azure Activity Log (`Administrative` category), with `operationName.value: Micro
 - [Azure Key Vault REST API: Vaults - Create Or Update](https://learn.microsoft.com/en-us/rest/api/keyvault/keyvault/vaults/create-or-update)
 - [Provide access to Key Vault keys, certificates, and secrets with Azure RBAC](https://learn.microsoft.com/en-us/azure/key-vault/general/rbac-guide)
 - [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)
-- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)
+- [MITRE ATT&CK T1686.001](https://attack.mitre.org/techniques/T1686/001/)

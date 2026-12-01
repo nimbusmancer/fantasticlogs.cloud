@@ -8,26 +8,26 @@ techniques:
 csp: AWS
 service: AWS - EKS
 tags: ["AWS", "EKS", "Kubernetes"]
-reviewNote: "Full audit reviewed: November 29, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; EKS CloudWatch kube-apiserver-audit user.extra ARN mapping and ResponseStarted staging await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; EKS CloudWatch kube-apiserver-audit user.extra ARN mapping and ResponseStarted staging await lab capture."
 ---
 
 ### Event
 
-Records a Kubernetes API Server audit event (`apiVersion: audit.k8s.io/v1`, `kind: Event`) delivered to Amazon CloudWatch Logs (`/aws/eks/<cluster-name>/cluster`, log stream `kube-apiserver-audit-*`) whenever a user or workload invokes `kubectl exec` (`verb: "create"`, `objectRef.resource: "pods"`, `objectRef.subresource: "exec"`) inside a running Amazon EKS pod. AWS CloudTrail does **not** log in-cluster Kubernetes API actions such as `pods/exec`—only EKS control-plane audit logs capture this activity.
+Records a Kubernetes API Server audit event (`apiVersion: audit.k8s.io/v1`, `kind: Event`) delivered to Amazon CloudWatch Logs (`/aws/eks/<cluster-name>/cluster`, log stream `kube-apiserver-audit-*`) whenever a user or workload invokes `kubectl exec` (`objectRef.resource: "pods"`, `objectRef.subresource: "exec"`) inside a running Amazon EKS pod. **Kubernetes 1.30+ protocol nuance:** modern `kubectl` (1.30/1.31+) defaults to WebSocket exec streaming and emits `verb: "get"`, whereas older SPDY clients emit `verb: "create"`—detections must match `verb in ("create", "get")` on `objectRef.subresource == "exec"`. AWS CloudTrail does **not** log in-cluster Kubernetes API actions such as `pods/exec`—only EKS control-plane audit logs capture this activity.
 
 ### Security Context
 
-Interactive container shell execution via `pods/exec` (`T1609`) gives attackers immediate access to mounted Kubernetes Secrets, IAM Roles for Service Accounts (IRSA) / EKS Pod Identity OIDC tokens, node IMDS (if IMDSv2 hop limit is >1), and privileged container escape paths—providing full cross-cloud Kubernetes parity with GCP GKE `io.k8s.core.v1.pods.exec.create` and Azure AKS `AKSAuditAdmin` `pods/exec`. Because `kubectl exec` upgrades to SPDY/WebSocket (`responseStatus.code: 101`), EKS audit logs reveal the initial command in `requestURI` (for example, `command=%2Fbin%2Fsh`) and the AWS IAM ARN mapped in `user.extra["arn"]`, but **never** record interactive keystrokes or shell output.
+Interactive container shell execution via `pods/exec` (`T1609`) gives attackers immediate access to mounted Kubernetes Secrets, IAM Roles for Service Accounts (IRSA) / EKS Pod Identity OIDC tokens, node IMDS (if IMDSv2 hop limit is >1), and privileged container escape paths—providing full cross-cloud Kubernetes parity with GCP GKE `io.k8s.core.v1.pods.exec.(create|get)` and Azure AKS `AKSAudit` `pods/exec`. Because `kubectl exec` upgrades to WebSocket/SPDY (`responseStatus.code: 101`), EKS audit logs reveal the initial command in `requestURI` (for example, `command=%2Fbin%2Fsh`) and the AWS IAM ARN mapped in `user.extra["arn"]`, but **never** record interactive keystrokes or shell output.
 
 ### Log Source
 
-Amazon EKS Control Plane Audit Logs (`audit` log type), streamed to Amazon CloudWatch Logs group `/aws/eks/<cluster-name>/cluster` (`kube-apiserver-audit-*` stream). **Not enabled by default:** must be enabled per cluster (`UpdateClusterConfig` `clusterLogging` `audit: true`). GuardDuty EKS Audit Log Monitoring also consumes this stream internally when enabled.
+Amazon EKS Control Plane Audit Logs (`audit` log type), streamed to Amazon CloudWatch Logs group `/aws/eks/<cluster-name>/cluster` (`kube-apiserver-audit-*` stream). **CloudWatch export is not enabled by default:** it must be enabled per cluster (`UpdateClusterConfig` `clusterLogging` `audit: true`) for SIEM/CloudWatch ingestion. Separately, Amazon GuardDuty EKS Audit Log Monitoring ingests Kubernetes audit logs directly from the EKS control plane even when CloudWatch `audit` log export is turned off.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `verb` | API action (`create` for `pods/exec`, paired with `objectRef.resource: "pods"` and `objectRef.subresource: "exec"`). |
+| `verb` | API action (`get` for Kubernetes 1.30+ WebSocket `kubectl exec`, or `create` for legacy SPDY; match `verb in ("create", "get")` paired with `objectRef.resource: "pods"` and `objectRef.subresource: "exec"`). |
 | `requestURI` | Full API path and query parameters exposing target namespace, pod, container, and `command=` arguments. |
 | `user.extra` | Critical AWS attribution: `user.extra.arn` and `user.extra.canonicalArn` map the Kubernetes request directly back to the authenticating AWS IAM user/role ARN. |
 | `sourceIPs` | Client source IP connecting to the EKS API server. |
@@ -43,7 +43,7 @@ Amazon EKS Control Plane Audit Logs (`audit` log type), streamed to Amazon Cloud
 
 ### Sample Event
 
-**Synthetic scenario.** AWS IAM user `arn:aws:iam::555123456789:user/draco` opens an interactive `/bin/sh` session inside pod `payments-api-6d9f4b8c7d-xk2p9` in the `prod-payments` namespace of an EKS cluster from external IP `203.0.113.66`. Exact `user.extra` keys across EKS Access Entries versus legacy `aws-auth` ConfigMap mappings remain unverified against a live lab capture.
+**Synthetic scenario.** AWS IAM user `arn:aws:iam::555123456789:user/draco` opens an interactive `/bin/sh` session inside pod `payments-api-6d9f4b8c7d-xk2p9` in the `prod-payments` namespace of an EKS cluster from external IP `203.0.113.66` using `kubectl/v1.31.2` (WebSocket `verb: "get"`; legacy SPDY clients emit `verb: "create"`). Exact `user.extra` keys across EKS Access Entries versus legacy `aws-auth` ConfigMap mappings remain unverified against a live lab capture.
 
 ```json
 {
@@ -53,7 +53,7 @@ Amazon EKS Control Plane Audit Logs (`audit` log type), streamed to Amazon Cloud
   "auditID": "90000000-0000-4000-8000-000300000181",
   "stage": "ResponseStarted",
   "requestURI": "/api/v1/namespaces/prod-payments/pods/payments-api-6d9f4b8c7d-xk2p9/exec?command=%2Fbin%2Fsh&container=payments-api&stdin=true&stdout=true&tty=true",
-  "verb": "create",
+  "verb": "get",
   "user": {
     "username": "arn:aws:iam::555123456789:user/draco",
     "uid": "aws-iam-authenticator:555123456789:AIDADRACOMALFOYBADGY2",

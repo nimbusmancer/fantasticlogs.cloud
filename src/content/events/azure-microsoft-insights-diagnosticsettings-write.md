@@ -1,27 +1,27 @@
 ---
 title: Microsoft.Insights/diagnosticSettings/write
-description: "Creates or modifies an Azure Monitor diagnostic setting on a subscription, Entra tenant, or resource—enabling stealthy log-category removal or sink redirection."
+description: "Creates or modifies an Azure Monitor diagnostic setting on a subscription, management group, or resource—enabling stealthy log-category removal or sink redirection."
 tactics:
   - defense-impairment
 techniques:
   - T1685.002
 csp: Azure
 service: Azure - Monitor
-tags: ["Azure", "Monitor", "Diagnostic Settings", "Defense Impairment"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log request-body omission and ARM Change Analysis diffing for diagnosticSettings/write await lab capture."
+tags: ["Azure", "Monitor", "Diagnostic Settings"]
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log request-body omission and ARM Change Analysis diffing for diagnosticSettings/write await lab capture."
 ---
 
 ### Event
 
-Creates or overwrites an Azure Monitor diagnostic setting (`Microsoft.Insights/diagnosticSettings/write`) on an Azure resource (Key Vault, Storage, AKS, Bastion, SQL), an entire subscription (`ActivityLog` export), or Microsoft Entra ID (`Microsoft.aadiam` — Sign-In, Audit, and Graph logs). Unlike `diagnosticSettings/delete`, an overwrite can silently flip critical categories (`AuditEvent`, `Administrative`, `Security`, `kube-audit-admin`, `SignInLogs`) from `enabled: true` to `enabled: false`, or redirect the destination `workspaceId` / `eventHubAuthorizationRuleId` away from the production SIEM.
+Creates or overwrites an Azure Monitor diagnostic setting (`Microsoft.Insights/diagnosticSettings/write`) on an Azure resource (Key Vault, Storage, AKS, Bastion, SQL), management group, or subscription (`ActivityLog` export). Unlike `diagnosticSettings/delete`, an overwrite can silently flip critical categories (`AuditEvent`, `Administrative`, `Security`, `kube-audit-admin`, `StorageRead`) from `enabled: true` to `enabled: false`, or redirect the destination `workspaceId` / `eventHubAuthorizationRuleId` away from the production SIEM. Microsoft Entra ID tenant diagnostic settings (`SignInLogs`, `AuditLogs`, `MicrosoftGraphActivityLogs`) use a separate tenant-level resource provider (`microsoft.aadiam/diagnosticSettings/write` and `/delete`), not `Microsoft.Insights/diagnosticSettings/write`.
 
 ### Security Context
 
-Editing diagnostic settings in place is a stealthier cloud logging impairment technique than `diagnosticSettings/delete` (`T1685.002`), directly mirroring AWS `UpdateTrail` / `PutEventSelectors` and GCP `UpdateSink`. Security teams frequently alert on `diagnosticSettings/delete` while ignoring `diagnosticSettings/write`, allowing an adversary to keep the diagnostic setting resource present while stripping out `Administrative`, `AuditEvent`, or `StorageRead` log categories. Because landing-zone Azure Policies (`DeployIfNotExists`) and Terraform legitimately create diagnostic settings, prioritize edits (`subStatus: OK`) on existing subscription/Key Vault/Entra/AKS settings by interactive users or non-IaC principals.
+Editing diagnostic settings in place is a stealthier cloud logging impairment technique than `diagnosticSettings/delete` (`T1685.002`), directly mirroring AWS `UpdateTrail` / `PutEventSelectors` and GCP `UpdateSink`. Security teams frequently alert on `diagnosticSettings/delete` while ignoring `diagnosticSettings/write`, allowing an adversary to keep the diagnostic setting resource present while stripping out `Administrative`, `AuditEvent`, or `StorageRead` log categories. Because landing-zone Azure Policies (`DeployIfNotExists`) and Terraform legitimately create and reconcile diagnostic settings, prioritize writes on existing subscription, Key Vault, Storage, or AKS settings by interactive users or non-IaC principals and verify prior vs. current state in Azure Resource Graph `ResourceChanges`.
 
 ### Log Source
 
-Azure Activity Log (`Administrative` category), with `operationName.value: Microsoft.Insights/diagnosticSettings/write`. Because `AzureActivity` does not reliably include the modified `logs[]` array or destination `workspaceId`, inspect the live diagnostic setting (`az monitor diagnostic-settings show`) or Azure Resource Graph `ResourceChanges` during triage.
+Azure Activity Log (`Administrative` category), with `operationName.value: Microsoft.Insights/diagnosticSettings/write`. Because `AzureActivity` does not reliably include the modified `logs[]` array or destination `workspaceId`, inspect the live diagnostic setting (`az monitor diagnostic-settings show`) or Azure Resource Graph `ResourceChanges` during triage. **Entra ID blind spot:** tenant-level Microsoft Entra ID diagnostic settings emit `microsoft.aadiam/diagnosticSettings/write` (and `/delete`) in tenant-level Directory Activity Logs rather than subscription-scoped `AzureActivity`—collect tenant-level Directory Activity separately so Entra log-export tampering is not missed.
 
 ### Key Fields
 
@@ -31,7 +31,7 @@ Azure Activity Log (`Administrative` category), with `operationName.value: Micro
 | `caller` | Principal modifying telemetry routing; distinguish landing-zone Policy/Terraform identities from interactive callers. |
 | `resourceId` | Identifies the exact protected resource or subscription AND the modified diagnostic setting name. |
 | `claims.ipaddr` | Source IP issuing the change; correlate with `claims.appid` and Entra sign-in logs. |
-| `subStatus.value` | `OK` indicates modification of an existing diagnostic setting (higher tampering suspicion than initial `Created`). |
+| `subStatus.value` | `PUT diagnosticSettings` returns HTTP `200 OK` for both initial creation and in-place updates; use Azure Resource Graph `ResourceChanges` to distinguish new settings from edits. |
 | `correlationId` | Correlates stealthy log blinding with immediately following Key Vault, AKS, or Storage operations. |
 
 ### What to Investigate
@@ -43,7 +43,7 @@ Azure Activity Log (`Administrative` category), with `operationName.value: Micro
 
 ### Sample Event
 
-**Synthetic scenario.** Draco overwrites the existing diagnostic setting (`send-kv-to-sentinel`) on `kv-bowtruckle-prod` (`subStatus: OK`) via Azure CLI right before accessing Key Vault secrets. Exact `properties` serialization remains unverified against a live lab capture.
+**Synthetic scenario.** Draco overwrites the existing diagnostic setting (`send-kv-to-sentinel`) on `kv-bowtruckle-prod` via Azure CLI right before accessing Key Vault secrets. Exact `properties` serialization remains unverified against a live lab capture.
 
 ```json
 {

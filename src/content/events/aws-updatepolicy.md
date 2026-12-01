@@ -4,11 +4,11 @@ description: "Replaces the name, description, or JSON content of an AWS Organiza
 tactics:
   - defense-impairment
 techniques:
-  - T1685
+  - T1484
 csp: AWS
 service: AWS - Organizations
 tags: ["AWS", "Organizations"]
-reviewNote: "Full audit reviewed: November 28, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -17,7 +17,7 @@ Updates an existing AWS Organizations policy (`policyId`), optionally replacing 
 
 ### Security Context
 
-Rather than visibly detaching an SCP or RCP via `DetachPolicy`, an adversary can quietly edit `requestParameters.content` to add a `Condition` exemption for an attacker role (`ArnNotLike`) or remove `Deny` statements protecting CloudTrail, GuardDuty, KMS, or Region boundaries (T1685 — Disable or Modify Tools). Legitimate governance updates use the same API, so diff the full `content` JSON against version-controlled policy definitions.
+Rather than visibly detaching an SCP or RCP via `DetachPolicy`, an adversary can quietly edit `requestParameters.content` to add a `Condition` exemption for an attacker role (`ArnNotLike`) or remove `Deny` statements protecting CloudTrail, GuardDuty, KMS, or Region boundaries (`T1484` — Domain or Tenant Policy Modification). Legitimate governance updates use the same API, so diff the full `content` JSON against version-controlled policy definitions.
 
 ### Log Source
 
@@ -110,4 +110,4 @@ AWS CloudTrail management event with `eventSource: organizations.amazonaws.com` 
 - [UpdatePolicy API](https://docs.aws.amazon.com/organizations/latest/APIReference/API_UpdatePolicy.html)
 - [Service control policies (SCPs)](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html)
 - [Organizations CloudTrail logging](https://docs.aws.amazon.com/organizations/latest/userguide/orgs_cloudtrail-integration.html)
-- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)
+- [MITRE ATT&CK T1484](https://attack.mitre.org/techniques/T1484/)

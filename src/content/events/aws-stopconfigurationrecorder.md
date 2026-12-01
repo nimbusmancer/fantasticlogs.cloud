@@ -4,11 +4,11 @@ description: Stops the named customer-managed AWS Config recorder from recording
 tactics:
   - defense-impairment
 techniques:
-  - T1685
+  - T1685.002
 csp: AWS
 service: AWS - Config
 tags: ["AWS", "Config"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ An unexpected stop can interrupt configuration evidence used to investigate drif
 
 **Legitimate uses:** an approved maintenance window or retirement of a customer-managed recorder. Confirm the owner, expected duration, and any alternative recording path.
 
-**Mapping rationale:** deliberately interrupting a configuration-monitoring tool supports [Disable or Modify Tools](https://attack.mitre.org/techniques/T1685/) (T1685). The mapping depends on malicious use, not simply the occurrence of an administrative API call.
+**Mapping rationale:** deliberately interrupting cloud configuration audit recording supports [Disable or Modify Cloud Logs](https://attack.mitre.org/techniques/T1685/002/) (`T1685.002`). The mapping depends on malicious use, not simply the occurrence of an administrative API call.
 
 ### Log Source
 
@@ -91,4 +91,4 @@ Search CloudTrail management events for `eventSource: config.amazonaws.com` and 
 - [StopConfigurationRecorder API](https://docs.aws.amazon.com/config/latest/APIReference/API_StopConfigurationRecorder.html)
 - [DescribeConfigurationRecorderStatus API](https://docs.aws.amazon.com/config/latest/APIReference/API_DescribeConfigurationRecorderStatus.html)
 - [AWS Config CloudTrail logging](https://docs.aws.amazon.com/config/latest/developerguide/log-api-calls.html)
-- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)
+- [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

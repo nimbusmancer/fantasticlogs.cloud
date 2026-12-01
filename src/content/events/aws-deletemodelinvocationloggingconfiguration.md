@@ -7,8 +7,8 @@ techniques:
   - T1685.002
 csp: AWS
 service: AWS - Bedrock
-tags: ["AWS", "Bedrock", "AI Security", "Defense Impairment"]
-reviewNote: "Full audit reviewed: November 29, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; Bedrock CloudTrail eventSource and requestParameters fields await lab capture."
+tags: ["AWS", "Bedrock", "AI Security"]
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; Bedrock CloudTrail eventSource and requestParameters fields await lab capture."
 ---
 
 ### Event
@@ -37,7 +37,7 @@ AWS CloudTrail management event (`managementEvent: true`) with `eventSource: bed
 ### What to Investigate
 
 1. Confirm authorization immediately and check all AWS Regions for repeated `DeleteModelInvocationLoggingConfiguration` or `PutModelInvocationLoggingConfiguration` edits weakening delivery toggles.
-2. Pivot forward in CloudTrail for surges in [InvokeModel](/events/aws-invokemodel/), `InvokeModelWithResponseStream`, `Converse`, `CreateModelCustomizationJob`, or `PutFoundationModelEntitlement` (enabling expensive frontier models for LLMjacking!).
+2. Pivot forward in CloudTrail for surges in [InvokeModel](/events/aws-invokemodel/), `InvokeModelWithResponseStream`, `Converse`, `CreateModelCustomizationJob`, `CreateFoundationModelAgreement`, `aws-marketplace:Subscribe`, or `ListFoundationModels` (enabling and abusing expensive frontier models for LLMjacking).
 3. Check for broader cloud logging impairment by the same caller: [StopLogging](/events/aws-stoplogging/), [DeleteLogGroup](/events/aws-deleteloggroup/), or [DeleteTrail](/events/aws-deletetrail/).
 4. Re-enable Bedrock model invocation logging immediately and enforce an SCP denying `bedrock:DeleteModelInvocationLoggingConfiguration`.
 

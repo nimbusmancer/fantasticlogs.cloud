@@ -3,14 +3,12 @@ title: DeleteObjects
 description: Requests deletion of multiple S3 object keys or specific versions in one batch.
 tactics:
   - impact
-  - defense-impairment
 techniques:
   - T1485
-  - T1685.002
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact requestParameters.delete and batch resources serialization require lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact requestParameters.delete and batch resources serialization require lab capture."
 ---
 
 ### Event
@@ -19,7 +17,7 @@ Requests multiple object deletions in a single request. The API can return both 
 
 ### Security Context
 
-Unauthorized deletion may destroy data (T1485) or impair cloud log evidence (T1685.002). Approved retention cleanup is also common. Assess versioning, Object Lock, permissions, and retained copies before concluding the bucket was emptied or evidence became unrecoverable.
+Unauthorized batch object deletion destroys cloud storage data (`T1485`) and can erase archived logs when targeting a CloudTrail or Flow Log bucket. Approved retention cleanup is also common. Assess versioning, Object Lock, permissions, and retained copies before concluding the bucket was emptied or evidence became unrecoverable.
 
 The mapping describes a possible adversarial sequence, not a verdict on every occurrence.
 
@@ -134,4 +132,3 @@ CloudTrail data event with `eventSource: s3.amazonaws.com` and `eventName: Delet
 - [DeleteObjects API](https://docs.aws.amazon.com/AmazonS3/latest/API/API_DeleteObjects.html)
 - [S3 CloudTrail logging](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)
-- [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

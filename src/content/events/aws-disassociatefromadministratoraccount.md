@@ -7,8 +7,8 @@ techniques:
   - T1685
 csp: AWS
 service: AWS - GuardDuty
-tags: ["AWS", "GuardDuty", "Defense Impairment"]
-reviewNote: "Full audit reviewed: November 29, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+tags: ["AWS", "GuardDuty"]
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -17,7 +17,7 @@ Invokes `guardduty:DisassociateFromAdministratorAccount` from a GuardDuty member
 
 ### Security Context
 
-Detaching a compromised AWS account from the central GuardDuty administrator blinds the SOC's multi-account threat-detection dashboard (`T1685`) before follow-on credential abuse, cryptomining, or data exfiltration. While AWS Organizations GuardDuty integration prevents invitation-less disassociation for org-managed accounts in some configurations (or requires SCP enforcement to block local callers), accounts linked by invitation or lacking an SCP guardrail can be severed in a single API call. Any unscheduled occurrence in a production member account is a high-severity incident indicator.
+Detaching a compromised AWS account from the central GuardDuty administrator blinds the SOC's multi-account threat-detection dashboard (`T1685`) before follow-on credential abuse, cryptomining, or data exfiltration. Member-initiated disassociation applies only to **invitation-based** GuardDuty member accounts (AWS Organizations-managed member accounts cannot self-disassociate and must be managed from the delegated GuardDuty administrator account). For invitation-linked accounts lacking an SCP guardrail, central visibility can be severed in a single API call, making any unscheduled occurrence in a production member account a high-severity incident indicator.
 
 ### Log Source
 

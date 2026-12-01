@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Service Bus
 tags: ["Azure", "Service Bus"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ Unauthorized retrieval can expose credentials (`T1552`). Approved integration se
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.ServiceBus/namespaces/authorizationRules/listKeys/action`. Correlate `status`, `subStatus`, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent, and returned keys/connection strings are never written into Activity Logs.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.ServiceBus/namespaces/authorizationRules/listKeys/action`. This is a synchronous `POST /listKeys` (`200 OK`) operation—verify `status.value` (`Succeeded` vs. `Failed`) and `subStatus.value` (`OK`). Request bodies and HTTP details are optional and export-dependent, and returned keys/connection strings are never written into Activity Logs.
 
 ### Key Fields
 

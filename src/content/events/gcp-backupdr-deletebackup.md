@@ -9,12 +9,12 @@ techniques:
 csp: GCP
 service: GCP - Backup and DR
 tags: ["GCP", "Backup and DR", "Backup", "Ransomware"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; BackupDR.DeleteBackup and DeleteBackupVault LRO request serialization awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; BackupDR.DeleteBackup and DeleteBackupVault LRO request serialization awaits lab capture."
 ---
 
 ### Event
 
-Permanently deletes a stored workload backup (`google.cloud.backupdr.v1.BackupDR.DeleteBackup`) inside a Google Cloud Backup and DR Service backup vault (`backupVaults/<vault>/dataSources/<ds>/backups/<backup>`). Companion `google.cloud.backupdr.v1.BackupDR.DeleteBackupVault` deletes an emptied backup vault outright. Backups protected by a Backup Vault's **minimum enforced retention period** (immutable vault lock) reject premature deletion requests until the retention period expires.
+Permanently deletes a stored workload backup (`google.cloud.backupdr.v1.BackupDR.DeleteBackup`, requiring the `backupdr.bvbackups.delete` IAM permission) inside a Google Cloud Backup and DR Service backup vault (`backupVaults/<vault>/dataSources/<ds>/backups/<backup>`). Companion `google.cloud.backupdr.v1.BackupDR.DeleteBackupVault` deletes an emptied backup vault outright. Backups protected by a Backup Vault's **minimum enforced retention period** (immutable vault lock) reject premature deletion requests until the retention period expires.
 
 ### Security Context
 
@@ -30,6 +30,7 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
 | --- | --- |
 | `protoPayload.methodName` | Permanent backup destruction (`google.cloud.backupdr.v1.BackupDR.DeleteBackup`; also watch `DeleteBackupVault`). |
 | `protoPayload.resourceName` | Exact backup vault, protected data source (VM/database), and deleted backup ID. |
+| `protoPayload.authorizationInfo` | Checked IAM permission (`backupdr.bvbackups.delete`) and grant result. |
 | `protoPayload.authenticationInfo.principalEmail` | Principal destroying backups; alert immediately on interactive users or compromised admins. |
 | `protoPayload.requestMetadata.callerIp` | Source IP issuing the deletion; correlate with `callerSuppliedUserAgent`. |
 | `protoPayload.status` | Distinguishes completed destruction from immutable-vault retention lock denials (`FAILED_PRECONDITION`). |
@@ -67,7 +68,7 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
     "authorizationInfo": [
       {
         "resource": "projects/fantasticlogs-prod/locations/us-central1/backupVaults/prod-central-vault/dataSources/ds-vm-prod-01/backups/bkp-20260415-full",
-        "permission": "backupdr.backups.delete",
+        "permission": "backupdr.bvbackups.delete",
         "granted": true
       }
     ],

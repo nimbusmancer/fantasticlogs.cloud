@@ -5,11 +5,10 @@ tactics:
   - defense-impairment
 techniques:
   - T1599
-  - T1686.001
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2", "VPC", "Routing"]
-reviewNote: "Full audit reviewed: November 29, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -18,7 +17,7 @@ Creates a static route inside an Amazon VPC route table (`routeTableId`), direct
 
 ### Security Context
 
-Manipulating VPC route tables (`CreateRoute` and `ReplaceRoute`) lets adversaries bypass centralized network inspection firewalls (`T1599`, `T1686.001`)—for example, inserting a more-specific CIDR route or replacing a `0.0.0.0/0` inspection-appliance route with a direct Internet Gateway or rogue VPC peering link (`pcx-...`), or redirecting private-subnet traffic through an attacker-controlled EC2 instance (`networkInterfaceId`) for man-in-the-middle interception. Because production VPC route tables are typically static after IaC provisioning, interactive `CreateRoute`/`ReplaceRoute` changes are high-signal network-tampering alerts.
+Manipulating VPC route tables (`CreateRoute` and `ReplaceRoute`) lets adversaries bypass centralized network inspection appliances and bridge network boundaries (`T1599`)—for example, inserting a more-specific CIDR route or replacing a `0.0.0.0/0` inspection-appliance route with a direct Internet Gateway or rogue VPC peering link (`pcx-...`), or redirecting private-subnet traffic through an attacker-controlled EC2 instance (`networkInterfaceId`) for man-in-the-middle interception. Because production VPC route tables are typically static after IaC provisioning, interactive `CreateRoute`/`ReplaceRoute` changes are high-signal network-tampering alerts.
 
 ### Log Source
 
@@ -92,4 +91,3 @@ AWS CloudTrail management event (`managementEvent: true`) with `eventSource: ec2
 - [Amazon EC2 API: CreateRoute](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_CreateRoute.html)
 - [Configure route tables in Amazon VPC](https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Route_Tables.html)
 - [MITRE ATT&CK T1599](https://attack.mitre.org/techniques/T1599/)
-- [MITRE ATT&CK T1686.001](https://attack.mitre.org/techniques/T1686/001/)

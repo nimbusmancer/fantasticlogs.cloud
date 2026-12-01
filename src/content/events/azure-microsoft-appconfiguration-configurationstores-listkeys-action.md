@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - App Configuration
 tags: ["Azure", "App Configuration"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log operationName casing and claims serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log operationName casing and claims serialization await lab capture."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ Unauthorized key retrieval can expose credentials (`T1552`). Deployment tooling 
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.AppConfiguration/configurationStores/ListKeys/action`. Inspect `status`/`subStatus` and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent, and secret key values are not written into Activity Logs.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.AppConfiguration/configurationStores/ListKeys/action` (use case-insensitive matching such as KQL `=~` because RBAC definitions use `listKeys/action` while Activity Log records may emit `ListKeys/action`). This is a synchronous `POST /listKeys` (`200 OK`) operation—verify `status.value` (`Succeeded` vs. `Failed`) and `subStatus.value` (`OK`). Request and response bodies are optional and export-dependent, and secret key values are never written into Activity Logs.
 
 ### Key Fields
 

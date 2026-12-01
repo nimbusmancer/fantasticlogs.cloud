@@ -8,10 +8,11 @@ tactics:
 techniques:
   - T1078.004
   - T1528
+  - T1110
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID", "Sign-In Logs"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Entra Diagnostic Settings SignInLogs JSON nesting and Conditional Access detail serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Entra Diagnostic Settings SignInLogs JSON nesting and Conditional Access detail serialization await lab capture."
 ---
 
 ### Event
@@ -20,11 +21,11 @@ Records an interactive sign-in where a human user directly supplies credentials,
 
 ### Security Context
 
-Interactive sign-in logs are the primary telemetry source for detecting initial compromise with valid cloud credentials (`T1078.004`) as well as adversary-in-the-middle (AiTM) phishing and OAuth device code phishing used to harvest access and refresh tokens (`T1528`). High-signal anomalies include `authenticationProtocol: "deviceCode"` from unexpected client apps (such as Azure CLI or Microsoft Authentication Broker), logins from unfamiliar ASNs or anonymizers, impossible travel, and successful sign-ins where Conditional Access evaluated `notApplied` or `failure` bypassed expected MFA requirements. Normal remote work, VPN switches, and browser-based CLI authentication also generate interactive sign-ins.
+Interactive sign-in logs are the primary telemetry source for detecting initial compromise with valid cloud credentials (`T1078.004`), password spraying and credential stuffing bursts (`T1110`, visible via elevated `errorCode` `50126`/`50053` failures across accounts), and adversary-in-the-middle (AiTM) or OAuth device code phishing used to harvest access and refresh tokens (`T1528`). High-signal anomalies include `authenticationProtocol: "deviceCode"` from unexpected client apps (such as Azure CLI or Microsoft Authentication Broker), logins from unfamiliar ASNs or anonymizers, impossible travel, and successful sign-ins where Conditional Access evaluated `notApplied` or `failure` bypassed expected MFA requirements. Normal remote work, VPN switches, and browser-based CLI authentication also generate interactive sign-ins.
 
 ### Log Source
 
-Microsoft Entra ID Sign-in Logs (`category: SignInLogs`), exported via Entra Diagnostic Settings to Azure Monitor Log Analytics (`SigninLogs` table), Storage, or Event Hubs. Retain Entra ID P1/P2 licensing requirements in mind for full retention and risk-state fields. Diagnostic Settings exports nest sign-in attributes under `properties`, whereas the Log Analytics `SigninLogs` table flattens top-level columns (`UserPrincipalName`, `AuthenticationProtocol`, `ConditionalAccessStatus`, `ResultType`).
+Microsoft Entra ID Sign-in Logs (`category: SignInLogs`), exported via Entra Diagnostic Settings to Azure Monitor Log Analytics (`SigninLogs` table), Storage, or Event Hubs. **Licensing nuance:** Entra ID Free retains sign-in logs in the portal for 7 days and does **not** support Diagnostic Settings export; Entra ID P1/P2 provides 30-day portal retention and Diagnostic Settings export, while Entra ID P2 (ID Protection) is required to populate `riskLevelDuringSignIn`, `riskLevelAggregated`, and `riskState`. Diagnostic Settings exports nest sign-in attributes under `properties`, whereas the Log Analytics `SigninLogs` table flattens top-level columns (`UserPrincipalName`, `AuthenticationProtocol`, `ConditionalAccessStatus`, `ResultType`).
 
 ### Key Fields
 
@@ -132,3 +133,4 @@ Exact field presence, nested `appliedConditionalAccessPolicies` structure, and D
 - [Microsoft Graph: signIn resource type](https://learn.microsoft.com/en-us/graph/api/resources/signin?view=graph-rest-1.0)
 - [MITRE ATT&CK T1078.004](https://attack.mitre.org/techniques/T1078/004/)
 - [MITRE ATT&CK T1528](https://attack.mitre.org/techniques/T1528/)
+- [MITRE ATT&CK T1110](https://attack.mitre.org/techniques/T1110/)

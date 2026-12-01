@@ -8,7 +8,7 @@ techniques:
 csp: GCP
 service: GCP - Cloud SQL
 tags: ["GCP", "Cloud SQL", "Firewall"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; cloudsql.instances.update ipConfiguration request nesting awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; cloudsql.instances.update ipConfiguration request nesting awaits lab capture."
 ---
 
 ### Event
@@ -43,7 +43,7 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
 
 ### Sample Event
 
-**Synthetic scenario.** `draco@fantasticlogs.cloud` updates Cloud SQL instance `prod-billing-pg` to enable public IPv4, disable `requireSsl`, and add `0.0.0.0/0` to `authorizedNetworks`. Exact `request.body` nesting remains unverified against a live lab capture.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` calls the Cloud SQL Admin v1 `instances.update` API via a Python API client to update `prod-billing-pg` with public IPv4 enabled, `requireSsl: false`, and `0.0.0.0/0` added to `authorizedNetworks` (note: running `gcloud sql instances patch` instead logs `methodName: "cloudsql.instances.patch"` with a partial `ipConfiguration` body). Exact `request.body` nesting remains unverified against a live lab capture.
 
 ```json
 {
@@ -54,7 +54,7 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
     },
     "requestMetadata": {
       "callerIp": "203.0.113.66",
-      "callerSuppliedUserAgent": "google-cloud-sdk gcloud/515.0.0 command/gcloud.sql.instances.patch python/3.12.7 Linux/6.8.0-1015-gcp",
+      "callerSuppliedUserAgent": "google-api-python-client/2.159.0 (gzip)",
       "requestAttributes": {
         "time": "2026-04-16T10:21:14.120000000Z",
         "auth": {}
@@ -72,11 +72,13 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
     ],
     "resourceName": "projects/fantasticlogs-prod/instances/prod-billing-pg",
     "request": {
-      "@type": "type.googleapis.com/google.cloud.sql.v1beta4.SqlInstancesUpdateRequest",
+      "@type": "type.googleapis.com/google.cloud.sql.v1.SqlInstancesUpdateRequest",
       "instance": "prod-billing-pg",
       "project": "fantasticlogs-prod",
       "body": {
+        "name": "prod-billing-pg",
         "settings": {
+          "tier": "db-custom-4-16384",
           "ipConfiguration": {
             "ipv4Enabled": true,
             "requireSsl": false,

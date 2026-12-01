@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - CloudTrail
 tags: ["AWS", "CloudTrail"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -30,7 +30,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: cloudtrai
 | `requestParameters.eventDataStore` | Event data store ARN or ID; recover its selectors and retention period. |
 | `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Caller and client context; compare against approved changes. |
 | `recipientAccountId`, `awsRegion`, `eventID`, `requestID` | Account, Region, and correlation identifiers. |
-| `errorCode`, `errorMessage` | Check `TerminationProtectedException` or `AccessDenied` (`responseElements: null` is normal on success). |
+| `errorCode`, `errorMessage` | Check `EventDataStoreTerminationProtectedException`, `EventDataStoreFederationEnabledException`, `EventDataStoreHasOngoingImportException`, or `AccessDenied` (`responseElements: null` is normal on success). |
 
 ### What to Investigate
 

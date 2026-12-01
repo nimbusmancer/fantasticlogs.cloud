@@ -5,12 +5,12 @@ tactics:
   - defense-impairment
   - credential-access
 techniques:
-  - T1685
+  - T1689
   - T1552.005
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Full audit reviewed: November 28, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; EC2 Query wrapper nesting requires lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; EC2 Query wrapper nesting requires lab capture."
 ---
 
 ### Event
@@ -19,7 +19,7 @@ Updates EC2 Instance Metadata Service (IMDS) configuration on an existing instan
 
 ### Security Context
 
-Enforcing IMDSv2 (`httpTokens: required` with `httpPutResponseHopLimit: 1`) is a primary cloud control against SSRF and container-based instance-role credential theft. An attacker who downgrades `httpTokens` to `optional`, re-enables a disabled `httpEndpoint`, or raises `httpPutResponseHopLimit` (e.g., to `2` or higher) weakens that defense (T1685) to facilitate Cloud Instance Metadata API credential access (T1552.005). Legacy application compatibility work can legitimately loosen IMDS settings, so verify change approval and prior configuration.
+Enforcing IMDSv2 (`httpTokens: required` with `httpPutResponseHopLimit: 1`) is a primary cloud control against SSRF and container-based instance-role credential theft. An attacker who downgrades `httpTokens` to `optional`, re-enables a disabled `httpEndpoint`, or raises `httpPutResponseHopLimit` (e.g., to `2` or higher) performs a downgrade attack (`T1689`) to facilitate Cloud Instance Metadata API credential access (`T1552.005`). Legacy application compatibility work can legitimately loosen IMDS settings, so verify change approval and prior configuration.
 
 ### Log Source
 
@@ -103,5 +103,5 @@ AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `event
 - [ModifyInstanceMetadataOptions API](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_ModifyInstanceMetadataOptions.html)
 - [Configure the Instance Metadata Service options](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-options.html)
 - [EC2 CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
-- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)
+- [MITRE ATT&CK T1689](https://attack.mitre.org/techniques/T1689/)
 - [MITRE ATT&CK T1552.005](https://attack.mitre.org/techniques/T1552/005/)

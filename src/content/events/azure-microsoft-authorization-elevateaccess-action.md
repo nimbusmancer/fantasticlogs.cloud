@@ -3,12 +3,14 @@ title: Microsoft.Authorization/elevateAccess/action
 description: "Grants an Entra Global Administrator Azure User Access Administrator at root scope."
 tactics:
   - privilege-escalation
+  - persistence
 techniques:
+  - T1548.005
   - T1098.003
 csp: Azure
 service: Azure - Authorization
 tags: ["Azure", "Authorization"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; tenant-level Directory Activity Log routing and claims serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; tenant-level Directory Activity Log routing and claims serialization await lab capture."
 ---
 
 ### Event
@@ -17,7 +19,7 @@ Allows a Global Administrator to obtain User Access Administrator at Azure root 
 
 ### Security Context
 
-Unauthorized elevation can add cloud-role privileges (`T1098.003`). Recovery administration is a legitimate use. It starts with Entra Global Administrator authority; it does not grant that directory role. Additional assignments may provide broader resource access.
+Unauthorized break-glass elevation grants immediate root-scope Azure privileges (`T1548.005`, Azure peer to AWS `AssumeRoot`) and creates a standing `User Access Administrator` cloud-role assignment (`T1098.003`) that persists even after a PIM-activated Global Administrator session expires. Recovery administration is a legitimate use. It starts with Entra Global Administrator authority; it does not grant that directory role. Additional assignments may provide broader resource access.
 
 ### Log Source
 
@@ -37,7 +39,7 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 ### What to Investigate
 
 1. Confirm the recorded outcome and compare actor, target, and timing with an approved break-glass/recovery ticket.
-2. Verify Global Administrator status or [PIM activation](/events/azure-add-eligible-member-to-role-in-pim-completed/) (or prior [direct role grant](/events/azure-add-member-to-role/)) and the approved reason for elevation.
+2. Verify Global Administrator status or [PIM activation](/events/azure-pim-role-activation-completed/) (or prior [direct role grant](/events/azure-add-member-to-role/)) and the approved reason for elevation.
 3. Inspect the resulting User Access Administrator assignment at `/` and any subsequent [Azure RBAC role assignments](/events/azure-microsoft-authorization-roleassignments-write/).
 4. Verify elevated access was removed when no longer needed; deactivating PIM Global Administrator does not itself remove this separate root assignment.
 
@@ -130,4 +132,5 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
 
 - [Azure RBAC: Elevate access to manage all Azure subscriptions and management groups](https://learn.microsoft.com/en-us/azure/role-based-access-control/elevate-access-global-admin)
 - [Azure Monitor Activity Log event schema](https://learn.microsoft.com/en-us/azure/azure-monitor/fundamentals/activity-log-schema)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)
 - [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

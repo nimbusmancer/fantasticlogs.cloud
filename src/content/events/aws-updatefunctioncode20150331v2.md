@@ -2,13 +2,16 @@
 title: UpdateFunctionCode20150331v2
 description: "Updates the unpublished code of a Lambda function."
 tactics:
+  - execution
   - persistence
+  - privilege-escalation
 techniques:
+  - T1648
   - T1546
 csp: AWS
 service: AWS - Lambda
 tags: ["AWS", "Lambda"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -17,7 +20,7 @@ Updates the deployment package (ZIP/S3) or container image used by the unpublish
 
 ### Security Context
 
-Modifying code executed by an established event trigger can establish persistence or backdoor serverless workflows (contextual T1546), and modifying a function attached to a privileged execution role is a common privilege-escalation path when paired with invocation. Normal CI/CD deployments use the same API. The update alone does not execute the package or prove it contains malicious code.
+Modifying code executed by an established event trigger can establish serverless code execution (`T1648`), persistence (`T1546`), and privilege escalation when backdooring a function attached to a privileged execution role (direct parity with GCP `FunctionService.UpdateFunction`). Because `lambda:Invoke` is an opt-in Data Event disabled by default, `UpdateFunctionCode20150331v2` is also a primary control-plane indicator for `T1648`. Normal CI/CD deployments use the same API; the update alone does not execute the package or prove it contains malicious code.
 
 ### Log Source
 
@@ -107,4 +110,5 @@ CloudTrail management event with `eventSource: lambda.amazonaws.com` and `eventN
 
 - [UpdateFunctionCode API](https://docs.aws.amazon.com/lambda/latest/api/API_UpdateFunctionCode.html)
 - [Lambda CloudTrail logging](https://docs.aws.amazon.com/lambda/latest/dg/logging-using-cloudtrail.html)
+- [MITRE ATT&CK T1648](https://attack.mitre.org/techniques/T1648/)
 - [MITRE ATT&CK T1546](https://attack.mitre.org/techniques/T1546/)

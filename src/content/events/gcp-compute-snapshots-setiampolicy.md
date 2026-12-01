@@ -3,15 +3,12 @@ title: compute.snapshots.setIamPolicy
 description: "Replaces the IAM allow policy on a Compute Engine disk snapshot, enabling cross-project sharing."
 tactics:
   - exfiltration
-  - persistence
-  - privilege-escalation
 techniques:
   - T1537
-  - T1098.003
 csp: GCP
 service: GCP - Compute Engine
 tags: ["GCP", "Compute Engine"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact snapshots.setIamPolicy policy/serviceData wrapping awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact snapshots.setIamPolicy policy/serviceData wrapping awaits lab capture."
 ---
 
 ### Event
@@ -20,7 +17,7 @@ reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE A
 
 ### Security Context
 
-Sharing a newly created disk snapshot with an attacker-controlled external GCP account is GCP's primary disk-level cloud exfiltration technique (`T1537`, `T1098.003`, direct parity with AWS `ec2:ModifySnapshotAttribute`), bypassing guest EDR and VPC Flow Logs entirely. Effective cross-project restoration can still be blocked by Cloud KMS CMEK permissions, VPC Service Controls, or `constraints/iam.allowedPolicyMemberDomains`.
+Sharing a newly created disk snapshot with an attacker-controlled external GCP account is GCP's primary disk-level cloud exfiltration technique (`T1537`, direct parity with AWS `ec2:ModifySnapshotAttribute`), bypassing guest EDR and VPC Flow Logs entirely. Effective cross-project restoration can still be blocked by Cloud KMS CMEK permissions, VPC Service Controls, or `constraints/iam.allowedPolicyMemberDomains`.
 
 ### Log Source
 
@@ -144,4 +141,3 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 - [Compute Engine API: snapshots.setIamPolicy](https://docs.cloud.google.com/compute/docs/reference/rest/v1/snapshots/setIamPolicy)
 - [Compute Engine Audit Logging](https://docs.cloud.google.com/compute/docs/logging/audit-logging)
 - [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)
-- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

@@ -3,6 +3,7 @@ title: UpdateAccessKey
 description: "Sets an IAM access key to Active or Inactive."
 tactics:
   - persistence
+  - privilege-escalation
   - impact
 techniques:
   - T1098
@@ -10,7 +11,7 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -19,7 +20,7 @@ Changes an existing long-term IAM access key's status. `Inactive` disables its u
 
 ### Security Context
 
-Unauthorized deactivation may disrupt legitimate access or automation (T1531), while reactivating an inactive key can support Account Manipulation (T1098). Reactivation is useful to an adversary only if they hold the corresponding secret access key; the key ID alone is insufficient. Other keys, console access, and already-issued STS sessions require separate assessment.
+Unauthorized deactivation may disrupt legitimate access or automation (T1531), while reactivating an inactive key—especially for another, higher-privileged IAM user via `requestParameters.userName`—can support persistent access or privilege escalation via Account Manipulation (T1098). Reactivation is useful to an adversary only if they hold the corresponding secret access key; the key ID alone is insufficient. Other keys, console access, and already-issued STS sessions require separate assessment.
 
 ### Log Source
 

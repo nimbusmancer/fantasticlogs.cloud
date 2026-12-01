@@ -5,11 +5,11 @@ tactics:
   - persistence
   - privilege-escalation
 techniques:
-  - T1098
+  - T1098.003
 csp: AWS
 service: AWS - KMS
 tags: ["AWS", "KMS"]
-reviewNote: "Full audit reviewed: November 28, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -18,7 +18,7 @@ Creates a KMS grant authorizing a `granteePrincipal` (including a principal in a
 
 ### Security Context
 
-Because security teams often monitor `PutKeyPolicy` while overlooking KMS grants, an attacker with `kms:CreateGrant` can silently delegate cross-account decryption access to an external account (for example, to decrypt shared EBS/RDS snapshots or S3 objects) without altering the KMS key policy (T1098 — Account Manipulation). AWS services such as Auto Scaling, EBS, RDS, and EMR also call `CreateGrant` routinely (often via `aws:GrantIsForAWSResource` conditions), so focus detections on external-account `granteePrincipal` ARNs, non-service IAM callers, and grants containing `Decrypt` or `CreateGrant`.
+Because security teams often monitor `PutKeyPolicy` while overlooking KMS grants, an attacker with `kms:CreateGrant` can silently delegate cross-account decryption access to an external account (for example, to decrypt shared EBS/RDS snapshots or S3 objects) without altering the KMS key policy (T1098.003 — Additional Cloud Roles). AWS services such as Auto Scaling, EBS, RDS, and EMR also call `CreateGrant` routinely (often via `kms:GrantIsForAWSResource` conditions), so focus detections on external-account `granteePrincipal` ARNs, non-service IAM callers, and grants containing `Decrypt` or `CreateGrant`.
 
 ### Log Source
 
@@ -102,4 +102,4 @@ AWS CloudTrail management event with `eventSource: kms.amazonaws.com` and `event
 - [CreateGrant API](https://docs.aws.amazon.com/kms/latest/APIReference/API_CreateGrant.html)
 - [Grants in AWS KMS](https://docs.aws.amazon.com/kms/latest/developerguide/grants.html)
 - [KMS CloudTrail logging](https://docs.aws.amazon.com/kms/latest/developerguide/logging-using-cloudtrail.html)
-- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

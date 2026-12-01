@@ -8,11 +8,11 @@ tactics:
 techniques:
   - T1578.002
   - T1496.001
-  - T1548
+  - T1548.005
 csp: GCP
 service: GCP - Compute Engine
 tags: ["GCP", "Compute Engine"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact Compute Engine instances.insert protobuf request array names await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; exact Compute Engine instances.insert protobuf request array names await lab capture."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE A
 
 ### Security Context
 
-Unauthorized VM launches are central to three major cloud threat patterns (GCP parity with AWS `ec2:RunInstances`): spinning up GPU/high-CPU fleets for cryptojacking (`T1496.001`), launching unmonitored rogue jump hosts or shadow compute outside EDR/agent coverage (`T1578.002`), and escalating privileges (`T1548`) by attaching a privileged service account alongside a `startup-script` that exfiltrates its metadata-server OAuth token at boot. Normal autoscaling and IaC workflows call `instances.insert` constantly, so focus on unusual machine types (`a2-*`, `g2-*`, `n2-highcpu-*`), unexpected regions, external IPs, and non-automation callers.
+Unauthorized VM launches are central to three major cloud threat patterns (GCP parity with AWS `ec2:RunInstances`): spinning up GPU/high-CPU fleets for cryptojacking (`T1496.001`), launching unmonitored rogue jump hosts or shadow compute outside EDR/agent coverage (`T1578.002`), and escalating privileges (`T1548.005`) by attaching a privileged service account alongside a `startup-script` that exfiltrates its metadata-server OAuth token at boot. Normal autoscaling and IaC workflows call `instances.insert` constantly, so focus on unusual machine types (`a2-*`, `g2-*`, `n2-highcpu-*`), unexpected regions, external IPs, and non-automation callers.
 
 ### Log Source
 
@@ -161,4 +161,4 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 - [Compute Engine Audit Logging](https://docs.cloud.google.com/compute/docs/logging/audit-logging)
 - [MITRE ATT&CK T1578.002](https://attack.mitre.org/techniques/T1578/002/)
 - [MITRE ATT&CK T1496.001](https://attack.mitre.org/techniques/T1496/001/)
-- [MITRE ATT&CK T1548](https://attack.mitre.org/techniques/T1548/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

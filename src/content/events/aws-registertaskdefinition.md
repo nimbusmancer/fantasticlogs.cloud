@@ -6,11 +6,11 @@ tactics:
   - privilege-escalation
 techniques:
   - T1610
-  - T1548
+  - T1548.005
 csp: AWS
 service: AWS - ECS
 tags: ["AWS", "ECS"]
-reviewNote: "Full audit reviewed: November 28, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -19,7 +19,7 @@ Registers a new revision of an ECS task definition (`family`) specifying contain
 
 ### Security Context
 
-Adversaries with `ecs:RegisterTaskDefinition`, `ecs:RunTask`, and `iam:PassRole` can escalate privileges (T1548) and deploy malicious or cryptojacking containers (T1610 — Deploy Container) by attaching a privileged `taskRoleArn` to an attacker-controlled container image or inline shell command. Normal CI/CD pipelines register new revisions on every release, so watch for external/public container images, inline shell `command` overrides, `privileged: true` flags, or unusual `taskRoleArn` assignments.
+Adversaries with `ecs:RegisterTaskDefinition`, `ecs:RunTask`, and `iam:PassRole` can escalate privileges (`T1548.005`) and deploy malicious or cryptojacking containers (`T1610` — Deploy Container) by attaching a privileged `taskRoleArn` to an attacker-controlled container image or inline shell command. Normal CI/CD pipelines register new revisions on every release, so watch for external/public container images, inline shell `command` overrides, `privileged: true` flags, or unusual `taskRoleArn` assignments.
 
 ### Log Source
 
@@ -115,4 +115,4 @@ AWS CloudTrail management event with `eventSource: ecs.amazonaws.com` and `event
 - [RegisterTaskDefinition API](https://docs.aws.amazon.com/AmazonECS/latest/APIReference/API_RegisterTaskDefinition.html)
 - [ECS CloudTrail logging](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1610](https://attack.mitre.org/techniques/T1610/)
-- [MITRE ATT&CK T1548](https://attack.mitre.org/techniques/T1548/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

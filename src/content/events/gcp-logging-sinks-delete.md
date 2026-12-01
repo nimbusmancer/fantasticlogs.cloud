@@ -1,5 +1,5 @@
 ---
-title: logging.sinks.delete
+title: google.logging.v2.ConfigServiceV2.DeleteSink
 description: "Deletes a Cloud Logging sink, halting future log routing to its destination."
 tactics:
   - defense-impairment
@@ -8,12 +8,12 @@ techniques:
 csp: GCP
 service: GCP - Cloud Logging
 tags: ["GCP", "Cloud Logging"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact DeleteSink audit fields await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact DeleteSink audit fields await lab capture."
 ---
 
 ### Event
 
-`google.logging.v2.ConfigServiceV2.DeleteSink` permanently deletes a project, folder, organization, or billing-account Cloud Logging sink configuration, immediately stopping future log export to its destination (Pub/Sub SIEM forwarder, BigQuery dataset, Cloud Storage archive, or custom log bucket). Logs already delivered to the destination are not deleted, and `_Required` Admin Activity logs remain intact in Cloud Logging.
+`google.logging.v2.ConfigServiceV2.DeleteSink` permanently deletes a user-defined project, folder, organization, or billing-account Cloud Logging sink configuration, immediately stopping future log export to its destination (Pub/Sub SIEM forwarder, BigQuery dataset, Cloud Storage archive, or custom log bucket). Built-in `_Required` and `_Default` sinks cannot be deleted via `DeleteSink` (disabling `_Default` instead emits `UpdateSink` with `disabled: true`). Logs already delivered to the destination are not deleted, and `_Required` Admin Activity logs remain intact in Cloud Logging.
 
 ### Security Context
 

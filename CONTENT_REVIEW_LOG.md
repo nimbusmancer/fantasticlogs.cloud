@@ -3348,3 +3348,355 @@ Because Pass 2 is a **primary-documentation forensic audit** (synthetic samples 
   - **Azure:** `validate_azure_audit.mjs --html` — **129 / 129 events**, **35 services**, **46** ATT&CK v19.1 techniques (`dist/layers/azure.json`), **12 / 12 tactics**, **0 errors**.
   - **GCP:** `validate_gcp_audit.mjs --html` — **89 / 89 events**, **29 services**, **48** ATT&CK v19.1 techniques (`dist/layers/gcp.json`), **12 / 12 tactics**, **0 errors**.
 - Combined ATT&CK Navigator layer (`dist/layers/combined.json`): **59 unique ATT&CK v19.1 techniques** across **100 cloud services** and **412 events**, with **0 broken `/events/` hrefs** across all 412 built HTML pages and **0 whitespace/EOF issues** (`git diff --check`).
+
+
+---
+
+## 2026-11-30 — Cross-Cloud ATT&CK v19.1 Parity & Forensic Remediation Pass (Branch: `content/mitre-cross-cloud-audit`)
+
+- **Branch:** `content/mitre-cross-cloud-audit` (branched off `main` at `2b81319`)
+- **Scope:** Applying all approved findings from the 10-slice sequential cross-cloud review of all 412 events (`216 clean`, `196 with findings` + 6 cross-slice parity harmonizations), in batches of 10 events per `AGENTS.md`.
+- **Approved Cross-Cloud Policy Decisions:**
+  1. Consolidate duplicate AWS S3 lifecycle pages into `aws-putbucketlifecycle.md` (`[T1485.001, T1490, T1685.002]`) + redirect `/events/aws-putbucketlifecycleconfiguration` in `astro.config.mjs`.
+  2. Keep generic storage/Event Hub deletions strictly on `[T1485]` (`impact`), reserving `T1685.002` for dedicated cloud logging APIs.
+  3. Align all 4 compute identity attachment events (`AssociateIamInstanceProfile`, `ReplaceIamInstanceProfileAssociation`, `userAssignedIdentities/assign/action`, `compute.instances.setServiceAccount`) strictly to `T1548.005` (`privilege-escalation`).
+  4. Align all 3 VPC peering events strictly to `T1599` (`defense-impairment`), matching VPC routing peers.
+  5. Align both S3 Block Public Access events (`PutAccountPublicAccessBlock`, `PutBucketPublicAccessBlock`) to `[T1530, T1686.001]` (matching Azure Storage firewall), move `AddPermission20150331v2` to `T1098.003`, and align the 3 GCP Cloud Logging display `title` fields to `google.logging.v2.ConfigServiceV2.*` (keeping filenames/URLs intact).
+- **Review level:** Documentation and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`) verification; samples remain synthetic (no live lab captures).
+
+### Cross-Cloud Remediation Batch 1 — Slice 1 Identity, MFA & Auth Controls (10 events)
+
+| Event | Key Changes Applied |
+| --- | --- |
+| [aws-deactivatemfadevice.md](src/content/events/aws-deactivatemfadevice.md) | Added `persistence` tactic under `T1556.006` for parity with MFA-disablement peers; updated `Security Context`. |
+| [aws-deletevirtualmfadevice.md](src/content/events/aws-deletevirtualmfadevice.md) | Removed `persistence` (applies only to already-unassigned devices -> `defense-impairment` only); linked `[EnableMFADevice](/events/aws-enablemfadevice/)`. |
+| [aws-getauthorizationtoken.md](src/content/events/aws-getauthorizationtoken.md) | Narrowed `T1078.004` tactics to `[initial-access, stealth]` (dropped `persistence`, `privilege-escalation`). |
+| [aws-getsignintoken.md](src/content/events/aws-getsignintoken.md) | Narrowed `T1078.004` tactics to `[initial-access, stealth]` (dropped `persistence`, `privilege-escalation`). |
+| [aws-importkeypair.md](src/content/events/aws-importkeypair.md) | Corrected `Log Source` to reflect populated `responseElements` (`keyPairId`, `keyFingerprint`) on success vs. `null` + `errorCode`/`DryRunOperation` on failure. |
+| [aws-updateaccesskey.md](src/content/events/aws-updateaccesskey.md) | Added `privilege-escalation` under `T1098` (reactivating keys for higher-privileged `userName`) and clarified `Security Context`. |
+| [aws-updatedevendpoint.md](src/content/events/aws-updatedevendpoint.md) | Added AWS Glue Dev Endpoint deprecation/EOL note (console removed Mar 2023, Glue 0.9/1.0 EOL Apr 1, 2026) in `Event`. |
+| [aws-updateloginprofile.md](src/content/events/aws-updateloginprofile.md) | Added `privilege-escalation` under `T1098` (administrative password reset of another IAM user) and updated `Security Context`. |
+| [azure-admin-registered-security-info.md](src/content/events/azure-admin-registered-security-info.md) | Removed `T1556.006` + `defense-impairment` -> `[T1098.005]` (`[persistence, privilege-escalation]`) for parity with AWS `EnableMFADevice`; standardized `User-Agent` key in `Key Fields` & sample. |
+| [azure-delete-conditional-access-policy.md](src/content/events/azure-delete-conditional-access-policy.md) | Fixed "permanently deletes" contradiction in `description`, `Event`, and `Key Fields` to accurately reflect Entra's 30-day Conditional Access soft-delete recycle bin. |
+
+### Cross-Cloud Remediation Batch 2 — Slice 1 Completion & Slice 2 Start (10 events)
+
+| Event | Key Changes Applied |
+| --- | --- |
+| [azure-entra-hybrid-sync-agent-change.md](src/content/events/azure-entra-hybrid-sync-agent-change.md) | Upgraded `[T1556, T1098.001]` -> `[T1556.007]` (*Hybrid Identity*); updated `Event`, `Log Source`, and sample to documented `Register connector` (`ResourceManagement`) + `Enable passthrough authentication` with realistic Windows PowerShell client string. |
+| [azure-invite-external-user.md](src/content/events/azure-invite-external-user.md) | Aligned `targetResources[0].displayName` (`"outside.draco"`) with `modifiedProperties.DisplayName`. |
+| [azure-register-device.md](src/content/events/azure-register-device.md) | Replaced Linux Azure CLI User-Agent with Windows `Dsreg/10.0` client string on Windows Entra Join sample. |
+| [azure-reset-user-password.md](src/content/events/azure-reset-user-password.md) | Added `privilege-escalation` + `impact` / `T1531` -> `[T1098, T1531]` matching AWS password-reset peers. |
+| [azure-update-authorization-policy.md](src/content/events/azure-update-authorization-policy.md) | Replaced `[T1556, T1098]` with `T1484` (*Domain or Tenant Policy Modification*, `[defense-impairment, privilege-escalation]`); replaced retired `BlockMsolPowerShell` reference. |
+| [azure-update-user-authentication-methods.md](src/content/events/azure-update-user-authentication-methods.md) | Differentiated from `Admin Registered Security Info` by illustrating `Admin deleted security info` (FIDO2 downgrade -> `T1556.006` + `T1098.005`). |
+| [gcp-iam-createserviceaccount.md](src/content/events/gcp-iam-createserviceaccount.md) | Fixed parity parenthetical to cite true `T1136.003` peers (`iam:CreateUser`, Azure `Add Service Principal` / `Add Application`). |
+| [gcp-workspace-admin-2sv-and-dwd.md](src/content/events/gcp-workspace-admin-2sv-and-dwd.md) | Replaced `T1528` (`credential-access`) with `T1098.003` (`privilege-escalation`); separated `admin.googleapis.com` (`%2Factivity`) vs. `login.googleapis.com` `2svDisable` (`%2Fdata_access`) and documented opt-in Workspace Audit Log Sharing path. |
+| [gcp-compute-projects-setcommoninstancemetadata.md](src/content/events/gcp-compute-projects-setcommoninstancemetadata.md) | Cross-slice parity with `compute.instances.setMetadata`: added `T1059` (`execution`, startup scripts) and `T1578` (`defense-impairment`, OS Login/serial metadata flags). |
+| [aws-addpermission20150331v2.md](src/content/events/aws-addpermission20150331v2.md) | Upgraded generic `T1098` -> `T1098.003` per approved resource-policy parity decision. |
+
+### Cross-Cloud Remediation Batch 3 — Slice 2 AWS IAM, KMS, EKS & Glue (10 events)
+
+| Event | Key Changes Applied |
+| --- | --- |
+| [aws-associateiaminstanceprofile.md](src/content/events/aws-associateiaminstanceprofile.md) | Aligned to `T1548.005` (`[privilege-escalation]`) per approved compute-identity-attachment Policy #3. |
+| [aws-createaccessentry.md](src/content/events/aws-createaccessentry.md) | Corrected `What to Investigate` #3 (`system:`-prefixed groups rejected by EKS on `STANDARD` access entries) and added opt-in EKS `audit` logging caveat. |
+| [aws-createdevendpoint.md](src/content/events/aws-createdevendpoint.md) | Upgraded `T1098` -> `[T1548.005, T1098.004]` (`[privilege-escalation, persistence]`); documented Glue 0.9/1.0 EOL (Apr 1, 2026) and `glue:CreateSession` replacement. |
+| [aws-createfunctionurlconfig.md](src/content/events/aws-createfunctionurlconfig.md) | Updated Function URL auth model to require both `lambda:InvokeFunctionUrl` and `lambda:InvokeFunction` for public `authType: NONE` invocation. |
+| [aws-creategrant.md](src/content/events/aws-creategrant.md) | Upgraded `T1098` -> `T1098.003` (3-cloud KMS/Vault parity); fixed condition-key typo `aws:GrantIsForAWSResource` -> `kms:GrantIsForAWSResource`. |
+| [aws-deleterolepolicy.md](src/content/events/aws-deleterolepolicy.md) | Replaced `T1098.003` with `[T1098, T1531]` (`[privilege-escalation, persistence, impact]`). |
+| [aws-deleteuserpolicy.md](src/content/events/aws-deleteuserpolicy.md) | Replaced `T1098.003` with `[T1098, T1531]` (`[privilege-escalation, persistence, impact]`). |
+| [aws-detachrolepolicy.md](src/content/events/aws-detachrolepolicy.md) | Replaced `T1098.003` with `[T1098, T1531]` (`[privilege-escalation, persistence, impact]`, aligning with IR policy-detachment sample). |
+| [aws-detachuserpolicy.md](src/content/events/aws-detachuserpolicy.md) | Replaced `T1098.003` with `[T1098, T1531]` (`[privilege-escalation, persistence, impact]`); renamed sample policy `DenyDangerousActionsBoundary` -> `DenyDangerousActionsPolicy`. |
+| [aws-putkeypolicy.md](src/content/events/aws-putkeypolicy.md) | Upgraded `T1098` -> `T1098.003` (3-cloud KMS/Vault parity); added `kms.amazonaws.com` `excludeManagementEventSources` check in `Log Source`. |
+
+### Cross-Cloud Remediation Batch 4 — Slice 2 Serverless, EventBridge, Entra Owners, ACR & Artifact Registry (10 events)
+
+| Event | Key Changes Applied |
+| --- | --- |
+| [aws-putrule.md](src/content/events/aws-putrule.md) | Added `T1053` (*Scheduled Task/Job*) + `privilege-escalation`, `execution` for `scheduleExpression` parity with GCP Cloud Scheduler. |
+| [aws-puttargets.md](src/content/events/aws-puttargets.md) | Added `privilege-escalation` under `T1546` for `roleArn` / `iam:PassRole` parity with GCP Eventarc. |
+| [aws-replaceiaminstanceprofileassociation.md](src/content/events/aws-replaceiaminstanceprofileassociation.md) | Aligned to `T1548.005` (`[privilege-escalation]`, Policy #3) and replaced XML PascalCase wrappers with unwrapped camelCase EC2 CloudTrail JSON. |
+| [aws-updatefunctioncode20150331v2.md](src/content/events/aws-updatefunctioncode20150331v2.md) | Added `T1648` + `execution`, `privilege-escalation` (`[T1648, T1546]`) for 3-cloud serverless parity. |
+| [aws-updatefunctionconfiguration20150331v2.md](src/content/events/aws-updatefunctionconfiguration20150331v2.md) | Added `T1546` for external Lambda Layer/runtime backdooring (`[T1098.003, T1546]`); assigned distinct UUID to `revisionId`. |
+| [azure-add-owner-to-application.md](src/content/events/azure-add-owner-to-application.md) | Upgraded generic `T1098` -> `T1098.003`. |
+| [azure-add-owner-to-group.md](src/content/events/azure-add-owner-to-group.md) | Upgraded generic `T1098` -> `T1098.003`. |
+| [azure-microsoft-containerregistry-registries-importimage-action.md](src/content/events/azure-microsoft-containerregistry-registries-importimage-action.md) | Aligned async HTTP 202 `status.value: "Accepted"` and documented `AzureActivity` `requestbody` omission + opt-in `ContainerRegistryRepositoryEvents`. |
+| [azure-microsoft-keyvault-vaults-accesspolicies-write.md](src/content/events/azure-microsoft-keyvault-vaults-accesspolicies-write.md) | Aligned `resourceType` (`Microsoft.KeyVault/vaults`) with `resourceId` and added illustrative `httpRequest.uri` showing `accessPolicies/add`. |
+| [gcp-artifactregistry-uploadartifact.md](src/content/events/gcp-artifactregistry-uploadartifact.md) | Clarified format-specific `methodName` values vs. `authorizationInfo[].permission == "artifactregistry.repositories.uploadArtifacts"` and updated `resource.type` to `artifact_registry_repository`. |
+
+### Cross-Cloud Remediation Batch 5 — Slice 2 Completion & Slice 3 Start (10 events)
+
+| Event | Key Changes Applied |
+| --- | --- |
+| [gcp-cloudfunctions-updatefunction.md](src/content/events/gcp-cloudfunctions-updatefunction.md) | Added `privilege-escalation` under `T1546` for runtime SA `actAs` parity with AWS `UpdateFunctionCode20150331v2`. |
+| [gcp-eventarc-createtrigger.md](src/content/events/gcp-eventarc-createtrigger.md) | Dropped single-cloud `T1648`/`execution` -> `[T1546]` (`[persistence, privilege-escalation]`), dropped tactic tag `"Persistence"`, added `iam.serviceAccounts.actAs` in sample `authorizationInfo`, and noted Data Access audit log prerequisite. |
+| [gcp-gke-clusterrolebindings-create.md](src/content/events/gcp-gke-clusterrolebindings-create.md) | Fixed missing `rbac.` prefix (`authorization.k8s.io/...` -> `rbac.authorization.k8s.io/v1/clusterrolebindings/...`) and cross-linked EKS/AKS K8s RBAC peers. |
+| [gcp-workspace-admin-grant-privilege.md](src/content/events/gcp-workspace-admin-grant-privilege.md) | Documented both `google.admin.AdminService.assignRole` and `grantAdminPrivilege` in `Log Source`/`Key Fields`; dropped tactic tag `"Privilege Escalation"`. |
+| [aws-assumerole.md](src/content/events/aws-assumerole.md) | Added `T1548.005` (*Temporary Elevated Cloud Access*) -> `[T1548.005, T1078.004, T1550.001]` for 3-cloud JIT role assumption parity. |
+| [aws-assumeroot.md](src/content/events/aws-assumeroot.md) | Replaced `[T1078.004]` + 4 over-broad tactics with `T1548.005` (`[privilege-escalation]` only). |
+| [aws-createfunction20150331.md](src/content/events/aws-createfunction20150331.md) | Upgraded generic `T1548` -> `T1548.005` (`[T1648, T1548.005, T1546]`). |
+| [aws-getfederationtoken.md](src/content/events/aws-getfederationtoken.md) | Narrowed `T1078.004` tactics to `[stealth]` (dropped inapplicable `initial-access`, `persistence`, `privilege-escalation`). |
+| [aws-getsessiontoken.md](src/content/events/aws-getsessiontoken.md) | Narrowed `T1078.004` tactics to `[stealth]`. |
+| [aws-passrole.md](src/content/events/aws-passrole.md) | Upgraded generic `T1548` -> `T1548.005` (exact parity with GCP `actAs` and Azure `userAssignedIdentities/assign`). |
+
+
+### Cross-Cloud Remediation Batch 6 — Slice 3 PrivEsc & JIT Elevation Parity (10 events)
+
+| Event | Key Changes Applied |
+| --- | --- |
+| [aws-putrolepermissionsboundary.md](src/content/events/aws-putrolepermissionsboundary.md) | Added `impact` + `T1531` (`[T1548, T1531]`) for restrictive/deny-all boundary lockout of admin/IR roles. |
+| [aws-putuserpermissionsboundary.md](src/content/events/aws-putuserpermissionsboundary.md) | Added `impact` + `T1531` (`[T1548, T1531]`) for restrictive/deny-all boundary lockout of admin/IR users. |
+| [aws-registertaskdefinition.md](src/content/events/aws-registertaskdefinition.md) | Upgraded generic `T1548` -> `T1548.005` (`[T1610, T1548.005]`). |
+| [aws-updateassumerolepolicy.md](src/content/events/aws-updateassumerolepolicy.md) | Updated `requestParameters.policyDocument` sample & `Key Fields` from URL-encoded string to CloudTrail JSON-escaped string format. |
+| [azure-microsoft-authorization-elevateaccess-action.md](src/content/events/azure-microsoft-authorization-elevateaccess-action.md) | Added `persistence` + `T1548.005` (`[T1548.005, T1098.003]`, AWS `AssumeRoot` parity); fixed `[PIM activation]` link target to `/events/azure-pim-role-activation-completed/`. |
+| [azure-microsoft-logic-workflows-write.md](src/content/events/azure-microsoft-logic-workflows-write.md) | Upgraded generic `T1548` -> `T1548.005` (`[T1648, T1546, T1548.005]`). |
+| [azure-microsoft-managedidentity-userassignedidentities-assign-action.md](src/content/events/azure-microsoft-managedidentity-userassignedidentities-assign-action.md) | Aligned strictly to `T1548.005` (`[privilege-escalation]`, Policy #3); preserved verified Astro slug `/events/azure-microsoft-compute-virtualmachines-write-customscript/`. |
+| [azure-pim-role-activation-completed.md](src/content/events/azure-pim-role-activation-completed.md) | Replaced `[T1098.003, T1548]` with `T1548.005` (`[privilege-escalation]` only — time-bound JIT activation). |
+| [gcp-cloudbuild-createbuild.md](src/content/events/gcp-cloudbuild-createbuild.md) | Upgraded `[T1648, T1548]` -> `[T1677, T1648, T1548.005]` (adding *Poisoned Pipeline Execution* for CI/CD parity with AWS `StartBuild`). |
+| [gcp-cloudfunctions-createfunction.md](src/content/events/gcp-cloudfunctions-createfunction.md) | Upgraded generic `T1548` -> `T1548.005` (`[T1648, T1548.005, T1546]`). |
+
+
+### Cross-Cloud Remediation Batch 7 — Slice 3 Completion & Slice 4 Cloud Logging Accuracy (10 events)
+
+| Event | Key Changes Applied |
+| --- | --- |
+| [gcp-cloudscheduler-createjob.md](src/content/events/gcp-cloudscheduler-createjob.md) | Upgraded `T1548` -> `T1548.005`; dropped tactic tag `"Persistence"`; fixed invalid external-URI `oauthToken` (`*.googleapis.com` only) vs. `oidcToken` (with `audience`) across prose & sample; added `iam.serviceAccounts.actAs` to `authorizationInfo`. |
+| [gcp-compute-instances-setmetadata.md](src/content/events/gcp-compute-instances-setmetadata.md) | Added `execution`, `defense-impairment`, `T1059` (`startup-script`), and `T1578` (`enable-oslogin`/`serial-port-enable`) -> `[T1098.004, T1059, T1578]`. |
+| [gcp-compute-instances-setserviceaccount.md](src/content/events/gcp-compute-instances-setserviceaccount.md) | Aligned strictly to `T1548.005` (`[privilege-escalation]`, Policy #3) across AWS/Azure/GCP compute-identity-attachment peers. |
+| [gcp-run-services-create.md](src/content/events/gcp-run-services-create.md) | Upgraded `T1548` -> `T1548.005`; clarified direct Docker Hub (`docker.io`) vs. Artifact Registry remote-repository proxy for `ghcr.io`. |
+| [aws-updateclusterconfig.md](src/content/events/aws-updateclusterconfig.md) | Documented EKS single-update-category-per-call constraint (`ClientException`) and updated sample to a valid single `LoggingUpdate` disabling `audit`/`authenticator`. |
+| [azure-microsoft-insights-diagnosticsettings-write.md](src/content/events/azure-microsoft-insights-diagnosticsettings-write.md) | Removed Entra tenant misattribution (documented `microsoft.aadiam/diagnosticSettings/write` in tenant Directory Activity Logs); removed invalid `OK` vs. `Created` distinction; dropped `"Defense Impairment"` tag. |
+| [gcp-container-updatecluster.md](src/content/events/gcp-container-updatecluster.md) | Clarified `desiredLoggingConfig` (`APISERVER`, `SYSTEM_COMPONENTS`, `WORKLOADS`) controls operational logs, not always-on `_Required` K8s Admin Activity audit logs. |
+| [aws-deleteeventdatastore.md](src/content/events/aws-deleteeventdatastore.md) | Fixed error code `TerminationProtectedException` -> `EventDataStoreTerminationProtectedException` (plus federation/import exceptions). |
+| [aws-deletemodelinvocationloggingconfiguration.md](src/content/events/aws-deletemodelinvocationloggingconfiguration.md) | Replaced retired `PutFoundationModelEntitlement` with active Bedrock pivots; dropped `"Defense Impairment"` tag. |
+| [azure-microsoft-storage-storageaccounts-stoplogging-action.md](src/content/events/azure-microsoft-storage-storageaccounts-stoplogging-action.md) | Fixed sample `Uri` (removed `&api-version=`), `OperationCount: 0`, and `_ResourceId` (`/blobServices/default`); added Queue/Table/File ops, `StorageWrite` opt-in, and `AccountKey`/`SAS` identity caveats. |
+
+
+### Cross-Cloud Remediation Batch 8 — Slice 4 GCP Logging & Slice 5 AWS Tools/Config/Orgs (10 events)
+
+| Event | Key Changes Applied |
+| --- | --- |
+| [gcp-resourcemanager-setiampolicy-auditconfigs.md](src/content/events/gcp-resourcemanager-setiampolicy-auditconfigs.md) | Clarified additive union of `exemptedMembers` down Organization → Folder → Project and cited `constraints/iam.disableAuditLoggingExemption`. |
+| [gcp-logging-sinks-delete.md](src/content/events/gcp-logging-sinks-delete.md) | Aligned display `title` to `google.logging.v2.ConfigServiceV2.DeleteSink` (slug preserved); added built-in `_Required`/`_Default` non-deletable caveat. |
+| [gcp-logging-sinks-update.md](src/content/events/gcp-logging-sinks-update.md) | Aligned display `title` to `google.logging.v2.ConfigServiceV2.UpdateSink` (slug preserved); noted `_Default` disablement via `UpdateSink`; removed output-only `writerIdentity` from `request.sink` and used realistic `service-555123456789@gcp-sa-logging.iam.gserviceaccount.com` in `response`. |
+| [gcp-logging-projects-exclusions-create.md](src/content/events/gcp-logging-projects-exclusions-create.md) | Aligned display `title` to `google.logging.v2.ConfigServiceV2.CreateExclusion` (slug preserved). |
+| [aws-batchupdatefindings.md](src/content/events/aws-batchupdatefindings.md) | Dropped tactic tag `"Defense Impairment"` and standardized `"SecurityHub"` tag for sibling parity. |
+| [aws-deleteanalyzer.md](src/content/events/aws-deleteanalyzer.md) | Dropped tactic tag `"Defense Impairment"`. |
+| [aws-deleteconfigurationrecorder.md](src/content/events/aws-deleteconfigurationrecorder.md) | Upgraded `T1685` -> `T1685.002` (*Disable or Modify Cloud Log*). |
+| [aws-deletedeliverychannel.md](src/content/events/aws-deletedeliverychannel.md) | Upgraded `T1685` -> `T1685.002` (*Disable or Modify Cloud Log*). |
+| [aws-detachpolicy.md](src/content/events/aws-detachpolicy.md) | Upgraded `T1685` -> `T1484` (*Domain or Tenant Policy Modification*) for 3-cloud org-policy parity. |
+| [aws-disablemacie.md](src/content/events/aws-disablemacie.md) | Dropped tactic tag `"Defense Impairment"`; fixed Macie v2 `DisableMacie` API reference anchor; distinguished `macie2:DisassociateFromAdministratorAccount` vs. GuardDuty. |
+
+
+### Cross-Cloud Remediation Batch 9 — Slice 5 AWS/Azure Hierarchy, Guardrails & IMDS (10 events)
+
+| Event | Key Changes Applied |
+| --- | --- |
+| [aws-disassociatefromadministratoraccount.md](src/content/events/aws-disassociatefromadministratoraccount.md) | Dropped tactic tag `"Defense Impairment"`; clarified invitation-only scope for member-initiated GuardDuty disassociation. |
+| [aws-enableregion.md](src/content/events/aws-enableregion.md) | Added `defense-impairment` + `T1578.005` (*Modify Cloud Compute Configurations*) alongside `T1535`. |
+| [aws-leaveorganization.md](src/content/events/aws-leaveorganization.md) | Upgraded `T1685` -> `T1666` (*Modify Cloud Resource Hierarchy*). |
+| [aws-modifyinstancemetadataoptions.md](src/content/events/aws-modifyinstancemetadataoptions.md) | Upgraded `T1685` -> `T1689` (*Downgrade Attack*, `[T1689, T1552.005]`). |
+| [aws-removeaccountfromorganization.md](src/content/events/aws-removeaccountfromorganization.md) | Upgraded `T1685` -> `T1666` (*Modify Cloud Resource Hierarchy*). |
+| [aws-stopconfigurationrecorder.md](src/content/events/aws-stopconfigurationrecorder.md) | Upgraded `T1685` -> `T1685.002` (*Disable or Modify Cloud Log*). |
+| [aws-updatepolicy.md](src/content/events/aws-updatepolicy.md) | Upgraded `T1685` -> `T1484` (*Domain or Tenant Policy Modification*). |
+| [azure-microsoft-authorization-managementgroups-write.md](src/content/events/azure-microsoft-authorization-managementgroups-write.md) | Upgraded `T1685` -> `T1666` (`[T1666, T1098.003]`), fixed `service: Azure - Management Groups`, reconciled tenant-scoped sample `subscriptionId: ""`. |
+| [azure-microsoft-authorization-policyassignments-delete.md](src/content/events/azure-microsoft-authorization-policyassignments-delete.md) | Upgraded `T1685` -> `T1484` (*Domain or Tenant Policy Modification*). |
+| [azure-microsoft-authorization-policyexemptions-write.md](src/content/events/azure-microsoft-authorization-policyexemptions-write.md) | Upgraded `T1685` -> `T1484` (*Domain or Tenant Policy Modification*). |
+
+
+### Cross-Cloud Remediation Batch 10 — Slice 5 Completion & Slice 6 Start (10 events)
+
+| Event | Key Changes Applied |
+| --- | --- |
+| [azure-microsoft-compute-virtualmachines-write-(customscript).md](src/content/events/azure-microsoft-compute-virtualmachines-write-(customscript).md) | Added `impact` + `T1496.001` (*Compute Hijacking*) for 3-cloud VM creation parity; cleaned leaked review prose from sample caption. |
+| [azure-microsoft-keyvault-vaults-write.md](src/content/events/azure-microsoft-keyvault-vaults-write.md) | Replaced `T1685` with `T1686.001` (*Cloud Firewall*, `[T1098.003, T1686.001]`) for parity with `VaultPatch` and Storage firewall events. |
+| [azure-microsoft-security-alertssuppressionrules-write.md](src/content/events/azure-microsoft-security-alertssuppressionrules-write.md) | Cleaned leaked edit-history prose from sample caption. |
+| [azure-update-role-setting-in-pim.md](src/content/events/azure-update-role-setting-in-pim.md) | Replaced `T1685` with `T1484` + `privilege-escalation` (`[T1484, T1556.006]`); updated sample caption to reflect `MfaRule` disablement. |
+| [gcp-accesscontextmanager-updateserviceperimeter.md](src/content/events/gcp-accesscontextmanager-updateserviceperimeter.md) | Dropped redundant `T1685` -> `[T1686.001]` for cloud-firewall parity. |
+| [gcp-compute-instances-addaccessconfig.md](src/content/events/gcp-compute-instances-addaccessconfig.md) | Realigned `T1578.005` -> parent `T1578` (*Modify Cloud Compute Infrastructure*) for single-VM NIC changes. |
+| [gcp-orgpolicy-deletepolicy.md](src/content/events/gcp-orgpolicy-deletepolicy.md) | Upgraded `T1685` -> `T1484` (*Domain or Tenant Policy Modification*) for 3-cloud org-policy parity. |
+| [gcp-orgpolicy-updatepolicy.md](src/content/events/gcp-orgpolicy-updatepolicy.md) | Upgraded `T1685` -> `T1484` (*Domain or Tenant Policy Modification*). |
+| [gcp-serviceusage-disableservice.md](src/content/events/gcp-serviceusage-disableservice.md) | Dropped tactic tag `"Defense Impairment"`; replaced deprecated `constraints/serviceuser.services` with `constraints/gcp.restrictServiceUsage`; added LRO `operation` block & completion guidance. |
+| [azure-consent-to-application.md](src/content/events/azure-consent-to-application.md) | Upgraded `T1098` -> `[T1528, T1671, T1098.003]` (*Cloud Application Integration* + *Additional Cloud Roles*). |
+
+
+### Cross-Cloud Remediation Batch 11 — Slice 6 Azure DevOps, Entra Sign-In Logs & Key Listing (10 events)
+
+| Event | Key Changes Applied |
+| --- | --- |
+| [azure-devops-serviceconnection-modified.md](src/content/events/azure-devops-serviceconnection-modified.md) | Fixed Azure DevOps Auditing `actionId` strings (`Library.ServiceConnectionModified`, `Library.VariableGroupModified`) + Log Analytics `OperationName` mapping; updated MITRE from `[T1098.001, T1552]` -> `[T1098.003, T1677]` (`[persistence, privilege-escalation, execution]`). |
+| [azure-entra-signinlogs-interactive.md](src/content/events/azure-entra-signinlogs-interactive.md) | Added `T1110` (*Brute Force*) for password-spray/credential-stuffing failures; documented Entra Free vs. P1 vs. P2 retention, Diagnostic Settings export, and risk-field licensing tiers. |
+| [azure-entra-signinlogs-managedidentity.md](src/content/events/azure-entra-signinlogs-managedidentity.md) | Added `T1552.005` (*Cloud Instance Metadata API*); documented P1/P2 Diagnostic Settings requirement and `properties.resourceId` -> `ResourceIdentity` Log Analytics column mapping. |
+| [azure-entra-signinlogs-noninteractive.md](src/content/events/azure-entra-signinlogs-noninteractive.md) | Added `T1550.004` (*Web Session Cookie*); reconciled sample (`refreshToken` + unmanaged Linux/Python `deviceDetail` matching `deviceCode` `sessionId`); added P1/P2 & high-volume ingestion caveats. |
+| [azure-entra-signinlogs-serviceprincipal.md](src/content/events/azure-entra-signinlogs-serviceprincipal.md) | Added P1/P2 Diagnostic Settings & `ResourceIdentity` column caveats; clarified `T1078.004` (static secret/cert) vs. `T1550.001` (federated OIDC/assertion abuse). |
+| [azure-microsoft-appconfiguration-configurationstores-listkeys-action.md](src/content/events/azure-microsoft-appconfiguration-configurationstores-listkeys-action.md) | Recommended case-insensitive KQL matching (`=~`) and replaced async-LRO boilerplate with synchronous `POST /listKeys` status check. |
+| [azure-microsoft-automation-automationaccounts-credentials-read.md](src/content/events/azure-microsoft-automation-automationaccounts-credentials-read.md) | Clarified Automation `AuditEvent` logs mutations (not ARM `GET` reads) and marked `properties.userName` as REST-response-only metadata. |
+| [azure-microsoft-batch-batchaccounts-listkeys-action.md](src/content/events/azure-microsoft-batch-batchaccounts-listkeys-action.md) | Replaced async-LRO boilerplate with synchronous `POST /listKeys` (`Succeeded`/`OK`) guidance. |
+| [azure-microsoft-containerregistry-registries-listcredentials-action.md](src/content/events/azure-microsoft-containerregistry-registries-listcredentials-action.md) | Replaced async-LRO boilerplate with synchronous `POST /listCredentials` (`Succeeded`/`OK`) guidance. |
+| [azure-microsoft-containerservice-managedclusters-listclusteradmincredential-action.md](src/content/events/azure-microsoft-containerservice-managedclusters-listclusteradmincredential-action.md) | Replaced async-LRO boilerplate with synchronous `POST /listClusterAdminCredential` (`Succeeded`/`OK`) guidance. |
+
+
+### Cross-Cloud Remediation Batch 12 — Slice 6 Completion & Slice 7 Start (10 events)
+
+| Event | Key Changes Applied |
+| --- | --- |
+| [azure-microsoft-containerservice-managedclusters-listclusterusercredential-action.md](src/content/events/azure-microsoft-containerservice-managedclusters-listclusterusercredential-action.md) | Replaced async-LRO boilerplate with synchronous `POST /listClusterUserCredential` (`Succeeded`/`OK`) guidance. |
+| [azure-microsoft-datafactory-factories-pipelines-createrun-action.md](src/content/events/azure-microsoft-datafactory-factories-pipelines-createrun-action.md) | Replaced speculative `T1552`/`credential-access` with `T1648` (`[T1072, T1648]`, `[execution, lateral-movement]`); dropped tactic tag `"Lateral Movement"`; separated Synapse data-plane telemetry from ADF ARM Activity Logs. |
+| [azure-microsoft-documentdb-databaseaccounts-listkeys-action.md](src/content/events/azure-microsoft-documentdb-databaseaccounts-listkeys-action.md) | Dropped tactic tag `"Credential Access"`. |
+| [azure-microsoft-keyvault-vaults-keys-decrypt.md](src/content/events/azure-microsoft-keyvault-vaults-keys-decrypt.md) | Dropped `T1555.006`/`credential-access` -> `[T1530]` (`[collection]`, CMK data decryption; reading secrets uses `SecretGet`, not `KeyDecrypt`). |
+| [azure-microsoft-operationalinsights-workspaces-sharedkeys-action.md](src/content/events/azure-microsoft-operationalinsights-workspaces-sharedkeys-action.md) | Replaced async-LRO boilerplate with synchronous `POST /sharedKeys` (`Succeeded`/`OK`) guidance. |
+| [azure-microsoft-servicebus-namespaces-authorizationrules-listkeys-action.md](src/content/events/azure-microsoft-servicebus-namespaces-authorizationrules-listkeys-action.md) | Replaced async-LRO boilerplate with synchronous `POST /listKeys` (`Succeeded`/`OK`) guidance. |
+| [azure-microsoft-storage-storageaccounts-listaccountsas-action.md](src/content/events/azure-microsoft-storage-storageaccounts-listaccountsas-action.md) | Dropped outlier `T1530`/`collection` -> `[T1552]` (`[credential-access]`, matching `listKeys/action`). |
+| [azure-microsoft-web-sites-config-write.md](src/content/events/azure-microsoft-web-sites-config-write.md) | Dropped speculative `T1552`/`credential-access` and aligned to `[T1648, T1546]` (`[execution, persistence, privilege-escalation]`) for 3-cloud serverless parity. |
+| [gcp-sts-exchangetoken.md](src/content/events/gcp-sts-exchangetoken.md) | Fixed sample `principalSubject` (external IdP subject) & `resourceName` (stripped `//iam.googleapis.com/`); specified `ADMIN_READ` Data Access logging explicitly. |
+| [aws-createdbclustersnapshot.md](src/content/events/aws-createdbclustersnapshot.md) | Replaced `T1530` with `T1213.006` (*Databases*, `[T1213.006, T1578.001]`); linked `[StartExportTask](/events/aws-startexporttask/)`. |
+
+
+### Cross-Cloud Remediation Batch 13 — Slice 7 AWS Databases, S3 Guardrails, VPC Peering & Azure Storage (10 events)
+
+| Event | Key Changes Applied |
+| --- | --- |
+| [aws-createdbsnapshot.md](src/content/events/aws-createdbsnapshot.md) | Replaced `T1530` with `T1213.006` (*Databases*, `[T1213.006, T1578.001]`); linked `CreateDBClusterSnapshot` and `PutKeyPolicy`. |
+| [aws-createvpcpeeringconnection.md](src/content/events/aws-createvpcpeeringconnection.md) | Aligned to `T1599` (`[defense-impairment]`, Policy #4) for 3-cloud VPC peering parity. |
+| [aws-exporttabletopointintime.md](src/content/events/aws-exporttabletopointintime.md) | Replaced `T1530` with `T1213.006` (`[T1213.006, T1537]`); dropped tactic tag `"Exfiltration"`; added PITR & cross-account `s3BucketOwner`/bucket-policy notes. |
+| [aws-modifydbclustersnapshotattribute.md](src/content/events/aws-modifydbclustersnapshotattribute.md) | Dropped extra `T1530`/`collection` -> `[T1537]` (`[exfiltration]`) for snapshot-sharing parity; dropped tactic tag `"Exfiltration"`. |
+| [aws-putaccountpublicaccessblock.md](src/content/events/aws-putaccountpublicaccessblock.md) | Aligned `T1685` -> `T1686.001` (`[T1530, T1686.001]`, Policy #5) for parity with `PutBucketPublicAccessBlock` and Azure `storageAccounts/write`. |
+| [aws-putbucketpolicy.md](src/content/events/aws-putbucketpolicy.md) | Added `collection` + `T1530` (`[T1530, T1537]`) for anonymous public bucket exposure (`"Principal": "*"`). |
+| [aws-putbucketpublicaccessblock.md](src/content/events/aws-putbucketpublicaccessblock.md) | Added `defense-impairment` + `T1686.001` (`[T1530, T1686.001]`, Policy #5); fixed `Log Source` so account-level `PutAccountPublicAccessBlock` accurately cites `eventSource: s3.amazonaws.com`. |
+| [aws-restoredbinstancefromdbsnapshot.md](src/content/events/aws-restoredbinstancefromdbsnapshot.md) | Replaced `T1530` with `T1213.006` (*Databases*). |
+| [aws-startexporttask.md](src/content/events/aws-startexporttask.md) | Replaced `T1530` with `T1213.006` (`[T1213.006, T1537]`). |
+| [azure-microsoft-storage-storageaccounts-write.md](src/content/events/azure-microsoft-storage-storageaccounts-write.md) | Replaced `exfiltration`/`T1537` with `collection`/`T1530` (`[T1686.001, T1530]`) for storage firewall/public-access parity. |
+
+
+### Cross-Cloud Remediation Batch 14 — Slice 7 GCP Data-Sharing Parity & Slice 8 Start (10 events)
+
+| Event | Key Changes Applied |
+| --- | --- |
+| [gcp-aiplatform-createcustomjob.md](src/content/events/gcp-aiplatform-createcustomjob.md) | Upgraded `[T1610, T1548, T1530]` -> `[T1610, T1548.005, T1496.001]` (`[execution, privilege-escalation, impact]`); fixed sample `wget` `Metadata-Flavor: Google` header, numeric job ID `resourceName`, and added `iam.serviceAccounts.actAs` in `authorizationInfo`. |
+| [gcp-bigquery-tables-setiampolicy.md](src/content/events/gcp-bigquery-tables-setiampolicy.md) | Dropped `T1098.003`/`persistence`/`privilege-escalation` -> `[T1537]` (`[exfiltration]`); fixed `methodName` to `google.iam.v1.IAMPolicy.SetIamPolicy`, dropped tactic tag `"Exfiltration"`, and fixed `bq` CLI user-agent. |
+| [gcp-compute-disks-setiampolicy.md](src/content/events/gcp-compute-disks-setiampolicy.md) | Replaced `T1098.003` (`[persistence, privilege-escalation]`) with `T1537` (`[exfiltration]`) for cross-project disk sharing parity. |
+| [gcp-compute-networks-addpeering.md](src/content/events/gcp-compute-networks-addpeering.md) | Aligned to `T1599` (`[defense-impairment]`, Policy #4) for 3-cloud VPC peering parity. |
+| [gcp-compute-snapshots-setiampolicy.md](src/content/events/gcp-compute-snapshots-setiampolicy.md) | Dropped `T1098.003`/`persistence`/`privilege-escalation` -> `[T1537]` (`[exfiltration]`) for exact parity with AWS `ModifySnapshotAttribute`. |
+| [gcp-iamcredentials-signblob.md](src/content/events/gcp-iamcredentials-signblob.md) | Realigned `[T1528, T1548.005, T1537]` -> `[T1548.005, T1530]` (`[privilege-escalation, collection]`); fixed `Log Source` enablement guidance (`iam.googleapis.com` or `allServices` + `roles/logging.privateLogViewer`). |
+| [gcp-pubsub-createsubscription.md](src/content/events/gcp-pubsub-createsubscription.md) | Upgraded `T1567` -> `T1567.004` (*Exfiltration Over Webhook*); dropped tactic tag `"Exfiltration"`; added `pubsub.subscriptions.create` to sample `authorizationInfo` and noted GCS/BigQuery export subscriptions. |
+| [gcp-storage-setiampermissions.md](src/content/events/gcp-storage-setiampermissions.md) | Replaced `T1098.003` (`[persistence, privilege-escalation]`) with `[T1530, T1537]` (`[collection, exfiltration]`) for exact parity with AWS `PutBucketPolicy`. |
+| [aws-deletebucket.md](src/content/events/aws-deletebucket.md) | Stripped `T1685.002`/`defense-impairment` -> `[T1485]` (`[impact]`, Policy #2 Option B); updated link to `/events/aws-putbucketlifecycle/`. |
+| [aws-deletedbcluster.md](src/content/events/aws-deletedbcluster.md) | Added `T1490` (*Inhibit System Recovery*, `[T1485, T1490]`) for in-band `skipFinalSnapshot: true` + `deleteAutomatedBackups: true`. |
+
+
+### Cross-Cloud Remediation Batch 15 — Slice 8 AWS Impact, Lifecycle Consolidation & Compute Parity (10 events + 1 consolidated redirect)
+
+| Event | Key Changes Applied |
+| --- | --- |
+| [aws-deletedbinstance.md](src/content/events/aws-deletedbinstance.md) | Added `T1490` (*Inhibit System Recovery*, `[T1485, T1490]`) for in-band `skipFinalSnapshot: true` + `deleteAutomatedBackups: true`. |
+| [aws-deletefilesystem.md](src/content/events/aws-deletefilesystem.md) | Normalized `service: AWS - EFS` and `tags: ["AWS", "EFS"]` (replacing raw CloudTrail subdomain `elasticfilesystem`). |
+| [aws-deleteobjects.md](src/content/events/aws-deleteobjects.md) | Stripped `T1685.002`/`defense-impairment` -> `[T1485]` (`[impact]`, Policy #2 Option B). |
+| [aws-deletetable.md](src/content/events/aws-deletetable.md) | Dropped `T1490` -> `[T1485]` (`DeleteTable` does not delete backups and creates a 35-day `$DeletedTableBackup` when PITR is enabled); dropped tactic tag `"Impact"`. |
+| [aws-disablekey.md](src/content/events/aws-disablekey.md) | Replaced singleton `T1489` (*Service Stop*) with `[T1486, T1490]` (*Data Encrypted for Impact* + *Inhibit System Recovery*). |
+| [aws-invokemodel.md](src/content/events/aws-invokemodel.md) | Dropped `T1530`/`collection` -> `[T1496.004]` (`[impact]`); replaced retired `PutFoundationModelEntitlement` with `PutUseCaseForModelAccess` / `aws-marketplace:Subscribe`. |
+| [aws-putbucketlifecycle.md](src/content/events/aws-putbucketlifecycle.md) | Consolidated duplicate `aws-putbucketlifecycleconfiguration.md` (deleted, redirected in `astro.config.mjs`, Policy #1); mapped `[T1485.001, T1490, T1685.002]` (`[impact, defense-impairment]`); fixed sample `Filter.Prefix`. |
+| [aws-putobjectlegalhold.md](src/content/events/aws-putobjectlegalhold.md) | Dropped `T1685`/`defense-impairment` -> `[T1490]` (`[impact]` only). |
+| [aws-putobjectlockretention.md](src/content/events/aws-putobjectlockretention.md) | Dropped `T1685`/`defense-impairment` -> `[T1490]` (`[impact]` only); added `additionalEventData.objectRetentionInfo` to `Key Fields` & sample; updated link to `/events/aws-putbucketlifecycle/`. |
+| [aws-runinstances.md](src/content/events/aws-runinstances.md) | Added `privilege-escalation` + `T1548.005` (`[T1578.002, T1496.001, T1548.005]`); noted sample `instancesSet.items` truncation (`minCount: 4`). |
+
+
+### Cross-Cloud Remediation Batch 16 — Slice 8 AWS/Azure Impact & ML Compute Parity (10 events)
+
+| Event | Key Changes Applied |
+| --- | --- |
+| [aws-schedulekeydeletion.md](src/content/events/aws-schedulekeydeletion.md) | Added `T1490` (*Inhibit System Recovery*, `[T1485, T1490]`) for CMEK-backed backup/snapshot destruction parity. |
+| [azure-microsoft-authorization-locks-delete.md](src/content/events/azure-microsoft-authorization-locks-delete.md) | Added `T1490` (`[T1485, T1490]`) and Recovery Services vault backup-protection note/link. |
+| [azure-microsoft-cognitiveservices-accounts-listkeys-action.md](src/content/events/azure-microsoft-cognitiveservices-accounts-listkeys-action.md) | Dropped `T1496.004`/`impact` -> `[T1552]` (`[credential-access]`) for key-listing parity; corrected `"deploy or invoke"` -> `"invoke"`. |
+| [azure-microsoft-containerinstance-containergroups-write.md](src/content/events/azure-microsoft-containerinstance-containergroups-write.md) | Added `privilege-escalation` + `T1548.005` (`[T1610, T1578.002, T1496.001, T1548.005]`); documented modern Diagnostic Settings tables alongside legacy `_CL` tables. |
+| [azure-microsoft-eventhub-namespaces-eventhubs-delete.md](src/content/events/azure-microsoft-eventhub-namespaces-eventhubs-delete.md) | Stripped `T1685.002`/`defense-impairment` -> `[T1485]` (`[impact]`, Policy #2 Option B). |
+| [azure-microsoft-keyvault-vaults-delete.md](src/content/events/azure-microsoft-keyvault-vaults-delete.md) | Added `T1490` (`[T1485, T1490]`) for CMEK destruction parity. |
+| [azure-microsoft-keyvault-vaults-secrets-purge.md](src/content/events/azure-microsoft-keyvault-vaults-secrets-purge.md) | Dropped `T1490` -> `[T1485]`, dropped tactic tag `"Impact"`, aligned `title: Microsoft.KeyVault/vaults/secrets/purge`. |
+| [azure-microsoft-machinelearningservices-workspaces-computes-write.md](src/content/events/azure-microsoft-machinelearningservices-workspaces-computes-write.md) | Replaced `T1548` & `T1651` with `[T1578.002, T1496.001, T1548.005]` (`[defense-impairment, impact, privilege-escalation]`). |
+| [azure-microsoft-recoveryservices-vaults-backupconfig-write.md](src/content/events/azure-microsoft-recoveryservices-vaults-backupconfig-write.md) | Dropped `T1685`/`defense-impairment` -> `[T1490]` (`[impact]`); distinguished `enhancedSecurityState` hybrid Security PIN vs. MUA Resource Guard and REST `AlwaysON` vs. CLI `AlwaysOn`. |
+| [azure-microsoft-recoveryservices-vaults-backupprotecteditems-delete.md](src/content/events/azure-microsoft-recoveryservices-vaults-backupprotecteditems-delete.md) | Removed leaked draft/changelog prose from sample caption. |
+
+
+### Cross-Cloud Remediation Batch 17 — Slice 8 Completion & Slice 9 AWS Execution Parity (10 events)
+
+| Event | Key Changes Applied |
+| --- | --- |
+| [gcp-aiplatform-createinstance.md](src/content/events/gcp-aiplatform-createinstance.md) | Replaced `T1548` & `T1651` with `[T1578.002, T1496.001, T1548.005]` (`[defense-impairment, impact, privilege-escalation]`); replaced invalid `a2-highgpu-1g` + `acceleratorConfigs` pairing with `n1-standard-8` + `NVIDIA_TESLA_V100` and added `iam.serviceAccounts.actAs` to `authorizationInfo`. |
+| [gcp-backupdr-deletebackup.md](src/content/events/gcp-backupdr-deletebackup.md) | Corrected GCP IAM permission from `backupdr.backups.delete` to `backupdr.bvbackups.delete` in Sample Event, `Event`, and `Key Fields`. |
+| [gcp-compute-instances-insert.md](src/content/events/gcp-compute-instances-insert.md) | Upgraded `T1548` -> `T1548.005` (`[T1578.002, T1496.001, T1548.005]`). |
+| [gcp-google-iam-admin-v1-deleteserviceaccountkey.md](src/content/events/gcp-google-iam-admin-v1-deleteserviceaccountkey.md) | Dropped `stealth` & `T1070` -> `[T1531]` (`[impact]`) for 3-cloud key-revocation parity (retained short-lived key cleanup IR check in `What to Investigate`). |
+| [gcp-storage-buckets-update.md](src/content/events/gcp-storage-buckets-update.md) | Added `T1485.001` (*Lifecycle-Triggered Deletion*) and upgraded `T1685` -> `T1685.002` (`[T1490, T1485.001, T1685.002]`); removed non-existent `google.storage.v1.UpdateBucketRequest` `@type` from JSON API v1 sample. |
+| [aws-createstack.md](src/content/events/aws-createstack.md) | Added `privilege-escalation` + `T1548.005` (`[T1072, T1548.005]`) for `requestParameters.roleARN` / `iam:PassRole`. |
+| [aws-executecommand.md](src/content/events/aws-executecommand.md) | Dropped `lateral-movement` & `T1021.008` -> `[T1609]` (`[execution]`) for container-exec parity with AKS/GKE `pods/exec`. |
+| [aws-opentunnel.md](src/content/events/aws-opentunnel.md) | Dropped tactic tag `"Lateral Movement"` and standardized `"EC2InstanceConnect"` (`tags: ["AWS", "EC2InstanceConnect"]`). |
+| [aws-sendcommand.md](src/content/events/aws-sendcommand.md) | Dropped redundant parent `T1059` -> `[T1651]` (`[execution]`). |
+| [aws-startbuild.md](src/content/events/aws-startbuild.md) | Upgraded bare `T1059` -> `[T1677, T1648, T1548.005]` (`[execution, privilege-escalation]`) for full CI/CD parity with `gcp-cloudbuild-createbuild.md`. |
+
+
+### Cross-Cloud Remediation Batch 18 — Slice 9 Azure Execution & Slice 10 Start (10 events)
+
+| Event | Key Changes Applied |
+| --- | --- |
+| [azure-bastion-connect.md](src/content/events/azure-bastion-connect.md) | Added native `UserEmail` and `TunnelId` fields to `Key Fields`, `Sample Event`, and `What to Investigate`; dropped tactic tag `"Lateral Movement"`. |
+| [azure-microsoft-automation-automationaccounts-jobs-write.md](src/content/events/azure-microsoft-automation-automationaccounts-jobs-write.md) | Added `lateral-movement` (`[execution, lateral-movement]`, `[T1651, T1072]`); added disabled-by-default Automation Diagnostic Settings and webhook/schedule ARM Activity Log blind-spot caveats. |
+| [azure-microsoft-automation-automationaccounts-runbooks-write.md](src/content/events/azure-microsoft-automation-automationaccounts-runbooks-write.md) | Added `T1651` (`[T1651, T1072]`); documented companion `runbooks/draft/content/write` and `runbooks/publish/action` operations plus opt-in Automation Diagnostic Settings. |
+| [azure-microsoft-compute-virtualmachines-runcommand-action.md](src/content/events/azure-microsoft-compute-virtualmachines-runcommand-action.md) | Dropped redundant `T1059` -> `[T1651]`; removed fabricated `properties.requestbody` shell script from `Sample Event`/`Key Fields`, warned that ARM omits `POST runCommand/action` request bodies, and added guest VM agent log recovery paths plus Managed Run Command (`runCommands/write`). |
+| [azure-microsoft-containerservice-managedclusters-runcommand-action.md](src/content/events/azure-microsoft-containerservice-managedclusters-runcommand-action.md) | Upgraded `T1059` -> `T1059.013` (*Container CLI/API*, `[T1609, T1059.013]`); removed fabricated `properties.requestbody` `kubectl` command from `Sample Event`/`Key Fields` and added disabled-by-default AKS `kube-audit` Diagnostic Settings caveat. |
+| [azure-microsoft-hybridcompute-machines-extensions-write.md](src/content/events/azure-microsoft-hybridcompute-machines-extensions-write.md) | Dropped tactic tag `"Execution"`; separated `runCommands/write` from machine extensions and corrected daemon attribution to `azcmagent` / `ExtensionService` (`gc_extension_service`). |
+| [azure-microsoft-resources-deployments-write.md](src/content/events/azure-microsoft-resources-deployments-write.md) | Dropped single-cloud `T1651` -> `[T1072]` for IaC parity with `aws-createstack.md`; noted Tenant/Directory Activity Log routing for management-group and tenant-scoped deployments. |
+| [azure-microsoft-web-sites-extensions-write.md](src/content/events/azure-microsoft-web-sites-extensions-write.md) | Distinguished ARM `sites/extensions/write` (`MSDeploy`/`onedeploy`/`zipdeploy`), Windows NuGet `sites/siteextensions/write`, and Kudu SCM data-plane pushes; separated Windows (`D:\home\...`) vs. Linux (`/home/...`) paths and flagged disabled-by-default App Service diagnostic logs plus the Kudu ARM blind spot. |
+| [aws-changeresourcerecordsets.md](src/content/events/aws-changeresourcerecordsets.md) | Corrected sample Route 53 field casing from `"tTL"` to `"TTL"`. |
+| [aws-createroute.md](src/content/events/aws-createroute.md) | Dropped over-mapped `T1686.001` -> `[T1599]` (*Network Boundary Bridging*) for 3-cloud routing parity. |
+
+
+### Cross-Cloud Remediation Batch 19 — Slice 10 Kubernetes Audit, Routing, Peering & Resource Graph Telemetry (10 events)
+
+| Event | Key Changes Applied |
+| --- | --- |
+| [aws-eks-kube-audit-pods-exec.md](src/content/events/aws-eks-kube-audit-pods-exec.md) | Documented Kubernetes 1.30/1.31+ WebSocket `kubectl exec` (`verb: "get"` vs. SPDY `verb: "create"`), aligned sample `kubectl/v1.31.2` to `verb: "get"`, and clarified GuardDuty direct EKS control-plane audit ingestion. |
+| [aws-modifydbinstance.md](src/content/events/aws-modifydbinstance.md) | Added concise investigation notes for `masterUserPassword` reset redaction in CloudTrail alongside `backupRetentionPeriod: 0`, `deletionProtection: false`, and `cloudwatchLogsExportConfiguration.disableLogTypes`. |
+| [aws-runtask.md](src/content/events/aws-runtask.md) | Added `privilege-escalation` + `T1548.005` and `impact` + `T1496.001` (`[T1610, T1548.005, T1496.001]`). |
+| [azure-add-verified-domain.md](src/content/events/azure-add-verified-domain.md) | Added `"type": "Domain"` to `targetResources[0]` for sibling parity. |
+| [azure-aks-kube-audit-pods-exec.md](src/content/events/azure-aks-kube-audit-pods-exec.md) | Warned that `kube-audit-admin` (`AKSAuditAdmin`) drops `get`/`list` verbs and misses K8s 1.30+ WebSocket `kubectl exec` (`Verb: "get"`); recommended full `kube-audit` (`AKSAudit`), matched `Verb: "get"` to `kubectl/v1.31.2`, and removed legacy `Category` column from resource-specific `AKSAudit` sample. |
+| [azure-microsoft-keyvault-vaults-secrets-list.md](src/content/events/azure-microsoft-keyvault-vaults-secrets-list.md) | Dropped tactic tag `"Discovery"` (`tags: ["Azure", "Key Vault"]`). |
+| [azure-microsoft-network-azurefirewalls-write.md](src/content/events/azure-microsoft-network-azurefirewalls-write.md) | Clarified `azureFirewalls/write` covers the firewall wrapper, linked `firewallPolicy` reference, and classic Standard rules, while Premium IDPS and Firewall Policy rules log under `firewallPolicies/write` and `ruleCollectionGroups/write`. |
+| [azure-microsoft-network-routetables-routes-write.md](src/content/events/azure-microsoft-network-routetables-routes-write.md) | Dropped over-mapped `T1686.001` -> `[T1599]` (*Network Boundary Bridging*) for 3-cloud routing parity. |
+| [azure-microsoft-network-virtualnetworkpeerings-write.md](src/content/events/azure-microsoft-network-virtualnetworkpeerings-write.md) | Retained `[T1599]` (Policy #4) and added cross-tenant / external-subscription peering risk context and investigation check. |
+| [azure-microsoft-resourcegraph-resources-action.md](src/content/events/azure-microsoft-resourcegraph-resources-action.md) | Stated unambiguously that ARM does not emit `AzureActivity` records for read-only Resource Graph queries, replaced fabricated `AzureActivity` sample with compensating Entra ARM sign-in telemetry (`797f4846-ba00-4fd7-ba43-dac1f8f63013`), and dropped tactic tag `"Discovery"`. |
+
+
+### Cross-Cloud Remediation Batch 20 — Slice 10 Completion & App Telemetry Parity (6 events + `logInspector.ts`)
+
+| Event / File | Key Changes Applied |
+| --- | --- |
+| [azure-microsoftgraphactivitylogs-directory-recon.md](src/content/events/azure-microsoftgraphactivitylogs-directory-recon.md) | Clarified `SignInActivityId` joins strictly on `UniqueTokenIdentifier` (`uti` string, not `SigninLogs.Id`) and updated sample to a synthetic `uti` string. |
+| [azure-vaultpatch.md](src/content/events/azure-vaultpatch.md) | Rewrote `Event`, `Log Source`, `Key Fields`, `What to Investigate`, and `Sample Event` to the authentic opt-in Key Vault resource-log `AuditEvent` `VaultPatch` schema (removing fabricated `AzureActivity` wrapper and draft-changelog prose), cross-linked `azure-microsoft-keyvault-vaults-write`, and aligned techniques to `[T1098.003, T1686.001]`. |
+| [gcp-cloudsql-instances-update.md](src/content/events/gcp-cloudsql-instances-update.md) | Aligned sample `methodName: "cloudsql.instances.update"` with REST/Python client user-agent and `google.cloud.sql.v1.SqlInstancesUpdateRequest` `@type` (noting `gcloud sql instances patch` logs `cloudsql.instances.patch`). |
+| [gcp-compute-routes-insert.md](src/content/events/gcp-compute-routes-insert.md) | Dropped over-mapped `T1686.001` -> `[T1599]` for 3-cloud routing parity; added top-level Compute Engine LRO `operation` (`first: true`) block and `operation.last: true` completion correlation guidance. |
+| [gcp-dns-changes-create.md](src/content/events/gcp-dns-changes-create.md) | Fixed required `.change.` nesting (`protoPayload.request.change.additions`/`deletions`) and `@type` (`cloud.dns.api.ChangesCreateRequest`), noted singular `rrdata` in Audit Logs vs. plural `rrdatas` in REST, and added prior record in `deletions[]` for valid atomic repointing. |
+| [gcp-gke-pods-exec-create.md](src/content/events/gcp-gke-pods-exec-create.md) | Separated always-on Admin Activity SPDY `io.k8s.core.v1.pods.exec.create` (`%2Factivity`, `NOTICE`) from opt-in Data Access K8s 1.30+ WebSocket `io.k8s.core.v1.pods.exec.get` (`%2Fdata_access`, `INFO`), aligned sample consistently, recommended regex `io.k8s.core.v1.pods.exec.(create\|get)`, and noted Metadata-level omission of `container`/`command` query parameters. |
+| [src/utils/logInspector.ts](src/utils/logInspector.ts) | Updated AKS Kubernetes Audit detector and Quick Hunt generator to recognize resource-specific `AKSAudit` JSON records without a legacy `Category` column (omitting `Category` from Splunk queries when absent). |
+
+
+### Catalog-Wide Hygiene Sweep & Attack Paths Sync
+
+| File | Key Changes Applied |
+| --- | --- |
+| [azure-microsoft-sql-servers-administrators-write.md](src/content/events/azure-microsoft-sql-servers-administrators-write.md) | Dropped the final remaining tactic-name tag (`"Privilege Escalation"`) found by the 411-file catalog hygiene sweep. |
+| [azure-entra-signinlogs-serviceprincipal.md](src/content/events/azure-entra-signinlogs-serviceprincipal.md) | Fixed broken dotted MITRE ATT&CK sub-technique URL (`T1550.001/` -> `T1550/001/`). |
+| [src/data/attackPaths.ts](src/data/attackPaths.ts) | Synced step technique arrays to ATT&CK v19.1 remediation (`aws-assumerole`: added `T1548.005`; `gcp-iam-serviceaccounts-actas`: updated `T1078.004` -> `T1548.005`). |
+
+
+### Final Build & Cross-Cloud Validation Summary (November 30, 2026)
+
+- **Scope & Change Count:** Completed all 20 cross-cloud remediation batches plus catalog-wide hygiene sweep on branch `content/mitre-cross-cloud-audit` (**197** event files modified, **1** duplicate deleted and redirected — `aws-putbucketlifecycleconfiguration.md` -> `aws-putbucketlifecycle.md` — plus updates to `astro.config.mjs`, `src/utils/logInspector.ts`, `src/data/attackPaths.ts`, and `CONTENT_REVIEW_LOG.md`). Final catalog size: **411 events** (**193 AWS**, **129 Azure**, **89 GCP**).
+- **Static Site Build (`npm run build`):** Passed cleanly (**659 pages** built in 18.03s; Pagefind indexed 656 pages; sitemap created). *Note: per repository guidance, `npm run build` validates static site generation and Astro content schemas, not a full standalone TypeScript check.*
+- **Forensic & Rendered-HTML Validators (`--html`):**
+  - AWS: **193 / 193 events — 0 errors** (`validate_aws_audit.mjs --html`).
+  - Azure: **129 / 129 events — 0 errors** (`validate_azure_audit.mjs --html`).
+  - GCP: **89 / 89 events — 0 errors** (`validate_gcp_audit.mjs --html`).
+- **Route, Hygiene & ATT&CK Layer Checks:**
+  - `dist/events/aws-putbucketlifecycleconfiguration/index.html` generated and redirects cleanly to `/events/aws-putbucketlifecycle/`.
+  - `dist/tags/t1070/` and `dist/tags/t1489/` no longer exist (**0** mapped events each).
+  - Catalog hygiene sweep: **0** tactic-name tags, **0** `/` or `,` characters in `tags`, **0** broken dotted ATT&CK sub-technique URLs, **0** broken `/events/` internal links, **0** `git diff --check` whitespace errors.
+  - ATT&CK Navigator layers (`dist/layers/*.json`): **68** unique techniques in `combined.json` (**58** AWS, **53** Azure, **48** GCP).
+- **Validation Limits:** All remediation work reflects documentation review and synthetic sample validation against AWS, Microsoft Learn, Google Cloud documentation, and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`); captured-log lab validation against live cloud tenants remains separate. No commits, pushes, merges, or deployments were executed.

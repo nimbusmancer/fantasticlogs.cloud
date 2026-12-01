@@ -60,7 +60,7 @@ export const ATTACK_PATHS: AttackPath[] = [
         eventSlug: 'aws-assumerole',
         eventTitle: 'AssumeRole',
         tactic: 'privilege-escalation',
-        techniques: ['T1078.004', 'T1550.001'],
+        techniques: ['T1548.005', 'T1078.004', 'T1550.001'],
         logStream: 'CloudTrail · Management Read (STS)',
         whatHappens:
           'Using the new CLI key, the actor requests temporary credentials for a higher-privileged administrative IAM role.',
@@ -194,7 +194,7 @@ export const ATTACK_PATHS: AttackPath[] = [
         eventSlug: 'gcp-iam-serviceaccounts-actas',
         eventTitle: 'iam.serviceAccounts.actAs',
         tactic: 'privilege-escalation',
-        techniques: ['T1078.004'],
+        techniques: ['T1548.005'],
         logStream: 'GCP Cloud Audit · Admin / Data Access',
         whatHappens:
           'The actor abuses actAs authority to attach or act through a more privileged service account in compute or workload contexts.',

@@ -7,8 +7,8 @@ techniques:
   - T1685
 csp: AWS
 service: AWS - Macie
-tags: ["AWS", "Macie", "DLP", "Defense Impairment"]
-reviewNote: "Full audit reviewed: November 29, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+tags: ["AWS", "Macie", "DLP"]
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -38,7 +38,7 @@ AWS CloudTrail management event (`managementEvent: true`) with `eventSource: mac
 
 1. Confirm authorization immediately and check all active AWS Regions for additional `DisableMacie` or `UpdateMacieSession` (`PAUSED`) calls.
 2. Pivot into S3 control-plane and data-plane events by the same caller: [PutAccountPublicAccessBlock](/events/aws-putaccountpublicaccessblock/), [PutBucketPublicAccessBlock](/events/aws-putbucketpublicaccessblock/), [PutBucketPolicy](/events/aws-putbucketpolicy/), [GetObject](/events/aws-getobject/), and [CopyObject](/events/aws-copyobject/).
-3. Check for parallel security-tool disablement: [DeleteAnalyzer](/events/aws-deleteanalyzer/), [DisableSecurityHub](/events/aws-disablesecurityhub/), [DeleteDetector](/events/aws-deletedetector/), or [DisassociateFromAdministratorAccount](/events/aws-disassociatefromadministratoraccount/).
+3. Check for parallel security-tool disablement: [DeleteAnalyzer](/events/aws-deleteanalyzer/), [DisableSecurityHub](/events/aws-disablesecurityhub/), [DeleteDetector](/events/aws-deletedetector/), `macie2:DisassociateFromAdministratorAccount`, or GuardDuty [DisassociateFromAdministratorAccount](/events/aws-disassociatefromadministratoraccount/).
 4. Re-enable Macie via the delegated Macie administrator account and restrict `macie2:Disable*` / `UpdateMacieSession` via AWS Organizations SCPs.
 
 ### Sample Event
@@ -81,6 +81,6 @@ AWS CloudTrail management event (`managementEvent: true`) with `eventSource: mac
 
 ### Sources
 
-- [Amazon Macie API: DisableMacie](https://docs.aws.amazon.com/macie/latest/APIReference/macie.html#macie-DeleteMacieSession)
+- [Amazon Macie API: DisableMacie](https://docs.aws.amazon.com/macie/latest/APIReference/macie.html#macie-DisableMacie)
 - [Logging Amazon Macie API calls with AWS CloudTrail](https://docs.aws.amazon.com/macie/latest/user/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

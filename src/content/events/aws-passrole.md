@@ -4,11 +4,11 @@ description: "An IAM permission checked when a caller assigns a role to an AWS s
 tactics:
   - privilege-escalation
 techniques:
-  - T1548
+  - T1548.005
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Synthetic host-service RunInstances illustration; iam:PassRole has no standalone CloudTrail event."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Synthetic host-service RunInstances illustration; iam:PassRole has no standalone CloudTrail event."
 ---
 
 ### Event
@@ -17,7 +17,7 @@ reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19
 
 ### Security Context
 
-Abuse can enable privilege escalation (contextual T1548) when a caller can attach a more privileged role to an AWS service and control code, commands, or infrastructure executed by that service. Normal deployment uses the same permission. The underlying service event does not establish a universal MFA bypass or direct credential retrieval without corroborating workload activity.
+Abuse can enable privilege escalation (`T1548.005` — Temporary Elevated Cloud Access, matching GCP `iam.serviceAccounts.actAs` and Azure `userAssignedIdentities/assign/action`) when a caller can attach a more privileged role to an AWS service and control code, commands, or infrastructure executed by that service. Normal deployment uses the same permission. The underlying service event does not establish a universal MFA bypass or direct credential retrieval without corroborating workload activity.
 
 ### Log Source
 
@@ -118,4 +118,4 @@ There is **no** `PassRole` CloudTrail event (`eventName: PassRole` does not exis
 - [Granting a user permissions to pass a role to an AWS service](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html)
 - [IAM roles for Amazon EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/iam-roles-for-amazon-ec2.html)
 - [EC2 CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
-- [MITRE ATT&CK T1548](https://attack.mitre.org/techniques/T1548/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

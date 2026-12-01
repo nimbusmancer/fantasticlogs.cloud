@@ -3,15 +3,13 @@ title: GetSigninToken
 description: "Requests a federation sign-in token to convert temporary AWS credentials into a Management Console session."
 tactics:
   - initial-access
-  - persistence
-  - privilege-escalation
   - stealth
 techniques:
   - T1078.004
 csp: AWS
 service: AWS - SignIn
 tags: ["AWS", "SignIn"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event

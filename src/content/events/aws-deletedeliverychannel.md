@@ -4,11 +4,11 @@ description: Deletes an AWS Config delivery channel after customer-managed recor
 tactics:
   - defense-impairment
 techniques:
-  - T1685
+  - T1685.002
 csp: AWS
 service: AWS - Config
 tags: ["AWS", "Config"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -17,7 +17,7 @@ Deletes the named AWS Config delivery channel (controlling S3 snapshot/history d
 
 ### Security Context
 
-Unauthorized deletion severs AWS Config evidence forwarding (`T1685`), though it does not delete the destination S3 bucket, SNS topic, or previously delivered snapshots. Approved sink migration uses the same API.
+Unauthorized deletion severs AWS Config evidence forwarding (`T1685.002`), though it does not delete the destination S3 bucket, SNS topic, or previously delivered snapshots. Approved sink migration uses the same API.
 
 ### Log Source
 
@@ -83,4 +83,4 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: config.am
 - [DeleteDeliveryChannel API](https://docs.aws.amazon.com/config/latest/APIReference/API_DeleteDeliveryChannel.html)
 - [Delivery channel behavior](https://docs.aws.amazon.com/config/latest/developerguide/manage-delivery-channel.html)
 - [CloudTrail logging](https://docs.aws.amazon.com/config/latest/developerguide/log-api-calls.html)
-- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)
+- [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

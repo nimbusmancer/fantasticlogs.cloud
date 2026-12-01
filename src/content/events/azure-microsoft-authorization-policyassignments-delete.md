@@ -4,11 +4,11 @@ description: "Deletes an Azure Policy assignment from a management group, subscr
 tactics:
   - defense-impairment
 techniques:
-  - T1685
+  - T1484
 csp: Azure
 service: Azure - Policy
 tags: ["Azure", "Azure Policy", "Governance"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log scope formatting for management-group vs. subscription policy assignment deletes awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log scope formatting for management-group vs. subscription policy assignment deletes awaits lab capture."
 ---
 
 ### Event
@@ -17,7 +17,7 @@ Deletes an Azure Policy assignment (`Microsoft.Authorization/policyAssignments`)
 
 ### Security Context
 
-Removing Azure Policy assignments is the Azure equivalent of detaching an AWS Service Control Policy or GCP Organization Policy constraint (`T1685`). An attacker holding `Owner` or `Resource Policy Contributor` can delete guardrails that block public IP creation, unapproved GPU/cryptomining VM SKUs, public storage account access, or diagnostic log tampering before executing follow-on staging or exfiltration. Cloud landing-zone refactoring and IaC pipeline updates also delete and recreate assignments, so compare the actor and target assignment against authorized IaC service principals.
+Removing Azure Policy assignments is the Azure equivalent of detaching an AWS Service Control Policy or GCP Organization Policy constraint (`T1484`). An attacker holding `Owner` or `Resource Policy Contributor` can delete guardrails that block public IP creation, unapproved GPU/cryptomining VM SKUs, public storage account access, or diagnostic log tampering before executing follow-on staging or exfiltration. Cloud landing-zone refactoring and IaC pipeline updates also delete and recreate assignments, so compare the actor and target assignment against authorized IaC service principals.
 
 ### Log Source
 
@@ -120,4 +120,4 @@ Exact field presence, `properties` serialization, and management-group scope log
 
 - [Azure Policy REST API: Policy Assignments - Delete](https://learn.microsoft.com/en-us/rest/api/policy/policy-assignments/delete)
 - [Azure Policy: Overview of Azure Policy](https://learn.microsoft.com/en-us/azure/governance/policy/overview)
-- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)
+- [MITRE ATT&CK T1484](https://attack.mitre.org/techniques/T1484/)

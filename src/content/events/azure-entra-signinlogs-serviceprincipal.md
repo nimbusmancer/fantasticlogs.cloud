@@ -11,7 +11,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID", "Sign-In Logs", "Workload Identity"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Diagnostic Settings ServicePrincipalSignInLogs JSON nesting and credential-key field names await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Diagnostic Settings ServicePrincipalSignInLogs JSON nesting and credential-key field names await lab capture."
 ---
 
 ### Event
@@ -20,11 +20,11 @@ Records an app-only (daemon / client credentials flow) authentication performed 
 
 ### Security Context
 
-Service principal sign-in logs expose unauthorized use of stolen client secrets or certificates (`T1078.004`) and replayed OAuth application credentials (`T1550.001`). Attackers routinely add a backdoor secret or certificate to a high-privilege app registration or service principal, or harvest secrets from CI/CD pipelines, source repos, and Key Vaults, then authenticate from external infrastructure. Because service principals frequently run automated jobs, baseline normal source IPs, target resources (`resourceId`), and expected `servicePrincipalCredentialKeyId` values.
+Service principal sign-in logs expose unauthorized use of stolen static client secrets or X.509 certificates (`T1078.004`) as well as abused federated OIDC tokens or OAuth client assertions (`T1550.001`). Attackers routinely add a backdoor secret or certificate to a high-privilege app registration or service principal, or harvest secrets from CI/CD pipelines, source repos, and Key Vaults, then authenticate from external infrastructure. Because service principals frequently run automated jobs, baseline normal source IPs, target resources (`resourceId`), and expected `servicePrincipalCredentialKeyId` values.
 
 ### Log Source
 
-Microsoft Entra ID Service Principal Sign-in Logs (`category: ServicePrincipalSignInLogs`), exported via Entra Diagnostic Settings to Log Analytics (`AADServicePrincipalSignInLogs` table), Storage, or Event Hubs. Diagnostic Settings streams are not enabled by default for Log Analytics and must be explicitly selected in Entra ID Diagnostic Settings.
+Microsoft Entra ID Service Principal Sign-in Logs (`category: ServicePrincipalSignInLogs`), exported via Entra Diagnostic Settings (requires Entra ID P1/P2 licensing) to Log Analytics (`AADServicePrincipalSignInLogs` table), Storage, or Event Hubs. Diagnostic Settings streams are not enabled by default for Log Analytics and must be explicitly selected in Entra ID Diagnostic Settings. **Log Analytics schema note:** JSON `properties.resourceId` flattens to the `ResourceIdentity` column in `AADServicePrincipalSignInLogs` (distinct from top-level `ResourceId`).
 
 ### Key Fields
 
@@ -34,7 +34,7 @@ Microsoft Entra ID Service Principal Sign-in Logs (`category: ServicePrincipalSi
 | `properties.servicePrincipalId` | Object ID of the authenticating service principal; pair with `properties.servicePrincipalName` and `properties.appId`. |
 | `properties.servicePrincipalCredentialKeyId` | Key GUID of the specific client secret or certificate used; match directly against `KeyIdentifier` in recent credential-addition audit logs. |
 | `properties.servicePrincipalCredentialThumbprint` | SHA-1 certificate thumbprint when authenticating via X.509 certificate (empty for client secrets). |
-| `properties.resourceId` | Target API audience receiving the token (for example, `00000003-0000-0000-c000-000000000000` for Microsoft Graph or `797f4846-ba00-4fd7-ba43-dac1f8f63013` for ARM). |
+| `properties.resourceId` | Target API audience receiving the token (`ResourceIdentity` column in Log Analytics `AADServicePrincipalSignInLogs`, e.g., `00000003-0000-0000-c000-000000000000` for Microsoft Graph or `797f4846-ba00-4fd7-ba43-dac1f8f63013` for ARM). |
 | `properties.ipAddress` | Source IP authenticating as the workload; alert on IPs outside expected CI/CD runners, Azure egress ranges, or corporate NATs. |
 | `properties.uniqueTokenIdentifier` | Links the issued app-only token to downstream ARM Activity Logs and Microsoft Graph API calls. |
 
@@ -101,4 +101,4 @@ Exact field presence, federated-credential attribution fields, and Diagnostic Se
 - [Azure Monitor Logs table reference: AADServicePrincipalSignInLogs](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/aadserviceprincipalsigninlogs)
 - [Microsoft Entra Workload ID Conditional Access](https://learn.microsoft.com/en-us/entra/id-protection/concept-workload-identity-risk)
 - [MITRE ATT&CK T1078.004](https://attack.mitre.org/techniques/T1078/004/)
-- [MITRE ATT&CK T1550.001](https://attack.mitre.org/techniques/T1550.001/)
+- [MITRE ATT&CK T1550.001](https://attack.mitre.org/techniques/T1550/001/)

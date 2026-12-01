@@ -4,13 +4,14 @@ description: "Updates the code, environment, trigger, or runtime service account
 tactics:
   - execution
   - persistence
+  - privilege-escalation
 techniques:
   - T1648
   - T1546
 csp: GCP
 service: GCP - Cloud Functions
 tags: ["GCP", "Cloud Functions"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact v2 FunctionService.UpdateFunction LRO fields await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; exact v2 FunctionService.UpdateFunction LRO fields await lab capture."
 ---
 
 ### Event
@@ -19,7 +20,7 @@ reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE A
 
 ### Security Context
 
-Trojanizing an existing production Cloud Function lets an attacker run arbitrary code (`T1648`) and establish stealthy trigger-driven persistence (`T1546`, GCP parity with AWS `lambda:UpdateFunctionCode20150331v2`) while blending into expected traffic and inheriting the function's IAM permissions and VPC connector access. Routine CI/CD releases call `UpdateFunction` frequently, so compare callers against approved deployment pipelines.
+Trojanizing an existing production Cloud Function lets an attacker run arbitrary code (`T1648`), establish stealthy trigger-driven persistence (`T1546`, GCP parity with AWS `lambda:UpdateFunctionCode20150331v2`), and escalate privileges by executing under the function's inherited or swapped runtime service account while blending into expected traffic and VPC connector access. Routine CI/CD releases call `UpdateFunction` frequently, so compare callers against approved deployment pipelines.
 
 ### Log Source
 

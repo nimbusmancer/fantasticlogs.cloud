@@ -4,14 +4,12 @@ description: "Creates a Google Cloud Eventarc trigger that automatically invokes
 tactics:
   - persistence
   - privilege-escalation
-  - execution
 techniques:
   - T1546
-  - T1648
 csp: GCP
 service: GCP - Eventarc
-tags: ["GCP", "Eventarc", "Serverless", "Persistence"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; Eventarc.CreateTrigger eventFilters and destination request serialization await lab capture."
+tags: ["GCP", "Eventarc", "Serverless"]
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; Eventarc.CreateTrigger eventFilters and destination request serialization await lab capture."
 ---
 
 ### Event
@@ -20,7 +18,7 @@ Creates a Google Cloud Eventarc trigger (`google.cloud.eventarc.v1.Eventarc.Crea
 
 ### Security Context
 
-Eventarc triggers create stealthy, self-healing, event-triggered serverless persistence (`T1546`, `T1648`)—GCP's modern equivalent of AWS EventBridge `PutRule` + `PutTargets`! An adversary can register an Eventarc trigger watching for remediation events (for example, `SetIamPolicy` or `DeleteServiceAccountKey`) or routine admin activity that automatically fires a backdoor Cloud Run service or Cloud Function to re-grant IAM permissions, re-create keys, or beacon out newly created secrets. Legitimate event-driven apps and Cloud Functions 2nd gen deployments create Eventarc triggers frequently, so inspect `eventFilters` (especially Cloud Audit Log triggers watching `iam.googleapis.com` or `cloudresourcemanager.googleapis.com`), `destination`, and interactive callers.
+Eventarc triggers create stealthy, self-healing, event-triggered serverless persistence (`T1546`)—GCP's modern equivalent of AWS EventBridge `PutRule` + `PutTargets` and Azure Automation webhooks. An adversary can register an Eventarc trigger watching for remediation events (for example, `SetIamPolicy` or `DeleteServiceAccountKey`) or routine admin activity that automatically fires a backdoor Cloud Run service or Cloud Function to re-grant IAM permissions, re-create keys, or beacon out newly created secrets. Legitimate event-driven apps and Cloud Functions 2nd gen deployments create Eventarc triggers frequently, so inspect `eventFilters` (especially Cloud Audit Log triggers watching `iam.googleapis.com` or `cloudresourcemanager.googleapis.com`), `destination`, and interactive callers.
 
 ### Log Source
 
@@ -39,7 +37,7 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
 
 ### What to Investigate
 
-1. Inspect `request.trigger.eventFilters`—triggers listening on `google.cloud.audit.log.v1.written` for IAM, KMS, or Secret Manager events are a prime indicator of self-healing persistence or credential interception.
+1. Inspect `request.trigger.eventFilters`—triggers listening on `google.cloud.audit.log.v1.written` for IAM, KMS, or Secret Manager events are a prime indicator of self-healing persistence or credential interception (note that Eventarc audit-log triggers matching Data Access operations such as `AccessSecretVersion` only fire when Data Access audit logs are enabled for that service).
 2. Inspect the target Cloud Run service ([run.Services.CreateService](/events/gcp-run-services-create/)) or Cloud Function ([FunctionService.CreateFunction](/events/gcp-cloudfunctions-createfunction/)) referenced in `destination`, plus its own attached runtime service account.
 3. Check for companion event/cron persistence: [CloudScheduler.CreateJob](/events/gcp-cloudscheduler-createjob/) and [Pub/Sub CreateSubscription](/events/gcp-pubsub-createsubscription/).
 4. Delete unauthorized triggers (`DeleteTrigger`) and inspect the backing auto-provisioned Pub/Sub topic/subscription before cleaning up IAM backdoors so the trigger cannot re-establish access during remediation!
@@ -70,6 +68,11 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
       {
         "resource": "projects/fantasticlogs-prod/locations/us-central1",
         "permission": "eventarc.triggers.create",
+        "granted": true
+      },
+      {
+        "resource": "projects/-/serviceAccounts/ops-helper-sa@fantasticlogs-prod.iam.gserviceaccount.com",
+        "permission": "iam.serviceAccounts.actAs",
         "granted": true
       }
     ],
@@ -125,4 +128,3 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
 - [Google Cloud Eventarc API: projects.locations.triggers.create](https://cloud.google.com/eventarc/docs/reference/rest/v1/projects.locations.triggers/create)
 - [Eventarc Audit Logging](https://cloud.google.com/eventarc/docs/audit-logging)
 - [MITRE ATT&CK T1546](https://attack.mitre.org/techniques/T1546/)
-- [MITRE ATT&CK T1648](https://attack.mitre.org/techniques/T1648/)

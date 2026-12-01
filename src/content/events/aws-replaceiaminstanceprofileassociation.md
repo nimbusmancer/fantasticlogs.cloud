@@ -2,23 +2,22 @@
 title: ReplaceIamInstanceProfileAssociation
 description: "Replaces the instance profile associated with a running EC2 instance."
 tactics:
-  - persistence
   - privilege-escalation
 techniques:
-  - T1098.003
+  - T1548.005
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; EC2 Query wrapper nesting requires lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Replaces the IAM instance profile on a running EC2 instance without first disassociating the old profile. The request identifies the existing association (`AssociationId`), which must be resolved to an instance. The profile contains an IAM role, which is distinct from the profile itself; `iam:PassRole` authorization applies to that role ARN, not the instance-profile ARN.
+Replaces the IAM instance profile on a running EC2 instance without first disassociating the old profile. The request identifies the existing association (`associationId`), which must be resolved to an instance. The profile contains an IAM role, which is distinct from the profile itself; `iam:PassRole` authorization applies to that role ARN, not the instance-profile ARN.
 
 ### Security Context
 
-An attacker with workload access could exploit an unauthorized role swap to obtain higher-privileged temporary credentials via IMDS (contextual T1098.003). Approved application role updates also use this API. Effective permissions, EC2 trust, metadata access, and actual credential use must be established; a profile name alone does not prove administrator access.
+An attacker with workload access can exploit an unauthorized role swap (`iam:PassRole`) to obtain higher-privileged temporary credentials via IMDS (`T1548.005` — Temporary Elevated Cloud Access, matching AWS `AssociateIamInstanceProfile`, Azure `userAssignedIdentities/assign/action`, and GCP `compute.instances.setServiceAccount`). Approved application role updates also use this API. Effective permissions, EC2 trust, metadata access, and actual credential use must be established; a profile name alone does not prove administrator access.
 
 ### Log Source
 
@@ -28,8 +27,8 @@ AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `event
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.ReplaceIamInstanceProfileAssociationRequest` | Existing `AssociationId` and requested replacement instance profile ARN/name (EC2 Query wrapper nesting requires lab capture). |
-| `responseElements.ReplaceIamInstanceProfileAssociationResponse` | New `associationId`, resolved `instanceId`, profile ARN/ID, and `state` (`associating`). |
+| `requestParameters.associationId`, `requestParameters.iamInstanceProfile.arn` | Existing association ID (`iip-assoc-*`) and requested replacement instance profile ARN/name. |
+| `responseElements.iamInstanceProfileAssociation` | New `associationId`, resolved `instanceId`, profile ARN/ID, and `state` (`associating`). |
 | `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and supporting client context. |
 | `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, EC2 Region, account, and correlation identifiers. |
 | `errorCode`, `errorMessage` | Distinguish `UnauthorizedOperation` or `iam:PassRole` denials from accepted swaps. |
@@ -43,7 +42,7 @@ AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `event
 
 ### Sample Event
 
-**Synthetic scenario.** Draco replaces an existing instance profile association with `GraphornAdminRole` using a long-term IAM user access key. The illustrative response is still `associating`; neither shell access nor use of elevated credentials is shown. Exact CloudTrail EC2 Query wrapper nesting remains unverified against a captured event.
+**Synthetic scenario.** Draco replaces an existing instance profile association with `GraphornAdminRole` using a long-term IAM user access key. The illustrative response is still `associating`; neither shell access nor use of elevated credentials is shown. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
@@ -63,25 +62,22 @@ AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `event
   "sourceIPAddress": "203.0.113.66",
   "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ec2.replace-iam-instance-profile-association",
   "requestParameters": {
-    "ReplaceIamInstanceProfileAssociationRequest": {
-      "AssociationId": "iip-assoc-0123456789abcdef0",
-      "IamInstanceProfile": {
-        "Arn": "arn:aws:iam::555123456789:instance-profile/GraphornAdminRole"
-      }
+    "associationId": "iip-assoc-0123456789abcdef0",
+    "iamInstanceProfile": {
+      "arn": "arn:aws:iam::555123456789:instance-profile/GraphornAdminRole"
     }
   },
   "responseElements": {
-    "ReplaceIamInstanceProfileAssociationResponse": {
-      "iamInstanceProfileAssociation": {
-        "associationId": "iip-assoc-0fedcba9876543210",
-        "instanceId": "i-0123456789abcdef0",
-        "iamInstanceProfile": {
-          "arn": "arn:aws:iam::555123456789:instance-profile/GraphornAdminRole",
-          "id": "AIPAGRAPH0RN1NSTPR0F1"
-        },
-        "state": "associating",
-        "timestamp": "2026-04-15T19:48:33Z"
-      }
+    "requestId": "90000000-0000-4000-8000-000110011110",
+    "iamInstanceProfileAssociation": {
+      "associationId": "iip-assoc-0fedcba9876543210",
+      "instanceId": "i-0123456789abcdef0",
+      "iamInstanceProfile": {
+        "arn": "arn:aws:iam::555123456789:instance-profile/GraphornAdminRole",
+        "id": "AIPAGRAPH0RN1NSTPR0F1"
+      },
+      "state": "associating",
+      "timestamp": "2026-04-15T19:48:33Z"
     }
   },
   "requestID": "90000000-0000-4000-8000-000110011110",
@@ -105,4 +101,4 @@ AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `event
 - [EC2 CloudTrail logging](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
 - [Granting permissions to pass a role](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_use_passrole.html)
 - [IAM roles for Amazon EC2](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/iam-roles-for-amazon-ec2.html)
-- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

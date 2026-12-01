@@ -7,8 +7,8 @@ techniques:
   - T1552
 csp: Azure
 service: Azure - Cosmos DB
-tags: ["Azure", "Cosmos DB", "Credential Access"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log properties serialization for Cosmos DB listKeys/action awaits lab capture."
+tags: ["Azure", "Cosmos DB"]
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log properties serialization for Cosmos DB listKeys/action awaits lab capture."
 ---
 
 ### Event

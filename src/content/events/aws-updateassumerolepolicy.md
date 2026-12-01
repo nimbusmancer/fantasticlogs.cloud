@@ -11,7 +11,7 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -32,7 +32,7 @@ AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `event
 | --- | --- |
 | `userIdentity` | Caller and session context; distinguish the caller from the target role. |
 | `requestParameters.roleName` | Role whose trust policy changed; the name does not establish its privilege level. |
-| `requestParameters.policyDocument` | Complete submitted trust document (URL-encoded or JSON-escaped); decode and compare with its predecessor. |
+| `requestParameters.policyDocument` | Complete submitted trust document serialized as a JSON-escaped string; parse and compare with its predecessor. |
 | `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, global IAM recording Region (`us-east-1`), account, and correlation identifiers. |
 | `sourceIPAddress`, `userAgent` | Supporting context; neither proves malicious intent. |
 | `errorCode`, `errorMessage` | Distinguish failed attempts from completed trust updates. |
@@ -67,7 +67,7 @@ AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `event
   "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/iam.update-assume-role-policy",
   "requestParameters": {
     "roleName": "GraphornAdminRole",
-    "policyDocument": "%7B%22Version%22%3A%222012-10-17%22%2C%22Statement%22%3A%5B%7B%22Effect%22%3A%22Allow%22%2C%22Principal%22%3A%7B%22AWS%22%3A%22arn%3Aaws%3Aiam%3A%3A555666661337%3Aroot%22%7D%2C%22Action%22%3A%22sts%3AAssumeRole%22%7D%5D%7D"
+    "policyDocument": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":\"arn:aws:iam::555666661337:root\"},\"Action\":\"sts:AssumeRole\"}]}"
   },
   "responseElements": null,
   "requestID": "90000000-0000-4000-8000-000111000010",

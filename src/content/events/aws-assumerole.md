@@ -3,17 +3,18 @@ title: AssumeRole
 description: Returns temporary security credentials for assuming an IAM role. Allows an entity
   (user, service, or account) to act with the role's permissions.
 tactics:
-  - initial-access
   - privilege-escalation
   - lateral-movement
+  - initial-access
   - stealth
 techniques:
+  - T1548.005
   - T1078.004
   - T1550.001
 csp: AWS
 service: AWS - STS
 tags: ["AWS", "STS"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -26,7 +27,7 @@ The useful signal is the relationship between the caller, target role, and subse
 
 **Legitimate uses:** deployment tooling, approved cross-account administration, and applications switching into a designated role. Compare against known caller-to-role relationships rather than alerting on every assumption.
 
-**Mapping rationale:** a compromised cloud identity can use trusted role access for entry, movement, or increased privileges (`T1078.004`, `T1550.001`). These are contextual possibilities, not outcomes proved by every `AssumeRole` record. SAML and OIDC federation use distinct APIs (`AssumeRoleWithSAML`, `AssumeRoleWithWebIdentity`).
+**Mapping rationale:** a compromised cloud identity can request temporary elevated role sessions (`T1548.005` — Temporary Elevated Cloud Access, matching GCP `generateAccessToken` and Azure PIM Role Activation) or use trusted cross-account role access for entry, stealth, and movement (`T1078.004`, `T1550.001`). These are contextual possibilities, not outcomes proved by every `AssumeRole` record. SAML and OIDC federation use distinct APIs (`AssumeRoleWithSAML`, `AssumeRoleWithWebIdentity`).
 
 ### Log Source
 
@@ -117,5 +118,6 @@ CloudTrail records this STS operation as a **read management event** (`readOnly:
 - [AssumeRole API and session permissions](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRole.html)
 - [Logging IAM and STS calls with CloudTrail](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
 - [CloudTrail record contents](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-record-contents.html)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)
 - [MITRE ATT&CK T1078.004](https://attack.mitre.org/techniques/T1078/004/)
 - [MITRE ATT&CK T1550.001](https://attack.mitre.org/techniques/T1550/001/)

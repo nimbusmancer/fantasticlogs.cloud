@@ -9,16 +9,16 @@ techniques:
 csp: GCP
 service: GCP - GKE
 tags: ["GCP", "GKE", "Kubernetes"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact ClusterManager.UpdateCluster request.update subfields await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact ClusterManager.UpdateCluster request.update subfields await lab capture."
 ---
 
 ### Event
 
-`google.container.v1.ClusterManager.UpdateCluster` modifies cluster-wide configuration on a Google Kubernetes Engine (GKE) cluster via `request.update` — including `desiredMasterAuthorizedNetworksConfig` (who can reach the Kubernetes control-plane API), `desiredLoggingConfig` (enabling or disabling `SYSTEM_COMPONENTS`, `WORKLOADS`, or API server audit logging), `desiredBinaryAuthorization`, `desiredSecurityPostureConfig`, and `desiredNetworkPolicy`.
+`google.container.v1.ClusterManager.UpdateCluster` modifies cluster-wide configuration on a Google Kubernetes Engine (GKE) cluster via `request.update` — including `desiredMasterAuthorizedNetworksConfig` (who can reach the Kubernetes control-plane API), `desiredLoggingConfig` (enabling or disabling operational and diagnostic component logs such as `SYSTEM_COMPONENTS`, `WORKLOADS`, and `APISERVER` operational logs), `desiredBinaryAuthorization`, `desiredSecurityPostureConfig`, and `desiredNetworkPolicy`. Note that `desiredLoggingConfig` does **not** disable Kubernetes Admin Activity audit logs (`cloudaudit.googleapis.com%2Factivity`), which remain enabled in Google Cloud's `_Required` bucket.
 
 ### Security Context
 
-Weakening GKE cluster controls via `UpdateCluster` can expose the Kubernetes API server to `0.0.0.0/0` (`T1686.001`), disable cluster logging (`desiredLoggingConfig.componentConfig.enableComponents` cleared — `T1685.002`), disable Binary Authorization to permit unsigned container images, or disable GKE Threat Detection. Platform engineering also calls `UpdateCluster` for upgrades and maintenance, so always inspect **which** `desired*` fields inside `request.update` changed.
+Weakening GKE cluster controls via `UpdateCluster` can expose the Kubernetes API server to `0.0.0.0/0` (`T1686.001`), disable cluster operational/workload/API-server diagnostic logging (`desiredLoggingConfig.componentConfig.enableComponents` cleared — `T1685.002`), disable Binary Authorization to permit unsigned container images, or disable GKE Threat Detection. While Kubernetes Admin Activity audit logs remain always-on in `_Required` (tampering with their export requires modifying Cloud Logging sinks/exclusions), disabling `WORKLOADS`, `SYSTEM_COMPONENTS`, or `APISERVER` operational logs blinds container stdout/stderr and diagnostic telemetry. Platform engineering also calls `UpdateCluster` for upgrades and maintenance, so always inspect **which** `desired*` fields inside `request.update` changed.
 
 ### Log Source
 
@@ -31,7 +31,7 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 | `protoPayload.authenticationInfo.principalEmail` | Identity modifying the GKE cluster configuration. |
 | `protoPayload.resourceName`, `resource.labels.cluster_name` | Target GKE cluster path and cluster name. |
 | `protoPayload.request.update.desiredMasterAuthorizedNetworksConfig` | Changes to control-plane CIDR allowlists (watch for `0.0.0.0/0` or `enabled: false`). |
-| `protoPayload.request.update.desiredLoggingConfig` | Changes to GKE Cloud Logging components (watch for removed `APISERVER` or `WORKLOADS` logging). |
+| `protoPayload.request.update.desiredLoggingConfig` | Changes to GKE operational/diagnostic component logs (watch for removed `APISERVER` operational logs, `SYSTEM_COMPONENTS`, or `WORKLOADS`; K8s Admin Activity audit logs stay in `_Required`). |
 | `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `container.clusters.update` permission and immediate API status. |
 | `operation.id`, `operation.first`, `protoPayload.requestMetadata.callerIp`, `timestamp` | LRO correlation ID, source IP, and update time. |
 

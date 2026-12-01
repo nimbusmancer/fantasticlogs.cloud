@@ -2,17 +2,15 @@
 title: iamcredentials.SignBlob
 description: "Signs an arbitrary byte payload using a GCP service account's Google-managed private key—enabling forged Cloud Storage V4 signed URLs and custom signatures."
 tactics:
-  - credential-access
   - privilege-escalation
-  - exfiltration
+  - collection
 techniques:
-  - T1528
   - T1548.005
-  - T1537
+  - T1530
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM", "Signed URLs", "Impersonation"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; IAM Credentials SignBlob request payload redaction awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; IAM Credentials SignBlob request payload redaction awaits lab capture."
 ---
 
 ### Event
@@ -21,11 +19,11 @@ Calls the IAM Service Account Credentials API (`iamcredentials.googleapis.com`, 
 
 ### Security Context
 
-`SignBlob` is a stealthy impersonation, credential-minting, and unauthenticated exfiltration primitive (`T1528`, `T1548.005`, `T1537`). Its most dangerous real-world abuse is **forging Cloud Storage V4 Signed URLs** (valid up to 7 days): an attacker with `iam.serviceAccounts.signBlob` on a storage-reading service account can sign a V4 Signed URL for any sensitive GCS object and download it from anywhere on the public internet with zero GCP authentication—bypassing Service Account key creation policies (`disableServiceAccountKeyCreation`) and avoiding `GenerateAccessToken` alerts! Because `SignBlob` is a Data Access (`DATA_READ`) operation and is **disabled by default**, organizations must explicitly enable `DATA_READ` logging on `iamcredentials.googleapis.com` to see it. Web apps that generate legitimate client-side GCS upload/download signed URLs also call `SignBlob`, so baseline approved signing service accounts and alert on interactive users or unexpected target service accounts.
+`SignBlob` is a stealthy service-account impersonation (`T1548.005`, matching sibling `GenerateAccessToken`, `GenerateIdToken`, and `SignJwt`) and unauthenticated cloud-storage collection primitive (`T1530`). Its most dangerous real-world abuse is **forging Cloud Storage V4 Signed URLs** (valid up to 7 days): an attacker with `iam.serviceAccounts.signBlob` on a storage-reading service account can sign a V4 Signed URL for any sensitive GCS object and download it from anywhere on the public internet with zero GCP authentication—bypassing Service Account key creation policies (`disableServiceAccountKeyCreation`) and avoiding `GenerateAccessToken` alerts. Because `SignBlob` is a Data Access operation and is **disabled by default**, organizations must explicitly enable `ADMIN_READ`/`DATA_READ` Data Access audit logs on `iam.googleapis.com` (or `allServices`) to capture `iamcredentials.googleapis.com` activity. Web apps that generate legitimate client-side GCS upload/download signed URLs also call `SignBlob`, so baseline approved signing service accounts and alert on interactive users or unexpected target service accounts.
 
 ### Log Source
 
-Google Cloud Audit Logs (**Data Access `DATA_READ`**, disabled by default, `cloudaudit.googleapis.com%2Fdata_access`) with `protoPayload.serviceName: iamcredentials.googleapis.com` and `protoPayload.methodName: SignBlob`. The signed `payload` bytes are omitted/redacted from the audit log, so defenders see *who* signed on behalf of *which* service account (`resourceName`), not the exact GCS object path signed.
+Google Cloud Audit Logs (**Data Access**, disabled by default, `cloudaudit.googleapis.com%2Fdata_access`) with `protoPayload.serviceName: iamcredentials.googleapis.com` and `protoPayload.methodName: SignBlob`. **Enablement nuance:** in GCP Console / IAM `auditConfigs`, enable Data Access logs (`ADMIN_READ`/`DATA_READ`) under **`iam.googleapis.com`** (or `allServices`), not directly on `iamcredentials.googleapis.com`; viewing `_Default` Data Access logs also requires `roles/logging.privateLogViewer`. The signed `payload` bytes are omitted/redacted from the audit log, so defenders see *who* signed on behalf of *which* service account (`resourceName`), not the exact GCS object path signed.
 
 ### Key Fields
 
@@ -105,6 +103,5 @@ Google Cloud Audit Logs (**Data Access `DATA_READ`**, disabled by default, `clou
 
 - [Google Cloud IAM Credentials API: projects.serviceAccounts.signBlob](https://cloud.google.com/iam/docs/reference/credentials/rest/v1/projects.serviceAccounts/signBlob)
 - [Google Cloud Storage: V4 signing process with Cloud Storage tools](https://cloud.google.com/storage/docs/access-control/signing-urls-with-helpers)
-- [MITRE ATT&CK T1528](https://attack.mitre.org/techniques/T1528/)
 - [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)
-- [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)
+- [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)

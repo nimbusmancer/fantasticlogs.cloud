@@ -5,21 +5,21 @@ tactics:
   - collection
   - defense-impairment
 techniques:
-  - T1530
+  - T1213.006
   - T1578.001
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; RDS responseElements wrapper shape awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; RDS responseElements wrapper shape awaits lab capture."
 ---
 
 ### Event
 
-Creates a manual snapshot of an RDS DB instance (distinct from Aurora/DB cluster `CreateDBClusterSnapshot`). Creation is asynchronous; confirm availability and KMS encryption before treating the snapshot as usable. Automated RDS backups do not emit `CreateDBSnapshot` in CloudTrail.
+Creates a manual snapshot of an RDS DB instance (distinct from Aurora/DB cluster [CreateDBClusterSnapshot](/events/aws-createdbclustersnapshot/)). Creation is asynchronous; confirm availability and KMS encryption before treating the snapshot as usable. Automated RDS backups do not emit `CreateDBSnapshot` in CloudTrail.
 
 ### Security Context
 
-Unauthorized snapshot creation can stage sensitive database collection (`T1530`) or create an offline copy to restore and inspect outside production database audit controls (`T1578.001`). Approved backups, upgrades, and migrations use the same API routinely. Creation alone does not share or transfer data to another account.
+Unauthorized snapshot creation can stage sensitive database collection (`T1213.006`) or create an offline copy to restore and inspect outside production database audit controls (`T1578.001`). Approved backups, upgrades, and migrations use the same API routinely. Creation alone does not share or transfer data to another account.
 
 ### Log Source
 
@@ -40,7 +40,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: rds.amazo
 1. Confirm the operation outcome and compare caller, target DB instance, and timing with approved backup or migration workflows.
 2. Resolve the source database's data classification, KMS encryption key, and expected backup schedule.
 3. Follow snapshot creation to `available` and check for [RestoreDBInstanceFromDBSnapshot](/events/aws-restoredbinstancefromdbsnapshot/) into an attacker-accessible subnet or security group.
-4. Correlate [ModifyDBSnapshotAttribute](/events/aws-modifydbsnapshotattribute/) and KMS key-policy changes (`PutKeyPolicy`) to detect external sharing attempts.
+4. Correlate [ModifyDBSnapshotAttribute](/events/aws-modifydbsnapshotattribute/) and KMS key-policy changes ([PutKeyPolicy](/events/aws-putkeypolicy/)) to detect external sharing attempts.
 
 ### Sample Event
 
@@ -105,5 +105,5 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: rds.amazo
 
 - [CreateDBSnapshot API](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_CreateDBSnapshot.html)
 - [Logging Amazon RDS API calls with CloudTrail](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/logging-using-cloudtrail.html)
-- [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)
+- [MITRE ATT&CK T1213.006](https://attack.mitre.org/techniques/T1213/006/)
 - [MITRE ATT&CK T1578.001](https://attack.mitre.org/techniques/T1578/001/)

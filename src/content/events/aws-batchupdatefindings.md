@@ -7,8 +7,8 @@ techniques:
   - T1685
 csp: AWS
 service: AWS - SecurityHub
-tags: ["AWS", "Security Hub", "Defense Impairment"]
-reviewNote: "Full audit reviewed: November 29, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; BatchUpdateFindings requestParameters findingIdentifiers serialization awaits lab capture."
+tags: ["AWS", "SecurityHub"]
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; BatchUpdateFindings requestParameters findingIdentifiers serialization awaits lab capture."
 ---
 
 ### Event

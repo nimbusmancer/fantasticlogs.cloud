@@ -8,16 +8,16 @@ techniques:
 csp: Azure
 service: Azure - Network
 tags: ["Azure", "Network"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; Activity Log requestbody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
 
-Writes a VNet peering configuration. Both sides must reach `Connected` for peering to be established, and address spaces must not overlap. Peering is not inherently transitive; NSGs, routes, forwarded-traffic settings, and gateways still control usable paths.
+Writes a VNet peering configuration (`Microsoft.Network/virtualNetworks/virtualNetworkPeerings/write`), which can link VNets within the same subscription, across subscriptions, or across separate Microsoft Entra tenants. Both sides must reach `Connected` for peering to be established, and address spaces must not overlap. Peering is not inherently transitive; NSGs, routes, forwarded-traffic settings, and gateways still control usable paths.
 
 ### Security Context
 
-Unauthorized peering can bridge an intended network boundary (contextual `T1599`). An approved topology change is also common. One successful write does not demonstrate completed cross-subscription connectivity or access to security tooling.
+Unauthorized peering can bridge an intended network boundary (`T1599`, 3-cloud VPC peering parity with AWS `CreateVpcPeeringConnection` and GCP `compute.networks.addPeering`). Particularly high-risk are **cross-tenant or external-subscription peerings**, where an adversary links an isolated private production VNet directly to an attacker-controlled VNet—potentially enabling private-network reachability, centralized firewall bypass, or covert private-backbone egress when NSGs and routes permit. An approved topology change is also common, and one successful write alone does not prove completed bidirectional peering (`Connected`) or actual traffic transfer.
 
 ### Log Source
 
@@ -37,7 +37,7 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 ### What to Investigate
 
 1. Confirm the recorded outcome and compare actor, target, and timing with an approved network change ticket.
-2. Verify authority and change approval on both VNets (especially across subscriptions or tenants) and recover both peering configurations/states.
+2. Verify whether `remoteVirtualNetwork.id` belongs to an authorized subscription and the same Entra tenant (treat unknown external subscriptions or cross-tenant VNets as urgent peering-hijack indicators), and recover both peering configurations/states.
 3. Review `allowVirtualNetworkAccess`, `allowForwardedTraffic`, gateway settings, address spaces, effective routes, and companion [NSG rule writes](/events/azure-microsoft-network-networksecuritygroups-securityrules-write/) or [flow-log deletions](/events/azure-microsoft-network-networkwatchers-flowlogs-delete/).
 4. Correlate actual traffic and workload authentication before claiming access to the remote network.
 

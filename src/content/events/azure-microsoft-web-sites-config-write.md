@@ -4,15 +4,14 @@ description: "Modifies configuration, application settings, startup commands, or
 tactics:
   - execution
   - persistence
-  - credential-access
+  - privilege-escalation
 techniques:
   - T1648
   - T1546
-  - T1552
 csp: Azure
 service: Azure - Web
 tags: ["Azure", "App Service", "Azure Functions"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log sub-resource path for sites/config/appsettings vs. sites/config/web awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log sub-resource path for sites/config/appsettings vs. sites/config/web awaits lab capture."
 ---
 
 ### Event
@@ -21,7 +20,7 @@ Creates or updates configuration resources on an Azure App Service Web App, Azur
 
 ### Security Context
 
-Modifying App Service or Function App configuration is a versatile serverless code execution (`T1648`), persistence (`T1546`), and credential-harvesting (`T1552`) primitive. An attacker with `Website Contributor` or `Contributor` can point `WEBSITE_RUN_FROM_PACKAGE` to an attacker-hosted ZIP package, inject a malicious `appCommandLine` startup command, enable SCM/Kudu basic auth, or disable IP restrictions to execute code inside the app's runtime and steal its attached Managed Identity token (`IDENTITY_ENDPOINT`) or environment-variable secrets. Also monitor companion `Microsoft.Web/sites/config/list/action` (which returns plaintext `appsettings` and `connectionstrings`) and `Microsoft.Web/sites/publishxml/action` (which returns Kudu/FTP deployment credentials). Routine CI/CD deployments frequently call `sites/config/write`, so differentiate approved pipeline principals from interactive user edits.
+Modifying App Service or Function App configuration is a versatile serverless code execution (`T1648`) and event-triggered persistence/privilege-escalation (`T1546`) primitive, mirroring AWS `UpdateFunctionCode20150331v2` and GCP `FunctionService.UpdateFunction`. An attacker with `Website Contributor` or `Contributor` can point `WEBSITE_RUN_FROM_PACKAGE` to an attacker-hosted ZIP package, inject a malicious `appCommandLine` startup command, enable SCM/Kudu basic auth, or disable IP restrictions to execute code inside the app's runtime under its attached Managed Identity. To detect direct secret reading, monitor companion `Microsoft.Web/sites/config/list/action` (which returns plaintext `appsettings` and `connectionstrings`) and `Microsoft.Web/sites/publishxml/action` (which returns Kudu/FTP deployment credentials). Routine CI/CD deployments frequently call `sites/config/write`, so differentiate approved pipeline principals from interactive user edits.
 
 ### Log Source
 
@@ -126,4 +125,3 @@ Exact field presence, sub-resource path formatting (`/config/appsettings` vs. `/
 - [Azure App Service REST API: Web Apps - Update Configuration](https://learn.microsoft.com/en-us/rest/api/appservice/web-apps/update-configuration)
 - [MITRE ATT&CK T1648](https://attack.mitre.org/techniques/T1648/)
 - [MITRE ATT&CK T1546](https://attack.mitre.org/techniques/T1546/)
-- [MITRE ATT&CK T1552](https://attack.mitre.org/techniques/T1552/)

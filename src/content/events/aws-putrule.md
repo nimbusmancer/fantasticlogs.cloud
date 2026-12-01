@@ -3,12 +3,15 @@ title: PutRule
 description: "Creates or updates an EventBridge rule."
 tactics:
   - persistence
+  - privilege-escalation
+  - execution
 techniques:
   - T1546
+  - T1053
 csp: AWS
 service: AWS - EventBridge
 tags: ["AWS", "EventBridge"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -17,7 +20,7 @@ Defines an EventBridge `eventPattern`, a `scheduleExpression`, or both, and sets
 
 ### Security Context
 
-Unauthorized event-triggered automation can support Event Triggered Execution (T1546) — for example, firing a backdoor Lambda function whenever a specific CloudTrail event occurs (scheduled rules can similarly establish recurring execution). Normal automation uses identical APIs. CloudTrail-based event patterns require active CloudTrail management-event delivery; a created rule ARN alone does not prove any match or target execution.
+Unauthorized event-triggered automation can support Event Triggered Execution (`T1546`) — for example, firing a backdoor Lambda function whenever a specific CloudTrail event occurs — while cron or rate `scheduleExpression` rules establish recurring scheduled execution (`T1053`, parity with GCP `CloudScheduler.CreateJob`). Normal automation uses identical APIs. CloudTrail-based event patterns require active CloudTrail management-event delivery; a created rule ARN alone does not prove any match or target execution.
 
 ### Log Source
 
@@ -92,3 +95,4 @@ CloudTrail management event with `eventSource: events.amazonaws.com` and `eventN
 - [PutRule API](https://docs.aws.amazon.com/eventbridge/latest/APIReference/API_PutRule.html)
 - [EventBridge CloudTrail logging and monitoring](https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-logging-monitoring.html)
 - [MITRE ATT&CK T1546](https://attack.mitre.org/techniques/T1546/)
+- [MITRE ATT&CK T1053](https://attack.mitre.org/techniques/T1053/)

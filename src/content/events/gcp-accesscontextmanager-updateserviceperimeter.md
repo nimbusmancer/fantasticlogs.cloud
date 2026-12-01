@@ -4,12 +4,11 @@ description: "Modifies a VPC Service Controls perimeter, protected projects/serv
 tactics:
   - defense-impairment
 techniques:
-  - T1685
   - T1686.001
 csp: GCP
 service: GCP - VPC Service Controls
 tags: ["GCP", "VPC Service Controls"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact AccessContextManager UpdateServicePerimeter LRO and spec/status nesting await lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact AccessContextManager UpdateServicePerimeter LRO and spec/status nesting await lab capture."
 ---
 
 ### Event
@@ -18,7 +17,7 @@ reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE A
 
 ### Security Context
 
-VPC Service Controls is GCP's flagship data-exfiltration boundary preventing stolen credentials from exporting BigQuery tables, Cloud Storage objects, or Secret Manager values to external projects or unauthorized networks. Punching a hole in a perimeter — by removing a sensitive project from `status.resources`, dropping a service from `restrictedServices`, or adding a permissive `egressPolicies` rule pointing to an attacker's GCP project — directly impairs cloud boundary defenses (`T1685`, `T1686.001`) right before data exfiltration.
+VPC Service Controls is GCP's flagship data-exfiltration boundary preventing stolen credentials from exporting BigQuery tables, Cloud Storage objects, or Secret Manager values to external projects or unauthorized networks. Punching a hole in a perimeter — by removing a sensitive project from `status.resources`, dropping a service from `restrictedServices`, or adding a permissive `egressPolicies` rule pointing to an attacker's GCP project — directly impairs cloud boundary defenses (`T1686.001`) right before data exfiltration.
 
 ### Log Source
 
@@ -126,5 +125,4 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 
 - [Access Context Manager API: servicePerimeters.patch](https://docs.cloud.google.com/access-context-manager/docs/reference/rest/v1/accessPolicies.servicePerimeters/patch)
 - [VPC Service Controls Audit Logging](https://docs.cloud.google.com/vpc-service-controls/docs/audit-logging)
-- [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)
 - [MITRE ATT&CK T1686.001](https://attack.mitre.org/techniques/T1686/001/)

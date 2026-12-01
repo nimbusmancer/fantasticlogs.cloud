@@ -3,21 +3,23 @@ title: CreateDevEndpoint
 description: "Creates a legacy AWS Glue development endpoint."
 tactics:
   - privilege-escalation
+  - persistence
 techniques:
-  - T1098
+  - T1548.005
+  - T1098.004
 csp: AWS
 service: AWS - Glue
 tags: ["AWS", "Glue"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Legacy Glue 0.9/1.0 API; sample is synthetic, not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Legacy Glue 0.9/1.0 API; sample is synthetic, not lab-captured."
 ---
 
 ### Event
 
-Provisions a legacy AWS Glue development endpoint with an IAM execution role (`iam:PassRole`) and optional SSH public key and VPC network settings. Development endpoints support only Glue 0.9 and 1.0 (not Glue 2.0+) and remain an API/CLI workflow after removal from the AWS console; modern interactive sessions use a separate workflow.
+Provisions a legacy AWS Glue development endpoint with an IAM execution role (`iam:PassRole`) and optional SSH public key and VPC network settings. Development endpoints support only Glue 0.9 and 1.0 (which reached End of Support on April 1, 2026, after console removal in March 2023), making any observed `CreateDevEndpoint` call in modern accounts a strong legacy-API anomaly; modern interactive sessions use `glue:CreateSession` (AWS Glue Interactive Sessions).
 
 ### Security Context
 
-Unauthorized creation with `iam:PassRole` on a privileged Glue execution role and an attacker-supplied SSH `publicKey` is a classic cloud privilege-escalation path (`T1098`). Effective impact depends on `iam:PassRole`, the target role's trust and permissions, endpoint readiness, network reachability, and possession of the matching private key.
+Unauthorized creation with `iam:PassRole` on a privileged Glue execution role (`T1548.005` — Temporary Elevated Cloud Access) and an attacker-supplied SSH `publicKey` (`T1098.004` — SSH Authorized Keys, matching sibling `UpdateDevEndpoint`) is a classic cloud privilege-escalation and persistence path. Effective impact depends on `iam:PassRole`, the target role's trust and permissions, endpoint readiness, network reachability, and possession of the matching private key.
 
 ### Log Source
 
@@ -38,7 +40,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: glue.amaz
 1. Confirm the recorded outcome and compare caller, `roleArn`, and timing with approved data-engineering work.
 2. Inspect the passed role's trust policy and permissions (see [PassRole](/events/aws-passrole/)).
 3. Check final endpoint status, public address/VPC reachability, and whether the supplied SSH public key belongs to an authorized user.
-4. Correlate [UpdateDevEndpoint](/events/aws-updatedevendpoint/) and downstream CloudTrail calls made as `AssumedRole` sessions of `requestParameters.roleArn`.
+4. Correlate [UpdateDevEndpoint](/events/aws-updatedevendpoint/), modern Glue Interactive Session creation (`glue:CreateSession`), and downstream CloudTrail calls made as `AssumedRole` sessions of `requestParameters.roleArn`.
 
 ### Sample Event
 
@@ -102,4 +104,5 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: glue.amaz
 - [Operation documentation](https://docs.aws.amazon.com/glue/latest/webapi/API_CreateDevEndpoint.html)
 - [Related AWS guidance](https://docs.aws.amazon.com/glue/latest/dg/development.html)
 - [Related AWS guidance](https://docs.aws.amazon.com/glue/latest/dg/dev-endpoints.html)
-- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)
+- [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)
+- [MITRE ATT&CK T1098.004](https://attack.mitre.org/techniques/T1098/004/)

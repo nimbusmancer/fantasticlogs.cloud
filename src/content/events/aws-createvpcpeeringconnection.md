@@ -3,14 +3,12 @@ title: CreateVpcPeeringConnection
 description: "Requests a VPC peering connection between two AWS VPCs, potentially across different AWS accounts or Regions."
 tactics:
   - defense-impairment
-  - exfiltration
 techniques:
   - T1599
-  - T1537
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2", "VPC", "Networking"]
-reviewNote: "Full audit reviewed: November 29, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; CreateVpcPeeringConnection requestParameters/responseElements serialization awaits lab capture."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; CreateVpcPeeringConnection requestParameters/responseElements serialization awaits lab capture."
 ---
 
 ### Event
@@ -19,7 +17,7 @@ Initiates a VPC peering connection (`ec2:CreateVpcPeeringConnection`) linking a 
 
 ### Security Context
 
-Creating a cross-account VPC peering connection to an attacker-controlled AWS account bridges isolated private network boundaries (`T1599`) and creates a private AWS-backbone exfiltration channel (`T1537`) that completely bypasses internet gateways, NAT gateways, and perimeter egress proxies—matching Azure's `virtualNetworkPeerings/write` and GCP's `compute.networks.addPeering`. Because legitimate peering changes are rare and tightly managed via Terraform or AWS Transit Gateway, any cross-account `peerOwnerId` outside your AWS Organization is a high-fidelity alert.
+Creating a cross-account VPC peering connection to an attacker-controlled AWS account bridges isolated private network boundaries (`T1599`), enabling private AWS-backbone routing that bypasses internet gateways, NAT gateways, and perimeter egress proxies once accepted and routed—matching Azure's `virtualNetworkPeerings/write` and GCP's `compute.networks.addPeering`. Because legitimate peering changes are rare and tightly managed via Terraform or AWS Transit Gateway, any cross-account `peerOwnerId` outside your AWS Organization is a high-fidelity alert.
 
 ### Log Source
 
@@ -106,4 +104,3 @@ AWS CloudTrail management event (`managementEvent: true`) with `eventSource: ec2
 - [Amazon EC2 API: CreateVpcPeeringConnection](https://docs.aws.amazon.com/AWSEC2/latest/APIReference/API_CreateVpcPeeringConnection.html)
 - [What is VPC peering?](https://docs.aws.amazon.com/vpc/latest/peering/what-is-vpc-peering.html)
 - [MITRE ATT&CK T1599](https://attack.mitre.org/techniques/T1599/)
-- [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)

@@ -2,15 +2,15 @@
 title: StartExportTask
 description: "Starts an RDS data export to Amazon S3."
 tactics:
-  - exfiltration
   - collection
+  - exfiltration
 techniques:
+  - T1213.006
   - T1537
-  - T1530
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -19,7 +19,7 @@ Starts an asynchronous Amazon RDS export of a DB snapshot or DB cluster to Amazo
 
 ### Security Context
 
-Unauthorized export can collect structured database contents into S3 (T1530) or transfer them to another account's bucket (T1537) where destination ownership supports that interpretation. Approved analytics pipelines use the same API. `status: STARTING` and `totalExtractedDataInGB: 0` do not establish completed export or caller read access to the exported files.
+Unauthorized export can collect structured database contents into S3 (`T1213.006`) or transfer them to another account's bucket (`T1537`) where destination ownership supports that interpretation. Approved analytics pipelines use the same API. `status: STARTING` and `totalExtractedDataInGB: 0` do not establish completed export or caller read access to the exported files.
 
 ### Log Source
 
@@ -105,5 +105,5 @@ AWS CloudTrail management event with `eventSource: rds.amazonaws.com` and `event
 - [StartExportTask API](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_StartExportTask.html)
 - [Exporting DB snapshot data to Amazon S3](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_ExportSnapshot.html)
 - [RDS CloudTrail logging](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/logging-using-cloudtrail.html)
+- [MITRE ATT&CK T1213.006](https://attack.mitre.org/techniques/T1213/006/)
 - [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)
-- [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)

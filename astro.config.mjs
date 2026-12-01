@@ -8,6 +8,8 @@ export default defineConfig({
 	redirects: {
 		// ATT&CK v19 split Defense Evasion into Stealth + Defense Impairment
 		'/tactics/defense-evasion': '/tactics/defense-impairment',
+		// Consolidated duplicate AWS S3 lifecycle CloudTrail eventName pages
+		'/events/aws-putbucketlifecycleconfiguration': '/events/aws-putbucketlifecycle/',
 	},
 	integrations: [
 		starlight({

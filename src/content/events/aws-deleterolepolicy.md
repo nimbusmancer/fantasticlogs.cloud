@@ -2,14 +2,16 @@
 title: DeleteRolePolicy
 description: Deletes a named inline permissions policy from an IAM role.
 tactics:
-  - persistence
   - privilege-escalation
+  - persistence
+  - impact
 techniques:
-  - T1098.003
+  - T1098
+  - T1531
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -18,7 +20,7 @@ Deletes an inline policy embedded in the named role. It does not delete the role
 
 ### Security Context
 
-An attacker may remove an explicit deny to expand permissions when valid allows remain, which can support cloud role manipulation (T1098.003). Removing allows can instead reduce access. Approved policy replacement or cleanup is common. Assess permissions boundaries, session policies, Organizations controls, resource policies, and remaining denies before asserting escalation.
+An attacker may remove an explicit deny guardrail to expand permissions when valid allows remain (`T1098` — Account Manipulation), or delete an allowing inline policy to revoke legitimate or incident-response role access (`T1531` — Account Access Removal). Approved policy replacement or cleanup is common. Assess permissions boundaries, session policies, Organizations controls, resource policies, and remaining denies before asserting escalation or lockout.
 
 The mapping describes a possible adversarial use, not a verdict on every occurrence.
 
@@ -89,4 +91,5 @@ CloudTrail management event with `eventSource: iam.amazonaws.com` and `eventName
 - [DeleteRolePolicy API](https://docs.aws.amazon.com/IAM/latest/APIReference/API_DeleteRolePolicy.html)
 - [Policy evaluation](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html)
 - [IAM CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
-- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)
+- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)
+- [MITRE ATT&CK T1531](https://attack.mitre.org/techniques/T1531/)

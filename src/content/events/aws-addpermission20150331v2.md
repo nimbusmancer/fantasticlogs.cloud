@@ -5,11 +5,11 @@ tactics:
   - persistence
   - privilege-escalation
 techniques:
-  - T1098
+  - T1098.003
 csp: AWS
 service: AWS - Lambda
 tags: ["AWS", "Lambda"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -18,7 +18,7 @@ Adds a statement to a Lambda function, version, or alias resource-based policy; 
 
 ### Security Context
 
-Unauthorized resource-policy grants can expose a Lambda function to cross-account, cross-service, or public (`*`) invocation to maintain access or invoke privileged logic (`T1098`). Granting invoke permission does not allow uploading function code or directly retrieving the function's execution-role credentials; cross-account callers must also be authorized in their own account. Service principals should be constrained with `sourceArn` and/or `sourceAccount` conditions to prevent confused-deputy abuse.
+Unauthorized resource-policy grants can expose a Lambda function to cross-account, cross-service, or public (`*`) invocation to maintain access or invoke privileged logic (`T1098.003`). Granting invoke permission does not allow uploading function code or directly retrieving the function's execution-role credentials; cross-account callers must also be authorized in their own account. Service principals should be constrained with `sourceArn` and/or `sourceAccount` conditions to prevent confused-deputy abuse.
 
 ### Log Source
 
@@ -91,4 +91,4 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: lambda.am
 
 - [Operation documentation](https://docs.aws.amazon.com/lambda/latest/api/API_AddPermission.html)
 - [Related AWS guidance](https://docs.aws.amazon.com/lambda/latest/dg/logging-using-cloudtrail.html)
-- [MITRE ATT&CK T1098](https://attack.mitre.org/techniques/T1098/)
+- [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)
