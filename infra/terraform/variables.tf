@@ -21,3 +21,9 @@ variable "github_branch" {
   type        = string
   default     = "main"
 }
+
+variable "github_oidc_sub" {
+  description = "Exact GitHub Actions OIDC sub claim (including immutable owner/repo IDs) allowed to assume the deploy role."
+  type        = string
+  default     = "repo:nimbusmancer@69069150/fantasticlogs.cloud@1059095250:ref:refs/heads/main"
+}
