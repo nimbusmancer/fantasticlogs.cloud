@@ -1,0 +1,4 @@
+# Copy to terraform.tfvars (gitignored) or pass via TF_VAR_budget_alert_email.
+# Never commit personal email addresses to a public repository.
+budget_alert_email = "you@example.com"
+# monthly_budget_usd = "5"

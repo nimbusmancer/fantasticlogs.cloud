@@ -38,8 +38,8 @@ and Markdown/MDX. Use npm and the committed `package-lock.json`.
 - `src/data/mitre.ts`: generated MITRE technique and tactic metadata.
 - `src/styles/custom.css`: shared styling and theme variables.
 - `src/assets/` and `public/`: bundled and directly served assets.
-- `scripts/deploy.sh` and `infra/deploy-policy.json`: AWS deployment script and
-  deployment IAM policy.
+- `scripts/deploy.sh` and `infra/terraform/`: manual SSO fallback deploy script
+  and Terraform IaC (S3/CloudFront OAC, Route 53, GitHub OIDC, visitor counter, budget).
 
 ## Editing content
 
