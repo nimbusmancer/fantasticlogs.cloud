@@ -27,3 +27,15 @@ variable "github_oidc_sub" {
   type        = string
   default     = "repo:nimbusmancer@69069150/fantasticlogs.cloud@1059095250:ref:refs/heads/main"
 }
+
+variable "monthly_budget_usd" {
+  description = "Monthly AWS cost budget limit (USD) for the account."
+  type        = string
+  default     = "5"
+}
+
+variable "budget_alert_email" {
+  description = "Email address for AWS Budget alerts (supply via untracked terraform.tfvars or TF_VAR_budget_alert_email)."
+  type        = string
+  sensitive   = true
+}
