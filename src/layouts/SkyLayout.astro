@@ -9,6 +9,7 @@ import '@fontsource/geist-mono/700.css';
 import '../styles/custom.css';
 import SkyHeader from '../components/SkyHeader.astro';
 import AmbientClouds from '../components/AmbientClouds.astro';
+import VisitorCounter from '../components/VisitorCounter.astro';
 import { PIXEL_MINI_BADGE } from '../utils/pixelArt';
 
 interface Props {
@@ -66,6 +67,7 @@ const fullTitle = title === 'TheCloud.Events' ? title : `${title} | TheCloud.Eve
         <div class="footer-left">
           <span class="footer-badge" aria-hidden="true" set:html={PIXEL_MINI_BADGE} />
           <span class="footer-tagline">Cirrusly good cloud logs.</span>
+          <VisitorCounter />
         </div>
         <nav class="footer-links" aria-label="Footer navigation">
           <a href="/explore/">Explore</a>
@@ -154,6 +156,7 @@ const fullTitle = title === 'TheCloud.Events' ? title : `${title} | TheCloud.Eve
   .footer-left {
     display: inline-flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 0.6rem;
   }
 
