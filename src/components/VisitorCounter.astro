@@ -1,0 +1,118 @@
+---
+const endpoint =
+  import.meta.env.PUBLIC_VISITOR_COUNTER_URL ??
+  'https://vblimget4i.execute-api.us-east-1.amazonaws.com/visits';
+---
+
+<span
+  class="visitor-counter"
+  data-visitor-counter
+  data-endpoint={endpoint}
+  hidden
+  aria-live="polite"
+>
+  <span class="vc-sep" aria-hidden="true">·</span>
+  <span class="vc-pill" title="Total recorded site visits">
+    <i class="vc-dot" aria-hidden="true"></i>
+    <span class="vc-value" data-visitor-count>—</span>
+    <span class="vc-label" data-visitor-label>visits</span>
+  </span>
+</span>
+
+<script>
+  const SESSION_KEY = 'tce_visit_count';
+
+  function renderCount(root: HTMLElement, count: number) {
+    const valEl = root.querySelector<HTMLElement>('[data-visitor-count]');
+    const labelEl = root.querySelector<HTMLElement>('[data-visitor-label]');
+    if (!valEl || !labelEl || !Number.isFinite(count) || count < 0) return;
+    valEl.textContent = count.toLocaleString();
+    labelEl.textContent = count === 1 ? 'visit' : 'visits';
+    root.hidden = false;
+  }
+
+  async function initVisitorCounter() {
+    const root = document.querySelector<HTMLElement>('[data-visitor-counter]');
+    if (!root) return;
+    const endpoint = root.dataset.endpoint;
+    if (!endpoint) return;
+
+    let cached: string | null = null;
+    try {
+      cached = sessionStorage.getItem(SESSION_KEY);
+    } catch {
+      // sessionStorage may be blocked in strict privacy modes
+    }
+
+    if (cached !== null && /^\d+$/.test(cached)) {
+      renderCount(root, Number(cached));
+    }
+
+    const method = cached === null ? 'POST' : 'GET';
+    try {
+      const res = await fetch(endpoint, { method, mode: 'cors' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (typeof data?.visits === 'number') {
+        renderCount(root, data.visits);
+        try {
+          sessionStorage.setItem(SESSION_KEY, String(data.visits));
+        } catch {
+          // ignore storage write failures
+        }
+      }
+    } catch {
+      // Fail silently if offline, on localhost, or blocked by an extension
+    }
+  }
+
+  initVisitorCounter();
+</script>
+
+<style>
+  .visitor-counter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-family: var(--sl-font-mono);
+    font-size: 0.72rem;
+    color: var(--sl-color-gray-3);
+  }
+
+  .visitor-counter[hidden] {
+    display: none;
+  }
+
+  .vc-sep {
+    color: var(--sl-color-gray-4);
+  }
+
+  .vc-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.38rem;
+    padding: 0.16rem 0.5rem;
+    background: var(--fl-surface);
+    border: 1px solid var(--sky-hairline);
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .vc-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 1px;
+    background: var(--sl-color-accent-high);
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  .vc-value {
+    color: var(--sl-color-gray-1);
+    font-weight: 600;
+  }
+
+  .vc-label {
+    color: var(--sl-color-gray-3);
+  }
+</style>

@@ -1,0 +1,74 @@
+name: Deploy — Production
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: us-east-1
+  SITE_BUCKET: thecloud.events
+  CLOUDFRONT_DISTRIBUTION_ID: EDZSB17LZGEDW
+  AWS_DEPLOY_ROLE_ARN: arn:aws:iam::209479270640:role/thecloud-events-github-deploy
+
+jobs:
+  deploy:
+    name: Build & Deploy to S3 + CloudFront
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Build static site
+        env:
+          ASTRO_TELEMETRY_DISABLED: "1"
+        run: npm run build
+
+      - name: Configure AWS credentials via GitHub OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Sync immutable fingerprinted assets (_astro/)
+        run: |
+          aws s3 sync dist "s3://${SITE_BUCKET}" \
+            --region "${AWS_REGION}" \
+            --delete \
+            --exclude "*" --include "_astro/*" \
+            --cache-control "public,max-age=31536000,immutable"
+
+      - name: Sync HTML pages, layers, and search index
+        run: |
+          aws s3 sync dist "s3://${SITE_BUCKET}" \
+            --region "${AWS_REGION}" \
+            --delete \
+            --exclude "_astro/*" \
+            --cache-control "public,max-age=300"
+
+      - name: Invalidate CloudFront cache
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id "${CLOUDFRONT_DISTRIBUTION_ID}" \
+            --paths "/*" \
+            --query "Invalidation.{Id:Id,Status:Status}" \
+            --output table
