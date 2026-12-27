@@ -1,0 +1,21 @@
+# Allow search engines & citation bots (Google, Bing, DuckDuckGo, OAI-SearchBot, etc.)
+User-agent: *
+Allow: /
+
+# Disallow AI model-training crawlers
+User-agent: GPTBot
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: Bytespider
+Disallow: /
+
+User-agent: anthropic-ai
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+Sitemap: https://thecloud.events/sitemap-index.xml
