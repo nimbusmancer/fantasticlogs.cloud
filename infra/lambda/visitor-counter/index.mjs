@@ -26,9 +26,24 @@ function getHeader(headers, name) {
   return "";
 }
 
+function sanitizePath(raw) {
+  if (typeof raw !== "string") return "";
+  const clean = raw.replace(/[\x00-\x1f\x7f]/g, "").slice(0, 200);
+  return clean.startsWith("/") ? clean : "";
+}
+
+function sanitizeReferrer(raw) {
+  if (typeof raw !== "string") return "";
+  const clean = raw.replace(/[\x00-\x1f\x7f]/g, "").slice(0, 200);
+  return /^https?:\/\//i.test(clean) ? clean : "";
+}
+
 export async function handler(event) {
   const http = event?.requestContext?.http ?? {};
   const method = http.method ?? "GET";
+  const qs = event?.queryStringParameters ?? {};
+  const path = sanitizePath(qs.p);
+  const externalReferrer = sanitizeReferrer(qs.r);
 
   try {
     if (method === "POST") {
@@ -45,10 +60,11 @@ export async function handler(event) {
       console.log(
         JSON.stringify({
           action: "visit_recorded",
+          path: path || "/",
+          externalReferrer,
           sourceIp: http.sourceIp ?? "unknown",
           userAgent: http.userAgent || getHeader(event?.headers, "user-agent"),
           origin: getHeader(event?.headers, "origin"),
-          referer: getHeader(event?.headers, "referer"),
           visits,
         })
       );
@@ -64,6 +80,18 @@ export async function handler(event) {
         })
       );
       const visits = Number(result.Item?.visits?.N ?? 0);
+      if (path) {
+        console.log(
+          JSON.stringify({
+            action: "page_view",
+            path,
+            sourceIp: http.sourceIp ?? "unknown",
+            userAgent: http.userAgent || getHeader(event?.headers, "user-agent"),
+            origin: getHeader(event?.headers, "origin"),
+            visits,
+          })
+        );
+      }
       return respond(200, { visits });
     }
 

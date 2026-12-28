@@ -49,8 +49,21 @@ const endpoint =
     }
 
     const method = cached === null ? 'POST' : 'GET';
+    const params = new URLSearchParams();
+    params.set('p', window.location.pathname.slice(0, 200));
+    if (method === 'POST' && document.referrer) {
+      try {
+        const refUrl = new URL(document.referrer);
+        if (refUrl.origin !== window.location.origin) {
+          params.set('r', `${refUrl.origin}${refUrl.pathname}`.slice(0, 200));
+        }
+      } catch {
+        // ignore malformed referrer
+      }
+    }
+    const requestUrl = `${endpoint}?${params.toString()}`;
     try {
-      const res = await fetch(endpoint, { method, mode: 'cors' });
+      const res = await fetch(requestUrl, { method, mode: 'cors' });
       if (!res.ok) return;
       const data = await res.json();
       if (typeof data?.visits === 'number') {
