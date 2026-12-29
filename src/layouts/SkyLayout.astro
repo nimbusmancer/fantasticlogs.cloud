@@ -17,6 +17,8 @@ interface Props {
   description?: string;
   wide?: boolean;
   pagefind?: boolean;
+  ogType?: 'website' | 'article';
+  jsonLd?: Record<string, unknown>;
 }
 
 const {
@@ -24,9 +26,28 @@ const {
   description = 'Cloud security events mapped to MITRE ATT&CK tactics and techniques.',
   wide = false,
   pagefind = true,
+  ogType = 'website',
+  jsonLd,
 } = Astro.props;
 
 const fullTitle = title === 'TheCloud.Events' ? title : `${title} | TheCloud.Events`;
+const siteOrigin = Astro.site ?? new URL('https://thecloud.events');
+const rawPath = Astro.url.pathname;
+const normalizedPath =
+  rawPath === '/' || rawPath.endsWith('/') || /\.[a-z0-9]+$/i.test(rawPath)
+    ? rawPath
+    : `${rawPath}/`;
+const canonicalUrl = new URL(normalizedPath, siteOrigin).toString();
+
+const normalizedDesc = description.replace(/\s+/g, ' ').trim();
+const metaDescription =
+  normalizedDesc.length > 200
+    ? `${normalizedDesc.slice(0, 197).replace(/\s+\S*$/, '')}…`
+    : normalizedDesc;
+
+const serializedJsonLd = jsonLd
+  ? JSON.stringify(jsonLd).replace(/</g, '\\u003c')
+  : null;
 ---
 
 <!doctype html>
@@ -35,8 +56,22 @@ const fullTitle = title === 'TheCloud.Events' ? title : `${title} | TheCloud.Eve
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
-    <meta name="description" content={description} />
+    <meta name="description" content={metaDescription} />
+    <link rel="canonical" href={canonicalUrl} />
+    <link rel="sitemap" href="/sitemap-index.xml" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={metaDescription} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:site_name" content="TheCloud.Events" />
+    <meta property="og:locale" content="en_US" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={metaDescription} />
+    {serializedJsonLd && (
+      <script type="application/ld+json" set:html={serializedJsonLd} />
+    )}
     <script is:inline>
       (() => {
         const stored = typeof localStorage !== 'undefined' && localStorage.getItem('starlight-theme');

@@ -15,9 +15,40 @@ const { attackPath } = Astro.props;
 const cls = attackPath.csp.toLowerCase();
 const formatTactic = (slug: string) =>
   mitreTactics[slug]?.name ?? slug.split('-').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+
+const siteUrl = 'https://thecloud.events';
+const pathUrl = `${siteUrl}/attack-paths/${attackPath.slug}/`;
+const attackPathJsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'TechArticle',
+      headline: attackPath.title,
+      description: attackPath.summary,
+      url: pathUrl,
+      inLanguage: 'en',
+      isPartOf: { '@type': 'WebSite', name: 'TheCloud.Events', url: `${siteUrl}/` },
+      publisher: { '@type': 'Organization', name: 'TheCloud.Events', url: `${siteUrl}/` },
+      keywords: [attackPath.csp, ...Array.from(new Set(attackPath.steps.map(s => formatTactic(s.tactic))))],
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteUrl}/` },
+        { '@type': 'ListItem', position: 2, name: 'Attack Paths', item: `${siteUrl}/attack-paths/` },
+        { '@type': 'ListItem', position: 3, name: attackPath.title, item: pathUrl },
+      ],
+    },
+  ],
+};
 ---
 
-<SkyLayout title={attackPath.title} description={attackPath.summary}>
+<SkyLayout
+  title={attackPath.title}
+  description={attackPath.summary}
+  ogType="article"
+  jsonLd={attackPathJsonLd}
+>
   <header class="path-head">
     <nav class="path-crumb" aria-label="Breadcrumb">
       <a href="/attack-paths/">← Attack Paths</a>

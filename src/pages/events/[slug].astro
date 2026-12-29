@@ -76,9 +76,80 @@ const sameCsp = allEvents.filter(e => e.data.csp === event.data.csp).sort(byTitl
 const pos = sameCsp.findIndex(e => e.slug === event.slug);
 const prevEvent = pos > 0 ? sameCsp[pos - 1] : null;
 const nextEvent = pos >= 0 && pos < sameCsp.length - 1 ? sameCsp[pos + 1] : null;
+
+const siteUrl = 'https://thecloud.events';
+const eventUrl = `${siteUrl}/events/${event.slug}/`;
+const breadcrumbItems = [
+  { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteUrl}/` },
+  { '@type': 'ListItem', position: 2, name: 'Explore', item: `${siteUrl}/explore/` },
+  ...(csp && ['AWS', 'Azure', 'GCP'].includes(csp)
+    ? [{ '@type': 'ListItem', position: 3, name: csp, item: `${siteUrl}/csp/${cspLower}/` }]
+    : []),
+];
+breadcrumbItems.push({
+  '@type': 'ListItem',
+  position: breadcrumbItems.length + 1,
+  name: event.data.title,
+  item: eventUrl,
+});
+
+const aboutTerms = (event.data.techniques ?? []).map((tid) => ({
+  '@type': 'DefinedTerm',
+  termCode: tid,
+  name: techniques[tid]?.name ? `${tid} ${techniques[tid].name}` : tid,
+  inDefinedTermSet: 'https://attack.mitre.org/',
+  url: techniques[tid]?.url ?? `https://attack.mitre.org/techniques/${tid.replace('.', '/')}/`,
+}));
+
+const keywords = Array.from(
+  new Set(
+    [
+      csp,
+      event.data.service,
+      ...event.data.tactics.map(formatTactic),
+      ...(event.data.techniques ?? []),
+      ...(event.data.tags ?? []),
+    ].filter(Boolean)
+  )
+);
+
+const eventJsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'TechArticle',
+      headline: csp ? `${csp} ${event.data.title}` : event.data.title,
+      name: event.data.title,
+      description: event.data.description,
+      url: eventUrl,
+      inLanguage: 'en',
+      isPartOf: {
+        '@type': 'WebSite',
+        name: 'TheCloud.Events',
+        url: `${siteUrl}/`,
+      },
+      publisher: {
+        '@type': 'Organization',
+        name: 'TheCloud.Events',
+        url: `${siteUrl}/`,
+      },
+      ...(aboutTerms.length > 0 ? { about: aboutTerms } : {}),
+      ...(keywords.length > 0 ? { keywords } : {}),
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: breadcrumbItems,
+    },
+  ],
+};
 ---
 
-<SkyLayout title={event.data.title} description={event.data.description}>
+<SkyLayout
+  title={event.data.title}
+  description={event.data.description}
+  ogType="article"
+  jsonLd={eventJsonLd}
+>
   <!-- ── Clean Borderless Editorial Header ─────────────────── -->
   <header class="ev-header">
     <div class="ev-top-strip">
