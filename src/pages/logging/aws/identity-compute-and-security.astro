@@ -1,0 +1,296 @@
+---
+import AwsLoggingShell from '../../../components/AwsLoggingShell.astro';
+
+const SECTIONS = [
+  { id: 'iam-reports', label: '01 IAM Credential Report & Access Advisor' },
+  { id: 'federation-sts', label: '02 GetSigninToken & STS Token Survival' },
+  { id: 'identity-center', label: '03 IAM Identity Center Correlation Chain' },
+  { id: 'ec2-ssm-serial', label: '04 IMDS, SSM & EC2 Serial Console' },
+  { id: 'containers', label: '05 EKS (IRSA vs. Pod Identity) & ECS Exec' },
+  { id: 'security-telemetry', label: '06 GuardDuty, AWS Config & Security Lake' },
+];
+---
+
+<AwsLoggingShell
+  slug="identity-compute-and-security"
+  sections={SECTIONS}
+  keywords={[
+    'IAM Credential Report',
+    'GetSigninToken',
+    'IAM Identity Center CloudTrail',
+    'IMDSv2 MetadataNoToken',
+    'SSM Session Manager Logging',
+    'EKS Pod Identity vs IRSA',
+    'ECS Exec Logging',
+    'Amazon GuardDuty',
+    'AWS Config',
+    'Amazon Security Lake OCSF',
+  ]}
+>
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <!-- 01 IAM CREDENTIAL REPORT & ACCESS ADVISOR                      -->
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <section id="iam-reports" class="afm-sec">
+    <div class="afm-sec-head">
+      <span class="afm-num">01</span>
+      <div>
+        <h2>IAM Credential Report &amp; Access Advisor Forensic Caveats</h2>
+        <p>Both IAM inventory tools are valuable triage shortcuts — and both contain caching and recording caveats that mislead responders during live intrusions.</p>
+      </div>
+    </div>
+
+    <h3>IAM Credential Report (<code>GenerateCredentialReport</code>)</h3>
+    <ul>
+      <li><strong>4-hour cache window trap:</strong> IAM generates a fresh report at most <strong>once every 4 hours</strong>. Calling <code>generate-credential-report</code> within 4 hours of a CSPM scanner or prior run silently returns the cached snapshot (<code>State: COMPLETE</code>) — newly created backdoor IAM users, rotated access keys, or recent logins will be missing!</li>
+      <li><strong>Usage debounce windows:</strong> <code>access_key_*_last_used_date</code> records only the <em>first</em> use within any <strong>15-minute</strong> span; <code>password_last_used</code> records only the first use within any <strong>5-minute</strong> span.</li>
+      <li><strong>Sentinel values &amp; scope blind spot:</strong> Distinguish <code>N/A</code> (no credential / never used), <code>no_information</code> (exists, never used since Oct 20, 2014), and <code>not_supported</code> (field does not apply to <code>&lt;root_account&gt;</code>). Crucially, the Credential Report covers <strong>ONLY Root and IAM Users</strong> — completely excluding IAM Roles, STS temporary sessions, and IAM Identity Center users.</li>
+    </ul>
+
+    <h3>IAM Access Advisor / Last Accessed (<code>GenerateServiceLastAccessedDetails</code>)</h3>
+    <ul>
+      <li><strong>4-hour latency &amp; 400+ day lookback:</strong> Activity typically appears within <strong>4 hours</strong> (unusable for immediate containment verification) and tracks service usage across at least the last <strong>400 days</strong>. Action-level tracking started on phased dates (S3: Apr 12, 2020; EC2/IAM/Lambda: Apr 7, 2021; other supported services: May 23, 2023).</li>
+      <li><strong>Tracks <em>attempts</em>, not just successes:</strong> Access Advisor records <strong>both Allowed and Denied API attempts</strong>. Seeing <code>secretsmanager</code> or <code>s3</code> in Last Accessed does not prove an attacker succeeded — CloudTrail <code>errorCode</code> is authoritative.</li>
+    </ul>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <!-- 02 GETSIGNINTOKEN & STS TOKEN SURVIVAL                         -->
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <section id="federation-sts" class="afm-sec">
+    <div class="afm-sec-head">
+      <span class="afm-num">02</span>
+      <div>
+        <h2>Console Federation (<code>GetSigninToken</code>) &amp; STS Token Survival Matrix</h2>
+        <p>API-to-console pivots via <code>signin.aws.amazon.com/federation</code> leave subtle CloudTrail footprints and harbor a major session-extension blind spot.</p>
+      </div>
+    </div>
+
+    <p>
+      Tools like <code>aws_consoler</code> and custom federation brokers convert stolen temporary STS credentials into an interactive AWS Management Console session in two steps:
+      (1) call <code>signin.aws.amazon.com/federation?Action=getSigninToken</code> to mint a single-use 15-minute <code>SigninToken</code> (logged as <a href="/events/aws-getsignintoken/">GetSigninToken</a> under <code>signin.amazonaws.com</code>, <code>eventType: AwsConsoleSignIn</code>),
+      then (2) open <code>Action=login</code> in a browser (logged as <a href="/events/aws-consolelogin/">ConsoleLogin</a> only if the URL is actually consumed!).
+    </p>
+
+    <div class="callout callout-storm">
+      <strong>High-Severity Blind Spots on <code>GetSigninToken</code></strong>
+      <ul>
+        <li><strong><code>requestParameters: null</code> hides <code>SessionDuration</code>:</strong> AWS scrubs <code>requestParameters</code> on <code>GetSigninToken</code> to avoid logging temporary credentials — which also hides the requested <code>SessionDuration</code> (up to 43,200s / 12 hours).</li>
+        <li><strong>12-hour console session outliving a 1-hour IAM Role:</strong> Security research (Aidan Steele, June 2024) demonstrated that passing <code>SessionDuration=43200</code> to <code>getSigninToken</code> with <code>AssumeRole</code> credentials can establish a <strong>12-hour browser console session even when the IAM Role's <code>MaxSessionDuration</code> is 1 hour</strong>, without CloudTrail recording the parameter.</li>
+        <li><strong>Hunt signal:</strong> Alert on <code>GetSigninToken</code> invoked by workload/automation roles (e.g., EC2 <code>i-*</code> session names or Python/Go/Boto3 user agents) and downstream API calls carrying <strong><code>sessionCredentialFromConsole: "true"</code></strong>.</li>
+        <li><strong><code>GetSessionToken</code> is excluded:</strong> Official AWS IAM documentation explicitly states <strong><code>sts:GetSessionToken</code> credentials CANNOT be passed to the federation SSO endpoint</strong> — only <code>AssumeRole*</code> and <code>GetFederationToken</code> are supported.</li>
+      </ul>
+    </div>
+
+    <div class="afm-table-wrap">
+      <table class="afm-table">
+        <thead>
+          <tr>
+            <th>Dimension</th>
+            <th><a href="/events/aws-getfederationtoken/">GetFederationToken</a></th>
+            <th><a href="/events/aws-assumerole/">AssumeRole</a></th>
+            <th><a href="/events/aws-getsessiontoken/">GetSessionToken</a></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Allowed Callers</strong></td>
+            <td>IAM User or Root only (cannot be called by <code>AssumedRole</code>)</td>
+            <td>IAM User, Role (chained max 1h), SAML/OIDC, services</td>
+            <td>IAM User or Root (typically MFA CLI sessions)</td>
+          </tr>
+          <tr>
+            <td><strong>CloudTrail <code>userIdentity.type</code></strong></td>
+            <td><code>FederatedUser</code></td>
+            <td><code>AssumedRole</code></td>
+            <td><code>IAMUser</code> (with <code>ASIA*</code> key)</td>
+          </tr>
+          <tr>
+            <td><strong>Max Duration</strong></td>
+            <td>15m – <strong>36 hours</strong> (Root: 1h)</td>
+            <td>15m – <strong>12 hours</strong> (chained: 1h)</td>
+            <td>15m – <strong>36 hours</strong> (Root: 1h)</td>
+          </tr>
+          <tr>
+            <td><strong>Console Federation (<code>/federation</code>)</strong></td>
+            <td><span class="pill pill-on">Supported</span></td>
+            <td><span class="pill pill-on">Supported</span></td>
+            <td><span class="pill pill-off">NOT supported</span></td>
+          </tr>
+          <tr>
+            <td><strong>Containment / Revocation Trap</strong></td>
+            <td><strong>Survives deletion of source <code>AKIA*</code> key!</strong> Must attach explicit <code>Deny</code> on <code>aws:TokenIssueTime</code>.</td>
+            <td>Survives caller key deletion; revoke via <code>aws:TokenIssueTime</code> Deny on target role.</td>
+            <td>Survives key deletion; revoke via <code>aws:TokenIssueTime</code> Deny on IAM user.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <!-- 03 IAM IDENTITY CENTER                                         -->
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <section id="identity-center" class="afm-sec">
+    <div class="afm-sec-head">
+      <span class="afm-num">03</span>
+      <div>
+        <h2>IAM Identity Center: Five CloudTrail Sources &amp; 3-Hop Attribution</h2>
+        <p>Tracing a human workforce user from Okta/Entra through IAM Identity Center into a member account requires stitching five CloudTrail event sources across multiple Regions and accounts.</p>
+      </div>
+    </div>
+
+    <h3>The Five Identity Center CloudTrail Event Sources (Home Region)</h3>
+    <ol>
+      <li><strong><code>sso.amazonaws.com</code>:</strong> Permission set and assignment administration (<a href="/events/aws-createaccountassignment/">CreateAccountAssignment</a>, <code>AttachManagedPolicyToPermissionSet</code>), portal/CLI federation (<code>Federate</code>, <code>ListAccounts</code>, <code>ListAccountRoles</code>, <code>GetRoleCredentials</code>), <strong>AND OIDC <code>CreateToken</code></strong> (even though callers hit <code>sso-oidc.&lt;region&gt;.amazonaws.com</code>, CloudTrail logs <code>CreateToken</code> under <code>sso.amazonaws.com</code>!). Hunt device-code phishing via <code>RegisterClient</code> → <code>StartDeviceAuthorization</code> → <code>CreateToken</code> (<code>grantType: device_code</code>; pre-auth calls may show <code>userIdentity.type: "Unknown"</code>).</li>
+      <li><strong><code>sso-directory.amazonaws.com</code>:</strong> Native Identity Center directory operations, IdP configuration, and MFA device changes.</li>
+      <li><strong><code>identitystore.amazonaws.com</code>:</strong> Programmatic user/group CRUD and SCIM provisioning (<code>CreateUser</code>, <code>CreateGroupMembership</code>, <code>DescribeUser</code>).</li>
+      <li><strong><code>signin.amazonaws.com</code>:</strong> Interactive login steps linked by <strong><code>additionalEventData.AuthWorkflowID</code></strong>: <code>CredentialChallenge</code> (<code>PASSWORD</code>, <code>TOTP</code>, <code>WEBAUTHN</code>, <code>EXTERNAL_IDP</code>, <code>EMAIL_OTP</code>) → <code>CredentialVerification</code> → <code>UserAuthentication</code> (emitted only after every challenge passes), plus <code>ExternalIdPDirectoryLogin</code>.</li>
+      <li><strong><code>sso-oauth.amazonaws.com</code>:</strong> OAuth &amp; Trusted Identity Propagation flows (<code>CreateTokenWithIAM</code>).</li>
+    </ol>
+
+    <h3><code>AWSReservedSSO_*</code> Path Quirk &amp; 3-Hop Correlation Chain</h3>
+    <ul>
+      <li><strong><code>us-east-1</code> path omission:</strong> Identity Center role ARNs follow <code>arn:aws:iam::&lt;acct&gt;:role/aws-reserved/sso.amazonaws.com/[&lt;home-region&gt;/]AWSReservedSSO_&lt;PermSet&gt;_&lt;suffix&gt;</code> — if Identity Center's home Region is <strong><code>us-east-1</code></strong>, <code>&lt;home-region&gt;/</code> is omitted! Unassigning/recreating a permission set generates a new <code>&lt;suffix&gt;</code>.</li>
+      <li><strong>End-to-end 3-hop correlation:</strong>
+        <ol>
+          <li><strong>External IdP (Okta / Entra <code>SigninLogs</code>):</strong> SAML assertion issuance (UPN/NameID, source IP, MFA/CA posture, timestamp).</li>
+          <li><strong>Identity Center Home Region (Management / Delegated Admin CloudTrail):</strong> <code>signin.amazonaws.com</code> (<code>AuthWorkflowID</code>, <code>userIdentity.onBehalfOf.userId</code>) → <code>sso.amazonaws.com</code> (<code>Federate</code> or <code>CreateToken</code> → <code>GetRoleCredentials</code>). Resolve immutable <code>onBehalfOf.userId</code> via <code>identitystore:DescribeUser</code>.</li>
+          <li><strong>Target Member Account CloudTrail:</strong> <a href="/events/aws-assumerolewithsaml/">AssumeRoleWithSAML</a> (against <code>AWSSSO_*_DO_NOT_DELETE</code>) → <code>ConsoleLogin</code> → downstream API calls showing <code>AssumedRole</code> (<code>AROA...:&lt;username&gt;</code>), plus <strong><code>userIdentity.onBehalfOf</code></strong> on Trusted Identity Propagation services (S3 Access Grants, Lake Formation, Redshift, QuickSight, EMR).</li>
+        </ol>
+      </li>
+    </ul>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <!-- 04 IMDS, SSM & SERIAL CONSOLE                                  -->
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <section id="ec2-ssm-serial" class="afm-sec">
+    <div class="afm-sec-head">
+      <span class="afm-num">04</span>
+      <div>
+        <h2>EC2 IMDS, SSM Session Manager, Run Command &amp; Serial Console</h2>
+        <p>Interactive instance access and link-local metadata endpoints contain the sharpest visibility drop-offs in AWS compute.</p>
+      </div>
+    </div>
+
+    <h3>EC2 IMDSv1 vs. IMDSv2 &amp; CloudWatch Detection Metrics</h3>
+    <ul>
+      <li><strong>Zero CloudTrail / Zero VPC Flow Logs on theft:</strong> Credential requests to <code>169.254.169.254</code> / <code>fd00:ec2::254</code> stay inside the hypervisor boundary. Visibility begins only when stolen <code>ASIA*</code> tokens hit AWS APIs (triggering GuardDuty <code>InstanceCredentialExfiltration.OutsideAWS</code> or <code>.InsideAWS</code>).</li>
+      <li><strong>Hardening controls:</strong> Enforce IMDSv2 account/Region-wide via <code>ec2:ModifyInstanceMetadataDefaults</code> (<code>HttpTokens=required</code>; watch <a href="/events/aws-modifyinstancemetadataoptions/">ModifyInstanceMetadataOptions</a> for downgrades). Keep <code>HttpPutResponseHopLimit=1</code> (default) — raising it to <code>2</code> lets bridged Docker/K8s containers reach the host's IMDS role!</li>
+      <li><strong>Proactive CloudWatch metrics (<code>AWS/EC2</code>, dimension <code>InstanceId</code>):</strong> Monitor <strong><code>MetadataNoToken</code></strong> (IMDSv1 requests), <strong><code>MetadataNoTokenRejected</code></strong> (blocked IMDSv1 attempts — high-signal SSRF indicator!), and <strong><code>ImdsV1Enabled</code></strong> (<code>1</code> = optional, <code>0</code> = required).</li>
+    </ul>
+
+    <h3>SSM Session Manager &amp; SSM Run Command</h3>
+    <ul>
+      <li><strong>Session Manager I/O logging is OFF by default:</strong> CloudTrail records <a href="/events/aws-startsession/">StartSession</a>, <a href="/events/aws-resumesession/">ResumeSession</a>, and <code>TerminateSession</code> metadata only. Capturing commands typed and terminal output requires configuring S3 and/or CloudWatch Logs in Session Manager Preferences (<code>SSM-SessionManagerRunShell</code>) — optionally encrypted with a KMS CMK.</li>
+      <li><strong>CRITICAL BLIND SPOT — Port Forwarding &amp; SSH over SSM:</strong> Official AWS documentation confirms <strong>Session Manager content logging to S3 and CloudWatch Logs is NOT supported for Port Forwarding (<code>AWS-StartPortForwardingSession*</code>) or SSH-over-SSM (<code>AWS-StartSSHSession</code>)</strong> because SSM acts as an opaque encrypted byte tunnel. Only CloudTrail <code>StartSession</code> metadata exists!</li>
+      <li><strong>SSM Run Command (<a href="/events/aws-sendcommand/">SendCommand</a>) retention &amp; exact truncation limits:</strong> SSM retains invocation history for <strong>30 days only</strong>. Unless you explicitly configure S3 or CloudWatch output on <code>SendCommand</code>, <code>CommandPlugin.Output</code> truncates at <strong>2,500 characters</strong>, <code>GetCommandInvocation.StandardOutputContent</code> truncates at <strong>24,000 characters</strong>, and <code>StandardErrorContent</code> truncates at <strong>8,000 characters</strong>.</li>
+    </ul>
+
+    <h3>EC2 Serial Console (Double Blind Spot)</h3>
+    <p>
+      Disabled by default per account/Region (watch <a href="/events/aws-enableserialconsoleaccess/">EnableSerialConsoleAccess</a>; Nitro instances only).
+      CloudTrail logs <a href="/events/aws-sendserialconsolesshpublickey/">SendSerialConsoleSSHPublicKey</a> (pushes a 60-second SSH key), but:
+      (1) AWS records <strong>zero interactive keystrokes or output</strong>, AND
+      (2) official AWS docs state <strong>EC2 stops recording standard instance console output (<a href="/events/aws-getconsoleoutput/">GetConsoleOutput</a>) while a serial console session is actively connected</strong>!
+    </p>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <!-- 05 EKS & ECS EXEC                                              -->
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <section id="containers" class="afm-sec">
+    <div class="afm-sec-head">
+      <span class="afm-num">05</span>
+      <div>
+        <h2>Container Forensics: EKS (IRSA vs. Pod Identity) &amp; ECS Exec</h2>
+        <p>EKS Pod Identity transforms Kubernetes CloudTrail attribution compared to IRSA, while ECS Exec silently drops shell logs if your container lacks an <code>awslogs</code> driver.</p>
+      </div>
+    </div>
+
+    <h3>Amazon EKS Control Plane Logs &amp; IRSA vs. EKS Pod Identity</h3>
+    <p>
+      All five EKS control-plane log types — <strong><code>api</code></strong>, <strong><code>audit</code></strong> (primary K8s DFIR log catching <a href="/events/aws-eks-kube-audit-pods-exec/">pods/exec</a> and <a href="/events/aws-eks-kube-audit-clusterrolebindings-create/">ClusterRoleBindings</a>), <strong><code>authenticator</code></strong> (IAM-to-K8s RBAC mapping), <code>controllerManager</code>, and <code>scheduler</code> — are <strong>OFF by default</strong>. Enable them via <a href="/events/aws-updateclusterconfig/">UpdateClusterConfig</a> into CloudWatch Log Group <code>/aws/eks/&lt;cluster-name&gt;/cluster</code>.
+    </p>
+
+    <div class="afm-table-wrap">
+      <table class="afm-table">
+        <thead>
+          <tr>
+            <th>Dimension</th>
+            <th>IRSA (IAM Roles for Service Accounts)</th>
+            <th>EKS Pod Identity</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Token Exchange API</strong></td>
+            <td><a href="/events/aws-assumerolewithwebidentity/">sts:AssumeRoleWithWebIdentity</a></td>
+            <td><code>eks-auth:AssumeRoleForPodIdentity</code></td>
+          </tr>
+          <tr>
+            <td><strong>Caller in CloudTrail</strong></td>
+            <td>Pod AWS SDK (<code>userIdentity.type: "WebIdentityUser"</code>)</td>
+            <td><strong>Worker node IAM role</strong> (via Pod Identity Agent at link-local <code>169.254.170.23</code>)</td>
+          </tr>
+          <tr>
+            <td><strong>Downstream Session Attribution</strong></td>
+            <td>Opaque SDK session name (e.g., <code>aws-sdk-go-...</code>) — <strong>no cluster or pod name</strong> without joining K8s audit logs</td>
+            <td>Enforces <strong><code>&lt;RoleId&gt;:eks-&lt;cluster&gt;-&lt;pod&gt;-&lt;UUID&gt;</code></strong>! Every downstream CloudTrail call immediately reveals cluster &amp; pod name.</td>
+          </tr>
+          <tr>
+            <td><strong>Automatic Session Tags</strong></td>
+            <td>None automatically</td>
+            <td>6 automatic tags: <code>eks-cluster-arn</code>, <code>eks-cluster-name</code>, <code>kubernetes-namespace</code>, <code>kubernetes-service-account</code>, <code>kubernetes-pod-name</code>, <code>kubernetes-pod-uid</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Amazon ECS Exec Logging &amp; Bypass Trap</h3>
+    <ul>
+      <li><strong>Silent drop under <code>logging: DEFAULT</code>:</strong> <code>executeCommandConfiguration.logging</code> defaults to <code>DEFAULT</code> (not <code>NONE</code>), which sends ECS Exec transcripts to the container's <strong><code>awslogs</code></strong> driver. <strong>If your task definition uses FireLens/Fluent Bit, Splunk, or no <code>awslogs</code> driver, ECS Exec transcripts are silently discarded!</strong> Explicitly configure <code>logging: OVERRIDE</code> with a dedicated CloudWatch Log Group and/or S3 bucket + KMS key.</li>
+      <li><strong>Explicitly deny <code>ssm:StartSession</code> for ECS Exec users:</strong> CloudTrail logs <a href="/events/aws-executecommand/">ecs:ExecuteCommand</a> (with <code>responseElements.session.sessionId</code>), and ECS opens an SSM channel underneath. AWS warns that users granted direct <code>ssm:StartSession</code> can open a session directly into an ECS container <strong>bypassing <code>ecs:ExecuteCommand</code> and cluster-level ECS Exec command logging</strong> — attach an explicit IAM Deny on <code>ssm:StartSession</code> for ECS Exec operators.</li>
+    </ul>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <!-- 06 GUARDDUTY, AWS CONFIG & SECURITY LAKE                       -->
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <section id="security-telemetry" class="afm-sec">
+    <div class="afm-sec-head">
+      <span class="afm-num">06</span>
+      <div>
+        <h2>Amazon GuardDuty, AWS Config &amp; Amazon Security Lake (OCSF)</h2>
+        <p>Three security telemetry engines that fill gaps raw logs leave open — each with its own billing and blind-spot caveats.</p>
+      </div>
+    </div>
+
+    <h3>Amazon GuardDuty</h3>
+    <ul>
+      <li><strong>Internal foundational streams (independent of customer pipelines):</strong> Once enabled, GuardDuty streams (1) CloudTrail Management Events, (2) EC2 hypervisor VPC Flow Logs (excludes Lambda/NAT/TGW), and (3) Amazon VPC Resolver DNS logs directly from AWS internals — disabling customer trails or VPC Flow Logs does <em>not</em> blind GuardDuty.</li>
+      <li><strong>Custom DNS blind spot:</strong> GuardDuty DNS monitoring inspects <strong>only</strong> Route 53 Resolver (<code>169.254.169.253</code> / <code>VPC+2</code>). If VPC DHCP points workloads straight to on-prem AD, BIND, <code>8.8.8.8</code>, or <code>1.1.1.1</code>, GuardDuty is <strong>100% blind to DNS</strong>. (Fix: point VPC DHCP to Route 53 Resolver and use Outbound Forwarding Rules for internal zones.)</li>
+      <li><strong>Free Extended Threat Detection:</strong> Automatically enabled at no extra cost; correlates multi-stage intrusions into <code>Critical</code> <code>AttackSequence:*</code> findings (IAM, S3, EKS, ECS, EC2).</li>
+      <li><strong>Six separately billed Protection Plans:</strong> (1) <strong>S3 Protection</strong>, (2) <strong>EKS Audit Log Monitoring</strong>, (3) <strong>Runtime Monitoring</strong> (eBPF agent on EC2, EKS, and ECS incl. Fargate — EKS on Fargate unsupported), (4) <strong>Malware Protection</strong> (EC2 EBS snapshot scanning + <strong>Malware Protection for S3</strong>, which also works standalone without GuardDuty), (5) <strong>RDS Protection</strong> (login activity across Aurora/RDS PG/MySQL/MariaDB + <strong>data-activity monitoring</strong> on Aurora/RDS PostgreSQL), and (6) <strong>Lambda Protection</strong> (VPC network activity).</li>
+      <li><strong>90-day retention &amp; S3 export rules:</strong> Findings vanish from the console/API after <strong>90 days</strong>. S3 export writes <code>&lt;UUID&gt;.jsonl.gz</code> files (new findings in ~5m; updates every 15m/1h/6h default) and requires a KMS CMK in the <strong>same AWS Region</strong> as the detector and bucket.</li>
+    </ul>
+
+    <h3>AWS Config</h3>
+    <ul>
+      <li><strong>Continuous vs. Daily pricing:</strong> Continuous recording costs <strong>$0.003 / Configuration Item</strong>; Daily recording costs <strong>$0.012 / CI</strong> (max 1 CI/changed resource/24h — break-even is &gt;4 changes/day). Default internal retention is <strong>7 years</strong> (configurable 30d–7y). Use <code>ListDiscoveredResources --include-deleted-resources</code> + <code>GetResourceConfigHistory</code> to reconstruct transient attacker-deleted resources!</li>
+      <li><strong>Two major traps:</strong>
+        <ol>
+          <li><strong><code>includeGlobalResourceTypes: true</code> N-Region multiplier:</strong> Turning this on in every Region multiplies IAM CI charges by N — enable it in <strong>one Region only</strong> (typically <code>us-east-1</code>), and exclude high-churn ephemeral types (<code>AWS::EC2::NetworkInterface</code>) or assign them Daily overrides.</li>
+          <li><strong>Security Hub CSPM blind window:</strong> Switching Config from Continuous to Daily delays change-triggered Security Hub CSPM controls by up to <strong>24 hours</strong>, letting transient misconfigurations slip through undetected.</li>
+        </ol>
+      </li>
+    </ul>
+
+    <h3>Amazon Security Lake (OCSF)</h3>
+    <ul>
+      <li><strong>Exact 8 native AWS sources:</strong> <code>CLOUD_TRAIL_MGMT</code>, <code>S3_DATA</code>, <code>LAMBDA_EXECUTION</code>, <code>VPC_FLOW</code>, <code>ROUTE53</code>, <code>SH_FINDINGS</code>, <code>EKS_AUDIT</code>, and <code>WAF</code>.</li>
+      <li><strong>Schema &amp; Architecture:</strong> Source Version <code>1.0</code> maps to <strong>OCSF <code>1.0.0-rc.2</code></strong>; Version <code>2.0</code> maps to <strong>OCSF <code>1.1.0</code></strong>. Writes Apache Parquet to Security Lake-managed S3 buckets, cataloged in AWS Glue, governed via Lake Formation, and queried with Athena across optional rollup Regions. (AWS SRA recommends the <strong>Log Archive account</strong> as Security Lake's Delegated Administrator.)</li>
+      <li><strong>Cost &amp; double-billing trap:</strong> Core ingestion is <strong>$0.75/GB</strong> for CloudTrail sources (<code>CLOUD_TRAIL_MGMT</code>, <code>S3_DATA</code>, <code>LAMBDA_EXECUTION</code>) and <strong>$0.25/GB</strong> for the other 5 native sources, plus <strong>$0.035/GB</strong> OCSF Parquet normalization — <em>plus</em> S3, Glue, SQS, Lambda, EventBridge, Athena, and cross-Region transfer fees. Because Security Lake pulls an <strong>independent duplicated stream</strong> directly from AWS services, keeping parallel standalone CloudTrail Data Event trails or VPC Flow S3 deliveries active alongside Security Lake bills <strong>both pipelines</strong>!</li>
+    </ul>
+  </section>
+</AwsLoggingShell>

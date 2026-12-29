@@ -14,14 +14,14 @@ const GUIDES = [
     href: '/logging/aws/',
     eventsHref: '/csp/aws/',
     eventCount: countByCsp('AWS'),
-    title: 'AWS Logging & Forensics Guide',
+    title: 'AWS Logging & Forensics Field Manual',
     summary:
-      'CloudTrail Event History vs. Organization Trails vs. Lake, Data & VPC Endpoint Network Activity Events, VPC Flow / IMDS / DNS blind spots, GuardDuty independent streams, EKS & SSM traps, and Athena / CLI IR collection.',
+      '7-chapter linear DFIR field manual: Single-Account vs. AWS SRA topology, CloudTrail Event History/Trails/Lake/Data/NetworkActivity, CloudWatch Logs classes & retention traps, S3/EBS/KMS/RDS/Bedrock, VPC/DNS/Edge/API Gateway, Identity/SSM/EKS/GuardDuty/Security Lake, and multi-account Athena playbooks.',
     highlights: [
-      '13-source Default-On vs. Opt-In DFIR matrix',
-      'First management copy free vs. $2/100k duplicate-trail trap',
-      'userIdentity polymorphism, presigned URLs & ConsoleLogin regions',
-      'Athena partition projection DDL + digest validation playbook',
+      '7 linear deep-dive chapters (verified against 2025/2026 AWS docs)',
+      '16-source Default-On vs. Opt-In matrix & Single vs. Multi-Account SRA',
+      'CloudWatch Essentials/agent risks, S3 Object Lock, Network Firewall & IMDS traps',
+      'Multi-account Org Trail Athena DDL + SHA-256 digest validation playbooks',
     ],
   },
   {
