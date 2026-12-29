@@ -5,7 +5,6 @@ import { PIXEL_SUN, PIXEL_MOON } from '../utils/pixelArt';
 const pathname = Astro.url.pathname;
 const isExplore = pathname.startsWith('/explore') || pathname.startsWith('/events') || pathname.startsWith('/tactics');
 const isTechniques = pathname.startsWith('/techniques') || /^\/tags\/t\d+/.test(pathname);
-const isLogging = pathname.startsWith('/logging');
 const isProviders = pathname.startsWith('/csp');
 
 const PROVIDERS = [
@@ -24,7 +23,6 @@ const PROVIDERS = [
   <nav class="sky-links print:hidden" aria-label="Main navigation">
     <a href="/explore/" class="sky-link" aria-current={isExplore ? 'page' : undefined}>Explore</a>
     <a href="/techniques/" class="sky-link" aria-current={isTechniques ? 'page' : undefined}>Techniques</a>
-    <a href="/logging/" class="sky-link" aria-current={isLogging ? 'page' : undefined}>Logging</a>
 
     <details class="sky-drop" data-sky-drop>
       <summary class="sky-link sky-drop-btn" data-active={isProviders ? 'true' : undefined}>
@@ -47,7 +45,6 @@ const PROVIDERS = [
           </a>
         ))}
         <a href="/explore/?view=compare" class="sky-drop-all" role="menuitem">Cross-Cloud Rosetta Stone →</a>
-        <a href="/logging/" class="sky-drop-all sky-drop-sub" role="menuitem">Cloud Logging Field Guides →</a>
         <a href="/tags/" class="sky-drop-all sky-drop-sub" role="menuitem">Browse service tags →</a>
       </div>
     </details>
@@ -98,7 +95,6 @@ const PROVIDERS = [
     <a href="/" class="mob-item" aria-current={pathname === '/' ? 'page' : undefined}>Home</a>
     <a href="/explore/" class="mob-item" aria-current={isExplore ? 'page' : undefined}>Explore Catalog</a>
     <a href="/techniques/" class="mob-item" aria-current={isTechniques ? 'page' : undefined}>ATT&CK Techniques</a>
-    <a href="/logging/" class="mob-item" aria-current={isLogging ? 'page' : undefined}>Logging Guides</a>
     <a href="/tags/" class="mob-item" aria-current={pathname === '/tags/' ? 'page' : undefined}>Tags</a>
     <div class="mob-csp-row">
       {PROVIDERS.map((p) => (
