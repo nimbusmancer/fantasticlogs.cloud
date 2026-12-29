@@ -1,0 +1,462 @@
+---
+import AwsLoggingShell from '../../../components/AwsLoggingShell.astro';
+
+const SECTIONS = [
+  { id: 'anti-forensics', label: '01 Anti-Forensics & Catalog Alerts' },
+  { id: 'cli-triage', label: '02 Rapid CLI Triage & Digest Validation' },
+  { id: 'athena-org-ddl', label: '03 Multi-Account Org Trail Athena DDL' },
+  { id: 'cw-gd-hunts', label: '04 CloudWatch Tamper Hunt & GuardDuty Export' },
+  { id: 'preservation', label: '05 Chain-of-Custody Preservation Playbook' },
+  { id: 'sources', label: '06 Official AWS Documentation Sources' },
+];
+
+const CLI_TRIAGE = `# 1. Fast 90-day Event History gut check (remember: per-Region, 1 LookupAttribute max, 2 TPS!)
+aws cloudtrail lookup-events \\
+  --region us-east-1 \\
+  --lookup-attributes AttributeKey=AccessKeyId,AttributeValue=ASIAEXAMPLEKEY123456 \\
+  --start-time 2026-12-20T00:00:00Z \\
+  --end-time 2026-12-28T23:59:59Z
+
+# 2. Cryptographically verify SHA-256 + RSA CloudTrail digest chains for tampering or stop/start gaps
+aws cloudtrail validate-logs \\
+  --trail-arn arn:aws:cloudtrail:us-east-1:111122223333:trail/org-security-baseline \\
+  --start-time 2026-12-20T00:00:00Z \\
+  --verbose
+
+# 3. Reconstruct a deleted or modified IAM policy / Security Group via AWS Config history
+aws configservice list-discovered-resources \\
+  --resource-type AWS::EC2::SecurityGroup \\
+  --include-deleted-resources
+
+aws configservice get-resource-config-history \\
+  --resource-type AWS::EC2::SecurityGroup \\
+  --resource-id sg-0123456789abcdef0 \\
+  --chronological-order Reverse`;
+
+const ATHENA_ORG_DDL = `-- Multi-Account Organization Trail Athena Partition Projection (Dual-Table Pattern)
+-- CRITICAL: Org Trails include <org-id> (o-xxxxxxxxxx) before <account-id>!
+-- Omitting <org-id> silently returns 0 rows with no error.
+-- Create TWO tables over the same S3 bucket (zero extra storage cost):
+--   1. cloudtrail_org_injected  -> projection.account_id.type = 'injected' (instant surgical triage on ANY new account)
+--   2. cloudtrail_org_enum      -> projection.account_id.type = 'enum'     (org-wide IoC sweeps; sync account list via IaC)
+
+CREATE EXTERNAL TABLE cloudtrail_org_injected (
+  eventversion STRING,
+  useridentity STRUCT<
+    type: STRING,
+    principalid: STRING,
+    arn: STRING,
+    accountid: STRING,
+    invokedby: STRING,
+    accesskeyid: STRING,
+    username: STRING,
+    onbehalfof: STRUCT<
+      userid: STRING,
+      identitystorearn: STRING>,
+    sessioncontext: STRUCT<
+      attributes: STRUCT<
+        mfaauthenticated: STRING,
+        creationdate: STRING,
+        sourceidentity: STRING>,
+      sessionissuer: STRUCT<
+        type: STRING,
+        principalid: STRING,
+        arn: STRING,
+        accountid: STRING,
+        username: STRING>,
+      ec2roledelivery: STRING,
+      webidfederationdata: STRUCT<
+        federatedprovider: STRING,
+        attributes: MAP<STRING, STRING>>>>,
+  eventtime STRING,
+  eventsource STRING,
+  eventname STRING,
+  awsregion STRING,
+  sourceipaddress STRING,
+  useragent STRING,
+  errorcode STRING,
+  errormessage STRING,
+  requestparameters STRING,
+  responseelements STRING,
+  additionaleventdata STRING,
+  requestid STRING,
+  eventid STRING,
+  resources ARRAY<STRUCT<
+    arn: STRING,
+    accountid: STRING,
+    type: STRING>>,
+  eventtype STRING,
+  apiversion STRING,
+  readonly STRING,
+  recipientaccountid STRING,
+  serviceeventdetails STRING,
+  sharedeventid STRING,
+  vpcendpointid STRING,
+  vpcendpointaccountid STRING,
+  eventcategory STRING,
+  sessioncredentialfromconsole STRING,
+  addendum STRUCT<
+    reason: STRING,
+    updatedfields: STRING,
+    originalrequestid: STRING,
+    originaleventid: STRING>,
+  tlsdetails STRUCT<
+    tlsversion: STRING,
+    ciphersuite: STRING,
+    clientprovidedhostheader: STRING>
+)
+PARTITIONED BY (
+  account_id STRING,
+  region STRING,
+  timestamp STRING
+)
+ROW FORMAT SERDE 'org.apache.hive.hcatalog.data.JsonSerDe'
+STORED AS INPUTFORMAT 'com.amazon.emr.cloudtrail.CloudTrailInputFormat'
+OUTPUTFORMAT 'org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat'
+LOCATION 's3://<log-archive-bucket>/AWSLogs/o-xxxxxxxxxx/'
+TBLPROPERTIES (
+  'projection.enabled' = 'true',
+  'projection.account_id.type' = 'injected',
+  -- For org-wide sweeps table (cloudtrail_org_enum), replace the line above with:
+  -- 'projection.account_id.type' = 'enum',
+  -- 'projection.account_id.values' = '111122223333,444455556666,777788889999',
+  'projection.region.type' = 'enum',
+  'projection.region.values' = 'us-east-1,us-east-2,us-west-1,us-west-2,eu-west-1,eu-central-1,eu-north-1,ap-southeast-1,ap-southeast-2',
+  'projection.timestamp.type' = 'date',
+  'projection.timestamp.format' = 'yyyy/MM/dd',
+  'projection.timestamp.range' = '2025/01/01,NOW',
+  'projection.timestamp.interval' = '1',
+  'projection.timestamp.interval.unit' = 'DAYS',
+  'storage.location.template' = 's3://<log-archive-bucket>/AWSLogs/o-xxxxxxxxxx/\${account_id}/CloudTrail/\${region}/\${timestamp}'
+);`;
+
+const ATHENA_PIVOT = `-- Pivot on a compromised access key, source IP, or cross-account caller across projected Regions
+SELECT
+  eventtime,
+  account_id,
+  awsregion,
+  eventcategory,
+  useridentity.type        AS id_type,
+  useridentity.arn         AS actor_arn,
+  useridentity.accesskeyid AS access_key,
+  useridentity.onbehalfof.userid AS idc_user_id,
+  sourceipaddress,
+  eventsource,
+  eventname,
+  readonly,
+  sessioncredentialfromconsole,
+  errorcode,
+  errormessage
+FROM cloudtrail_org_injected
+WHERE account_id IN ('111122223333', '444455556666')
+  AND timestamp >= '2026/12/20'
+  AND timestamp <= '2026/12/28'
+  AND (
+    useridentity.accesskeyid = 'ASIAEXAMPLEKEY123456'
+    OR sourceipaddress = '203.0.113.66'
+    OR (recipientaccountid IS NOT NULL AND useridentity.accountid IS NOT NULL
+        AND recipientaccountid <> useridentity.accountid)
+  )
+ORDER BY eventtime ASC;`;
+
+const CWLI_TAMPER = `# CloudWatch Logs Insights (CWLI): detect backdated or replayed events where @timestamp diverges from immutable @ingestionTime
+fields @timestamp, @ingestionTime, @logStream, @message
+| fields abs(@ingestionTime - @timestamp) / 1000 as skew_seconds
+| filter skew_seconds > 300
+| sort skew_seconds desc
+| limit 100`;
+---
+
+<AwsLoggingShell
+  slug="ir-and-anti-forensics"
+  sections={SECTIONS}
+  keywords={[
+    'AWS Anti-Forensics',
+    'CloudTrail validate-logs',
+    'Athena Partition Projection CloudTrail',
+    'Organization Trail Athena DDL',
+    'AWS Incident Response Preservation',
+  ]}
+>
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <!-- 01 ANTI-FORENSICS & CATALOG ALERTING MATRIX                    -->
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <section id="anti-forensics" class="afm-sec">
+    <div class="afm-sec-head">
+      <span class="afm-num">01</span>
+      <div>
+        <h2>Adversary Anti-Forensics &amp; Catalog Alerting Matrix</h2>
+        <p>Every major way attackers attempt to blind AWS telemetry — mapped directly to the catalog events you should alert on immediately.</p>
+      </div>
+    </div>
+
+    <div class="afm-table-wrap">
+      <table class="afm-table">
+        <thead>
+          <tr>
+            <th>Adversary Goal</th>
+            <th>High-Priority Catalog Events</th>
+            <th>Forensic Reality Check</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Silence or narrow CloudTrail</strong></td>
+            <td>
+              <a href="/events/aws-stoplogging/">StopLogging</a>,
+              <a href="/events/aws-deletetrail/">DeleteTrail</a>,
+              <a href="/events/aws-updatetrail/">UpdateTrail</a>,
+              <a href="/events/aws-puteventselectors/">PutEventSelectors</a>,
+              <a href="/events/aws-deleteeventdatastore/">DeleteEventDataStore</a>
+            </td>
+            <td>Stopping a local trail does <em>not</em> erase S3 objects, does <em>not</em> stop 90-day Event History, and member accounts cannot touch an Org Trail. Watch stealthier narrowing via <code>UpdateTrail</code> (turning off multi-Region/validation) and <code>PutEventSelectors</code> (switching to <code>WriteOnly</code> or excluding S3).</td>
+          </tr>
+          <tr>
+            <td><strong>Blind GuardDuty, Security Hub &amp; Macie</strong></td>
+            <td>
+              <a href="/events/aws-deletedetector/">DeleteDetector</a>,
+              <a href="/events/aws-updatedetector/">UpdateDetector</a>,
+              <a href="/events/aws-archivefindings/">ArchiveFindings</a>,
+              <a href="/events/aws-createfilter/">CreateFilter</a>,
+              <a href="/events/aws-disablesecurityhub/">DisableSecurityHub</a>,
+              <a href="/events/aws-batchupdatefindings/">BatchUpdateFindings</a>,
+              <a href="/events/aws-disablemacie/">DisableMacie</a>,
+              <a href="/events/aws-disassociatefromadministratoraccount/">DisassociateFromAdministratorAccount</a>
+            </td>
+            <td>Sophisticated operators prefer silent suppression (<a href="/events/aws-createfilter/">CreateFilter</a> with auto-archive in GuardDuty, or <code>BatchUpdateFindings</code> in Security Hub) over loud detector deletion.</td>
+          </tr>
+          <tr>
+            <td><strong>Erase historical config state (AWS Config)</strong></td>
+            <td>
+              <a href="/events/aws-stopconfigurationrecorder/">StopConfigurationRecorder</a>,
+              <a href="/events/aws-deleteconfigurationrecorder/">DeleteConfigurationRecorder</a>,
+              <a href="/events/aws-deleteconfigrule/">DeleteConfigRule</a>,
+              <a href="/events/aws-deletedeliverychannel/">DeleteDeliveryChannel</a>
+            </td>
+            <td>Attackers halt Config before opening Security Groups or relaxing IAM trust policies so responders lose before/after state snapshots.</td>
+          </tr>
+          <tr>
+            <td><strong>Destroy CloudWatch, Flow, WAF &amp; Bedrock logs</strong></td>
+            <td>
+              <a href="/events/aws-deleteloggroup/">DeleteLogGroup</a>,
+              <a href="/events/aws-deletelogstream/">DeleteLogStream</a>,
+              <a href="/events/aws-deleteflowlogs/">DeleteFlowLogs</a>,
+              <a href="/events/aws-deletewebacl/">DeleteWebACL</a>,
+              <a href="/events/aws-deletemodelinvocationloggingconfiguration/">DeleteModelInvocationLoggingConfiguration</a>,
+              <a href="/events/aws-deletealarms/">DeleteAlarms</a>
+            </td>
+            <td>Remember <code>PutLogGroupDeletionProtection</code> blocks <code>DeleteLogGroup</code> only — still alert on <code>DeleteLogStream</code> and <code>PutRetentionPolicy</code> reductions (and enforce a <code>RETROACTIVE</code> account-level <code>RETENTION_POLICY</code>).</td>
+          </tr>
+          <tr>
+            <td><strong>Purge S3 log archives or tamper retention</strong></td>
+            <td>
+              <a href="/events/aws-putbucketlifecycle/">PutBucketLifecycle</a>,
+              <a href="/events/aws-deletebucketpolicy/">DeleteBucketPolicy</a>,
+              <a href="/events/aws-putbucketpolicy/">PutBucketPolicy</a>,
+              <a href="/events/aws-deleteobject/">DeleteObject</a>,
+              <a href="/events/aws-deleteobjects/">DeleteObjects</a>,
+              <a href="/events/aws-putobjectlockretention/">PutObjectLockRetention</a>,
+              <a href="/events/aws-putobjectlegalhold/">PutObjectLegalHold</a>
+            </td>
+            <td>A 1-day <code>PutBucketLifecycle</code> rule silently purges unprotected S3 log buckets with zero <code>DeleteObject</code> API events. Only S3 Object Lock in <code>COMPLIANCE</code> mode stops it.</td>
+          </tr>
+          <tr>
+            <td><strong>Operate in dark / unlogged data planes</strong></td>
+            <td>
+              <a href="/events/aws-startsession/">StartSession</a>,
+              <a href="/events/aws-executecommand/">ExecuteCommand</a>,
+              <a href="/events/aws-enableserialconsoleaccess/">EnableSerialConsoleAccess</a>,
+              <a href="/events/aws-sendserialconsolesshpublickey/">SendSerialConsoleSSHPublicKey</a>,
+              <a href="/events/aws-modifyinstancemetadataoptions/">ModifyInstanceMetadataOptions</a>,
+              <a href="/events/aws-modifysnapshotattribute/">ModifySnapshotAttribute</a>,
+              <a href="/events/aws-updateclusterconfig/">UpdateClusterConfig</a>
+            </td>
+            <td>Watch for IMDSv2 downgrades, Serial Console enablement, EKS control-plane logging disabled via <code>UpdateClusterConfig</code>, or snapshot sharing followed by unlogged external EBS Direct API reads.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <!-- 02 RAPID CLI TRIAGE & DIGEST VALIDATION                        -->
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <section id="cli-triage" class="afm-sec">
+    <div class="afm-sec-head">
+      <span class="afm-num">02</span>
+      <div>
+        <h2>Rapid No-SIEM CLI Triage &amp; Cryptographic Digest Validation</h2>
+        <p>Use <code>lookup-events</code> only for a 30-second sanity check, run <code>validate-logs</code> to prove evidence integrity, and pull AWS Config history for deleted resources.</p>
+      </div>
+    </div>
+
+    <div class="afm-code">
+      <div class="afm-code-top">
+        <span>CLI Triage, SHA-256 Digest Verification &amp; Config History Reconstruction</span>
+        <button type="button" class="afm-copy" data-copy-code>copy</button>
+      </div>
+      <pre><code>{CLI_TRIAGE}</code></pre>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <!-- 03 MULTI-ACCOUNT ORG TRAIL ATHENA DDL                          -->
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <section id="athena-org-ddl" class="afm-sec">
+    <div class="afm-sec-head">
+      <span class="afm-num">03</span>
+      <div>
+        <h2>Multi-Account Organization Trail Athena Partition Projection</h2>
+        <p>Zero-maintenance SQL hunting over raw S3 logs — avoiding the silent <code>&lt;org-id&gt;</code> path trap and the single-table <code>enum</code> vs. <code>injected</code> compromise.</p>
+      </div>
+    </div>
+
+    <ul>
+      <li><strong>The silent <code>&lt;org-id&gt;</code> 0-row trap:</strong> Single-account trails write to <code>AWSLogs/&lt;account-id&gt;/CloudTrail/...</code>, whereas Organization Trails insert <code>&lt;org-id&gt;</code> first: <strong><code>AWSLogs/o-xxxxxxxxxx/&lt;account-id&gt;/CloudTrail/&lt;region&gt;/&lt;YYYY&gt;/&lt;MM&gt;/&lt;DD&gt;/</code></strong>. Using a single-account DDL on an Organization Trail returns <strong>0 rows with zero error message</strong>!</li>
+      <li><strong>Why <code>projection.timestamp.type = 'date'</code> beats separate <code>year/month/day</code> integers:</strong> Date projection avoids invalid calendar dates (Feb 30/31) and enables clean range filters (<code>timestamp &gt;= '2026/12/20'</code>).</li>
+      <li><strong>The Dual-Table IR Pattern (zero extra storage cost):</strong>
+        <ul>
+          <li><strong><code>injected</code> table:</strong> Works instantaneously on brand-new accounts with zero DDL maintenance, but requires static literal equality or <code>IN (...)</code> (max 1,000 literals, no subqueries) on <code>account_id</code> or Athena fails with <code>CONSTRAINT_VIOLATION</code>.</li>
+          <li><strong><code>enum</code> table:</strong> Allows org-wide IoC sweeps without filtering <code>account_id</code>, but silently skips any newly created account until its ID is synced into <code>projection.account_id.values</code> (automate via EventBridge on <code>CreateAccount</code> / IaC).</li>
+        </ul>
+      </li>
+      <li><strong>Note on digest files:</strong> Because <code>storage.location.template</code> explicitly targets <code>.../CloudTrail/...</code>, Athena naturally excludes sibling <code>.../CloudTrail-Digest/...</code> files.</li>
+    </ul>
+
+    <div class="afm-code">
+      <div class="afm-code-top">
+        <span>Production Multi-Account Organization Trail Athena DDL (2025/2026 Modern Schema)</span>
+        <button type="button" class="afm-copy" data-copy-code>copy</button>
+      </div>
+      <pre><code>{ATHENA_ORG_DDL}</code></pre>
+    </div>
+
+    <div class="afm-code">
+      <div class="afm-code-top">
+        <span>Multi-Account IR Pivot Query — Compromised Key, IP, or Cross-Account Caller (Athena SQL)</span>
+        <button type="button" class="afm-copy" data-copy-code>copy</button>
+      </div>
+      <pre><code>{ATHENA_PIVOT}</code></pre>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <!-- 04 CLOUDWATCH TAMPER HUNT & GUARDDUTY S3 EXPORT                -->
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <section id="cw-gd-hunts" class="afm-sec">
+    <div class="afm-sec-head">
+      <span class="afm-num">04</span>
+      <div>
+        <h2>CloudWatch Logs Tamper Hunt &amp; GuardDuty S3 Export Layout</h2>
+        <p>Detecting backdated <code>PutLogEvents</code> injections in CloudWatch Logs and locating archived GuardDuty findings beyond the 90-day console window.</p>
+      </div>
+    </div>
+
+    <div class="afm-code">
+      <div class="afm-code-top">
+        <span>CloudWatch Logs Insights — Hunt Backdated / Replayed Log Events (@ingestionTime vs. @timestamp)</span>
+        <button type="button" class="afm-copy" data-copy-code>copy</button>
+      </div>
+      <pre><code>{CWLI_TAMPER}</code></pre>
+    </div>
+
+    <p>
+      <strong>GuardDuty S3 Archive Layout:</strong> Exported GuardDuty findings are stored as Gzip-compressed JSON Lines named <code>&lt;UUID&gt;.jsonl.gz</code> under <code>s3://&lt;bucket&gt;/[&lt;prefix&gt;/]AWSLogs/&lt;account-id&gt;/GuardDuty/&lt;region&gt;/...</code> (note: inspect an exported key in your bucket before hardcoding date partitions in Athena, as AWS's <code>guardduty_exportfindings.html</code> omits explicit <code>YYYY/MM/DD</code> segments in its path template).
+    </p>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <!-- 05 CHAIN-OF-CUSTODY PRESERVATION PLAYBOOK                      -->
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <section id="preservation" class="afm-sec">
+    <div class="afm-sec-head">
+      <span class="afm-num">05</span>
+      <div>
+        <h2>Chain-of-Custody Preservation Playbook (Before Containment)</h2>
+        <p>Run these six preservation steps before terminating instances or deleting attacker-created IAM resources so volatile evidence survives.</p>
+      </div>
+    </div>
+
+    <ol>
+      <li><strong>Snapshot log evidence first:</strong> Sync relevant date/Region prefixes of CloudTrail S3 logs — <strong>including <code>CloudTrail-Digest/</code> files</strong> — into an isolated, Object-Lock-protected IR evidence bucket.</li>
+      <li><strong>Run <code>aws cloudtrail validate-logs</code> immediately:</strong> Establish cryptographic proof of intact delivery (or pinpoint exact gap windows caused by <code>StopLogging</code> or object tampering).</li>
+      <li><strong>Rescue tampered CloudWatch retention immediately:</strong> Check CloudTrail for <code>PutRetentionPolicy</code> reductions; if caught before the 72-hour purge sweep runs, immediately raise retention or apply a <code>RETROACTIVE</code> account-level <code>RETENTION_POLICY</code> to save unpurged events.</li>
+      <li><strong>Export volatile identity &amp; security state:</strong> Pull IAM Credential Report (note its 4-hour cache timestamp!), full <code>iam:GetAccountAuthorizationDetails</code> JSON, active GuardDuty findings, and SSM Run Command invocations (30-day expiry!).</li>
+      <li><strong>Preserve ephemeral compute &amp; network artifacts:</strong> Snapshot affected EBS volumes (before terminating EC2 instances), capture VPC Flow / DNS logs for the window, and export AWS Config <code>GetResourceConfigHistory</code> for mutated Security Groups, IAM roles, and bucket policies.</li>
+      <li><strong>Revoke surviving STS sessions properly:</strong> Remember deleting an IAM user's <code>AKIA*</code> key does <strong>NOT</strong> kill active <code>AssumeRole</code>, <code>GetFederationToken</code>, or <code>GetSessionToken</code> credentials — apply an explicit <code>Deny</code> on <code>aws:TokenIssueTime</code> (and watch for 12-hour <code>GetSigninToken</code> console sessions).</li>
+    </ol>
+  </section>
+
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <!-- 06 OFFICIAL AWS DOCUMENTATION SOURCES                          -->
+  <!-- ══════════════════════════════════════════════════════════════ -->
+  <section id="sources" class="afm-sec">
+    <div class="afm-sec-head">
+      <span class="afm-num">06</span>
+      <div>
+        <h2>Authoritative AWS Documentation Sources</h2>
+        <p>Every retention window, quota, pricing figure, API behavior, and documentation caveat across all seven chapters was verified directly against live official AWS documentation.</p>
+      </div>
+    </div>
+
+    <h3>Architecture, Organizations &amp; Security Lake</h3>
+    <ul class="afm-source-list">
+      <li><a href="https://docs.aws.amazon.com/prescriptive-guidance/latest/security-reference-architecture/security-ou.html" target="_blank" rel="noopener">AWS Security Reference Architecture — Security OU (Log Archive &amp; Security Tooling)</a></li>
+      <li><a href="https://docs.aws.amazon.com/prescriptive-guidance/latest/security-reference-architecture/management-account.html" target="_blank" rel="noopener">AWS SRA — Organizations Management Account Guidance</a></li>
+      <li><a href="https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_scps.html" target="_blank" rel="noopener">AWS Organizations — SCPs (Non-Applicability to Management Account)</a></li>
+      <li><a href="https://docs.aws.amazon.com/organizations/latest/userguide/orgs_manage_policies_rcps.html" target="_blank" rel="noopener">AWS Organizations — Resource Control Policies (RCPs)</a></li>
+      <li><a href="https://docs.aws.amazon.com/security-lake/latest/userguide/collecting-from-aws-services.html" target="_blank" rel="noopener">Amazon Security Lake — Native AWS Sources &amp; OCSF Schema</a></li>
+      <li><a href="https://aws.amazon.com/security-lake/pricing/" target="_blank" rel="noopener">Amazon Security Lake Pricing</a></li>
+    </ul>
+
+    <h3>AWS CloudTrail &amp; Athena</h3>
+    <ul class="afm-source-list">
+      <li><a href="https://docs.aws.amazon.com/awscloudtrail/latest/userguide/view-cloudtrail-events.html" target="_blank" rel="noopener">CloudTrail Event History &amp; LookupEvents Quotas</a></li>
+      <li><a href="https://aws.amazon.com/cloudtrail/pricing/" target="_blank" rel="noopener">AWS CloudTrail Pricing (Management, Data, Insights, Network Activity &amp; Lake)</a></li>
+      <li><a href="https://docs.aws.amazon.com/awscloudtrail/latest/APIReference/API_AdvancedFieldSelector.html" target="_blank" rel="noopener">CloudTrail API — AdvancedFieldSelector (Trails vs. Event Data Stores)</a></li>
+      <li><a href="https://docs.aws.amazon.com/awscloudtrail/latest/userguide/logging-network-events-with-cloudtrail.html" target="_blank" rel="noopener">CloudTrail Network Activity Events for VPC Endpoints</a></li>
+      <li><a href="https://docs.aws.amazon.com/awscloudtrail/latest/userguide/recursive-logging.html" target="_blank" rel="noopener">CloudTrail Recursive Logging Suppression</a></li>
+      <li><a href="https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-user-identity.html" target="_blank" rel="noopener">CloudTrail userIdentity Reference (onBehalfOf, sourceIdentity, sessionContext)</a></li>
+      <li><a href="https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-log-file-validation-intro.html" target="_blank" rel="noopener">Validating CloudTrail Log File Integrity (SHA-256 Digest Chains)</a></li>
+      <li><a href="https://docs.aws.amazon.com/athena/latest/ug/cloudtrail-logs.html" target="_blank" rel="noopener">Querying AWS CloudTrail Logs in Amazon Athena with Partition Projection</a></li>
+    </ul>
+
+    <h3>Amazon CloudWatch Logs</h3>
+    <ul class="afm-source-list">
+      <li><a href="https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CloudWatch_Logs_Log_Classes.html" target="_blank" rel="noopener">CloudWatch Logs Classes (Standard, Essentials, Delivery)</a></li>
+      <li><a href="https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_CreateLogGroup.html" target="_blank" rel="noopener">CloudWatch Logs API — CreateLogGroup (Delivery Retention &amp; Deletion Protection)</a></li>
+      <li><a href="https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_PutAccountPolicy.html" target="_blank" rel="noopener">CloudWatch Logs API — PutAccountPolicy (RETENTION_POLICY &amp; SUBSCRIPTION_FILTER_POLICY)</a></li>
+      <li><a href="https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_PutRetentionPolicy.html" target="_blank" rel="noopener">CloudWatch Logs API — PutRetentionPolicy (Account Override &amp; 72h Purge Behavior)</a></li>
+      <li><a href="https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/Protecting-log-groups-from-deletion.html" target="_blank" rel="noopener">Protecting CloudWatch Log Groups from Deletion (PutLogGroupDeletionProtection)</a></li>
+      <li><a href="https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/logging_cw_api_calls_cwl.html" target="_blank" rel="noopener">Logging CloudWatch Logs API &amp; Console Operations in CloudTrail</a></li>
+    </ul>
+
+    <h3>Storage, Data Plane, Network &amp; Edge</h3>
+    <ul class="afm-source-list">
+      <li><a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/logging-with-S3.html" target="_blank" rel="noopener">Amazon S3 Server Access Logging vs. CloudTrail Data Events</a></li>
+      <li><a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html" target="_blank" rel="noopener">Amazon S3 Object Lock (Governance vs. Compliance Mode)</a></li>
+      <li><a href="https://docs.aws.amazon.com/kms/latest/developerguide/logging-using-cloudtrail.html" target="_blank" rel="noopener">Logging AWS KMS API Calls with CloudTrail</a></li>
+      <li><a href="https://docs.aws.amazon.com/vpc/latest/userguide/flow-logs.html" target="_blank" rel="noopener">VPC Flow Logs (Limitations, Exclusions &amp; Versions v2–v11)</a></li>
+      <li><a href="https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resolver-query-logs.html" target="_blank" rel="noopener">Route 53 Resolver Query Logging</a></li>
+      <li><a href="https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-vs-rest.html" target="_blank" rel="noopener">Amazon API Gateway — Choosing Between HTTP APIs and REST APIs</a></li>
+      <li><a href="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/standard-logging.html" target="_blank" rel="noopener">Amazon CloudFront Standard Logging (v2)</a></li>
+      <li><a href="https://docs.aws.amazon.com/waf/latest/developerguide/logging.html" target="_blank" rel="noopener">AWS WAF Logging (Prefixes, Redaction &amp; JA3/JA4)</a></li>
+      <li><a href="https://docs.aws.amazon.com/network-firewall/latest/developerguide/logging.html" target="_blank" rel="noopener">AWS Network Firewall Logging (FLOW, ALERT &amp; TLS)</a></li>
+    </ul>
+
+    <h3>Identity, Compute, Containers &amp; Security Services</h3>
+    <ul class="afm-source-list">
+      <li><a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_getting-report.html" target="_blank" rel="noopener">IAM Credential Reports (4-Hour Cache &amp; Debounce Windows)</a></li>
+      <li><a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/id_credentials_temp_request.html" target="_blank" rel="noopener">Compare AWS STS Temporary Security Credentials</a></li>
+      <li><a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles_providers_enable-console-custom-url.html" target="_blank" rel="noopener">Creating a Custom Console Federation URL (GetSigninToken)</a></li>
+      <li><a href="https://docs.aws.amazon.com/singlesignon/latest/userguide/logging-using-cloudtrail.html" target="_blank" rel="noopener">Logging IAM Identity Center API Calls with CloudTrail</a></li>
+      <li><a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configuring-instance-metadata-service.html" target="_blank" rel="noopener">EC2 Instance Metadata Service (IMDSv2 &amp; MetadataNoToken)</a></li>
+      <li><a href="https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-logging.html" target="_blank" rel="noopener">Systems Manager Session Manager Logging &amp; Port-Forwarding Exclusion</a></li>
+      <li><a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-serial-console.html" target="_blank" rel="noopener">EC2 Serial Console (Console Output Suppression)</a></li>
+      <li><a href="https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html" target="_blank" rel="noopener">Amazon EKS Pod Identities vs. IRSA &amp; Control Plane Logs</a></li>
+      <li><a href="https://docs.aws.amazon.com/AmazonECS/latest/developerguide/ecs-exec.html" target="_blank" rel="noopener">Amazon ECS Exec Logging &amp; ssm:StartSession Bypass Prevention</a></li>
+      <li><a href="https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_data-sources.html" target="_blank" rel="noopener">Amazon GuardDuty Data Sources, Extended Threat Detection &amp; S3 Export</a></li>
+      <li><a href="https://docs.aws.amazon.com/config/latest/developerguide/select-resources.html" target="_blank" rel="noopener">AWS Config Recording Frequencies &amp; Global Resource Types</a></li>
+    </ul>
+  </section>
+</AwsLoggingShell>
