@@ -15,6 +15,25 @@ export default defineConfig({
 		starlight({
 			title: 'TheCloud.Events',
 			tableOfContents: false,
+			head: [
+				{
+					tag: 'script',
+					attrs: { type: 'application/ld+json' },
+					content: JSON.stringify({
+						'@context': 'https://schema.org',
+						'@type': 'WebSite',
+						name: 'TheCloud.Events',
+						url: 'https://thecloud.events/',
+						description:
+							'Cloud security audit event catalog mapping AWS, Azure, and GCP events to MITRE ATT&CK tactics and techniques.',
+						potentialAction: {
+							'@type': 'SearchAction',
+							target: 'https://thecloud.events/explore/?q={search_term_string}',
+							'query-input': 'required name=search_term_string',
+						},
+					}),
+				},
+			],
 			logo: {
 				src: './src/assets/tce-logo.svg',
 				alt: '',
