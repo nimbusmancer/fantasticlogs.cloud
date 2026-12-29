@@ -29,18 +29,9 @@ export interface SearchTechItem {
   q: string;
 }
 
-export interface SearchPathItem {
-  t: string;
-  u: string;
-  c: string;
-  steps: number;
-  q: string;
-}
-
 export interface SearchIndexPayload {
   events: SearchEventItem[];
   techs: SearchTechItem[];
-  paths: SearchPathItem[];
 }
 
 export interface RankedEventHit {

@@ -195,7 +195,7 @@ const initialSpecimen = specimens[0];
             placeholder="Lookup AssumeRole, MFAUsed, bindingDeltas, T1685.002, or mfa bypass…"
             autocomplete="off"
             spellcheck="false"
-            aria-label="Search cloud security events, log fields, attack paths, and ATT&CK techniques"
+            aria-label="Search cloud security events, log fields, and ATT&CK techniques"
           />
           <a href="/explore/" class="bar-go" id="hero-go-btn">Explore →</a>
         </div>
@@ -212,7 +212,7 @@ const initialSpecimen = specimens[0];
         <div class="mode-quick">
           <a href="/explore/?view=compare" class="mode-link">Cross-cloud matrix →</a>
           <a href="/techniques/" class="mode-link">{techniqueCount} techniques →</a>
-          <a href="/attack-paths/" class="mode-link">Attack paths →</a>
+          <a href="/logging/" class="mode-link">Logging guides →</a>
         </div>
       </div>
     </div>
@@ -340,9 +340,8 @@ const initialSpecimen = specimens[0];
       .sort((a, b) => b.score - a.score || a.item.t.localeCompare(b.item.t))
       .slice(0, 6);
     const techs = data.techs.filter(t => matchesSearch(t.q, q)).slice(0, 2);
-    const paths = (data.paths ?? []).filter(p => matchesSearch(p.q, q)).slice(0, 2);
 
-    if (rankedEvents.length === 0 && techs.length === 0 && paths.length === 0) {
+    if (rankedEvents.length === 0 && techs.length === 0) {
       results.innerHTML = `<div class="hr-empty">Clear skies — no matches for “${esc(q)}”.</div>`;
       results.hidden = false;
       active = -1;
@@ -358,14 +357,6 @@ const initialSpecimen = specimens[0];
         `<i class="sq sq-${e.c.toLowerCase()}"></i>` +
         `<span class="hr-main"><strong>${esc(e.t)}</strong><span>${esc(e.s)}${hintBadge}</span></span>` +
         `${tid}</a>`
-      );
-    });
-    paths.forEach((p) => {
-      html.push(
-        `<a class="hr-row" href="${p.u}" role="option">` +
-        `<i class="sq sq-${p.c.toLowerCase()}"></i>` +
-        `<span class="hr-main"><strong>${esc(p.t)}</strong><span>${p.c} Attack Path · ${p.steps} chained events</span></span>` +
-        `<span class="hr-path">Path</span></a>`
       );
     });
     techs.forEach((t) => {

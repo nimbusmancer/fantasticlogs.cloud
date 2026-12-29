@@ -1,7 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getCollection } from 'astro:content';
 import { techniques, tactics } from '../data/mitre';
-import { ATTACK_PATHS } from '../data/attackPaths';
 import { dedupeNormalize, extractEventBodySearch, normalizePlain } from '../utils/search';
 
 export const GET: APIRoute = async () => {
@@ -53,23 +52,7 @@ export const GET: APIRoute = async () => {
     q: dedupeNormalize(`${id} ${techniques[id]?.name ?? ''}`),
   }));
 
-  const paths = ATTACK_PATHS.map((p) => ({
-    t: p.title,
-    u: `/attack-paths/${p.slug}/`,
-    c: p.csp,
-    steps: p.steps.length,
-    q: dedupeNormalize([
-      'attack path chained events sequence',
-      p.csp,
-      p.title,
-      p.subtitle,
-      p.summary,
-      ...p.tactics.map(slug => tactics[slug]?.name ?? slug),
-      ...p.steps.flatMap(s => [s.eventTitle, s.logStream, ...s.techniques]),
-    ].join(' ')),
-  }));
-
-  return new Response(JSON.stringify({ events, techs, paths }), {
+  return new Response(JSON.stringify({ events, techs }), {
     headers: { 'Content-Type': 'application/json' },
   });
 };
