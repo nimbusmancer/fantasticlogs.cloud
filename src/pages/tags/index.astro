@@ -10,9 +10,33 @@ allEvents.forEach(event => {
 });
 
 const tags = [...tagCounts.entries()].sort(([a], [b]) => a.localeCompare(b));
+
+const siteUrl = 'https://thecloud.events';
+const pageTitle = 'Cloud Services & Security Event Tags — AWS, Azure & GCP';
+const pageDescription = `Browse ${tags.length} cloud service and topic tags across ${allEvents.length} AWS CloudTrail, Azure Entra ID/Activity, and GCP Audit Log events mapped to MITRE ATT&CK.`;
+const tagsJsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'CollectionPage',
+      name: pageTitle,
+      description: pageDescription,
+      url: `${siteUrl}/tags/`,
+      inLanguage: 'en',
+      isPartOf: { '@type': 'WebSite', name: 'TheCloud.Events', url: `${siteUrl}/` },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteUrl}/` },
+        { '@type': 'ListItem', position: 2, name: 'Tags', item: `${siteUrl}/tags/` },
+      ],
+    },
+  ],
+};
 ---
 
-<SkyLayout title="Tags" description="Browse all service and category tags across TheCloud.Events">
+<SkyLayout title={pageTitle} description={pageDescription} jsonLd={tagsJsonLd}>
   <header class="tags-head">
     <div class="tags-head-row">
       <div>

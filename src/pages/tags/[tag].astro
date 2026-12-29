@@ -4,6 +4,7 @@ import SkyLayout from '../../layouts/SkyLayout.astro';
 import EventsList from '../../components/EventsList.astro';
 import { techniques, tactics as mitreTactics } from '../../data/mitre';
 import { cleanMitreDescription } from '../../utils/mitreText';
+import { buildTagSeo } from '../../utils/seo';
 import { tacticPixelIcon } from '../../utils/pixelArt';
 
 export async function getStaticPaths() {
@@ -27,13 +28,16 @@ const techniqueInfo = isTechnique ? techniques[tagName] : null;
 const cleanDesc = techniqueInfo ? cleanMitreDescription(techniqueInfo.description) : '';
 const pageTitle = techniqueInfo ? `${tagName}: ${techniqueInfo.name}` : `${label}: ${tagName}`;
 
-/* Cross-Cloud Rosetta Stone data for Technique pages */
+/* Matching events for both Technique and Service/Topic Tag pages */
 const allEvents = await getCollection('events');
-const techEvents = isTechnique
+const matchedEvents = isTechnique
   ? allEvents
       .filter(e => e.data.techniques?.includes(tagName))
       .sort((a, b) => a.data.title.localeCompare(b.data.title))
-  : [];
+  : allEvents
+      .filter(e => e.data.tags?.includes(tagName))
+      .sort((a, b) => a.data.title.localeCompare(b.data.title));
+const techEvents = isTechnique ? matchedEvents : [];
 
 const CSPS = [
   { key: 'AWS',   cls: 'aws',   logName: 'CloudTrail & AWS services', href: '/csp/aws/' },
@@ -55,17 +59,21 @@ const techTactics = (techniqueInfo?.tactics ?? []).map(slug => ({
 const siteUrl = 'https://thecloud.events';
 const tagSlug = tagName.toLowerCase().replace(/\s+/g, '-').replace(/\./g, '-');
 const tagUrl = `${siteUrl}/tags/${tagSlug}/`;
-const tagDescription = techniqueInfo
-  ? `${tagName} — ${techniqueInfo.name}. ${cleanDesc}`
-  : `Cloud security audit events tagged ${tagName} across AWS, Azure, and GCP.`;
+const tagSeo = buildTagSeo({
+  tagName,
+  isTechnique,
+  techniqueName: techniqueInfo?.name,
+  techniqueDesc: cleanDesc,
+  events: matchedEvents.map((e) => ({ csp: e.data.csp })),
+});
 
 const tagJsonLd = {
   '@context': 'https://schema.org',
   '@graph': [
     {
       '@type': 'CollectionPage',
-      name: pageTitle,
-      description: tagDescription.replace(/\s+/g, ' ').trim().slice(0, 200),
+      name: tagSeo.title,
+      description: tagSeo.description,
       url: tagUrl,
       inLanguage: 'en',
       isPartOf: { '@type': 'WebSite', name: 'TheCloud.Events', url: `${siteUrl}/` },
@@ -100,8 +108,8 @@ const tagJsonLd = {
 ---
 
 <SkyLayout
-  title={pageTitle}
-  description={tagDescription}
+  title={tagSeo.title}
+  description={tagSeo.description}
   wide={isTechnique}
   jsonLd={tagJsonLd}
 >
