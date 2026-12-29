@@ -4,6 +4,7 @@ import SkyLayout from '../../layouts/SkyLayout.astro';
 import { techniques, tactics as mitreTactics } from '../../data/mitre';
 import { cleanMitreDescription } from '../../utils/mitreText';
 import { extractSampleLog } from '../../utils/logInspector';
+import { buildEventSeo } from '../../utils/seo';
 import { tacticPixelIcon, CLOUD_CROWNS, PIXEL_RAINCLOUD } from '../../utils/pixelArt';
 
 export async function getStaticPaths() {
@@ -113,14 +114,24 @@ const keywords = Array.from(
   )
 );
 
+const seo = buildEventSeo({
+  slug: event.slug,
+  title: event.data.title,
+  description: event.data.description,
+  csp,
+  service: event.data.service,
+  techniques: event.data.techniques,
+  tactics: event.data.tactics,
+});
+
 const eventJsonLd = {
   '@context': 'https://schema.org',
   '@graph': [
     {
       '@type': 'TechArticle',
-      headline: csp ? `${csp} ${event.data.title}` : event.data.title,
+      headline: seo.headline,
       name: event.data.title,
-      description: event.data.description,
+      description: seo.description,
       url: eventUrl,
       inLanguage: 'en',
       isPartOf: {
@@ -145,8 +156,8 @@ const eventJsonLd = {
 ---
 
 <SkyLayout
-  title={event.data.title}
-  description={event.data.description}
+  title={seo.title}
+  description={seo.description}
   ogType="article"
   jsonLd={eventJsonLd}
 >

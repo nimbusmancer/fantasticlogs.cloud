@@ -42,12 +42,37 @@ const rows = [...byTech.entries()]
 
 const all3Count = rows.filter(r => r.clouds === 3).length;
 const multiCount = rows.filter(r => r.clouds >= 2).length;
+
+const siteUrl = 'https://thecloud.events';
+const pageTitle = 'MITRE ATT&CK Cloud Techniques — AWS, Azure & GCP Audit Matrix';
+const pageDescription = `Browse ${rows.length} MITRE ATT&CK v19.1 cloud techniques mapped across ${allEvents.length} AWS CloudTrail, Azure Entra ID/Activity, and GCP Cloud Audit Log events.`;
+const techIndexJsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'CollectionPage',
+      name: pageTitle,
+      description: pageDescription,
+      url: `${siteUrl}/techniques/`,
+      inLanguage: 'en',
+      isPartOf: { '@type': 'WebSite', name: 'TheCloud.Events', url: `${siteUrl}/` },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteUrl}/` },
+        { '@type': 'ListItem', position: 2, name: 'Techniques', item: `${siteUrl}/techniques/` },
+      ],
+    },
+  ],
+};
 ---
 
 <SkyLayout
-  title="MITRE ATT&CK Techniques"
-  description="Browse all MITRE ATT&CK v19.1 techniques covered across AWS, Azure, and GCP audit logs."
+  title={pageTitle}
+  description={pageDescription}
   wide={true}
+  jsonLd={techIndexJsonLd}
 >
   <header class="tech-head">
     <div class="tech-head-copy">

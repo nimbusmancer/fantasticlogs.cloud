@@ -1,7 +1,14 @@
 ---
 title: Azure Events
-description: Security events and detections specific to Microsoft Azure
+description: Browse 129 Azure Activity Log, Microsoft Entra ID, Key Vault, Storage, and AKS security events mapped to MITRE ATT&CK with key log fields and sample JSON.
 sidebar: {}
+head:
+  - tag: title
+    content: Azure & Microsoft Entra ID Security Events & Audit Logs (MITRE ATT&CK) | TheCloud.Events
+  - tag: meta
+    attrs:
+      property: og:title
+      content: Azure & Microsoft Entra ID Security Events & Audit Logs (MITRE ATT&CK) | TheCloud.Events
 ---
 
 import EventsList from '../../../components/EventsList.astro';
@@ -13,10 +20,10 @@ Microsoft Azure specific security events, detections, and incident response proc
 ### Azure-Specific Log Sources
 
 - **Azure Activity Log**: Resource management operations
-- **Azure AD Sign-in Logs**: Authentication and authorization events
-- **Azure Security Center**: Security alerts and recommendations
-- **Azure Monitor**: Application and infrastructure telemetry
-- **Azure Sentinel**: SIEM and threat detection
+- **Microsoft Entra ID Sign-in & Audit Logs**: Authentication, consent, and directory changes
+- **Microsoft Defender for Cloud**: Security alerts and posture recommendations
+- **Azure Monitor**: Resource diagnostics and data-plane telemetry
+- **Microsoft Sentinel**: SIEM analytics and threat hunting
 
 ### Events Related to Azure
 
