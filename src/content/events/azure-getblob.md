@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Azure Storage
 tags: ["Azure", "Azure Storage", "Blob Storage"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; StorageBlobLogs AccountKey vs. OAuth Requester field population awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; StorageBlobLogs AccountKey vs. OAuth Requester field population awaits lab capture."
 ---
 
 ### Event
@@ -28,8 +28,8 @@ Azure Storage resource logs (`StorageBlobLogs` table when routed in resource-spe
 | Field | Investigation value |
 | --- | --- |
 | `OperationName` | Data-plane blob read (`GetBlob`; correlate with `ListBlobs` enumeration in the same `StorageRead` stream). |
-| `AccountName` | Targeted Azure Storage account (paired with `Uri` showing container and blob path). |
-| `AuthenticationType` | Authorization method (`OAuth`, `AccountKey`, `SAS`, `Anonymous`); `AccountKey` and `SAS` omit Entra user attribution (`RequesterUpn`). |
+| `AccountName`, `ObjectKey` | Targeted Azure Storage account and normalized `/<account>/<container>/<blob>` object key (preferred over `Uri` for grouping, since `Uri` can include query parameters). |
+| `AuthenticationType`, `AuthenticationHash` | Authorization method (`OAuth`, `AccountKey`, `SAS`, `Anonymous`) and optional hash of the Shared Key or SAS signature for clustering stolen-key/SAS downloads; `AccountKey` and `SAS` omit Entra user attribution (`RequesterUpn`). |
 | `CallerIpAddress` | Client IP and source port downloading the blob; critical when authenticating with Shared Key, SAS, or Anonymous access. |
 | `ResponseBodySize` | Bytes transferred to the caller; sum across a time window to quantify potential data exfiltration. |
 | `UserAgentHeader` | Client tooling signature (for example, `AzCopy`, `azsdk-python-storage-blob`, `StorageExplorer`, or `curl`). |
@@ -37,8 +37,8 @@ Azure Storage resource logs (`StorageBlobLogs` table when routed in resource-spe
 
 ### What to Investigate
 
-1. Aggregate `ResponseBodySize`, distinct `Uri` paths, and `OperationCount` per `CallerIpAddress` and `AuthenticationType` to quantify total objects and bytes downloaded.
-2. When `AuthenticationType` is `AccountKey` or `SAS`, pivot to ARM Activity Logs for preceding [storage key listings](/events/azure-microsoft-storage-storageaccounts-listkeys-action/), [Account SAS generations](/events/azure-microsoft-storage-storageaccounts-listaccountsas-action/), or [storage account network/access modifications](/events/azure-microsoft-storage-storageaccounts-write/).
+1. Aggregate `ResponseBodySize`, row counts (`count()`), and distinct `ObjectKey` / `Uri` paths per `CallerIpAddress` and `AuthenticationType` to quantify total requests, objects, and bytes downloaded (note: `OperationCount` is a **0-based** per-request sub-operation index — `0` for a single `GetBlob` — not a request counter).
+2. When `AuthenticationType` is `AccountKey` or `SAS`, pivot to ARM Activity Logs for preceding [storage key listings](/events/azure-microsoft-storage-storageaccounts-listkeys-action/), [Account SAS generations](/events/azure-microsoft-storage-storageaccounts-listaccountsas-action/), User Delegation SAS (`GetUserDelegationKey`), or [storage account network/access modifications](/events/azure-microsoft-storage-storageaccounts-write/).
 3. Check for companion `ListBlobs` discovery bursts, cross-account [CopyBlob](/events/azure-copyblob/) transfers, or destructive [blob container deletions](/events/azure-microsoft-storage-storageaccounts-blobservices-containers-delete/) / [storage logging disablement](/events/azure-microsoft-storage-storageaccounts-stoplogging-action/).
 4. If Shared Key or SAS abuse is confirmed, rotate storage keys (`regenerateKey`), disable `allowSharedKeyAccess` where feasible, and enforce Entra OAuth + Private Endpoints / firewall rules.
 
@@ -74,7 +74,8 @@ Exact field presence, `AuthenticationHash` formatting, and empty-string versus `
   "UserAgentHeader": "AzCopy/10.27.1 Azure-Storage/0.15 (go1.23.2; linux)",
   "ClientRequestId": "90000000-0000-4000-8000-000200000231",
   "Uri": "https://flcoccamy001.blob.core.windows.net/customers/2026-q2/luna_lovegood.parquet",
-  "OperationCount": 1,
+  "ObjectKey": "/flcoccamy001/customers/2026-q2/luna_lovegood.parquet",
+  "OperationCount": 0,
   "_ResourceId": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Storage/storageAccounts/flcoccamy001",
   "TenantId": "70000000-0000-4000-8000-000000000001"
 }

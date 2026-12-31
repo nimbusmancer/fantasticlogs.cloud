@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - STS
 tags: ["AWS", "STS"]
-reviewNote: "Full audit reviewed: November 28, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ Almost every cloud intrusion begins with `GetCallerIdentity` right after an adve
 
 ### Log Source
 
-AWS CloudTrail read-only (`readOnly: true`) management event with `eventSource: sts.amazonaws.com` and `eventName: GetCallerIdentity`. Write-only CloudTrail trails do not capture `GetCallerIdentity`; ensure Read or All management events are enabled. Legacy global STS calls (`sts.amazonaws.com`) log in `us-east-1`, while regional calls (`sts.<region>.amazonaws.com`) log in the called Region.
+AWS CloudTrail read-only (`readOnly: true`) management event with `eventSource: sts.amazonaws.com` and `eventName: GetCallerIdentity`. Write-only CloudTrail trails do not capture `GetCallerIdentity`; ensure Read or All management events are enabled. Legacy global STS calls (`sts.amazonaws.com`) log in `us-east-1` (single-Region trails outside `us-east-1` do not capture them), while regional calls (`sts.<region>.amazonaws.com`) log in the called Region.
 
 ### Key Fields
 
@@ -30,7 +30,7 @@ AWS CloudTrail read-only (`readOnly: true`) management event with `eventSource: 
 | `userIdentity`, `userIdentity.accessKeyId`, `userIdentity.sessionContext.ec2RoleDelivery` | Validated credential type (`IAMUser`, `AssumedRole`, `Root`), key ID, and IMDS version (`2.0` vs. `1.0`) when applicable. |
 | `sourceIPAddress`, `userAgent` | High-signal triage fields for spotting stolen workload credentials or reconnaissance scanners from external IPs. |
 | `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, STS Region, account, and correlation identifiers. |
-| `errorCode`, `errorMessage` | Inspect `InvalidClientTokenId` or `ExpiredToken` failures (note: some unauthenticated invalid-key probes are not recorded in CloudTrail). |
+| `errorCode`, `errorMessage` | Rare on `GetCallerIdentity` because IAM policies cannot deny it and CloudTrail does not log pre-authentication failures (`InvalidClientTokenId`, `ExpiredToken`, `SignatureDoesNotMatch`); errors appear mainly for throttling or restrictive STS VPC endpoint policies. |
 
 ### What to Investigate
 
@@ -41,7 +41,7 @@ AWS CloudTrail read-only (`readOnly: true`) management event with `eventSource: 
 
 ### Sample Event
 
-**Synthetic scenario.** Draco validates a long-term IAM user access key via `GetCallerIdentity` from an external IP (`203.0.113.66`). The call itself reveals identity metadata only and does not prove downstream enumeration or compromise. Exact CloudTrail field presence remains unverified against a captured event.
+**Synthetic scenario.** Draco validates a long-term IAM user access key via `GetCallerIdentity` from an external IP (`203.0.113.66`). Because this sample uses an `IAMUser` long-term key and succeeds, `sessionContext.ec2RoleDelivery` (present only on EC2 `AssumedRole` sessions) and error fields are omitted. The call itself reveals identity metadata only and does not prove downstream enumeration or compromise. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {

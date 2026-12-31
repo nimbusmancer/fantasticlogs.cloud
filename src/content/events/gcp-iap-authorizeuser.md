@@ -8,7 +8,7 @@ techniques:
 csp: GCP
 service: GCP - Identity-Aware Proxy
 tags: ["GCP", "IAP"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact iap.googleapis.com AuthorizeUser TCP-tunnel fields await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact iap.googleapis.com AuthorizeUser TCP-tunnel fields await lab capture."
 ---
 
 ### Event
@@ -21,18 +21,18 @@ Abusing IAP TCP forwarding lets an attacker with valid GCP credentials (`roles/i
 
 ### Log Source
 
-Google Cloud Audit Logs (**Data Access — `DATA_READ`**, `cloudaudit.googleapis.com%2Fdata_access`) with `protoPayload.serviceName: iap.googleapis.com` and `protoPayload.methodName: AuthorizeUser` (filter `protoPayload.authorizationInfo.permission="iap.tunnelInstances.accessViaIAP"` to isolate VM TCP/SSH tunnels). **Critical blind spot:** `iap.googleapis.com` Data Access logs are **disabled by default** — enable `DATA_READ` for `iap.googleapis.com` and hold `roles/logging.privateLogViewer` to inspect `_Default`. IAP logs record tunnel authorization only, never commands typed inside SSH/RDP sessions.
+Google Cloud Audit Logs (**Data Access**, `cloudaudit.googleapis.com%2Fdata_access`) with `protoPayload.serviceName: iap.googleapis.com` and `protoPayload.methodName: AuthorizeUser` (filter `protoPayload.authorizationInfo.permission="iap.tunnelInstances.accessViaIAP"` to isolate VM TCP/SSH tunnels). **Critical blind spot:** `iap.googleapis.com` Data Access logs are **disabled by default** — enable **`DATA_READ` and `DATA_WRITE`** (plus `ADMIN_READ` for policy reads) for `iap.googleapis.com`, and hold `roles/logging.privateLogViewer` to inspect `_Default`. IAP logs record tunnel authorization only, never commands typed inside SSH/RDP sessions.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
 | `protoPayload.authenticationInfo.principalEmail` | Identity establishing the IAP tunnel or accessing the IAP backend. |
-| `protoPayload.resourceName`, `resource.labels.instance_id` | Target private VM instance (or IAP web backend resource). |
+| `protoPayload.resourceName`, `resource.labels.instance_id` | Target private VM instance (for `gce_instance` tunnels; `iap_tunnel`, IP/FQDN destination groups, and `iap_web` backends use different resource types and labels). |
 | `protoPayload.authorizationInfo` | Checked `iap.tunnelInstances.accessViaIAP` (or `iap.tunnelDestGroups.accessViaIAP`) permission and `granted` status. |
-| `protoPayload.status` | Empty/`0` on allowed tunnel; non-zero (`PERMISSION_DENIED`) on blocked probing attempts. |
+| `protoPayload.status` | Empty `{}` on allowed tunnel; non-zero integer `status.code` (e.g., `7` for `PERMISSION_DENIED`, `16` for `UNAUTHENTICATED`) plus `status.message` on blocked probing attempts. |
 | `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and client string (`gcloud.compute.ssh`, `start-iap-tunnel`). |
-| `resource.labels.zone`, `timestamp`, `logName`, `insertId` | VM zone, tunnel start time, Data Access stream, and deduplication ID. |
+| `resource.labels.zone`, `timestamp`, `logName`, `insertId` | VM zone (on `gce_instance` logs), tunnel start time, Data Access stream, and deduplication ID. |
 
 ### What to Investigate
 
@@ -43,7 +43,7 @@ Google Cloud Audit Logs (**Data Access — `DATA_READ`**, `cloudaudit.googleapis
 
 ### Sample Event
 
-**Synthetic scenario.** `draco@fantasticlogs.cloud` is authorized by IAP (`iap.tunnelInstances.accessViaIAP`) to open a TCP forwarding tunnel to private VM `demiguise-infer-001` in `us-central1-a`. Because IAP audit logs do not record SSH authentication outcomes or shell transcripts, guest OS logs must be correlated separately. Exact `iap.googleapis.com` TCP-tunnel `requestMetadata` and `resource` fields remain unverified against a live lab capture.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` is authorized by IAP (`iap.tunnelInstances.accessViaIAP`) to open a TCP forwarding tunnel to private VM `demiguise-infer-001` (recorded by numeric `instance_id` `6100000000000000011` in `us-central1-a`). Because IAP audit logs do not record SSH authentication outcomes or shell transcripts, guest OS logs must be correlated separately. Exact `iap.googleapis.com` TCP-tunnel `requestMetadata` and `resource` fields remain unverified against a live lab capture.
 
 ```json
 {
@@ -92,6 +92,6 @@ Google Cloud Audit Logs (**Data Access — `DATA_READ`**, `cloudaudit.googleapis
 
 ### Sources
 
-- [Identity-Aware Proxy: Using IAP for TCP Forwarding](https://docs.cloud.google.com/iap/docs/using-tcp-forwarding)
-- [Identity-Aware Proxy Audit Logging](https://docs.cloud.google.com/iap/docs/audit-log-howto)
+- [Identity-Aware Proxy: Using IAP for TCP Forwarding](https://cloud.google.com/iap/docs/using-tcp-forwarding)
+- [Identity-Aware Proxy Audit Logging](https://cloud.google.com/iap/docs/audit-logging)
 - [MITRE ATT&CK T1021.008](https://attack.mitre.org/techniques/T1021/008/)

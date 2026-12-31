@@ -8,12 +8,12 @@ techniques:
 csp: AWS
 service: AWS - SSM
 tags: ["AWS", "SSM"]
-reviewNote: "Full audit reviewed: November 28, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Retrieves information and the stored value for a single named Parameter Store parameter (optionally specifying a version or label selector). When `withDecryption: true` is supplied for a `SecureString` parameter, SSM decrypts the value using KMS (requiring `kms:Decrypt` on customer-managed keys); `withDecryption` is ignored for `String` and `StringList` parameters.
+Retrieves information and the stored value for a single named Parameter Store parameter (optionally specifying a version or label selector). When `withDecryption: true` is supplied for a `SecureString` parameter, SSM decrypts the value using KMS (requiring `kms:Decrypt` in the caller's IAM policy for both the default `alias/aws/ssm` key and customer-managed keys, plus KMS key-policy permission for CMKs); `withDecryption` is ignored for `String` and `StringList` parameters.
 
 ### Security Context
 
@@ -37,12 +37,12 @@ AWS CloudTrail read-only (`readOnly: true`) management event with `eventSource: 
 
 1. Confirm the outcome and compare caller, parameter path, source IP, and volume with expected workload behavior.
 2. Check whether `DescribeParameters` preceded a loop of `GetParameter` calls or coincided with [GetParameters](/events/aws-getparameters/), [GetParametersByPath](/events/aws-getparametersbypath/), or [GetSecretValue](/events/aws-getsecretvalue/).
-3. Verify the target parameter's type (`SecureString` vs. `String`), historical version, and KMS key policy.
+3. Verify the target parameter's type (`SecureString` vs. `String`), historical version, and KMS key policy — and correlate companion `kms.amazonaws.com` `Decrypt` CloudTrail events matching `requestParameters.encryptionContext.PARAMETER_ARN` (when KMS events are not excluded from the trail) to confirm `SecureString` decryption.
 4. Rotate any exposed secrets and review downstream authentication logs for unauthorized use.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco retrieves `/bowtruckle/prod/db/master-password` with `withDecryption: true` using a long-term IAM user access key. CloudTrail records `responseElements: null` and does not disclose the parameter value or confirm whether it was a `SecureString`. Exact CloudTrail field presence remains unverified against a captured event.
+**Synthetic scenario.** Draco retrieves `/bowtruckle/prod/db/master-password` with `withDecryption: true` using a long-term IAM user access key. CloudTrail records `responseElements: null` and does not disclose the parameter value or confirm whether it was a `SecureString`. No error fields are shown on success; exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
@@ -84,5 +84,6 @@ AWS CloudTrail read-only (`readOnly: true`) management event with `eventSource: 
 ### Sources
 
 - [GetParameter API](https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_GetParameter.html)
-- [SSM CloudTrail logging](https://docs.aws.amazon.com/systems-manager/latest/userguide/monitoring-cloudtrail-logs.html)
+- [SSM CloudTrail logging](https://docs.aws.amazon.com/systems-manager/latest/userguide/logging-using-cloudtrail.html)
+- [Parameter Store encryption and KMS](https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-encryption.html)
 - [MITRE ATT&CK T1555.006](https://attack.mitre.org/techniques/T1555/006/)

@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -40,9 +40,9 @@ CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eve
 ### What to Investigate
 
 1. Confirm the caller's authorization and inspect errors. Compare `GetDetector` status and features with the last known approved configuration.
-2. Determine which features changed and which workloads depended on them. Check regional availability and organization policy rather than assuming identical settings across accounts.
+2. Determine which features — including nested `features[].additionalConfiguration` runtime sub-features (`EC2_AGENT_MANAGEMENT`, `EKS_ADDON_MANAGEMENT`, `ECS_FARGATE_AGENT_MANAGEMENT`) — changed and which workloads depended on them. Check regional availability and organization policy rather than assuming identical settings across accounts.
 3. If publishing frequency changed, assess notification timing separately from detection coverage. For EventBridge, this controls notifications for subsequent finding occurrences; newly generated findings are sent in near real time.
-4. Correlate with [DeleteDetector](/events/aws-deletedetector/) and other security changes. Verify restored feature settings and workload coverage, and investigate the interval of reduced protection.
+4. Correlate with [DeleteDetector](/events/aws-deletedetector/), `UpdateMemberDetectors`, `UpdateOrganizationConfiguration` (in Organizations delegated-admin environments), and other security changes. Verify restored feature settings and workload coverage, and investigate the interval of reduced protection.
 
 ### Sample Event
 
