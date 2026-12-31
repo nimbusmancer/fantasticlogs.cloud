@@ -10,7 +10,7 @@ techniques:
 csp: Azure
 service: Azure - Log Analytics
 tags: ["Azure", "Log Analytics"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log httpRequest URL inclusion and claims serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Activity Log schema & Log Analytics workspace deletion docs; MITRE ATT&CK v19.1). Sample is synthetic; Activity Log httpRequest URI inclusion and claims serialization await lab capture."
 ---
 
 ### Event
@@ -32,7 +32,7 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 | `operationName.value` | ARM Log Analytics workspace deletion (`Microsoft.OperationalInsights/workspaces/delete`). |
 | `caller` | Principal deleting the workspace; inspect `claims.ipaddr` and `claims.appid` for client context. |
 | `resourceId` | Full ARM path naming the deleted Log Analytics workspace and subscription/resource group. |
-| `httpRequest.url` | Check query parameters for `force=true` (permanent deletion bypassing 14-day soft-delete recovery). |
+| `httpRequest.uri` | Check query parameters for `force=true` (permanent deletion bypassing 14-day soft-delete recovery; stored in `parse_json(HTTPRequest).uri` in Log Analytics `AzureActivity`). |
 | `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`). |
 | `correlationId` | Correlates workspace deletion with companion diagnostic-setting removals or Event Hub deletions. |
 
@@ -119,7 +119,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
   "relatedEvents": [],
   "httpRequest": {
     "method": "DELETE",
-    "url": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000010/resourceGroups/rg-security/providers/Microsoft.OperationalInsights/workspaces/law-fantasticlogs-security?api-version=2025-07-01&force=true"
+    "uri": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000010/resourceGroups/rg-security/providers/Microsoft.OperationalInsights/workspaces/law-fantasticlogs-security?api-version=2025-07-01&force=true"
   }
 }
 ```

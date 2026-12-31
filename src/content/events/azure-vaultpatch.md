@@ -11,7 +11,7 @@ techniques:
 csp: Azure
 service: Azure - Key Vault
 tags: ["Azure", "Key Vault"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; Key Vault AuditEvent VaultPatch properties nesting awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Azure Key Vault logging & Update REST API docs; MITRE ATT&CK v19.1). Sample is synthetic; Key Vault AuditEvent VaultPatch properties nesting awaits lab capture."
 ---
 
 ### Event
@@ -24,13 +24,13 @@ Unauthorized `VaultPatch` operations can weaken Key Vault network firewall restr
 
 ### Log Source
 
-Azure Key Vault resource logs (`category: AuditEvent`) with `operationName: VaultPatch`. **Not enabled by default:** requires Diagnostic Settings explicitly configured on each Key Vault targeting Log Analytics (`AzureDiagnostics`), Storage, or Event Hubs. Pair with always-on ARM `AzureActivity` ([Microsoft.KeyVault/vaults/write](/events/azure-microsoft-keyvault-vaults-write/)) for coverage on vaults without Diagnostic Settings.
+Azure Key Vault resource logs (`category: AuditEvent`) with `operationName: VaultPatch`. **Not enabled by default:** requires Diagnostic Settings explicitly configured on each Key Vault targeting Log Analytics (`AzureDiagnostics` or resource-specific `AZKVAuditLogs`), Storage, or Event Hubs. Pair with always-on ARM `AzureActivity` ([Microsoft.KeyVault/vaults/write](/events/azure-microsoft-keyvault-vaults-write/)) for coverage on vaults without Diagnostic Settings.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `operationName` | Key Vault resource-level audit operation (`VaultPatch`; also monitor `VaultPut` and `VaultPatchAccessPolicy`). |
+| `operationName` | Key Vault resource-level audit operation (`VaultPatch`; also monitor `VaultPut` and `VaultAccessPolicyChangedEventGridNotification`). |
 | `identity.claim` | Entra UPN (`upn`), `objectidentifier`, and `appid` patching the Key Vault. |
 | `callerIpAddress` | Client IP issuing the vault configuration update; correlate with Entra sign-ins. |
 | `resourceId` | Full ARM resource ID of the targeted Key Vault. |

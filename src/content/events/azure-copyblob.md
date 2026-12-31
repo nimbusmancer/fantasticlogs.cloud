@@ -10,7 +10,7 @@ techniques:
 csp: Azure
 service: Azure - Azure Storage
 tags: ["Azure", "Azure Storage", "Blob Storage"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; StorageBlobLogs SourceUri/DestinationUri population on cross-account CopyBlob awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; StorageBlobLogs SourceUri/DestinationUri population on cross-account CopyBlob awaits lab capture."
 ---
 
 ### Event
@@ -23,7 +23,7 @@ Unauthorized copies may collect cloud data (`T1530`) or transfer it to another c
 
 ### Log Source
 
-Azure Storage resource logs, `StorageBlobLogs` when routed in resource-specific mode to Log Analytics. Collect relevant Blob service diagnostic categories, including `StorageWrite` for this destination copy request. Resource logs require diagnostic configuration; the source account alone may not expose a destination-account event.
+Azure Storage resource logs, `StorageBlobLogs` when routed in resource-specific mode to Log Analytics (note: `OperationCount` is **0-indexed** — `0` for the primary `CopyBlob` call — so use row `count()` rather than summing `OperationCount`). Collect relevant Blob service diagnostic categories, including `StorageWrite` for this destination copy request. Resource logs require diagnostic configuration; the source account alone may not expose a destination-account event.
 
 ### Key Fields
 
@@ -75,11 +75,11 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
   "CallerIpAddress": "203.0.113.66:54321",
   "UserAgentHeader": "azsdk-python-storage-blob/12.24.0 Python/3.12.7 (Linux-6.8.0-1015-azure-x86_64-with-glibc2.39)",
   "ClientRequestId": "90000000-0000-4000-8000-000001110000",
-  "Uri": "https://flcdracoexfil666.blob.core.windows.net/loot/customers/2026-q2/luna_lovegood.parquet?api-version=2024-08-04",
-  "OperationCount": 1,
+  "Uri": "https://flcdracoexfil666.blob.core.windows.net/loot/customers/2026-q2/luna_lovegood.parquet",
+  "OperationCount": 0,
   "SourceUri": "https://flcoccamy001.blob.core.windows.net/customers/2026-q2/luna_lovegood.parquet",
   "DestinationUri": "https://flcdracoexfil666.blob.core.windows.net/loot/customers/2026-q2/luna_lovegood.parquet",
-  "_ResourceId": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-draco-staging-666/providers/Microsoft.Storage/storageAccounts/flcdracoexfil666",
+  "_ResourceId": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-draco-staging-666/providers/Microsoft.Storage/storageAccounts/flcdracoexfil666/blobServices/default",
   "TenantId": "70000000-0000-4000-8000-000000000001"
 }
 ```

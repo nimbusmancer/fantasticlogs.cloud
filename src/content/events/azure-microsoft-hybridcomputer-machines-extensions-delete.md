@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Azure Arc
 tags: ["Azure", "Azure Arc"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log asynchronous completion progression and claims serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Activity Log schema & Azure Arc extension docs; MITRE ATT&CK v19.1). Sample is synthetic; Activity Log asynchronous completion progression and claims serialization await lab capture."
 ---
 
 ### Event
@@ -32,7 +32,7 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 | `resourceId` | Full ARM path naming the Arc-enabled server and targeted extension resource (`MDE.Linux`). |
 | `status.value` | Outcome paired with `subStatus.value` (`Accepted` HTTP 202 vs. final completion). |
 | `httpRequest.clientIpAddress` | Client IP issuing the ARM `DELETE` request. |
-| `correlationId` | Correlates extension removal with Defender auto-provisioning changes or alert-rule deletions. |
+| `correlationId` | Correlates asynchronous `Started`, `Accepted`, and completion (`Succeeded`/`Failed`) Activity Log records for this extension deletion request. |
 
 ### What to Investigate
 
@@ -94,8 +94,8 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
   },
   "resourceId": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.HybridCompute/machines/arc-onprem-pipeline-01/extensions/MDE.Linux",
   "status": {
-    "value": "Succeeded",
-    "localizedValue": "Succeeded"
+    "value": "Accepted",
+    "localizedValue": "Accepted"
   },
   "subStatus": {
     "value": "Accepted",
@@ -117,7 +117,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
     "clientRequestId": "90000000-0000-4000-8000-000011010111",
     "clientIpAddress": "203.0.113.66",
     "method": "DELETE",
-    "url": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.HybridCompute/machines/arc-onprem-pipeline-01/extensions/MDE.Linux?api-version=2024-07-10"
+    "uri": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.HybridCompute/machines/arc-onprem-pipeline-01/extensions/MDE.Linux?api-version=2024-07-10"
   },
   "identity": null
 }

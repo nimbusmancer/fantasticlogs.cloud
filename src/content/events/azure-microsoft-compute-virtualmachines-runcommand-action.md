@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; ARM Activity Log omits POST runCommand/action request bodies."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; ARM Activity Log omits POST runCommand/action request bodies."
 ---
 
 ### Event
@@ -117,7 +117,7 @@ Exact field presence, payload nesting, and timestamp formatting remain unverifie
     "clientRequestId": "90000000-0000-4000-8000-000010110011",
     "clientIpAddress": "203.0.113.66",
     "method": "POST",
-    "url": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/virtualMachines/vm-occamy-ingest-001/runCommand?api-version=2024-03-01"
+    "uri": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/virtualMachines/vm-occamy-ingest-001/runCommand?api-version=2024-03-01"
   },
   "identity": null
 }

@@ -9,7 +9,7 @@ techniques:
 csp: Azure
 service: Azure - AKS
 tags: ["Azure", "AKS"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; ARM Activity Log omits POST runCommand/action request bodies."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Activity Log & AKS Run Command docs; MITRE ATT&CK v19.1). Sample is synthetic; ARM Activity Log omits POST runCommand/action request bodies."
 ---
 
 ### Event
@@ -33,13 +33,13 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 | `resourceId` | Full ARM path naming the targeted AKS cluster and resource group. |
 | `claims.ipaddr` | Client source IP submitting the AKS Run Command request; correlate with Entra sign-ins. |
 | `status.value` | Outcome paired with `subStatus.value` (`Accepted` HTTP 202 vs. final result). |
-| `correlationId` | Correlates asynchronous acceptance/completion records with companion kubeconfig downloads or `commandResults/read` calls. |
+| `correlationId` | Joins the `Started`, `Accepted`, `Succeeded`, or `Failed` lifecycle records of this single `runCommand/action` operation. Companion kubeconfig downloads have separate correlation IDs and must be correlated via `caller`, `resourceId`, `claims.ipaddr`, and timestamp; `commandResults/read` is an ARM `GET` call and is not recorded in `AzureActivity`. |
 
 ### What to Investigate
 
 1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
 2. Verify approved command content, management permissions, and companion [admin](/events/azure-microsoft-containerservice-managedclusters-listclusteradmincredential-action/) or [user kubeconfig listings](/events/azure-microsoft-containerservice-managedclusters-listclusterusercredential-action/).
-3. Follow the asynchronous operation to its result (`commandResults/read`), exit code, and logs; inspect transient command-pod creation in Kubernetes audit logs.
+3. Note that `commandResults/read` is an ARM `GET` call and is not emitted to `AzureActivity` (and `commandId` is omitted when response bodies are not logged). Pivot to AKS Kubernetes audit logs (`AKSAudit` / `AKSAuditAdmin`) to inspect the transient `command-<id>` pod created in the `aks-command` namespace—and, if the `commandId` is recovered while retained, query `az aks command result --command-id <id>`.
 4. Because `AzureActivity` omits the submitted `kubectl`/`helm` command body, pivot into AKS `kube-audit` logs (including [AKS pods/exec](/events/azure-aks-kube-audit-pods-exec/) and [ClusterRoleBinding creation](/events/azure-aks-kube-audit-clusterrolebindings-create/)) to determine what API calls actually ran inside the cluster.
 
 ### Sample Event
@@ -95,8 +95,8 @@ Exact field presence, payload nesting, and timestamp formatting remain unverifie
   },
   "resourceId": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.ContainerService/managedClusters/aks-occamy-prod",
   "status": {
-    "value": "Succeeded",
-    "localizedValue": "Succeeded"
+    "value": "Accepted",
+    "localizedValue": "Accepted"
   },
   "subStatus": {
     "value": "Accepted",
@@ -118,7 +118,7 @@ Exact field presence, payload nesting, and timestamp formatting remain unverifie
     "clientRequestId": "90000000-0000-4000-8000-000011000111",
     "clientIpAddress": "203.0.113.66",
     "method": "POST",
-    "url": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.ContainerService/managedClusters/aks-occamy-prod/runCommand?api-version=2024-02-01"
+    "uri": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.ContainerService/managedClusters/aks-occamy-prod/runCommand?api-version=2024-02-01"
   },
   "identity": null
 }

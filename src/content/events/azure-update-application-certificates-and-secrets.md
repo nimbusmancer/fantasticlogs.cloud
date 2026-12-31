@@ -9,7 +9,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID", "Application Registration"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; KeyDescription modifiedProperties diff structure on Application objects awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Entra audit activities reference; MITRE ATT&CK v19.1). Sample is synthetic; preserves production U+2013 en-dash activityDisplayName and bracketed KeyDescription tuple serialization."
 ---
 
 ### Event
@@ -22,13 +22,13 @@ Adding a rogue client secret or X.509 certificate to an existing high-privilege 
 
 ### Log Source
 
-Microsoft Entra directory audit logs (`category: ApplicationManagement`, `loggedByService: Core Directory`), with `activityDisplayName: Update application - Certificates and secrets management` and `operationType: Update`. Monitor alongside `Add application`, `Update application`, and `Add service principal credentials` in `AuditLogs`.
+Microsoft Entra directory audit logs (`category: ApplicationManagement`, `loggedByService: Core Directory`), with `activityDisplayName: Update application – Certificates and secrets management` and `operationType: Update`. **Character-encoding detection warning:** production Entra ID emits a Unicode **en-dash** (`–`, `U+2013`), **not** an ASCII hyphen-minus (`-`, `U+002D`)—an exact match on `"Update application - Certificates and secrets management"` silently misses 100% of production events. Write SIEM/KQL rules using substring or character-safe matching (for example, `OperationName has "Certificates and secrets management"` or matching both `U+2013` and `-`). Monitor alongside `Add application`, `Update application` (used for Federated Identity Credentials), and `Add service principal credentials` in `AuditLogs`.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `activityDisplayName` | Pinpoints secret or certificate changes on an `Application` object (`Update application - Certificates and secrets management`). |
+| `activityDisplayName` | Pinpoints secret or certificate changes on an `Application` object (`Update application – Certificates and secrets management` with `U+2013` en-dash; match safely with `has "Certificates and secrets management"`). |
 | `initiatedBy.user.userPrincipalName` | Actor modifying app credentials (or `initiatedBy.app.servicePrincipalId`); verify ownership or Application Administrator authority. |
 | `initiatedBy.user.ipAddress` | Source IP of the actor; correlate with Entra sign-in logs. |
 | `targetResources[].id` | Targeted `Application` object ID (distinct from the `ServicePrincipal` object ID and `appId`). |
@@ -55,7 +55,7 @@ Exact field presence, `KeyDescription` formatting across Portal versus Graph `ad
   "correlationId": "90000000-0000-4000-8000-000200000091",
   "result": "success",
   "resultReason": "",
-  "activityDisplayName": "Update application - Certificates and secrets management",
+  "activityDisplayName": "Update application – Certificates and secrets management",
   "activityDateTime": "2026-04-15T19:16:05.8812034Z",
   "loggedByService": "Core Directory",
   "operationType": "Update",
@@ -78,8 +78,8 @@ Exact field presence, `KeyDescription` formatting across Portal versus Graph `ad
       "modifiedProperties": [
         {
           "displayName": "KeyDescription",
-          "oldValue": "[\"KeyIdentifier=60000000-0000-4000-8000-000011001100,KeyType=Password,KeyUsage=Verify,DisplayName=ProdSecret2026\"]",
-          "newValue": "[\"KeyIdentifier=60000000-0000-4000-8000-000011001100,KeyType=Password,KeyUsage=Verify,DisplayName=ProdSecret2026\",\"KeyIdentifier=60000000-0000-4000-8000-000022002201,KeyType=AsymmetricX509Cert,KeyUsage=Verify,DisplayName=SyncCert\"]"
+          "oldValue": "[\"[KeyIdentifier=60000000-0000-4000-8000-000011001100,KeyType=Password,KeyUsage=Verify,DisplayName=ProdSecret2026]\"]",
+          "newValue": "[\"[KeyIdentifier=60000000-0000-4000-8000-000011001100,KeyType=Password,KeyUsage=Verify,DisplayName=ProdSecret2026]\",\"[KeyIdentifier=60000000-0000-4000-8000-000022002201,KeyType=AsymmetricX509Cert,KeyUsage=Verify,DisplayName=SyncCert]\"]"
         },
         {
           "displayName": "Included Updated Properties",

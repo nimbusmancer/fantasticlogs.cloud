@@ -10,7 +10,7 @@ techniques:
 csp: Azure
 service: Azure - Authorization
 tags: ["Azure", "Authorization"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody/responseBody inclusion and claims serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody/responseBody inclusion and claims serialization await lab capture."
 ---
 
 ### Event
@@ -127,7 +127,7 @@ The sample below uses the Activity Log JSON shape. Exported records and Log Anal
     "clientRequestId": "90000000-0000-4000-8000-000010000011",
     "clientIpAddress": "203.0.113.66",
     "method": "PUT",
-    "url": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/providers/Microsoft.Authorization/roleAssignments/60000000-0000-4000-8000-000010000000?api-version=2022-04-01"
+    "uri": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/providers/Microsoft.Authorization/roleAssignments/60000000-0000-4000-8000-000010000000?api-version=2022-04-01"
   },
   "identity": null
 }

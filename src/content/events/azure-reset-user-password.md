@@ -11,7 +11,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; targetResources ordering and additionalDetails serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Entra audit activities reference; MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and additionalDetails serialization await lab capture."
 ---
 
 ### Event
@@ -24,13 +24,13 @@ Unauthorized password changes can support persistent account takeover or effecti
 
 ### Log Source
 
-Microsoft Entra directory audit logs (`category: UserManagement`), illustrated with `activityDisplayName: Reset user password`. Match `result`, actor, and target IDs. Microsoft Graph-style exports and Azure Monitor `AuditLogs` wrappers differ; exact modified-property and `additionalDetails` serialization still needs captured-log validation.
+Microsoft Entra directory audit logs (`category: UserManagement`). **Dual-operation coverage note:** monitor **both** `activityDisplayName: "Reset user password"` (`loggedByService: "Core Directory"`) and `activityDisplayName: "Reset password (by admin)"` (`loggedByService: "Self-service Password Management"`), since administrative password resets triggered via SSPR/portal admin workflows emit the latter rather than `Reset user password`. Contrast with self-service counterparts (`Reset password (self-service)`, `Change password (self-service)`, and `Change user password`). Match `result`, actor, and target IDs; Microsoft Graph-style exports and Azure Monitor `AuditLogs` wrappers differ.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `activityDisplayName` | Administrative password reset (`Reset user password` vs. self-service `Change user password`). |
+| `activityDisplayName` | Administrative password reset (`Reset user password` under `Core Directory`, or `Reset password (by admin)` under `Self-service Password Management`; distinct from self-service `Reset password (self-service)`, `Change password (self-service)`, and `Change user password`). |
 | `initiatedBy.user.userPrincipalName` | Administrator performing the reset; verify Helpdesk, User, or Privileged Authentication Administrator authority for the target tier. |
 | `initiatedBy.user.ipAddress` | Source IP recorded for the initiating actor; correlate with Entra sign-in logs. |
 | `targetResources[].id` | Target user’s stable object ID paired with `targetResources[].userPrincipalName`. |

@@ -11,7 +11,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; Authentication Methods additionalDetails keys and method deletion serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Graph fido2AuthenticationMethod & Authentication Methods docs; MITRE ATT&CK v19.1). Sample is synthetic; resultReason and modifiedProperties method deletion serialization await lab capture."
 ---
 
 ### Event
@@ -34,7 +34,7 @@ Microsoft Entra directory audit logs (`loggedByService: Authentication Methods`,
 | `initiatedBy.user.userPrincipalName` | Actor modifying or deleting the method; verify Privileged Authentication Administrator authority for privileged targets. |
 | `initiatedBy.user.ipAddress` | Source IP recorded for the initiating actor; correlate with Entra sign-in logs. |
 | `targetResources[].id` | Affected user’s stable object ID paired with `targetResources[].userPrincipalName`. |
-| `additionalDetails` | Optional method details (`AuthenticationMethod`, `User-Agent`); exact field names vary by method type and export. |
+| `resultReason` | Commonly describes the deleted or modified authentication method (for example, FIDO2 security key, Authenticator app, or phone method); pair with `targetResources[].modifiedProperties` and companion `Update user` authentication-method audit records rather than expecting an `AuthenticationMethod` key in `additionalDetails`. |
 | `correlationId` | Correlates method deletion/downgrade with companion replacement registrations, password resets, or sign-ins. |
 
 ### What to Investigate
@@ -46,7 +46,7 @@ Microsoft Entra directory audit logs (`loggedByService: Authentication Methods`,
 
 ### Sample Event
 
-**Synthetic scenario.** Draco deletes Hermione's registered FIDO2 security key (`Admin deleted security info`) to downgrade her MFA posture. Exact `additionalDetails` key names remain unverified against a captured log; no replacement method enrollment or subsequent sign-in is shown.
+**Synthetic scenario.** Draco deletes Hermione's registered FIDO2 security key (`Admin deleted security info`) to downgrade her MFA posture. Exact `resultReason` phrasing and `modifiedProperties` diffs remain unverified against a captured log; no replacement method enrollment or subsequent sign-in is shown.
 
 Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
@@ -56,7 +56,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
   "category": "UserManagement",
   "correlationId": "90000000-0000-4000-8000-000100100010",
   "result": "success",
-  "resultReason": "",
+  "resultReason": "Admin deleted FIDO2 security key method for user",
   "activityDisplayName": "Admin deleted security info",
   "activityDateTime": "2026-04-15T18:25:42.1148088Z",
   "loggedByService": "Authentication Methods",
@@ -84,10 +84,6 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
     {
       "key": "User-Agent",
       "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-    },
-    {
-      "key": "AuthenticationMethod",
-      "value": "FIDO2"
     }
   ]
 }
@@ -95,7 +91,8 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 
 ### Sources
 
-- [Microsoft Graph: Add phoneAuthenticationMethod](https://learn.microsoft.com/en-us/graph/api/authentication-post-phonemethods?view=graph-rest-1.0)
+- [Microsoft Graph: Delete fido2AuthenticationMethod](https://learn.microsoft.com/en-us/graph/api/fido2authenticationmethod-delete?view=graph-rest-1.0)
+- [Microsoft Graph: Authentication methods API overview](https://learn.microsoft.com/en-us/graph/api/resources/authenticationmethods-overview?view=graph-rest-1.0)
 - [Microsoft Entra: Manage user authentication methods for MFA](https://learn.microsoft.com/en-us/entra/identity/authentication/howto-mfa-userdevicesettings)
 - [Microsoft Entra audit log activity reference](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/reference-audit-activities)
 - [Microsoft Graph: directoryAudit resource type](https://learn.microsoft.com/en-us/graph/api/resources/directoryaudit?view=graph-rest-1.0)

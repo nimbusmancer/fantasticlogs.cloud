@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Bastion
 tags: ["Azure", "Bastion"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; MicrosoftAzureBastionAuditLogs column casing and OperationName values for Portal vs. native-client tunnels await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; MicrosoftAzureBastionAuditLogs column casing and OperationName values for Portal vs. native-client tunnels await lab capture."
 ---
 
 ### Event
@@ -21,13 +21,13 @@ Azure Bastion is Azure's cloud-native remote administration proxy (`T1021.008`, 
 
 ### Log Source
 
-Azure Bastion resource logs (`Category: BastionAuditLogs`), routed via Diagnostic Settings on the `Microsoft.Network/bastionHosts` resource to Log Analytics (`MicrosoftAzureBastionAuditLogs` table in resource-specific mode, or `AzureDiagnostics` in legacy mode). **Not enabled by default:** Diagnostic Settings must be explicitly configured on every Azure Bastion host.
+Azure Bastion resource logs (Diagnostic Settings category `BastionAuditLogs`), routed via Diagnostic Settings on the `Microsoft.Network/bastionHosts` resource exclusively to the resource-specific **`MicrosoftAzureBastionAuditLogs`** table in Log Analytics (not legacy `AzureDiagnostics`; `MicrosoftAzureBastionAuditLogs` uses `Type: "MicrosoftAzureBastionAuditLogs"` and has no `Category` column). **Not enabled by default:** Diagnostic Settings must be explicitly configured on every Azure Bastion host.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `Category` | Identifies Azure Bastion session telemetry (`BastionAuditLogs` -> `MicrosoftAzureBastionAuditLogs`). |
+| `Type` | Resource-specific table identifier (`MicrosoftAzureBastionAuditLogs`; `BastionAuditLogs` is the Diagnostic Settings category name, not a table column). |
 | `OperationName` | Session lifecycle action (`Microsoft.Network/BastionHost/connect` vs. `Microsoft.Network/BastionHost/disconnect`). |
 | `UserEmail` | Entra ID user email/UPN initiating the Bastion session when populated (check first before falling back to IP/time sign-in correlation). |
 | `UserName` | Guest OS account name used to authenticate to the target VM (may be a generic local admin such as `azureuser` or `Administrator`). |
@@ -53,7 +53,7 @@ Exact field presence, `OperationName` casing, and native-client `tunnel` event v
 ```json
 {
   "TimeGenerated": "2026-04-15T19:15:33.1094822Z",
-  "Category": "BastionAuditLogs",
+  "Type": "MicrosoftAzureBastionAuditLogs",
   "OperationName": "Microsoft.Network/BastionHost/connect",
   "Protocol": "ssh",
   "ResourceType": "VM",
@@ -73,6 +73,7 @@ Exact field presence, `OperationName` casing, and native-client `tunnel` event v
 
 ### Sources
 
-- [Azure Bastion: Enable and view resource logs](https://learn.microsoft.com/en-us/azure/bastion/diagnostic-logs)
+- [Azure Bastion: Monitor and view diagnostic logs](https://learn.microsoft.com/en-us/azure/bastion/monitor-bastion)
+- [Azure Bastion: Monitoring data reference](https://learn.microsoft.com/en-us/azure/bastion/monitor-bastion-reference)
 - [Azure Monitor Logs table reference: MicrosoftAzureBastionAuditLogs](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/microsoftazurebastionauditlogs)
 - [MITRE ATT&CK T1021.008](https://attack.mitre.org/techniques/T1021/008/)

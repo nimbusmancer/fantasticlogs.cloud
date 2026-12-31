@@ -10,12 +10,12 @@ techniques:
 csp: Azure
 service: Azure - Azure Arc
 tags: ["Azure", "Azure Arc", "Hybrid"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; Activity Log request-body serialization for HybridCompute extensions/write awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Azure Connected Machine agent architecture & HybridCompute docs; MITRE ATT&CK v19.1). Sample is synthetic; Activity Log request-body serialization for HybridCompute extensions/write awaits lab capture."
 ---
 
 ### Event
 
-Deploys or modifies an Azure Arc machine extension (`Microsoft.HybridCompute/machines/extensions/write`)—such as `CustomScriptExtension` (Windows) or `CustomScript` (Linux)—on an on-premises, AWS, or GCP server enrolled in Azure Arc. The locally running Azure Connected Machine Agent (`azcmagent`) Extension Service (`ExtensionService` / `gc_extension_service`, alongside `himdsd`) polls Azure over outbound HTTPS and executes the extension payload directly on the hybrid host with `NT AUTHORITY\SYSTEM` (Windows) or `root` (Linux) privileges, requiring zero inbound firewall rules or VPN access into the corporate network. Note that Azure Arc Run Command is a separate resource operation (`Microsoft.HybridCompute/machines/runCommands/write`) rather than a machine extension.
+Deploys or modifies an Azure Arc machine extension (`Microsoft.HybridCompute/machines/extensions/write`)—such as `CustomScriptExtension` (Windows) or `CustomScript` (Linux)—on an on-premises, AWS, or GCP server enrolled in Azure Arc. The locally running Azure Connected Machine Agent extension manager (`gc_extension_service.exe` / `ExtensionService` on Windows, or `extd.service` / `extd` / `gc_linux_service` on Linux, alongside `himdsd`; `azcmagent` is the CLI management tool) polls Azure over outbound HTTPS and executes the extension payload directly on the hybrid host with `NT AUTHORITY\SYSTEM` (Windows) or `root` (Linux) privileges, requiring zero inbound firewall rules or VPN access into the corporate network. Note that Azure Arc Run Command is a separate resource operation (`Microsoft.HybridCompute/machines/runCommands/write`) rather than a machine extension.
 
 ### Security Context
 
@@ -40,7 +40,7 @@ Azure Activity Log (`Administrative` category), with `operationName.value: Micro
 
 1. Inspect the extension `type` (`CustomScriptExtension`, `CustomScript`, `AdminCenter`) and `settings` (`fileUris`, `commandToExecute` if non-protected) via `az connectedmachine extension show`.
 2. Check for preceding [Azure Arc extension deletions](/events/azure-microsoft-hybridcomputer-machines-extensions-delete/) (such as removing `MDE.Windows` / `AzureMonitorWindowsAgent` before deploying a custom script) and compare with native Azure [VM extension writes](/events/azure-microsoft-compute-virtualmachines-extensions-write/).
-3. Pivot immediately onto the target on-premises server's EDR, Windows PowerShell/Security (`4688`/`4104`), or Linux `auditd` logs (`gc_extension_service` / `azcmagent` child processes) to recover the executed payload.
+3. Pivot immediately onto the target on-premises server's EDR and host logs to recover the executed payload: on Windows, inspect PowerShell/Security (`4688`/`4104`), `gc_extension_service.exe` (`ExtensionService`) child processes, and `%SystemDrive%\ProgramData\GuestConfig\ext_mgr_logs`; on Linux, inspect `auditd` for `extd` (`extd.service` / `gc_linux_service`) child processes executing under `/var/lib/waagent/` (extension downloads in `/opt/GC_Ext/downloads`) and review `/var/lib/GuestConfig/ext_mgr_logs`.
 4. Harden Azure Arc with extension allowlists (`azcmagent config set extensions.allowlist`) or block `CustomScriptExtension` via `extensions.blocklist` and Azure Policy on Tier-0 on-premises servers.
 
 ### Sample Event

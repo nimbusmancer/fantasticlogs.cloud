@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Container Registry
 tags: ["Azure", "Container Registry"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
@@ -117,7 +117,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
     "clientRequestId": "90000000-0000-4000-8000-000010111011",
     "clientIpAddress": "203.0.113.66",
     "method": "POST",
-    "url": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.ContainerRegistry/registries/acroccamy/listCredentials?api-version=2023-11-01-preview"
+    "uri": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.ContainerRegistry/registries/acroccamy/listCredentials?api-version=2023-11-01-preview"
   },
   "identity": null
 }

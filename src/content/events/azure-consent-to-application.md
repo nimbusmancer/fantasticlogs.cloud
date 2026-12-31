@@ -12,7 +12,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and ConsentAction/ConsentContext modifiedProperties serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering awaits lab capture."
 ---
 
 ### Event
@@ -81,33 +81,28 @@ Exact field presence, target ordering, modified-property names, and payload seri
       "modifiedProperties": [
         {
           "displayName": "ConsentAction.Permissions",
-          "oldValue": "[]",
-          "newValue": "[\"Scope: Mail.Read, Files.Read.All, User.Read.All\"]"
+          "oldValue": null,
+          "newValue": "\"[[Id: 70000000-0000-4000-8000-000001101111, ClientId: 40000000-0000-4000-8000-001010011011, PrincipalId: , ResourceId: 40000000-0000-4000-8000-000000000003, ConsentType: AllPrincipals, Scope: Mail.Read Files.Read.All User.Read.All]]\""
         },
         {
           "displayName": "ConsentContext.IsAdminConsent",
-          "oldValue": "[]",
-          "newValue": "[\"True\"]"
+          "oldValue": null,
+          "newValue": "\"True\""
         },
         {
           "displayName": "ConsentContext.OnBehalfOfAll",
-          "oldValue": "[]",
-          "newValue": "[\"True\"]"
+          "oldValue": null,
+          "newValue": "\"True\""
         },
         {
           "displayName": "ConsentContext.Tags",
-          "oldValue": "[]",
-          "newValue": "[\"WindowsAzureActiveDirectoryIntegratedApp\"]"
+          "oldValue": null,
+          "newValue": "\"WindowsAzureActiveDirectoryIntegratedApp\""
         },
         {
           "displayName": "TargetId.ServicePrincipalNames",
-          "oldValue": "[]",
-          "newValue": "[\"40000000-0000-4000-8000-001010011010\"]"
-        },
-        {
-          "displayName": "Included Updated Properties",
           "oldValue": null,
-          "newValue": "\"ConsentAction.Permissions, ConsentContext.IsAdminConsent, ConsentContext.OnBehalfOfAll, ConsentContext.Tags, TargetId.ServicePrincipalNames\""
+          "newValue": "\"40000000-0000-4000-8000-001010011010\""
         }
       ]
     }

@@ -8,12 +8,12 @@ techniques:
 csp: Azure
 service: Azure - Azure Storage
 tags: ["Azure", "Azure Storage"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Synthetic StorageBlobLogs SetBlobServiceProperties sample; Microsoft.Storage/storageAccounts/stopLogging/action is not a verified ARM operation."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Storage Analytics logging & StorageBlobLogs docs; MITRE ATT&CK v19.1). Synthetic StorageBlobLogs SetBlobServiceProperties sample; Microsoft.Storage/storageAccounts/stopLogging/action is not a verified ARM operation."
 ---
 
 ### Event
 
-The legacy catalog slug `Microsoft.Storage/storageAccounts/stopLogging/action` is not a real Azure Resource Manager operation in Microsoft’s operation catalog. Legacy Storage Analytics logging is modified on the **data plane** per storage service via **`SetBlobServiceProperties`** (`PUT https://{account}.blob.core.windows.net/?restype=service&comp=properties` with XML `<Logging><Read>false</Read>...</Logging>`), as well as sibling operations `SetQueueServiceProperties`, `SetTableServiceProperties`, and `SetFileServiceProperties`. Modern Azure Monitor storage logging is controlled separately via Azure Monitor diagnostic settings (`Microsoft.Insights/diagnosticSettings/write` or `/delete`).
+The legacy catalog slug `Microsoft.Storage/storageAccounts/stopLogging/action` is not a real Azure Resource Manager operation in Microsoft’s operation catalog. Legacy Storage Analytics logging is modified on the **data plane** per storage service via **`SetBlobServiceProperties`** (`PUT https://{account}.blob.core.windows.net/?restype=service&comp=properties` with XML `<Logging><Read>false</Read>...</Logging>`), as well as sibling operations `SetQueueServiceProperties` and `SetTableServiceProperties` (Azure Files does not support classic Storage Analytics logging—`SetFileServiceProperties` has no `<Logging>` element). Modern Azure Monitor storage logging across Blob, Queue, Table, and File services is controlled separately via Azure Monitor diagnostic settings (`Microsoft.Insights/diagnosticSettings/write` or `/delete`, including on `.../fileServices/default`).
 
 ### Security Context
 
@@ -21,13 +21,13 @@ Unauthorized disabling of active storage logging can impair cloud visibility (`T
 
 ### Log Source
 
-Azure Storage resource logs, `StorageBlobLogs` (`Category: StorageWrite`, `OperationName: SetBlobServiceProperties`), **only when opt-in Azure Monitor diagnostic settings** (`StorageWrite`) are configured on `.../blobServices/default` (and equivalently `StorageQueueLogs`, `StorageTableLogs`, or `StorageFileLogs` for Queue/Table/File service properties). Do **not** build an `AzureActivity` detection for the nonexistent `stopLogging/action` string; to monitor disabling of modern Azure Monitor storage logging, hunt [Microsoft.Insights/diagnosticSettings/delete](/events/azure-microsoft-insights-diagnosticsettings-delete/) and [diagnosticSettings/write](/events/azure-microsoft-insights-diagnosticsettings-write/) in `AzureActivity`. Note that `RequesterUpn` and `RequesterObjectId` are populated only for Microsoft Entra `OAuth` authentication and remain empty for `AccountKey` or `SAS` calls.
+Azure Storage resource logs, `StorageBlobLogs` (`Category: StorageWrite`, `OperationName: SetBlobServiceProperties`), **only when opt-in Azure Monitor diagnostic settings** (`StorageWrite`) are configured on `.../blobServices/default` (and equivalently `StorageQueueLogs` or `StorageTableLogs` for Queue/Table classic Storage Analytics property edits; Azure Files does not support classic Storage Analytics logging and is monitored via Azure Monitor diagnostic settings on `.../fileServices/default`). Do **not** build an `AzureActivity` detection for the nonexistent `stopLogging/action` string; to monitor disabling of modern Azure Monitor storage logging, hunt [Microsoft.Insights/diagnosticSettings/delete](/events/azure-microsoft-insights-diagnosticsettings-delete/) and [diagnosticSettings/write](/events/azure-microsoft-insights-diagnosticsettings-write/) in `AzureActivity`. Note that `RequesterUpn` and `RequesterObjectId` are populated only for Microsoft Entra `OAuth` authentication and remain empty for `AccountKey` or `SAS` calls.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `OperationName` | Data-plane Blob service configuration call (`SetBlobServiceProperties` in `StorageBlobLogs`; also watch Queue/Table/File equivalents). |
+| `OperationName` | Data-plane Blob service configuration call (`SetBlobServiceProperties` in `StorageBlobLogs`; also watch Queue/Table equivalents). |
 | `AccountName` | Targeted Azure Storage account whose Blob service properties were modified. |
 | `AuthenticationType` | Authentication mode (`OAuth`, `AccountKey`, `SAS`); `RequesterUpn` and `RequesterObjectId` are populated only for `OAuth` and are empty for `AccountKey` or `SAS`. |
 | `CallerIpAddress` | Client IP and ephemeral source port submitting the `PUT ...?restype=service&comp=properties` request. |

@@ -10,7 +10,7 @@ techniques:
 csp: Azure
 service: Azure - Authorization
 tags: ["Azure", "Authorization"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; tenant-level Directory Activity Log routing and claims serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn elevate-access-global-admin & Entra AuditLogs docs; MITRE ATT&CK v19.1). Sample is synthetic; tenant-level Directory Activity Log routing and claims serialization await lab capture."
 ---
 
 ### Event
@@ -23,7 +23,7 @@ Unauthorized break-glass elevation grants immediate root-scope Azure privileges 
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Authorization/elevateAccess/action`. Inspect `status`/`subStatus` and related records; an accepted asynchronous request is not final resource-state evidence. Request and response bodies are optional and export-dependent. This is tenant-level Directory Activity, not necessarily part of a subscription-only export. Microsoft also documents Entra elevated-access audit records; verify collection in the tenant.
+Azure Activity Log (tenant-level Directory Activity), Administrative category, with `operationName.value: Microsoft.Authorization/elevateAccess/action`. `POST /providers/Microsoft.Authorization/elevateAccess` is a synchronous `200 OK` operation; request and response bodies are optional and export-dependent. **Critical SIEM collection gap:** Azure Monitor Diagnostic Settings cannot be configured at tenant root scope (`/`) to stream Directory Activity logs into `AzureActivity`—tenant Directory Activity is only viewable in the Azure Portal (`Monitor > Activity log > Directory Activity`) or by polling the tenant REST API (`GET /providers/Microsoft.Insights/eventtypes/management/values`). For automated SIEM/Microsoft Sentinel alerting, query Microsoft Entra ID `AuditLogs` on `LoggedByService == "Azure RBAC (Elevated Access)"`, `Category == "AzureRBACRoleManagementElevateAccess"`, and `OperationName == "User has elevated their access to User Access Administrator for their Azure Resources"` (with removal recorded as `"The role assignment of User Access Administrator has been removed from the user"`).
 
 ### Key Fields
 

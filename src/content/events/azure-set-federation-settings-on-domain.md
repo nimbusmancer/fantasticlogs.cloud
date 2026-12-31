@@ -11,7 +11,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID", "Federation"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Entra Audit modifiedProperties keys for Set domain authentication and Set federation settings on domain await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Graph signIn & Entra audit activities docs; MITRE ATT&CK v19.1). Sample is synthetic; Entra Audit modifiedProperties keys for Set domain authentication and Set federation settings on domain await lab capture."
 ---
 
 ### Event
@@ -42,7 +42,7 @@ Microsoft Entra directory audit logs (`category: DirectoryManagement`, `loggedBy
 1. Treat any unplanned `Set domain authentication` or `Set federation settings on domain` event as a potential critical tenant compromise; validate against an approved IAM change ticket immediately.
 2. Inspect `targetResources[].modifiedProperties` for an unfamiliar `IssuerUri`, `PassiveLogOnUri`, newly swapped `SigningCertificate`, or changes to `FederatedIdpMfaBehavior` / `SupportsMfa`.
 3. Check for preceding [verified domain additions](/events/azure-add-verified-domain/) (attackers often add and federate a secondary domain they control to avoid disrupting existing users) and review [cross-tenant access policy updates](/events/azure-update-cross-tenant-access-policy/).
-4. Audit subsequent [interactive sign-ins](/events/azure-entra-signinlogs-interactive/) with `tokenIssuerType == "ADFS"` or federated claims for targeted high-privilege accounts.
+4. Audit subsequent [interactive sign-ins](/events/azure-entra-signinlogs-interactive/) filtering on `TokenIssuerType == "ADFederationServices"` and/or `IncomingTokenType in~ ("saml11", "saml20")` (alongside inspecting `Status.additionalDetails` / `AuthenticationDetails` for external IdP MFA claim satisfaction) for targeted high-privilege accounts.
 
 ### Sample Event
 

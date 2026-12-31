@@ -8,12 +8,12 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Sentinel
 tags: ["Azure", "Microsoft Sentinel", "SIEM"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log resourceId nesting for SecurityInsights dataConnectors/delete awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Sentinel data connectors & connect-azure-activity docs; MITRE ATT&CK v19.1). Sample is synthetic; Activity Log resourceId nesting for SecurityInsights dataConnectors/delete awaits lab capture."
 ---
 
 ### Event
 
-Removes a Microsoft Sentinel data connector (`Microsoft.SecurityInsights/dataConnectors`) from a Log Analytics workspace, disconnecting ingestion of cloud audit, identity, endpoint, or SaaS logs (such as Entra ID, Microsoft Defender XDR, AWS CloudTrail, Office 365, or Azure Activity). Removing a connector immediately creates a telemetry blind spot for all Sentinel analytics rules relying on those tables.
+Removes a Microsoft Sentinel data connector (`Microsoft.SecurityInsights/dataConnectors`) from a Log Analytics workspace, disconnecting ingestion of cloud audit, identity, endpoint, or SaaS logs (such as Entra ID `AzureActiveDirectory`, Microsoft Defender XDR, AWS CloudTrail, or Office 365). Removing a connector immediately creates a telemetry blind spot for all Sentinel analytics rules relying on those tables. Note that the modern Sentinel **Azure Activity** connector is implemented via Azure Policy and subscription diagnostic settings (`Microsoft.Insights/diagnosticSettings`), not a `Microsoft.SecurityInsights/dataConnectors` resource.
 
 ### Security Context
 
@@ -21,7 +21,7 @@ Disconnecting SIEM data connectors disables cloud logging at the collection pipe
 
 ### Log Source
 
-Azure Activity Log (`Administrative` category) on the subscription containing the Microsoft Sentinel workspace, with `operationName.value: Microsoft.SecurityInsights/dataConnectors/delete`. Also monitor `Microsoft.Insights/dataCollectionRules/delete` and `Microsoft.Insights/dataCollectionRuleAssociations/delete` for DCR-based ingestion pipelines.
+Azure Activity Log (`Administrative` category) on the subscription containing the Microsoft Sentinel workspace, with `operationName.value: Microsoft.SecurityInsights/dataConnectors/delete`. Also monitor `Microsoft.Insights/dataCollectionRules/delete` and `Microsoft.Insights/dataCollectionRuleAssociations/delete` for DCR-based ingestion pipelines, `Microsoft.Insights/diagnosticSettings/delete`, `diagnosticSettings/write`, and `Microsoft.Authorization/policyAssignments/delete` for the Azure Policy-backed Azure Activity connector, and tenant-level `microsoft.aadiam/diagnosticSettings/delete` for Entra ID exports.
 
 ### Key Fields
 
@@ -36,9 +36,9 @@ Azure Activity Log (`Administrative` category) on the subscription containing th
 
 ### What to Investigate
 
-1. Identify which telemetry source (Entra ID, Azure Activity, Defender XDR, Office 365, AWS, etc.) the deleted `dataConnectors` GUID ingested by checking ingestion drops in `Usage` / heartbeat tables and IaC configs.
+1. Identify which telemetry source (Entra ID, Defender XDR, Office 365, AWS CloudTrail, etc.) the deleted `dataConnectors` GUID ingested by checking ingestion drops in `Usage` / heartbeat tables and IaC configs.
 2. Check for companion log/detection tampering: [Sentinel analytics rule deletions](/events/azure-microsoft-securityinsights-alertrules-delete/), [diagnostic settings deletions](/events/azure-microsoft-insights-diagnosticsettings-delete/), [Log Analytics workspace deletions](/events/azure-microsoft-operationalinsights-workspaces-delete/), and [Defender auto-provisioning changes](/events/azure-microsoft-security-autoprovisioningsettings-write/).
-3. Remember that if the attacker disconnected the `AzureActivity` or `Entra ID` connector itself, subsequent activity in that stream will stop flowing into Sentinel—query the native Entra ID portal, subscription Activity Log blade, or backup Storage/Event Hubs sink directly to reconstruct actions during the gap.
+3. Remember that if the attacker disconnected the Entra ID connector (`AzureActiveDirectory`, or tenant `microsoft.aadiam/diagnosticSettings/delete`)—or separately broke the Azure Policy-backed Azure Activity diagnostic setting—subsequent activity in that stream will stop flowing into Sentinel; query the native Entra ID portal, subscription Activity Log blade, or backup Storage/Event Hubs sink directly to reconstruct actions during the gap.
 4. Reconnect the data connector immediately and review workspace RBAC permissions (`Microsoft Sentinel Contributor`, `Owner`).
 
 ### Sample Event

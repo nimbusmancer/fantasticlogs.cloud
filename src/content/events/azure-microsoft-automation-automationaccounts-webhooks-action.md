@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Automation
 tags: ["Azure", "Automation"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Activity Log schema & Automation Webhook docs; MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
@@ -30,7 +30,7 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 | `operationName.value` | ARM webhook URI generation (`Microsoft.Automation/automationAccounts/webhooks/action`). |
 | `caller` | Principal generating the secret webhook URI; inspect `claims` for object ID and tenant context. |
 | `resourceId` | Targeted Azure Automation account where the webhook URI is minted. |
-| `httpRequest.url` | Confirms the `POST .../webhooks/generateUri` endpoint and originating `httpRequest.clientIpAddress`. |
+| `httpRequest.uri` | Confirms the `POST .../webhooks/generateUri` endpoint (`parse_json(HTTPRequest).uri` in Log Analytics `AzureActivity`) and originating `httpRequest.clientIpAddress`. |
 | `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value`. |
 | `correlationId` | Correlates URI generation with the immediately following `webhooks/write` binding call. |
 
@@ -111,7 +111,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
     "clientRequestId": "90000000-0000-4000-8000-000010010011",
     "clientIpAddress": "203.0.113.66",
     "method": "POST",
-    "url": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Automation/automationAccounts/aa-occamy-automation/webhooks/generateUri?api-version=2024-10-23"
+    "uri": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Automation/automationAccounts/aa-occamy-automation/webhooks/generateUri?api-version=2024-10-23"
   },
   "identity": null
 }

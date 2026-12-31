@@ -10,7 +10,7 @@ techniques:
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log asynchronous acceptance/completion progression and claims serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Activity Log schema docs; MITRE ATT&CK v19.1). Sample is synthetic; Activity Log asynchronous acceptance/completion progression and claims serialization await lab capture."
 ---
 
 ### Event
@@ -32,9 +32,9 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 | `operationName.value` | ARM virtual machine deletion (`Microsoft.Compute/virtualMachines/delete`). |
 | `caller` | Principal requesting VM deletion; inspect `claims.ipaddr` and `claims.appid` for client context. |
 | `resourceId` | Full ARM path naming the deleted VM and resource group. |
-| `httpRequest.url` | Shows the ARM `DELETE` endpoint and optional `forceDeletion=true` query parameter if supplied. |
+| `httpRequest.uri` | Shows the ARM `DELETE` endpoint and optional `forceDeletion=true` query parameter if supplied (`parse_json(HTTPRequest).uri` in Log Analytics `AzureActivity`). |
 | `status.value` | Outcome paired with `subStatus.value` (`Accepted` HTTP 202 vs. final completion). |
-| `correlationId` | Correlates VM deletion with preceding lock removal, disk exports, or parallel deletions. |
+| `correlationId` | Correlates asynchronous `Started`, `Accepted`, and completion (`Succeeded`/`Failed`) Activity Log records for this VM deletion request. |
 
 ### What to Investigate
 
@@ -96,8 +96,8 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
   },
   "resourceId": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/virtualMachines/vm-demiguise-infer-001",
   "status": {
-    "value": "Succeeded",
-    "localizedValue": "Succeeded"
+    "value": "Accepted",
+    "localizedValue": "Accepted"
   },
   "subStatus": {
     "value": "Accepted",
@@ -119,7 +119,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
     "clientRequestId": "90000000-0000-4000-8000-000010101011",
     "clientIpAddress": "203.0.113.66",
     "method": "DELETE",
-    "url": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/virtualMachines/vm-demiguise-infer-001?api-version=2024-03-01"
+    "uri": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/virtualMachines/vm-demiguise-infer-001?api-version=2024-03-01"
   },
   "identity": null
 }

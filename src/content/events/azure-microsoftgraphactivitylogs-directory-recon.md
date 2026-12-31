@@ -9,7 +9,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID", "Microsoft Graph"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; MicrosoftGraphActivityLogs exact column formatting and SignInActivityId linkage await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn MicrosoftGraphActivityLogs table reference & overview docs; MITRE ATT&CK v19.1). Sample is synthetic; MicrosoftGraphActivityLogs exact column formatting and SignInActivityId linkage await lab capture."
 ---
 
 ### Event
@@ -22,13 +22,13 @@ Post-compromise tools such as AzureHound, ROADrecon, GraphRunner, and custom Pow
 
 ### Log Source
 
-Microsoft Entra ID `MicrosoftGraphActivityLogs` diagnostic category, exported via Entra Diagnostic Settings to Azure Monitor Log Analytics (`MicrosoftGraphActivityLogs` table), Storage, or Event Hubs. Requires Entra ID P1 or P2 licensing and explicit opt-in via Diagnostic Settings; collection is not enabled by default and is not retroactive. Note that `TenantId` in Log Analytics represents the Log Analytics Workspace ID (distinct from the Entra directory tenant).
+Microsoft Entra ID `MicrosoftGraphActivityLogs` diagnostic category, exported via Entra Diagnostic Settings to Azure Monitor Log Analytics (`MicrosoftGraphActivityLogs` table), Storage, or Event Hubs. Requires Entra ID P1 or P2 licensing and explicit opt-in via Diagnostic Settings; collection is not enabled by default and is not retroactive. **Log Analytics schema note:** `MicrosoftGraphActivityLogs` has **no** `Category` or `OperationName` columns (lowercase `category` / `operationName` appear only in raw Diagnostic Settings Event Hub/Storage JSON envelopes); in Log Analytics, `TenantId` is the Log Analytics Workspace ID while `AadTenantId` is the Entra directory tenant ID, and the table discriminator column is `Type: "MicrosoftGraphActivityLogs"`.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `Category` | Identifies Microsoft Graph HTTP telemetry (`MicrosoftGraphActivityLogs`). |
+| `Type` / `AadTenantId` / `OperationId` | Identifies `MicrosoftGraphActivityLogs` rows in Log Analytics (where `Category` and `OperationName` do not exist), the Entra tenant GUID (`AadTenantId`, distinct from workspace `TenantId`), and the Graph operation identifier. |
 | `RequestMethod` | HTTP verb (`GET` for read/list reconnaissance; `POST`/`PATCH`/`DELETE` for mutations or `$batch` enumeration). |
 | `RequestUri` | Exact Microsoft Graph endpoint and query parameters (watch `/roleManagement/directory/roleAssignments`, `/users`, `/applications`, `/servicePrincipals`, `/policies`, and `/$batch`). |
 | `UserId` | Entra object ID of the authenticated user for delegated requests (empty for app-only calls; pair with `ServicePrincipalId` and `AppId`). |
@@ -53,9 +53,10 @@ Exact field presence, `Scopes`/`Roles` delimiter syntax, and Log Analytics works
 ```json
 {
   "TimeGenerated": "2026-04-15T17:48:11.9024112Z",
-  "Category": "MicrosoftGraphActivityLogs",
-  "OperationName": "MicrosoftGraphActivity",
+  "Type": "MicrosoftGraphActivityLogs",
   "TenantId": "70000000-0000-4000-8000-000000000001",
+  "AadTenantId": "10000000-0000-4000-8000-000000000001",
+  "OperationId": "90000000-0000-4000-8000-000200000111",
   "RequestId": "90000000-0000-4000-8000-000200000111",
   "ClientRequestId": "90000000-0000-4000-8000-000200000112",
   "ApiVersion": "v1.0",
@@ -69,7 +70,7 @@ Exact field presence, `Scopes`/`Roles` delimiter syntax, and Log Analytics works
   "UserId": "30000000-0000-4000-8000-001010011010",
   "IPAddress": "203.0.113.66",
   "UserAgent": "python/3.12.7 (Linux-6.8.0-1015-azure-x86_64-with-glibc2.39) AZURECLI/2.67.0 (DEB)",
-  "SignInActivityId": "siNonInt002ExampleUti01",
+  "SignInActivityId": "siInt001ExampleUtiToken01",
   "TokenIssuedAt": "2026-04-15T17:42:11.6184290Z",
   "Scopes": "Directory.Read.All User.Read",
   "Roles": ""

@@ -9,7 +9,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; PIM modifiedProperties naming and loggedByService serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; PIM additionalDetails and targetResources ordering await lab capture."
 ---
 
 ### Event
@@ -22,7 +22,7 @@ Unauthorized eligibility can support persistent or elevated access (`T1098.003`)
 
 ### Log Source
 
-Microsoft Entra directory audit logs (`loggedByService: PIM`, `category: RoleManagement`). The sample uses `activityDisplayName: Add eligible member to role in PIM completed (permanent)`. Match target IDs and `result`, not a display name alone; Microsoft Graph-style JSON and Azure Monitor `AuditLogs` exports use different wrappers and casing. Preserve PIM completion versus request/activation distinctions and permanent versus timebound suffixes (for example, `Add eligible member to role in PIM completed (timebound)` and `Add member to role completed (PIM activation)`).
+Microsoft Entra directory audit logs (`loggedByService: PIM`, `category: RoleManagement`). The sample uses `activityDisplayName: Add eligible member to role in PIM completed (permanent)`. On `loggedByService: PIM` completion records, role and recipient are listed across `targetResources` (`Role`, `User`) with workflow metadata in `additionalDetails` (`modifiedProperties` is commonly empty), whereas `Role.DisplayName`/`Role.TemplateId` `modifiedProperties` (as JSON-quoted scalar strings with `oldValue: null`) appear on the companion `Core Directory` event (`Add eligible member to role`). Match target IDs and `result`, not a display name alone; Microsoft Graph-style JSON and Azure Monitor `AuditLogs` exports use different wrappers and casing (`OperationName`, `Category`, `LoggedByService`, `TargetResources`). Preserve PIM completion versus request/activation distinctions and permanent versus timebound suffixes (for example, `Add eligible member to role in PIM completed (timebound)` and `Add member to role completed (PIM activation)`).
 
 ### Key Fields
 
@@ -30,8 +30,8 @@ Microsoft Entra directory audit logs (`loggedByService: PIM`, `category: RoleMan
 | --- | --- |
 | `activityDisplayName` | Distinguishes completed eligibility assignment (`permanent` vs. `timebound`) from requests, approvals, and activations. |
 | `initiatedBy.user.userPrincipalName` | Administrator granting PIM eligibility; check for self-assignment or unapproved actors. |
-| `targetResources[].id` | Identifies the recipient principal and target directory role by stable object IDs. |
-| `targetResources[].modifiedProperties` | Captures `Role.DisplayName`, `Role.TemplateId`, `Assignment.Scope`, `Assignment.Type`, and `Assignment.IsPermanent` where recorded. |
+| `targetResources[].id` | Identifies the recipient principal (`type: User`) and target directory role (`type: Role`) by stable object IDs. |
+| `additionalDetails` | Captures PIM workflow correlation metadata (such as `roleAssignmentRequestId` and schedule details); `Role.DisplayName`/`Role.TemplateId` `modifiedProperties` appear on the companion `Core Directory` `Add eligible member to role` event rather than fabricated `Assignment.*` keys. |
 | `result` | Recorded outcome (`success` or `failure`) alongside `resultReason`. |
 | `correlationId` | Correlates PIM request, approval, completion, and subsequent activation audit records. |
 
@@ -70,72 +70,26 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
   },
   "targetResources": [
     {
-      "id": "30000000-0000-4000-8000-001010011010",
-      "displayName": "Draco Malfoy",
-      "type": "User",
-      "userPrincipalName": "draco@fantasticlogs.cloud",
-      "groupType": null,
-      "modifiedProperties": [
-        {
-          "displayName": "Role.DisplayName",
-          "oldValue": "[]",
-          "newValue": "[\"Global Administrator\"]"
-        },
-        {
-          "displayName": "Role.TemplateId",
-          "oldValue": "[]",
-          "newValue": "[\"62e90394-69f5-4237-9190-012177145e10\"]"
-        },
-        {
-          "displayName": "Role.ObjectId",
-          "oldValue": "[]",
-          "newValue": "[\"50000000-0000-4000-8000-000000000001\"]"
-        },
-        {
-          "displayName": "Member.Type",
-          "oldValue": "[]",
-          "newValue": "[\"User\"]"
-        },
-        {
-          "displayName": "Assignment.Scope",
-          "oldValue": "[]",
-          "newValue": "[\"/\"]"
-        },
-        {
-          "displayName": "Assignment.Type",
-          "oldValue": "[]",
-          "newValue": "[\"Eligible\"]"
-        },
-        {
-          "displayName": "Assignment.AssignmentState",
-          "oldValue": "[]",
-          "newValue": "[\"Eligible\"]"
-        },
-        {
-          "displayName": "Assignment.IsPermanent",
-          "oldValue": "[]",
-          "newValue": "[true]"
-        },
-        {
-          "displayName": "Included Updated Properties",
-          "oldValue": null,
-          "newValue": "\"Role.DisplayName, Role.TemplateId, Role.ObjectId, Member.Type, Assignment.Scope, Assignment.Type, Assignment.AssignmentState, Assignment.IsPermanent\""
-        }
-      ]
-    },
-    {
       "id": "50000000-0000-4000-8000-000000000001",
       "displayName": "Global Administrator",
       "type": "Role",
       "userPrincipalName": null,
       "groupType": null,
       "modifiedProperties": []
+    },
+    {
+      "id": "30000000-0000-4000-8000-001010011010",
+      "displayName": "Draco Malfoy",
+      "type": "User",
+      "userPrincipalName": "draco@fantasticlogs.cloud",
+      "groupType": null,
+      "modifiedProperties": []
     }
   ],
   "additionalDetails": [
     {
-      "key": "RequestType",
-      "value": "AdminAdd"
+      "key": "roleAssignmentRequestId",
+      "value": "90000000-0000-4000-8000-000001100199"
     },
     {
       "key": "User-Agent",

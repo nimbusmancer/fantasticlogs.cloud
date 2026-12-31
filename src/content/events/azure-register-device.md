@@ -9,7 +9,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID", "Device Registration"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; Device Registration Service modifiedProperties and DeviceTrustType serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Entra audit activities reference & Device management docs; MITRE ATT&CK v19.1). Sample is synthetic; Core Directory Add device modifiedProperties serialization awaits lab capture."
 ---
 
 ### Event
@@ -22,13 +22,13 @@ Rogue device registration is a classic cloud persistence and Conditional Access 
 
 ### Log Source
 
-Microsoft Entra directory audit logs (`category: Device`, `loggedByService: Device Registration Service` or `Core Directory`), with `activityDisplayName: Add device` and `operationType: Add`. Monitor companion device updates (`Update device`, `Add registered owner to device`, `Add registered users to device`) in `AuditLogs`.
+Microsoft Entra directory audit logs (`category: Device`). **Important `loggedByService` distinction:** `activityDisplayName: "Add device"` (plus `Update device`, `Add registered owner to device`, and `Add registered users to device`) is logged strictly by `loggedByService: "Core Directory"`, whereas `loggedByService: "Device Registration Service"` logs `"Register device"` (plus `Unregister device`, `Pre-create device`, `Delete pre-created device`, and `Recover device local administrator password`). Do **not** filter `AuditLogs` on `LoggedByService == "Device Registration Service" and OperationName == "Add device"`—monitor both `Add device` (`Core Directory`) and `Register device` (`Device Registration Service`).
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `activityDisplayName` | Identifies creation of a new Entra device object (`Add device`). |
+| `activityDisplayName` | Identifies creation/registration of an Entra device object (`Add device` under `Core Directory`; monitor companion `Register device` under `Device Registration Service`). |
 | `initiatedBy.user.userPrincipalName` | User registering or joining the device (or `initiatedBy.app.displayName` for service-driven hybrid joins). |
 | `initiatedBy.user.ipAddress` | Source IP performing device enrollment; correlate with sign-in logs for `Device Registration Service` (`01cb2876-7ebd-4aa4-9cc9-d28bd4d359a9`). |
 | `targetResources[].id` | Newly created Entra `Device` object ID paired with `targetResources[].displayName`. |
@@ -46,7 +46,7 @@ Microsoft Entra directory audit logs (`category: Device`, `loggedByService: Devi
 
 **Synthetic scenario.** The sample records Draco Malfoy joining a new non-managed Windows device (`DESKTOP-DRACO99`) as an Entra-joined (`AzureAd`) device from an external IP address.
 
-Exact field presence, `loggedByService` attribution (`Core Directory` vs. `Device Registration Service`), and `modifiedProperties` attribute casing remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
+Exact field presence and `modifiedProperties` attribute casing remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -57,7 +57,7 @@ Exact field presence, `loggedByService` attribution (`Core Directory` vs. `Devic
   "resultReason": "",
   "activityDisplayName": "Add device",
   "activityDateTime": "2026-04-15T17:44:02.6152019Z",
-  "loggedByService": "Device Registration Service",
+  "loggedByService": "Core Directory",
   "operationType": "Add",
   "initiatedBy": {
     "app": null,

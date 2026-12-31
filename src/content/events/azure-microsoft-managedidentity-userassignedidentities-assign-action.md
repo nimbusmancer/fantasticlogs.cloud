@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Managed Identity
 tags: ["Azure", "Managed Identity"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Synthetic host-resource virtualMachines/write illustration; userAssignedIdentities/assign/action has no standalone Activity Log event."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Activity Log schema & Managed Identities docs; MITRE ATT&CK v19.1). Synthetic host-resource virtualMachines/write illustration; userAssignedIdentities/assign/action has no standalone Activity Log event."
 ---
 
 ### Event
@@ -118,7 +118,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
     "clientRequestId": "90000000-0000-4000-8000-000100001112",
     "clientIpAddress": "203.0.113.66",
     "method": "PATCH",
-    "url": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/virtualMachines/vm-demiguise-infer-001?api-version=2024-03-01"
+    "uri": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/virtualMachines/vm-demiguise-infer-001?api-version=2024-03-01"
   },
   "identity": null
 }

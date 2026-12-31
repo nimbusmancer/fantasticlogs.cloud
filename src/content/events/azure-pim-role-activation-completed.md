@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID", "PIM"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; PIM activation modifiedProperties and resultReason justification formatting await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn PIM audit history & Entra audit activities docs; MITRE ATT&CK v19.1). Sample is synthetic; PIM activation additionalDetails and targetResources ordering await lab capture."
 ---
 
 ### Event
@@ -29,16 +29,16 @@ Microsoft Entra directory audit logs (`loggedByService: PIM`, `category: RoleMan
 | --- | --- |
 | `activityDisplayName` | Confirms completed JIT elevation (`Add member to role completed (PIM activation)`) rather than a pending or denied request. |
 | `initiatedBy.user.userPrincipalName` | Principal activating the role (when self-activated, matches the target user); verify against approved ticket/on-call schedule. |
-| `targetResources[].displayName` | Identifies the activated directory role (`type: Role`) and target user (`type: User`) across the `targetResources` array. |
-| `targetResources[].modifiedProperties` | Captures `Role.DisplayName`, `Role.TemplateId`, `Assignment.Scope`, `Assignment.StartTime`, and `Assignment.ExpirationTime`. |
-| `resultReason` | Frequently records the user-supplied activation justification string and ticket number where configured. |
-| `correlationId` | Correlates the activation with preceding PIM approval records and immediately following privileged directory changes. |
+| `targetResources[].displayName` | Identifies the activated directory role (`type: Role`), directory/administrative-unit scope (`type: Directory`), target user (`type: User`), and request object across `targetResources`—filter by `type` rather than assuming array index `0`/`1`. |
+| `additionalDetails` | Records activation window timestamps (`StartTime`, `ExpirationTime`), `RequestId`, and ticket metadata (`TicketNumber` / `TicketSystem` where configured); `modifiedProperties` on `loggedByService: PIM` activation events are commonly empty. |
+| `resultReason` | Frequently records the user-supplied activation justification string where configured. |
+| `correlationId` | Correlates the activation with preceding PIM approval records, companion `Core Directory` `Add member to role` records, and immediately following privileged directory changes. |
 
 ### What to Investigate
 
-1. Validate the activation justification (`resultReason`) and ticket reference against an approved change or incident ticket, and confirm whether the activation was preceded by a recent [PIM eligibility grant](/events/azure-add-eligible-member-to-role-in-pim-completed/) or [PIM role setting weakening](/events/azure-update-role-setting-in-pim/).
+1. Validate the activation justification (`resultReason`) and ticket metadata (`additionalDetails`) against an approved change or incident ticket, and confirm whether the activation was preceded by a recent [PIM eligibility grant](/events/azure-add-eligible-member-to-role-in-pim-completed/) or [PIM role setting weakening](/events/azure-update-role-setting-in-pim/).
 2. Inspect the activating user's [interactive sign-ins](/events/azure-entra-signinlogs-interactive/) just before activation to verify source IP, device compliance, and whether MFA authentication context was freshly satisfied.
-3. Audit every Entra directory and Azure ARM action performed by the user during the active window (`Assignment.StartTime` through `Assignment.ExpirationTime`), especially [direct role assignments](/events/azure-add-member-to-role/), [Conditional Access modifications](/events/azure-update-conditional-access-policy/), and application credential additions.
+3. Audit every Entra directory and Azure ARM action performed by the user during the active window (`StartTime` through `ExpirationTime` in `additionalDetails`), especially [direct role assignments](/events/azure-add-member-to-role/), [Conditional Access modifications](/events/azure-update-conditional-access-policy/), and application credential additions.
 4. Confirm the role deactivated as scheduled (`Remove member from role completed (PIM activation expired)`) and did not leave standing persistence behind.
 
 ### Sample Event
@@ -74,33 +74,15 @@ Exact field presence, `targetResources` element ordering, and `resultReason` jus
       "type": "Role",
       "userPrincipalName": null,
       "groupType": null,
-      "modifiedProperties": [
-        {
-          "displayName": "Role.DisplayName",
-          "oldValue": "[]",
-          "newValue": "[\"Global Administrator\"]"
-        },
-        {
-          "displayName": "Role.TemplateId",
-          "oldValue": "[]",
-          "newValue": "[\"62e90394-69f5-4237-9190-012177145e10\"]"
-        },
-        {
-          "displayName": "Assignment.Scope",
-          "oldValue": "[]",
-          "newValue": "[\"/\"]"
-        },
-        {
-          "displayName": "Assignment.StartTime",
-          "oldValue": "[]",
-          "newValue": "[\"2026-04-15T18:24:09Z\"]"
-        },
-        {
-          "displayName": "Assignment.ExpirationTime",
-          "oldValue": "[]",
-          "newValue": "[\"2026-04-15T22:24:09Z\"]"
-        }
-      ]
+      "modifiedProperties": []
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000001",
+      "displayName": "FantasticLogs Directory",
+      "type": "Directory",
+      "userPrincipalName": null,
+      "groupType": null,
+      "modifiedProperties": []
     },
     {
       "id": "30000000-0000-4000-8000-001010011010",
@@ -119,6 +101,10 @@ Exact field presence, `targetResources` element ordering, and `resultReason` jus
     {
       "key": "ExpirationTime",
       "value": "2026-04-15T22:24:09Z"
+    },
+    {
+      "key": "RequestId",
+      "value": "90000000-0000-4000-8000-000200000072"
     }
   ]
 }

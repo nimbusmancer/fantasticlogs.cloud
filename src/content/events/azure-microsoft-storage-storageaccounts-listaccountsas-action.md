@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Azure Storage
 tags: ["Azure", "Azure Storage", "SAS"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log properties serialization for listAccountSas/action awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Storage listAccountSas & shared-key-authorization-prevent docs; MITRE ATT&CK v19.1). Sample is synthetic; Activity Log properties serialization for listAccountSas/action awaits lab capture."
 ---
 
 ### Event
@@ -17,7 +17,7 @@ Invokes the ARM `listAccountSas` action to sign and return an Account Shared Acc
 
 ### Security Context
 
-Generating an Account SAS via ARM is a quieter credential-minting path than `listKeys/action` (`T1552`), because security teams frequently alert on `listKeys` while overlooking `listAccountSas/action` and `listServiceSas/action` (actual blob reads occur separately on the data plane). Both require `allowSharedKeyAccess` to remain enabled on the storage account; attackers who prefer Entra-backed tokens (when Shared Key is disabled) instead call `GetUserDelegationKey` on the data plane (`StorageBlobLogs`). Portal SAS generators and legacy data-transfer jobs also call `listAccountSas/action`, so baseline expected principals and investigate unexpected interactive calls.
+Generating an Account SAS via ARM is a quieter credential-minting path than `listKeys/action` (`T1552`), because security teams frequently alert on `listKeys` while overlooking `listAccountSas/action` and `listServiceSas/action` (actual blob reads occur separately on the data plane). Note that `allowSharedKeyAccess: false` blocks *data-plane usage* of Shared Keys and Account/Service SAS tokens (`403 KeyBasedAuthenticationNotPermitted`), but does **not** block ARM management-plane `listAccountSas/action` or `listKeys/action` calls (which are governed by Azure RBAC—so alert on them even when `allowSharedKeyAccess` is currently `false`, as an attacker may probe accounts or re-enable Shared Key via `storageAccounts/write`). Attackers seeking Entra-backed tokens when Shared Key is disabled instead call `GetUserDelegationKey` on the data plane (`StorageBlobLogs`). Portal SAS generators and legacy data-transfer jobs also call `listAccountSas/action`, so baseline expected principals and investigate unexpected interactive calls.
 
 ### Log Source
 
