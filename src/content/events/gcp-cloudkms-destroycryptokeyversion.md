@@ -9,12 +9,12 @@ techniques:
 csp: GCP
 service: GCP - Cloud KMS
 tags: ["GCP", "Cloud KMS"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact DestroyCryptoKeyVersion response fields await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud KMS Audit Logging & destroy-restore docs; MITRE ATT&CK v19.1). Sample is synthetic; exact DestroyCryptoKeyVersion response fields await lab capture."
 ---
 
 ### Event
 
-`google.cloud.kms.v1.KeyManagementService.DestroyCryptoKeyVersion` transitions a Cloud KMS key version into `DESTROY_SCHEDULED` state, immediately disabling cryptographic operations (encryption and decryption) and scheduling irreversible key-material erasure after the key's `destroyScheduledDuration` (default 30 days, configurable down to 24 hours; minimum enforced via `constraints/cloudkms.minimumDestroyScheduledDuration`). Before `destroyTime` arrives, an authorized administrator can cancel destruction via `RestoreCryptoKeyVersion`.
+`DestroyCryptoKeyVersion` (RPC `google.cloud.kms.v1.KeyManagementService.DestroyCryptoKeyVersion`, emitted in Cloud Audit Logs under the unqualified short `methodName: "DestroyCryptoKeyVersion"`) transitions a Cloud KMS key version into `DESTROY_SCHEDULED` state, immediately disabling cryptographic operations (encryption and decryption) and scheduling irreversible key-material erasure after the key's `destroyScheduledDuration` (default 30 days, configurable down to 24 hours; minimum enforced via `constraints/cloudkms.minimumDestroyScheduledDuration`). Before `destroyTime` arrives, an authorized administrator can cancel destruction via `RestoreCryptoKeyVersion` (which returns the version to `DISABLED`, requiring an additional `enable` step to resume encryption/decryption).
 
 ### Security Context
 
@@ -22,22 +22,23 @@ Destroying Customer-Managed Encryption Keys (CMEK) protecting Cloud Storage buck
 
 ### Log Source
 
-Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: cloudkms.googleapis.com` and `protoPayload.methodName: google.cloud.kms.v1.KeyManagementService.DestroyCryptoKeyVersion`. Admin Activity logs are always enabled in `_Required`. Inspect `protoPayload.response.destroyTime` immediately to know your exact recovery deadline.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: cloudkms.googleapis.com`, `protoPayload.methodName: DestroyCryptoKeyVersion` (unqualified short name — do **not** filter on `google.cloud.kms.v1.KeyManagementService.DestroyCryptoKeyVersion`), and `resource.type: cloudkms_cryptokeyversion`. Admin Activity logs are always enabled in `_Required`. Inspect `protoPayload.response.destroyTime` immediately to know your exact recovery deadline.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
+| `protoPayload.methodName` | Unqualified short KMS audit method name (`DestroyCryptoKeyVersion`, paired with `serviceName: cloudkms.googleapis.com`). |
 | `protoPayload.authenticationInfo.principalEmail` | Identity scheduling cryptographic key version destruction. |
 | `protoPayload.resourceName`, `protoPayload.request.name` | Target key ring, crypto key, and version (`.../cryptoKeys/{key}/cryptoKeyVersions/{ver}`). |
 | `protoPayload.response.state`, `protoPayload.response.destroyTime` | Confirms `DESTROY_SCHEDULED` state and the exact irreversible erasure deadline (restore before this time!). |
 | `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `cloudkms.cryptoKeyVersions.destroy` permission and any failure status. |
 | `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context (`gcloud.kms.keys.versions.destroy`). |
-| `resource.labels.project_id`, `timestamp`, `logName`, `insertId` | Project ID, event time, Admin Activity stream, and deduplication ID. |
+| `resource.type`, `resource.labels.*`, `timestamp`, `logName`, `insertId` | Dedicated `cloudkms_cryptokeyversion` resource (`project_id`, `location`, `key_ring_id`, `crypto_key_id`, `crypto_key_version_id`), event time, Admin Activity stream, and deduplication ID. |
 
 ### What to Investigate
 
-1. **Act immediately on `response.destroyTime`:** verify whether destruction was approved; if unauthorized, run `gcloud kms keys versions restore` (`RestoreCryptoKeyVersion`) before the countdown expires and revoke the caller's `cloudkms.cryptoKeyVersions.destroy` access.
+1. **Act immediately on `response.destroyTime`:** verify whether destruction was approved; if unauthorized, run `gcloud kms keys versions restore` (`RestoreCryptoKeyVersion`) before the countdown expires **and then re-enable the key version** (`gcloud kms keys versions enable`, because restoring transitions the version to `DISABLED` rather than `ENABLED`, leaving CMEK encryption/decryption broken until re-enabled), and revoke the caller's `cloudkms.cryptoKeyVersions.destroy` access.
 2. Inventory every GCP resource protected by this CMEK key (via Cloud KMS Key Usage Tracking / Cloud Asset Inventory) — GCS buckets, BigQuery tables, Cloud SQL instances, GCE disks, and Secret Manager secrets will fail decryption while `DESTROY_SCHEDULED`.
 3. Check for prior KMS permission tampering ([KeyManagementService.SetIamPolicy](/events/gcp-cloudkms-setiampolicy/)), data exfiltration ([storage.objects.get](/events/gcp-storage-objects-get/), [bigquery.jobs.insert](/events/gcp-bigquery-jobs-insert/), [cloudsql.instances.export](/events/gcp-cloudsql-instances-export/)), and parallel destructive calls ([BackupDR.DeleteBackup](/events/gcp-backupdr-deletebackup/), [compute.snapshots.delete](/events/gcp-compute-snapshots-delete/), [storage.buckets.delete](/events/gcp-storage-buckets-delete/), [secretmanager.secrets.delete](/events/gcp-secretmanager-secrets-delete/)).
 4. Verify whether `constraints/cloudkms.minimumDestroyScheduledDuration` should be enforced org-wide to prevent 24-hour crypto-shredding windows.
@@ -63,7 +64,7 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
       "destinationAttributes": {}
     },
     "serviceName": "cloudkms.googleapis.com",
-    "methodName": "google.cloud.kms.v1.KeyManagementService.DestroyCryptoKeyVersion",
+    "methodName": "DestroyCryptoKeyVersion",
     "authorizationInfo": [
       {
         "resource": "projects/fantasticlogs-prod/locations/us-central1/keyRings/prod-keyring/cryptoKeys/prod-cmek-data-key/cryptoKeyVersions/1",
@@ -87,11 +88,13 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
   },
   "insertId": "evt020000000028",
   "resource": {
-    "type": "audited_resource",
+    "type": "cloudkms_cryptokeyversion",
     "labels": {
       "project_id": "fantasticlogs-prod",
-      "service": "cloudkms.googleapis.com",
-      "method": "google.cloud.kms.v1.KeyManagementService.DestroyCryptoKeyVersion"
+      "location": "us-central1",
+      "key_ring_id": "prod-keyring",
+      "crypto_key_id": "prod-cmek-data-key",
+      "crypto_key_version_id": "1"
     }
   },
   "timestamp": "2026-04-16T11:14:08.310000Z",

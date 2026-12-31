@@ -9,7 +9,7 @@ techniques:
 csp: GCP
 service: GCP - Backup and DR
 tags: ["GCP", "Backup and DR", "Backup", "Ransomware"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; BackupDR.DeleteBackup and DeleteBackupVault LRO request serialization awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud Backup and DR API & Cloud Audit Logs docs; MITRE ATT&CK v19.1). Sample is synthetic; BackupDR.DeleteBackup and DeleteBackupVault LRO request serialization awaits lab capture."
 ---
 
 ### Event
@@ -22,7 +22,7 @@ Deleting Backup and DR backups and vaults is GCP's direct ransomware recovery-in
 
 ### Log Source
 
-Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: backupdr.googleapis.com` and `protoPayload.methodName: google.cloud.backupdr.v1.BackupDR.DeleteBackup` (monitor alongside `DeleteBackupVault`, `UpdateBackupVault`, and `DeleteBackupPlan`).
+Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: backupdr.googleapis.com` and `protoPayload.methodName: google.cloud.backupdr.v1.BackupDR.DeleteBackup` (monitor alongside `DeleteBackupVault`, `UpdateBackupVault`, and `DeleteBackupPlan`). Because `DeleteBackup` is a Long-Running Operation (LRO) returning a `google.longrunning.Operation`, it emits paired start (`operation.first: true`) and completion (`operation.last: true`) entries sharing `operation.id` (`operation.producer: "backupdr.googleapis.com"`); correlate to `operation.last: true` to confirm whether deletion succeeded or was rejected by a vault retention lock.
 
 ### Key Fields
 
@@ -33,19 +33,20 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
 | `protoPayload.authorizationInfo` | Checked IAM permission (`backupdr.bvbackups.delete`) and grant result. |
 | `protoPayload.authenticationInfo.principalEmail` | Principal destroying backups; alert immediately on interactive users or compromised admins. |
 | `protoPayload.requestMetadata.callerIp` | Source IP issuing the deletion; correlate with `callerSuppliedUserAgent`. |
-| `protoPayload.status` | Distinguishes completed destruction from immutable-vault retention lock denials (`FAILED_PRECONDITION`). |
+| `protoPayload.status` | `google.rpc.Status` integer `code` (`0` or omitted on success; integer `9` for `FAILED_PRECONDITION` when an immutable-vault retention lock blocks deletion—do not compare against string `"FAILED_PRECONDITION"`). |
+| `operation.id`, `operation.first` | LRO correlation ID (`operation.producer: "backupdr.googleapis.com"`); follow to `operation.last: true` to verify final deletion outcome. |
 | `timestamp` | Timeline marker to spot automated multi-backup deletion loops. |
 
 ### What to Investigate
 
-1. Confirm authorization immediately and aggregate all `DeleteBackup`, `DeleteBackupVault`, and `UpdateBackupVault` calls by `principalEmail` across the organization.
+1. Confirm authorization immediately, follow `operation.id` to its `operation.last: true` completion record to verify whether deletion completed or failed (`status.code == 9`), and aggregate all `DeleteBackup`, `DeleteBackupVault`, and `UpdateBackupVault` calls by `principalEmail` across the organization.
 2. Correlate parallel destructive/anti-recovery events: [storage.buckets.update](/events/gcp-storage-buckets-update/), [cloudsql.backupRuns.delete](/events/gcp-cloudsql-backupruns-delete/), [compute.snapshots.delete](/events/gcp-compute-snapshots-delete/), [compute.instances.delete](/events/gcp-compute-instances-delete/), and [DestroyCryptoKeyVersion](/events/gcp-cloudkms-destroycryptokeyversion/).
 3. Verify whether immutable `backupMinimumEnforcedRetentionDuration` blocked deletion or whether secondary cross-region backup vaults retain clean restore points.
 4. Enforce immutable Backup Vault minimum enforced retention periods and separate Backup Vault projects under dedicated break-glass IAM controls.
 
 ### Sample Event
 
-**Synthetic scenario.** `draco@fantasticlogs.cloud` manually deletes a Compute Engine backup (`bkp-20260415-full`) from `prod-central-vault` via `gcloud backup-dr backups delete`. Exact LRO `request` serialization remains unverified against a live lab capture.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` initiates manual deletion (`operation.first: true`) of Compute Engine backup `bkp-20260415-full` from `prod-central-vault` via `gcloud backup-dr backups delete`. Completion (`operation.last: true`) is not shown in this start record. Exact LRO `request` serialization remains unverified against a live lab capture.
 
 ```json
 {
@@ -91,6 +92,11 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
   "timestamp": "2026-04-16T11:01:09.360000Z",
   "severity": "NOTICE",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Factivity",
+  "operation": {
+    "id": "projects/fantasticlogs-prod/locations/us-central1/operations/operation-1776337269360-synthetic-bdr-0020",
+    "producer": "backupdr.googleapis.com",
+    "first": true
+  },
   "receiveTimestamp": "2026-04-16T11:01:09.880000Z"
 }
 ```

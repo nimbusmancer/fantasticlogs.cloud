@@ -8,7 +8,7 @@ techniques:
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; SignJwt request.payload logging vs redaction awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud IAM Service Account Credentials API Audit Logging docs; MITRE ATT&CK v19.1). Sample is synthetic; SignJwt request.payload logging vs redaction awaits lab capture."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ Abusing `SignJwt` provides an alternate impersonation and privilege-escalation p
 
 ### Log Source
 
-Google Cloud Audit Logs (**Data Access — `DATA_READ`**, `cloudaudit.googleapis.com%2Fdata_access`) with `protoPayload.serviceName: iamcredentials.googleapis.com` and `protoPayload.methodName: SignJwt`. **Critical blind spot:** `iamcredentials.googleapis.com` Data Access logs (`DATA_READ`) are **disabled by default** — enable `DATA_READ` for `iamcredentials.googleapis.com` and hold `roles/logging.privateLogViewer` to inspect `_Default`. Verify in your environment whether `protoPayload.request.payload` is logged verbatim or redacted; the returned `signedJwt` signature is omitted from audit logs.
+Google Cloud Audit Logs (**Data Access — `ADMIN_READ`**, `cloudaudit.googleapis.com%2Fdata_access`) with `protoPayload.serviceName: iamcredentials.googleapis.com` and `protoPayload.methodName: SignJwt`. **Critical blind spot & enablement trap:** `iamcredentials.googleapis.com` Data Access logs are **disabled by default**, you **cannot** enable Data Access audit logs independently on `iamcredentials.googleapis.com`, and Google classifies `SignJwt` (`iam.serviceAccounts.signJwt`) under **`ADMIN_READ`** (not `DATA_READ`)—teams must enable **`ADMIN_READ`** (alongside `DATA_READ` for `GenerateAccessToken`) on **`iam.googleapis.com`** (*Identity and Access Management (IAM) API*) or globally on **`allServices`**, and hold `roles/logging.privateLogViewer` to inspect `_Default`. Verify in your environment whether `protoPayload.request.payload` is logged verbatim or redacted; the returned `signedJwt` signature is omitted from audit logs.
 
 ### Key Fields
 

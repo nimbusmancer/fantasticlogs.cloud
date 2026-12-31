@@ -9,7 +9,7 @@ techniques:
 csp: GCP
 service: GCP - Cloud Identity
 tags: ["GCP", "Cloud Identity", "Google Workspace"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud & Workspace docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; admin.googleapis.com GRANT_ADMIN_PRIVILEGE methodName and parameter keys await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Workspace Admin SDK DELEGATED_ADMIN_SETTINGS & Cloud Logging gsuite-audit docs; MITRE ATT&CK v19.1). Sample is synthetic; admin.googleapis.com GRANT_ADMIN_PRIVILEGE methodName and parameter keys await lab capture."
 ---
 
 ### Event
@@ -30,14 +30,14 @@ Google Cloud Audit Logs synced from Google Workspace / Cloud Identity (**Organiz
 | --- | --- |
 | `protoPayload.methodName` | Workspace/Cloud Identity administrative role grant (`google.admin.AdminService.assignRole` or `google.admin.AdminService.grantAdminPrivilege`). |
 | `protoPayload.authenticationInfo.principalEmail` | Super Admin executing the privilege assignment; verify against approved break-glass change tickets. |
-| `protoPayload.metadata.event` | Captures `ROLE_NAME` (alert immediately on `_SEED_ADMIN_ROLE` / `Super Admin`) and `USER_EMAIL` receiving the role. |
+| `protoPayload.metadata.event` | For `ASSIGN_ROLE` (`DELEGATED_ADMIN_SETTINGS`), captures both `ROLE_NAME` (alert immediately on `_SEED_ADMIN_ROLE` / `Super Admin`) and `USER_EMAIL`; for `GRANT_ADMIN_PRIVILEGE` (`USER_SETTINGS`), captures `USER_EMAIL` without a `ROLE_NAME` parameter. |
 | `protoPayload.requestMetadata.callerIp` | Source IP issuing the role grant; correlate with `login.googleapis.com` sign-in events. |
 | `logName` | Organization-level Admin Activity stream (`organizations/<org-id>/logs/cloudaudit.googleapis.com%2Factivity`). |
 | `timestamp` | Exact time the user gained root Cloud Identity / GCP Organization authority. |
 
 ### What to Investigate
 
-1. Inspect `ROLE_NAME` and `USER_EMAIL` in `protoPayload.metadata.event[].parameter[]` and validate against an approved break-glass or IAM ticket immediately.
+1. Inspect `USER_EMAIL` (and `ROLE_NAME` on `ASSIGN_ROLE` events; `GRANT_ADMIN_PRIVILEGE` emits `USER_EMAIL` without `ROLE_NAME`) in `protoPayload.metadata.event[].parameter[]` and validate against an approved break-glass or IAM ticket immediately.
 2. Trace the initiating admin's preceding [Cloud Identity login](/events/gcp-workspace-login-success/) for suspicious IP, missing 2SV, or session hijacking.
 3. Check for immediate follow-on abuse across both Cloud Identity and GCP: [2SV disablement / Domain-Wide Delegation](/events/gcp-workspace-admin-2sv-and-dwd/), [GCP IAM policy bindings](/events/gcp-add-iam-policy-binding/), [Org Policy weakening](/events/gcp-orgpolicy-updatepolicy/), or [Workload Identity Federation backdoors](/events/gcp-iam-createworkloadidentitypoolprovider/).
 4. Revoke unauthorized Super Admin assignments immediately, reset sessions for both grantor and grantee, and audit all GCP Organization IAM bindings.
@@ -110,5 +110,5 @@ Google Cloud Audit Logs synced from Google Workspace / Cloud Identity (**Organiz
 ### Sources
 
 - [Google Workspace Admin SDK: Admin audit log events (DELEGATED_ADMIN_SETTINGS)](https://developers.google.com/admin-sdk/reports/v1/appendix/activity/admin-delegated-admin-settings)
-- [Google Cloud: Share Google Workspace audit logs with Cloud Logging](https://cloud.google.com/logging/docs/audit/configure-data-access#workspace-audit-logs)
+- [Google Cloud: Google Workspace Audit Logs in Cloud Logging](https://cloud.google.com/logging/docs/audit/gsuite-audit)
 - [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

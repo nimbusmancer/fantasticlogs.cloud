@@ -8,7 +8,7 @@ techniques:
 csp: GCP
 service: GCP - Compute Engine
 tags: ["GCP", "Compute Engine"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact Compute Engine disks.setIamPolicy request/serviceData nesting awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud Compute Engine Audit Logging docs; MITRE ATT&CK v19.1). Sample is synthetic; exact Compute Engine disks.setIamPolicy request/response policy nesting awaits lab capture."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ Unauthorized disk-level IAM grants expose sensitive persistent disks to an exter
 
 ### Log Source
 
-Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: compute.googleapis.com` and `protoPayload.methodName: v1.compute.disks.setIamPolicy` (API version prefix may be `beta` or `v1`). Admin Activity logs are enabled by default in `_Required`. Check `protoPayload.status` and compare `serviceData.policyDelta.bindingDeltas` with full policy bindings.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: compute.googleapis.com` and `protoPayload.methodName: v1.compute.disks.setIamPolicy` (API version prefix may be `beta` or `v1`). Admin Activity logs are enabled by default in `_Required`. **Important schema difference:** unlike Cloud Resource Manager and IAM Service Account `SetIamPolicy`, Compute Engine resource-level IAM writes (`disks.setIamPolicy`, `snapshots.setIamPolicy`) do **not** populate `protoPayload.serviceData.policyDelta.bindingDeltas`—inspect `protoPayload.request.policy.bindings` and `protoPayload.response.bindings` directly.
 
 ### Key Fields
 
@@ -29,8 +29,7 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 | --- | --- |
 | `protoPayload.authenticationInfo.principalEmail` | Identity modifying the persistent disk's IAM policy. |
 | `protoPayload.resourceName` | Target disk path (`projects/{project}/zones/{zone}/disks/{disk}`). |
-| `protoPayload.serviceData.policyDelta.bindingDeltas` | Added or removed disk IAM bindings (`action`, `role`, `member`). |
-| `protoPayload.request.policy.bindings`, `protoPayload.response.bindings` | Full submitted and returned disk policy bindings. |
+| `protoPayload.request.policy.bindings`, `protoPayload.response.bindings` | Full submitted and returned disk policy bindings (Compute Engine omits `serviceData.policyDelta`, so alert directly on `bindings[]`). |
 | `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `compute.disks.setIamPolicy` permission and any failure status. |
 | `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
 | `resource.labels.disk_id`, `resource.labels.zone`, `timestamp`, `logName` | Numeric disk ID, zone, event time, and Admin Activity stream. |
@@ -38,13 +37,13 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 ### What to Investigate
 
 1. Confirm the outcome and verify caller, target disk, and timing against approved backup, disaster-recovery, or image-sharing workflows.
-2. Inspect `bindingDeltas` for external service accounts, unfamiliar users, or broad storage roles (`roles/compute.storageAdmin`, `roles/compute.admin`, `roles/owner`).
+2. Inspect `request.policy.bindings` / `response.bindings` for external service accounts, unfamiliar users, or broad storage roles (`roles/compute.storageAdmin`, `roles/compute.admin`, `roles/owner`).
 3. Check whether the disk is encrypted with a Cloud KMS CMEK key (which also restricts unauthorized cross-project copies) and whether `constraints/iam.allowedPolicyMemberDomains` applies.
 4. Search Compute Engine Admin Activity logs for follow-up [compute.snapshots.insert](/events/gcp-compute-snapshots-insert/), `compute.images.insert`, or `compute.instances.attachDisk` calls referencing this disk before concluding data exfiltration.
 
 ### Sample Event
 
-**Synthetic scenario.** `draco@fantasticlogs.cloud` grants `roles/compute.storageAdmin` on `phoenix-backup-disk-001` to an external service account `attacker@draco-external-666.iam.gserviceaccount.com`. No snapshot, image creation, or data read is shown. Exact Compute Engine `disks.setIamPolicy` request wrapper (`policy` vs. `zoneSetPolicyRequest`) and `serviceData` nesting remain unverified against a live lab capture.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` grants `roles/compute.storageAdmin` on `phoenix-backup-disk-001` to an external service account `attacker@draco-external-666.iam.gserviceaccount.com`. No snapshot, image creation, or data read is shown. Exact Compute Engine `disks.setIamPolicy` request wrapper (`policy` vs. `zoneSetPolicyRequest`) remains unverified against a live lab capture.
 
 ```json
 {
@@ -103,18 +102,6 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
         }
       ],
       "etag": "ZGlzay1hZnRlcg=="
-    },
-    "serviceData": {
-      "@type": "type.googleapis.com/google.iam.v1.logging.AuditData",
-      "policyDelta": {
-        "bindingDeltas": [
-          {
-            "action": "ADD",
-            "role": "roles/compute.storageAdmin",
-            "member": "serviceAccount:attacker@draco-external-666.iam.gserviceaccount.com"
-          }
-        ]
-      }
     },
     "resourceLocation": {
       "currentLocations": [

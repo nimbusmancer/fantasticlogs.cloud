@@ -8,7 +8,7 @@ techniques:
 csp: GCP
 service: GCP - Organization Policy
 tags: ["GCP", "Organization Policy"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact OrgPolicy v2 UpdatePolicy request/response fields await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud Organization Policy API v2 PolicySpec & Audit Logging docs; MITRE ATT&CK v19.1). Sample is synthetic; exact OrgPolicy v2 UpdatePolicy request/response fields await lab capture."
 ---
 
 ### Event
@@ -17,7 +17,7 @@ reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE A
 
 ### Security Context
 
-Weakening an Organization Policy constraint — or adding a child project override with `inheritFromParent: false` and `enforce: false` — strips away preventive security guardrails across the target scope (`T1484`, GCP direct parity with AWS `organizations:UpdatePolicy` and Azure `policyExemptions/write`). Attackers with `roles/orgpolicy.policyAdmin` routinely relax `disableServiceAccountKeyCreation` or `allowedPolicyMemberDomains` immediately before creating persistence keys or sharing resources externally.
+Weakening an Organization Policy constraint — overriding a boolean guardrail on a child project via `spec.rules[].enforce: false` or breaking inheritance on a list constraint via `spec.inheritFromParent: false` (e.g., `allowAll: true`) — strips away preventive security guardrails across the target scope (`T1484`, GCP direct parity with AWS `organizations:UpdatePolicy` and Azure `policyExemptions/write`). Attackers with `roles/orgpolicy.policyAdmin` routinely relax `disableServiceAccountKeyCreation` or `allowedPolicyMemberDomains` immediately before creating persistence keys or sharing resources externally.
 
 ### Log Source
 
@@ -29,21 +29,21 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 | --- | --- |
 | `protoPayload.authenticationInfo.principalEmail` | Identity modifying the Organization Policy guardrail. |
 | `protoPayload.resourceName` | Target scope and constraint name (`projects|folders|organizations/{id}/policies/{constraint}`). |
-| `protoPayload.request.policy.spec.rules` | Updated enforcement rules (`enforce: false`, `allowAll: true`, or added external domains/exceptions). |
-| `protoPayload.request.policy.spec.inheritFromParent`, `protoPayload.request.policy.spec.reset` | Whether the child scope broke inheritance from parent organization guardrails (`inheritFromParent: false`). |
+| `protoPayload.request.policy.spec.rules` | Updated enforcement rules (`enforce: false` overrides boolean constraints directly; `allowAll: true` or added values weaken list constraints). |
+| `protoPayload.request.policy.spec.inheritFromParent`, `protoPayload.request.policy.spec.reset` | `inheritFromParent` applies **only to list constraints** (not boolean constraints—do not gate boolean guardrail detections on `inheritFromParent: false`); `spec.reset: true` reverts a scope to inherit parent enforcement (omitted in the override sample below). |
 | `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `orgpolicy.policies.update` permission and any failure status. |
 | `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent`, `timestamp` | Source IP, CLI/IaC client string, and modification time. |
 
 ### What to Investigate
 
 1. Confirm the outcome and compare the relaxed constraint (`resourceName`) and scope (`organizations/*`, `folders/*`, `projects/*`) against approved governance exception tickets.
-2. Inspect `spec.rules` and `inheritFromParent` — breaking inheritance on `iam.disableServiceAccountKeyCreation`, `iam.allowedPolicyMemberDomains`, `storage.publicAccessPrevention`, or `compute.vmExternalIpAccess` is a high-severity guardrail bypass.
+2. Inspect `spec.rules` (for `enforce: false` on boolean constraints such as `iam.disableServiceAccountKeyCreation` or `storage.publicAccessPrevention`, and `allowAll: true` / `inheritFromParent: false` on list constraints such as `iam.allowedPolicyMemberDomains` or `compute.vmExternalIpAccess`)—any unplanned relaxation is a high-severity guardrail bypass.
 3. Search immediately after `timestamp` inside the relaxed scope for the exact abuse the guardrail previously prevented: [google.iam.admin.v1.CreateServiceAccountKey](/events/gcp-google-iam-admin-v1-createserviceaccountkey/), [storage.setIamPermissions](/events/gcp-storage-setiampermissions/), [compute.instances.addAccessConfig](/events/gcp-compute-instances-addaccessconfig/), or [add-iam-policy-binding](/events/gcp-add-iam-policy-binding/).
 4. Check for companion [OrgPolicy.DeletePolicy](/events/gcp-orgpolicy-deletepolicy/) or [AccessContextManager.UpdateServicePerimeter](/events/gcp-accesscontextmanager-updateserviceperimeter/) events from the same principal.
 
 ### Sample Event
 
-**Synthetic scenario.** `draco@fantasticlogs.cloud` relaxes `iam.disableServiceAccountKeyCreation` on `projects/fantasticlogs-prod` by setting `inheritFromParent: false` and `enforce: false`. Subsequent key creation is not shown in this policy-update record alone. Exact OrgPolicy v2 `spec` and `etag` fields remain unverified against a live lab capture.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` overrides the boolean constraint `iam.disableServiceAccountKeyCreation` on `projects/fantasticlogs-prod` by setting `spec.rules[].enforce: false` (`inheritFromParent` is valid only for list constraints and `spec.reset` is absent because this is an active override). Subsequent key creation is not shown in this policy-update record alone. Exact OrgPolicy v2 `spec` and `etag` fields remain unverified against a live lab capture.
 
 ```json
 {
@@ -77,7 +77,6 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
       "policy": {
         "name": "projects/fantasticlogs-prod/policies/iam.disableServiceAccountKeyCreation",
         "spec": {
-          "inheritFromParent": false,
           "rules": [
             {
               "enforce": false
@@ -90,7 +89,6 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
       "@type": "type.googleapis.com/google.cloud.orgpolicy.v2.Policy",
       "name": "projects/fantasticlogs-prod/policies/iam.disableServiceAccountKeyCreation",
       "spec": {
-        "inheritFromParent": false,
         "rules": [
           {
             "enforce": false

@@ -8,7 +8,7 @@ techniques:
 csp: GCP
 service: GCP - BigQuery
 tags: ["GCP", "BigQuery"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; BigQuery google.iam.v1.IAMPolicy.SetIamPolicy bindingDeltas vs. dataset.patch ACL serialization awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud BigQuery access control & Audit Logging reference; MITRE ATT&CK v19.1). Sample is synthetic; BigQuery google.iam.v1.IAMPolicy.SetIamPolicy bindingDeltas vs. dataset.patch ACL serialization awaits lab capture."
 ---
 
 ### Event
@@ -32,13 +32,13 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
 | `protoPayload.serviceData.policyDelta.bindingDeltas` | Added/removed `role` and `member` pairs (alert on external domains, `@gmail.com`, `allUsers`, or `dataViewer`/`dataOwner`). |
 | `protoPayload.authenticationInfo.principalEmail` | Principal sharing the table; verify against approved data-governance workflows. |
 | `protoPayload.requestMetadata.callerIp` | Source IP submitting the IAM change; correlate with `callerSuppliedUserAgent`. |
-| `timestamp` | Start of external exposure window; correlate with BigQuery `DATA_READ` / `tabledata.list` logs if enabled. |
+| `timestamp` | Start of external exposure window; correlate with BigQuery Data Access logs (`BigQueryAuditMetadata.TableDataRead`—enabled by default and cannot be disabled via IAM `AuditConfig`, requiring `roles/logging.privateLogViewer` to read in `_Default`). |
 
 ### What to Investigate
 
 1. Inspect `bindingDeltas` / `request.policy.bindings` for external user emails, external project service accounts, `allUsers`, or `allAuthenticatedUsers`.
 2. Check for companion dataset ACL edits (`DatasetService.PatchDataset` / `UpdateDataset`), [BigQuery query/extract jobs](/events/gcp-bigquery-jobs-insert/), and [Cloud KMS SetIamPolicy](/events/gcp-cloudkms-setiampolicy/) (if the table is CMEK-encrypted) or [VPC-SC perimeter weakening](/events/gcp-accesscontextmanager-updateserviceperimeter/).
-3. Search BigQuery Data Access logs (`bigquery.readsessions.create`, `jobservice.jobcompleted`) for reads against the shared table originating from external projects.
+3. Search always-on BigQuery Data Access logs (`cloudaudit.googleapis.com%2Fdata_access`, `protoPayload.serviceName="bigquery.googleapis.com"`) for modern `BigQueryAuditMetadata` (`TableDataRead` / `JobChange`) and Storage Read API `google.cloud.bigquery.storage.v1.BigQueryRead.CreateReadSession` reads against the shared table originating from external projects.
 4. Revoke unauthorized bindings immediately and enforce `constraints/iam.allowedPolicyMemberDomains` via Organization Policy to block sharing outside trusted domains.
 
 ### Sample Event
@@ -102,6 +102,6 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
 
 ### Sources
 
-- [Google BigQuery: Controlling access to tables with IAM](https://cloud.google.com/bigquery/docs/table-access-controls-intro)
+- [Google BigQuery: Access control with IAM](https://cloud.google.com/bigquery/docs/access-control)
 - [BigQuery Audit Logging](https://cloud.google.com/bigquery/docs/reference/auditlogs)
 - [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)

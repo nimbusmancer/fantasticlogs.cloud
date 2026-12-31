@@ -9,12 +9,12 @@ techniques:
 csp: GCP
 service: GCP - Cloud KMS
 tags: ["GCP", "Cloud KMS", "IAM", "Encryption"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; Cloud KMS SetIamPolicy bindingDeltas nesting awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud KMS Audit Logging docs; MITRE ATT&CK v19.1). Sample is synthetic; Cloud KMS SetIamPolicy bindingDeltas nesting awaits lab capture."
 ---
 
 ### Event
 
-Updates the resource-level IAM policy (`google.cloud.kms.v1.KeyManagementService.SetIamPolicy`) on a Google Cloud KMS key ring or individual `CryptoKey`, adding or removing roles such as `roles/cloudkms.cryptoKeyDecrypter`, `roles/cloudkms.cryptoKeyEncrypterDecrypter`, `roles/cloudkms.admin`, or `roles/cloudkms.signerVerifier`. Resource-level KMS bindings can grant cryptographic permissions directly to external Google accounts, external-project service accounts, or `allAuthenticatedUsers` without modifying project-level IAM policies.
+Updates the resource-level IAM policy (`protoPayload.serviceName: cloudkms.googleapis.com`, unqualified short `protoPayload.methodName: SetIamPolicy`; RPC interface `google.iam.v1.IAMPolicy.SetIamPolicy`) on a Google Cloud KMS key ring or individual `CryptoKey`, adding or removing roles such as `roles/cloudkms.cryptoKeyDecrypter`, `roles/cloudkms.cryptoKeyEncrypterDecrypter`, `roles/cloudkms.admin`, or `roles/cloudkms.signerVerifier`. Resource-level KMS bindings can grant cryptographic permissions directly to external Google accounts, external-project service accounts, or `allAuthenticatedUsers` without modifying project-level IAM policies.
 
 ### Security Context
 
@@ -22,13 +22,13 @@ Granting `roles/cloudkms.cryptoKeyDecrypter` or `roles/cloudkms.admin` to an una
 
 ### Log Source
 
-Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: cloudkms.googleapis.com` and `protoPayload.methodName: google.cloud.kms.v1.KeyManagementService.SetIamPolicy`. Inspect `protoPayload.serviceData.policyDelta.bindingDeltas[]` (or `request.policy.bindings[]`).
+Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: cloudkms.googleapis.com` and unqualified short `protoPayload.methodName: SetIamPolicy` (do **not** filter on `google.cloud.kms.v1.KeyManagementService.SetIamPolicy`). Cloud KMS emits dedicated monitored resource types `cloudkms_cryptokey` (for CryptoKey policies) or `cloudkms_keyring` (for KeyRing policies). Inspect `protoPayload.serviceData.policyDelta.bindingDeltas[]` (or `request.policy.bindings[]`).
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.methodName` | Modifies Cloud KMS key or key-ring IAM permissions (`google.cloud.kms.v1.KeyManagementService.SetIamPolicy`). |
+| `protoPayload.methodName` | Unqualified short KMS IAM policy update method (`SetIamPolicy`, paired with `serviceName: cloudkms.googleapis.com`). |
 | `protoPayload.resourceName` | Exact KMS key ring or `cryptoKey` whose cryptographic access policy changed. |
 | `protoPayload.authenticationInfo.principalEmail` | Actor modifying key permissions; distinguish Terraform/IaC principals from interactive callers. |
 | `protoPayload.serviceData.policyDelta.bindingDeltas` | Exact added/removed `role` and `member` pairs (alert on external domains, `cryptoKeyDecrypter`, or `cloudkms.admin`). |
@@ -63,7 +63,7 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
       "destinationAttributes": {}
     },
     "serviceName": "cloudkms.googleapis.com",
-    "methodName": "google.cloud.kms.v1.KeyManagementService.SetIamPolicy",
+    "methodName": "SetIamPolicy",
     "authorizationInfo": [
       {
         "resource": "projects/fantasticlogs-prod/locations/us-central1/keyRings/prod-keyring/cryptoKeys/prod-data-cmek",
@@ -88,11 +88,12 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
   },
   "insertId": "evt030000000006",
   "resource": {
-    "type": "audited_resource",
+    "type": "cloudkms_cryptokey",
     "labels": {
       "project_id": "fantasticlogs-prod",
-      "method": "google.cloud.kms.v1.KeyManagementService.SetIamPolicy",
-      "service": "cloudkms.googleapis.com"
+      "location": "us-central1",
+      "key_ring_id": "prod-keyring",
+      "crypto_key_id": "prod-data-cmek"
     }
   },
   "timestamp": "2026-04-16T10:18:09.320000Z",
@@ -105,5 +106,5 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
 ### Sources
 
 - [Google Cloud KMS API: SetIamPolicy](https://cloud.google.com/kms/docs/reference/rpc/google.iam.v1#google.iam.v1.IAMPolicy.SetIamPolicy)
-- [Cloud KMS Audit Logging](https://cloud.google.com/kms/docs/logging)
+- [Cloud KMS Audit Logging](https://docs.cloud.google.com/kms/docs/audit-logging)
 - [MITRE ATT&CK T1098.003](https://attack.mitre.org/techniques/T1098/003/)

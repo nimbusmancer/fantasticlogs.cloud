@@ -8,12 +8,12 @@ techniques:
 csp: GCP
 service: GCP - Secret Manager
 tags: ["GCP", "Secret Manager"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact DestroySecretVersion response fields await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud Secret Manager v1 SecretVersion.State REST reference & delayed-destruction docs; MITRE ATT&CK v19.1). Sample is synthetic; exact DestroySecretVersion response fields await lab capture."
 ---
 
 ### Event
 
-`google.cloud.secretmanager.v1.SecretManagerService.DestroySecretVersion` destroys the cryptographic payload of a single Secret Manager secret version while leaving the parent secret resource and other versions intact. Without a configured `versionDestroyTtl`, destruction is immediate and irreversible (`state: DESTROYED`); when delayed destruction is configured on the parent secret, the version is disabled and scheduled (`state: DESTROY_SCHEDULED` with `scheduledDestroyTime`), allowing recovery via `EnableSecretVersion` before the deadline.
+`google.cloud.secretmanager.v1.SecretManagerService.DestroySecretVersion` destroys the cryptographic payload of a single Secret Manager secret version while leaving the parent secret resource and other versions intact. Without a configured `versionDestroyTtl`, destruction is immediate and irreversible (`state: DESTROYED` with `destroyTime` populated); when delayed destruction (`versionDestroyTtl`) is configured on the parent secret, `DestroySecretVersion` transitions the version to `state: DISABLED` and populates `scheduledDestroyTime` (valid `SecretVersion.State` values are only `ENABLED`, `DISABLED`, `DESTROYED`, and `STATE_UNSPECIFIED`—there is no `DESTROY_SCHEDULED` state), allowing recovery via `EnableSecretVersion` before `scheduledDestroyTime` elapses.
 
 ### Security Context
 
@@ -29,7 +29,7 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 | --- | --- |
 | `protoPayload.authenticationInfo.principalEmail` | Identity destroying the secret version. |
 | `protoPayload.resourceName`, `protoPayload.request.name` | Target secret and specific version number (`versions/2`). |
-| `protoPayload.response.state`, `protoPayload.response.destroyTime` | Confirms immediate `DESTROYED` vs. delayed `DESTROY_SCHEDULED` state and timestamp. |
+| `protoPayload.response.state`, `protoPayload.response.destroyTime`, `protoPayload.response.scheduledDestroyTime` | Immediate destruction emits `state: "DESTROYED"` with `destroyTime`; delayed destruction (`versionDestroyTtl`) emits `state: "DISABLED"` with `scheduledDestroyTime` populated (do not filter on a nonexistent `"DESTROY_SCHEDULED"` state). |
 | `protoPayload.request.etag` | Optional concurrency control etag supplied on the request. |
 | `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `secretmanager.versions.destroy` permission and any failure status. |
 | `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
@@ -37,7 +37,7 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 
 ### What to Investigate
 
-1. Confirm the outcome and check `protoPayload.response.state`: if `DESTROY_SCHEDULED`, evaluate immediately whether to cancel destruction via `EnableSecretVersion`.
+1. Confirm the outcome and check `protoPayload.response.state` and `protoPayload.response.scheduledDestroyTime`: if `state == "DISABLED"` with `scheduledDestroyTime` populated, evaluate immediately whether to cancel delayed destruction via `EnableSecretVersion` before the deadline.
 2. Verify whether the destroyed version was the active production version (or a pinned version referenced by workloads) and compare actor and timing with approved rotation schedules.
 3. Search prior Data Access logs for [SecretManagerService.AccessSecretVersion](/events/gcp-secretmanagerservice-accesssecretversion/) and nearby Admin Activity logs for [secretmanager.secrets.delete](/events/gcp-secretmanager-secrets-delete/) by the same principal.
 4. Check application logs for `FAILED_PRECONDITION` errors when fetching the destroyed version, and rotate credentials on downstream systems if prior unauthorized reads occurred.

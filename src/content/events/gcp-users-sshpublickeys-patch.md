@@ -9,7 +9,7 @@ techniques:
 csp: GCP
 service: GCP - OS Login
 tags: ["GCP", "OS Login"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). No native Cloud Audit Log sample included; Google documents UpdateSshPublicKey as unlogged."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud OS Login view-audit-logs docs; MITRE ATT&CK v19.1). No native Cloud Audit Log sample included; Google documents UpdateSshPublicKey as unlogged."
 ---
 
 ### Event
@@ -22,7 +22,7 @@ Extending or removing the expiration of an ephemeral or expiring SSH key in OS L
 
 ### Log Source
 
-**Native Cloud Audit Log blind spot:** Google explicitly lists `google.cloud.oslogin.v1.OsLoginService.UpdateSshPublicKey` (alongside [users.importSshPublicKey](/events/gcp-users-importsshpublickey/)) under OS Login methods that **do not generate Cloud Audit Logs**. Enabling `oslogin.googleapis.com` Data Access logging does not produce records for explicitly unlogged methods. Compensate with guest `sshd` / PAM authentication logs, IAP tunnel logs, and periodic authorized OS Login profile snapshots.
+**Native Cloud Audit Log blind spot:** Google explicitly lists `google.cloud.oslogin.v1.OsLoginService.UpdateSshPublicKey` (alongside `CreateSshPublicKey`, `DeleteSshPublicKey`, `GetSshPublicKey`, `GetLoginProfile`, `ProvisionPosixAccount`, and `DeletePosixAccount`) under OS Login methods that **do not generate Cloud Audit Logs** (by contrast, [users.importSshPublicKey](/events/gcp-users-importsshpublickey/) is documented under opt-in `DATA_WRITE`). Enabling `oslogin.googleapis.com` Data Access logging does not produce records for explicitly unlogged methods. Compensate with guest `sshd` / PAM authentication logs, IAP tunnel logs, and periodic authorized OS Login profile snapshots.
 
 ### Key Fields
 

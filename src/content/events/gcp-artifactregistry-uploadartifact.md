@@ -8,7 +8,7 @@ techniques:
 csp: GCP
 service: GCP - Artifact Registry
 tags: ["GCP", "Artifact Registry", "Containers", "Supply Chain"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; Artifact Registry Data Access Docker-PutManifest methodName and resourceName formatting await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud Artifact Registry audit logging & Monitored Resource docs; MITRE ATT&CK v19.1). Sample is synthetic; Artifact Registry Data Access Docker-PutManifest methodName and resourceName formatting await lab capture."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ Implanting a trojanized container image into a production Artifact Registry repo
 
 ### Log Source
 
-Google Cloud Audit Logs (**Data Access `DATA_WRITE`**, disabled by default, `cloudaudit.googleapis.com%2Fdata_access`) with `protoPayload.serviceName: artifactregistry.googleapis.com`. For cross-format detection across Docker, Maven, npm, and Python repositories, filter on `protoPayload.authorizationInfo[].permission == "artifactregistry.repositories.uploadArtifacts"` or monitor format-specific `methodName` values (`Docker-PutManifest`, `Maven-Artifact-Upload`, etc.) alongside `ArtifactRegistry.SetIamPolicy` for repository exposure.
+Google Cloud Audit Logs (**Data Access `DATA_WRITE`**, disabled by default, `cloudaudit.googleapis.com%2Fdata_access`, `resource.type: "audited_resource"`) with `protoPayload.serviceName: artifactregistry.googleapis.com` (reading `_Default` Data Access logs requires `roles/logging.privateLogViewer`; note that separate Artifact Registry platform request logs under `artifactregistry.googleapis.com/requests` use `resource.type: "artifactregistry.googleapis.com/Repository"`). For cross-format detection across Docker, Maven, npm, and Python repositories, filter on `protoPayload.authorizationInfo[].permission == "artifactregistry.repositories.uploadArtifacts"` or monitor format-specific `methodName` values (`Docker-PutManifest`, `Maven-Artifact-Upload`, etc.) alongside `google.devtools.artifactregistry.v1.ArtifactRegistry.SetIamPolicy` for repository exposure.
 
 ### Key Fields
 
@@ -75,11 +75,11 @@ Google Cloud Audit Logs (**Data Access `DATA_WRITE`**, disabled by default, `clo
   },
   "insertId": "evt030000000005",
   "resource": {
-    "type": "artifact_registry_repository",
+    "type": "audited_resource",
     "labels": {
       "project_id": "fantasticlogs-prod",
-      "location": "us-central1",
-      "repository_name": "prod-containers"
+      "service": "artifactregistry.googleapis.com",
+      "method": "Docker-PutManifest"
     }
   },
   "timestamp": "2026-04-16T10:14:11.410000Z",
