@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - CloudTrail
 tags: ["AWS", "CloudTrail"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -27,7 +27,7 @@ An unexpected successful stop can interrupt the evidence pipeline used by invest
 
 Look for `eventSource: cloudtrail.amazonaws.com` and `eventName: StopLogging` in CloudTrail management events. For a retained trail feed, include write management events in its collection settings.
 
-**Collection boundary:** stopping a trail does not stop CloudTrail Event history, which independently retains 90 days of regional management events. Other trails (such as an organization trail) may also retain evidence. Event history does not recover missing data events. Avoid assuming the stop request is the final record delivered, or that all later activity is invisible.
+**Collection boundary:** stopping a trail does not stop CloudTrail Event history, which independently retains 90 days of regional management events (note: the Event history console defaults to filtering `Read only = false`, so clear that filter when hunting read-only recon). Member accounts cannot stop an organization trail (`NotOrganizationMasterAccountException` — only the management account or delegated administrator in the home Region can), and `StopLogging` does not affect CloudTrail Lake Event Data Stores (`StopEventDataStoreIngestion` / `DeleteEventDataStore`). Event history does not recover missing data events. Avoid assuming the stop request is the final record delivered, or that all later activity is invisible.
 
 ### Key Fields
 

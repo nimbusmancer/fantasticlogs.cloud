@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -17,7 +17,7 @@ Permanently deletes a long-term IAM access key (`AKIA*`); deleted keys cannot be
 
 ### Security Context
 
-Unauthorized deletion can disrupt workloads or lock out administrators relying on programmatic credentials (`T1531`). Planned key rotation and offboarding routinely delete old keys. Other access keys, console passwords, and active STS sessions must be evaluated separately.
+Unauthorized deletion can disrupt workloads or lock out administrators relying on programmatic credentials (`T1531`). Planned key rotation and offboarding routinely delete old keys. Deleting a long-term `AKIA*` key does **not** revoke already-issued temporary `ASIA*` STS sessions (`GetSessionToken` up to 36h, `GetFederationToken` up to 36h, `AssumeRole` up to 12h); revoking active temporary sessions requires an explicit deny policy conditioned on `aws:TokenIssueTime`. Other access keys and console passwords must also be evaluated separately.
 
 ### Log Source
 
@@ -37,12 +37,12 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazo
 ### What to Investigate
 
 1. Confirm the outcome and match the caller, target user, and timing to an approved key-rotation or incident-response ticket.
-2. Check the deleted key's prior usage (`GetAccessKeyLastUsed`) to identify affected automation or operators.
+2. Query historical CloudTrail logs (`userIdentity.accessKeyId == requestParameters.accessKeyId`) or a pre-deletion IAM Credential Report to identify affected automation or operators (`GetAccessKeyLastUsed` returns HTTP 404 `NoSuchEntity` once a key is deleted).
 3. Correlate [CreateAccessKey](/events/aws-createaccesskey/) and [UpdateAccessKey](/events/aws-updateaccesskey/) to distinguish planned rotation from unilateral lockout.
 
 ### Sample Event
 
-**Synthetic scenario.** An IAM user (`hermione`), authenticated via an MFA-verified temporary IAM user session (`ASIA` key with `sessionContext`), permanently deletes an `AKIA` access key belonging to `ron`. Exact CloudTrail serialization has not been verified against a lab capture.
+**Synthetic scenario.** An IAM user (`hermione`), authenticated via an MFA-verified temporary IAM user session (`ASIA` key with `sessionContext`), permanently deletes an `AKIA` access key belonging to `ron`. No error fields are shown on success; exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {

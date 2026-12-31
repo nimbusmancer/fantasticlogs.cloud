@@ -9,7 +9,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering, modifiedProperties serialization, and resourceId presence await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and resourceId presence await lab capture."
 ---
 
 ### Event
@@ -22,7 +22,7 @@ Unauthorized app-role grants can expand workload privileges (`T1098.003`). The s
 
 ### Log Source
 
-Microsoft Entra directory audit logs with `activityDisplayName: Add app role assignment to service principal` and `category: ApplicationManagement`. Check `result`/`resultReason` and correlate stable object IDs. The sample uses Microsoft Graph `directoryAudit`-style JSON; Azure Monitor `AuditLogs` exports use different field names and casing.
+Microsoft Entra directory audit logs with `activityDisplayName: Add app role assignment to service principal` and `category: ApplicationManagement`. Check `result`/`resultReason` and correlate stable object IDs. The sample uses Microsoft Graph `directoryAudit`-style JSON; Azure Monitor Log Analytics `AuditLogs` exports use PascalCase top-level columns (`OperationName`, `Category`, `LoggedByService`, `InitiatedBy`, `TargetResources`, `Result`, `CorrelationId`).
 
 ### Key Fields
 
@@ -30,8 +30,8 @@ Microsoft Entra directory audit logs with `activityDisplayName: Add app role ass
 | --- | --- |
 | `initiatedBy.user.userPrincipalName` | Actor granting the application permission (or `initiatedBy.app.servicePrincipalId` for workload grants); verify authorization independently. |
 | `initiatedBy.user.ipAddress` | Source IP recorded by Entra for the initiating actor; correlate with sign-in records. |
-| `targetResources[].id` | Recipient service-principal object ID; do not confuse client `appId` with the tenant-local service-principal object ID. |
-| `targetResources[].modifiedProperties` | Captures `AppRole.Id`, `AppRole.Value`, and `AppRole.DisplayName`; resolve the role against the resource service principal and verify `resourceId` independently. |
+| `targetResources[].id` | Service-principal object ID recorded on the target resource — production Entra records may list the client SP receiving the grant and/or the resource SP (such as `Microsoft Graph`); do not confuse client `appId` with tenant-local service-principal object IDs. |
+| `targetResources[].modifiedProperties` | Captures `AppRole.Id`, `AppRole.Value`, and `AppRole.DisplayName` (serialized as JSON-quoted strings), and often includes `ServicePrincipal.ObjectID` / `ServicePrincipal.DisplayName` to identify the companion service principal; resolve the role against the resource service principal and verify `resourceId` independently. |
 | `result` | Recorded outcome (`success` or `failure`) alongside `resultReason`. |
 | `correlationId` | Correlates this grant with adjacent directory audit entries and sign-in activity. |
 
@@ -78,18 +78,18 @@ Exact field presence, target ordering, modified-property names, and payload seri
       "modifiedProperties": [
         {
           "displayName": "AppRole.DisplayName",
-          "oldValue": "[]",
-          "newValue": "[\"RoleManagement.ReadWrite.Directory\"]"
+          "oldValue": null,
+          "newValue": "\"Read and write all directory RBAC settings\""
         },
         {
           "displayName": "AppRole.Id",
-          "oldValue": "[]",
-          "newValue": "[\"9e3f62cf-ca93-4989-b6ce-bf83c28f9fe8\"]"
+          "oldValue": null,
+          "newValue": "\"9e3f62cf-ca93-4989-b6ce-bf83c28f9fe8\""
         },
         {
           "displayName": "AppRole.Value",
-          "oldValue": "[]",
-          "newValue": "[\"RoleManagement.ReadWrite.Directory\"]"
+          "oldValue": null,
+          "newValue": "\"RoleManagement.ReadWrite.Directory\""
         },
         {
           "displayName": "Included Updated Properties",

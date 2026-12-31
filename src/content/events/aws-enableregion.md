@@ -10,7 +10,7 @@ techniques:
 csp: AWS
 service: AWS - Account Management
 tags: ["AWS", "Account Management"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -23,7 +23,7 @@ Unexpected activation of previously unused opt-in Regions modifies account-level
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: account.amazonaws.com` and `eventName: EnableRegion`, recorded in `us-east-1`. Verify collection of global-service and `us-east-1` management events across relevant accounts. Inspect `errorCode` and `errorMessage`; requesting activation does not prove completion or downstream resource deployment.
+AWS CloudTrail management event with `eventSource: account.amazonaws.com` and `eventName: EnableRegion`, recorded in `us-east-1`. Verify collection of `us-east-1` management events (via a multi-Region trail or a `us-east-1` trail) across relevant accounts. When invoked from an Organizations management or delegated administrator account with `requestParameters.accountId`, the event is recorded in the calling account's `us-east-1` CloudTrail, not the target member account's standalone trail. Inspect `errorCode` and `errorMessage`; requesting activation does not prove completion or downstream resource deployment.
 
 ### Key Fields
 
@@ -36,14 +36,14 @@ AWS CloudTrail management event with `eventSource: account.amazonaws.com` and `e
 
 ### What to Investigate
 
-1. Confirm the recorded outcome and compare actor, target account, and timing with approved geographic expansion policies or SCPs (`aws:RequestedRegion`).
+1. Confirm the recorded outcome and compare actor, target account, and timing with approved geographic expansion policies or SCPs conditioned on `account:TargetRegion` (because `EnableRegion` executes in `us-east-1`, `aws:RequestedRegion` evaluates to `us-east-1` on `EnableRegion` itself and only constrains subsequent API calls made to the enabled Region).
 2. Check the resulting Region opt-in status (`GetRegionOptStatus`) and subsequent resource creation in `requestParameters.regionName`, rather than assuming immediate usability.
 3. Verify actual CloudTrail delivery and regional security-service coverage (GuardDuty, Config, Security Hub) in the newly enabled Region; inspect regional Event history if propagation delays are suspected.
 4. Correlate caller activity before and after activation for credential compromise or compute/crypto-mining deployment.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests activation of opt-in Region `ap-east-1` using a long-term IAM user access key. The sample does not show completed activation, security-control configuration, or resources deployed there. Exact CloudTrail field presence remains unverified against a captured event.
+**Synthetic scenario.** Draco requests activation of opt-in Region `ap-east-1` using a long-term IAM user access key. Optional `requestParameters.accountId` and error fields are omitted in this single-account success example, and the sample does not show completed activation, security-control configuration, or resources deployed there. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {

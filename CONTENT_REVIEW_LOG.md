@@ -3700,3 +3700,32 @@ Because Pass 2 is a **primary-documentation forensic audit** (synthetic samples 
   - Catalog hygiene sweep: **0** tactic-name tags, **0** `/` or `,` characters in `tags`, **0** broken dotted ATT&CK sub-technique URLs, **0** broken `/events/` internal links, **0** `git diff --check` whitespace errors.
   - ATT&CK Navigator layers (`dist/layers/*.json`): **68** unique techniques in `combined.json` (**58** AWS, **53** Azure, **48** GCP).
 - **Validation Limits:** All remediation work reflects documentation review and synthetic sample validation against AWS, Microsoft Learn, Google Cloud documentation, and MITRE ATT&CK Enterprise v19.1 (`src/data/mitre.ts`); captured-log lab validation against live cloud tenants remains separate. No commits, pushes, merges, or deployments were executed.
+
+
+---
+
+## 2026-12-31 — Round-2 Deep Accuracy Audit: Batch 1 (10 Live-Traffic Events)
+
+**Branch:** `fix/audit-batch-1-live-traffic`
+**Status:** Verified against live official AWS, Microsoft Learn, and Google Cloud documentation; synthetic samples refined (no live lab capture yet).
+**Review level:** Documentation & log-schema precision audit prioritizing the 10 catalog events receiving active organic search/AI referrals (Google, Google Gemini, DuckDuckGo, OpenAI, WeChat).
+
+### Scope and substantive changes
+
+| Event | Severity | Key Changes Applied |
+| --- | --- | --- |
+| [aws-deleteaccesskey.md](src/content/events/aws-deleteaccesskey.md) | Moderate | Replaced impossible post-deletion `GetAccessKeyLastUsed` step (returns HTTP 404 `NoSuchEntity`) with historical CloudTrail (`userIdentity.accessKeyId`) and pre-deletion IAM Credential Report lookups; explicitly documented that deleting an `AKIA*` key does not invalidate active `ASIA*` STS sessions (`aws:TokenIssueTime` explicit deny required); added sample success omission note. |
+| [aws-enableregion.md](src/content/events/aws-enableregion.md) | Moderate | Replaced `aws:RequestedRegion` with `account:TargetRegion` for policies/SCPs restricting `EnableRegion` itself (`EnableRegion` runs in `us-east-1`); documented that Organizations cross-account `EnableRegion` logs in the calling management/delegated-admin account's `us-east-1` trail; clarified `us-east-1` trail collection and sample preamble omissions. |
+| [aws-updatedetector.md](src/content/events/aws-updatedetector.md) | Pass (Minor enrichment) | Added nested `features[].additionalConfiguration` runtime sub-features and Organizations delegated-admin `UpdateMemberDetectors` / `UpdateOrganizationConfiguration` pivots. |
+| [aws-getparameter.md](src/content/events/aws-getparameter.md) | Moderate | Corrected KMS permission scope (`kms:Decrypt` required in caller IAM policy for both `alias/aws/ssm` and CMKs, plus key policy for CMKs); added companion `kms.amazonaws.com` `Decrypt` + `requestParameters.encryptionContext.PARAMETER_ARN` DFIR pivot; updated legacy SSM CloudTrail doc URL (`monitoring-cloudtrail-logs.html` -> `logging-using-cloudtrail.html`). |
+| [aws-getcalleridentity.md](src/content/events/aws-getcalleridentity.md) | Moderate | Corrected `errorCode`/`errorMessage` guidance to state CloudTrail does not log pre-authentication failures (`InvalidClientTokenId`, `ExpiredToken`, `SignatureDoesNotMatch`); noted single-Region trail gap for global `sts.amazonaws.com` calls and sample preamble omission of EC2-only `sessionContext.ec2RoleDelivery`. |
+| [aws-stoplogging.md](src/content/events/aws-stoplogging.md) | Pass (Minor enrichment) | Added Organizations trail authority (`NotOrganizationMasterAccountException`), CloudTrail Lake independence (`StopEventDataStoreIngestion`), and Event History console default `Read only = false` filter note. |
+| [azure-add-app-role-assignment-to-service-principal.md](src/content/events/azure-add-app-role-assignment-to-service-principal.md) | Moderate | Fixed `AppRole.DisplayName` (`"Read and write all directory RBAC settings"`), fixed `modifiedProperties` serialization from JSON arrays (`"[\"...\"]"`) to Entra's JSON-quoted scalar strings (`"\"...\""` with `oldValue: null`), clarified resource vs. client SP entries in `targetResources` + `ServicePrincipal.ObjectID`/`DisplayName`, and listed Log Analytics `AuditLogs` PascalCase column names. |
+| [azure-getblob.md](src/content/events/azure-getblob.md) | Moderate | Fixed 0-indexed `StorageBlobLogs.OperationCount` (`1` -> `0` in sample; updated Step 1 from summing `OperationCount` to `count()` + distinct `ObjectKey`/`Uri`), added `ObjectKey` and `AuthenticationHash` to `Key Fields` (resolving dangling preamble reference), and added `GetUserDelegationKey` (User Delegation SAS) pivot. |
+| [azure-entra-hybrid-sync-agent-change.md](src/content/events/azure-entra-hybrid-sync-agent-change.md) | Critical | Fixed `loggedByService` for `Register connector` from `"Core Directory"` to `"Application Proxy"` (preventing silent SIEM misses); replaced `"type": "Other"` with `"type": "Connector"`; removed undocumented/fabricated `modifiedProperties` keys (`MachineName`, `ExternalIp`, `Feature`, `Status`) and updated Step 1 to verify live connector hosts in Entra admin center / Graph `onPremisesPublishingProfiles`; fixed broken Security deep dive link (`tshoot-*` -> `how-to-connect-pta-security-deep-dive`); added `AuditLogs` column mapping note. |
+| [gcp-iap-authorizeuser.md](src/content/events/gcp-iap-authorizeuser.md) | Moderate | Updated outdated IAP audit doc URL (`audit-log-howto` -> `audit-logging`); expanded Data Access guidance to `DATA_READ` and `DATA_WRITE`; clarified `gce_instance`-specific `resource.labels`; aligned sample preamble VM name (`demiguise-infer-001`) with numeric `instance_id` `6100000000000000011`; fixed `protoPayload.status.code` to specify integer codes (`7` = `PERMISSION_DENIED`, `16` = `UNAUTHENTICATED`). |
+
+### Validation performed
+
+- Validated JSON syntax on all 10 modified sample payloads, verified MITRE ATT&CK v19.1 mappings against `src/data/mitre.ts`, and confirmed clean static build (`ASTRO_TELEMETRY_DISABLED=1 npm run build`).
+- Documentation verification only; captured-log lab validation remains separate.
