@@ -8,7 +8,7 @@ techniques:
 csp: GCP
 service: GCP - Compute Engine
 tags: ["GCP", "Compute Engine", "VPC", "Routing"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; Compute Engine v1.compute.routes.insert request/response LRO fields await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud Compute Engine routes.insert API & audit logging docs; MITRE ATT&CK v19.1). Sample is synthetic; Compute Engine v1.compute.routes.insert request/response LRO fields await lab capture."
 ---
 
 ### Event
@@ -17,7 +17,7 @@ Creates a custom static route (`v1.compute.routes.insert`) inside a Google Cloud
 
 ### Security Context
 
-Inserting a higher-priority or more-specific VPC route bridges network boundaries and bypasses centralized NVA inspection appliances or proxy routing (`T1599`), completing 3-cloud VPC-routing coverage alongside AWS `CreateRoute` and Azure `routeTables/routes/write`. An attacker with `compute.routes.create` can insert a route with `priority: 100` pointing a specific exfiltration CIDR straight to `default-internet-gateway`—or redirect internal workload traffic through an attacker-controlled GCE VM (`nextHopInstance`)—without deleting the existing `0.0.0.0/0` inspection route. Production VPC routes are typically static under IaC, making ad-hoc `compute.routes.insert` calls high-signal alerts.
+Inserting a higher-priority or more-specific VPC route bridges network boundaries and bypasses centralized NVA inspection appliances or proxy routing (`T1599`), completing 3-cloud VPC-routing coverage alongside AWS `CreateRoute` and Azure `routeTables/routes/write`. An attacker with `compute.routes.create` and `compute.networks.updatePolicy` on the target VPC network can insert a route with `priority: 100` pointing a specific exfiltration CIDR straight to `default-internet-gateway`—or redirect internal workload traffic through an attacker-controlled GCE VM (`nextHopInstance`)—without deleting the existing `0.0.0.0/0` inspection route. Production VPC routes are typically static under IaC, making ad-hoc `compute.routes.insert` calls high-signal alerts.
 
 ### Log Source
 
@@ -68,6 +68,11 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
       {
         "resource": "projects/fantasticlogs-prod/global/routes/route-bypass-egress",
         "permission": "compute.routes.create",
+        "granted": true
+      },
+      {
+        "resource": "projects/fantasticlogs-prod/global/networks/prod-shared-vpc",
+        "permission": "compute.networks.updatePolicy",
         "granted": true
       }
     ],

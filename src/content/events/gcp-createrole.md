@@ -9,7 +9,7 @@ techniques:
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact CreateRole audit fields await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud IAM Audit Logging & Monitored Resource docs; MITRE ATT&CK v19.1). Sample is synthetic; exact CreateRole audit fields await lab capture."
 ---
 
 ### Event
@@ -22,7 +22,7 @@ Creating a custom role bundling sensitive permissions (such as `iam.roles.update
 
 ### Log Source
 
-Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: iam.googleapis.com` and `protoPayload.methodName: google.iam.admin.v1.CreateRole`. Admin Activity logs are always enabled in `_Required`. Check `protoPayload.status` for failures and inspect `protoPayload.request.parent` to see whether the role was created at project or organization scope (organization-scoped logs land in the organization's audit log stream).
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`, `resource.type: iam_role`) with `protoPayload.serviceName: iam.googleapis.com` and `protoPayload.methodName: google.iam.admin.v1.CreateRole`. Admin Activity logs are always enabled in `_Required`. Check `protoPayload.status` for failures and inspect `protoPayload.request.parent` (and `resource.labels.role_name`) to see whether the role was created at project or organization scope (organization-scoped logs land in the organization's audit log stream).
 
 ### Key Fields
 
@@ -115,11 +115,10 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
   },
   "insertId": "evt001111101111",
   "resource": {
-    "type": "audited_resource",
+    "type": "iam_role",
     "labels": {
       "project_id": "fantasticlogs-prod",
-      "service": "iam.googleapis.com",
-      "method": "google.iam.admin.v1.CreateRole"
+      "role_name": "projects/fantasticlogs-prod/roles/pipeline_break_glass"
     }
   },
   "timestamp": "2026-04-15T15:32:08.421987Z",

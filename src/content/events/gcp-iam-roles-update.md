@@ -9,7 +9,7 @@ techniques:
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact UpdateRole audit fields await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud IAM Audit Logging & Monitored Resource docs; MITRE ATT&CK v19.1). Sample is synthetic; exact UpdateRole serviceData.permissionDelta fields await lab capture."
 ---
 
 ### Event
@@ -22,15 +22,16 @@ Adding high-impact permissions (such as `resourcemanager.projects.setIamPolicy`,
 
 ### Log Source
 
-Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: iam.googleapis.com` and `protoPayload.methodName: google.iam.admin.v1.UpdateRole`. Admin Activity logs are always enabled in `_Required`. Because `UpdateRole` logs the **new** full `includedPermissions` list rather than a diff, compare it against the prior role version from Cloud Asset Inventory, IaC, or an earlier [CreateRole](/events/gcp-createrole/) / `UpdateRole` record.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`, `resource.type: iam_role`) with `protoPayload.serviceName: iam.googleapis.com` and `protoPayload.methodName: google.iam.admin.v1.UpdateRole`. Admin Activity logs are always enabled in `_Required`. `UpdateRole` explicitly logs a stateless permission diff inside `protoPayload.serviceData.permissionDelta` (`@type: "type.googleapis.com/google.iam.admin.v1.AuditData"`, containing `addedPermissions[]` and `removedPermissions[]`) alongside the updated `includedPermissions` list.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
 | `protoPayload.authenticationInfo.principalEmail` | Identity modifying the custom IAM role. |
-| `protoPayload.resourceName` | Target custom role (`projects/{project}/roles/{role}` or `organizations/{org}/roles/{role}`). |
-| `protoPayload.request.role.includedPermissions`, `protoPayload.response.includedPermissions` | Updated permission set; inspect for newly added escalation primitives (`setIamPolicy`, `actAs`, `getAccessToken`, `serviceAccountKeys.create`, `logging.*`). |
+| `protoPayload.resourceName`, `resource.labels.role_name` | Target custom role (`projects/{project}/roles/{role}` or `organizations/{org}/roles/{role}`) on monitored resource `resource.type: iam_role`. |
+| `protoPayload.serviceData.permissionDelta.addedPermissions`, `removedPermissions` | Primary stateless hunting diff showing exact permissions added to or removed from the custom role (watch `setIamPolicy`, `actAs`, `getAccessToken`, `serviceAccountKeys.create`, `logging.*`). |
+| `protoPayload.request.role.includedPermissions`, `protoPayload.response.includedPermissions` | Full updated permission set on the custom role. |
 | `protoPayload.request.updateMask`, `protoPayload.response.etag` | Modified role fields (`includedPermissions`, `stage`) and new concurrency etag. |
 | `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `iam.roles.update` permission and any failure status. |
 | `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
@@ -38,7 +39,7 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 
 ### What to Investigate
 
-1. Confirm the outcome and diff `includedPermissions` against the prior custom-role definition to identify every newly added permission.
+1. Confirm the outcome and inspect `protoPayload.serviceData.permissionDelta.addedPermissions` (cross-checked against `response.includedPermissions`) to identify every newly added permission.
 2. Query Cloud Asset Inventory / IAM Policy Analyzer to list **every user, group, and service account** currently bound to `protoPayload.resourceName` — especially checking whether `principalEmail` itself holds the role (self-escalation).
 3. Search after `timestamp` for immediate use of the newly added permissions (such as [add-iam-policy-binding](/events/gcp-add-iam-policy-binding/), [google.iam.admin.v1.CreateServiceAccountKey](/events/gcp-google-iam-admin-v1-createserviceaccountkey/), or [google.logging.v2.LoggingServiceV2.DeleteLog](/events/gcp-google-logging-v2-loggingservicev2-deletelog/)).
 4. Review prior [CreateRole](/events/gcp-createrole/) or `UpdateRole` history for the same custom role to determine whether the role was recently staged.
@@ -115,15 +116,22 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
       ],
       "stage": "GA",
       "etag": "QndTQU1QTEVldGFnMTEwMDA9"
+    },
+    "serviceData": {
+      "@type": "type.googleapis.com/google.iam.admin.v1.AuditData",
+      "permissionDelta": {
+        "addedPermissions": [
+          "resourcemanager.projects.setIamPolicy"
+        ]
+      }
     }
   },
   "insertId": "evt001111111000",
   "resource": {
-    "type": "audited_resource",
+    "type": "iam_role",
     "labels": {
       "project_id": "fantasticlogs-prod",
-      "service": "iam.googleapis.com",
-      "method": "google.iam.admin.v1.UpdateRole"
+      "role_name": "projects/fantasticlogs-prod/roles/pipeline_break_glass"
     }
   },
   "timestamp": "2026-04-15T15:38:11.421987Z",

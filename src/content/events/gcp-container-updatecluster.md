@@ -9,12 +9,12 @@ techniques:
 csp: GCP
 service: GCP - GKE
 tags: ["GCP", "GKE", "Kubernetes"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact ClusterManager.UpdateCluster request.update subfields await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud GKE v1 ClusterUpdate API & Audit Logging docs; MITRE ATT&CK v19.1). Sample is synthetic; exact ClusterManager.UpdateCluster request.update subfields await lab capture."
 ---
 
 ### Event
 
-`google.container.v1.ClusterManager.UpdateCluster` modifies cluster-wide configuration on a Google Kubernetes Engine (GKE) cluster via `request.update` — including `desiredMasterAuthorizedNetworksConfig` (who can reach the Kubernetes control-plane API), `desiredLoggingConfig` (enabling or disabling operational and diagnostic component logs such as `SYSTEM_COMPONENTS`, `WORKLOADS`, and `APISERVER` operational logs), `desiredBinaryAuthorization`, `desiredSecurityPostureConfig`, and `desiredNetworkPolicy`. Note that `desiredLoggingConfig` does **not** disable Kubernetes Admin Activity audit logs (`cloudaudit.googleapis.com%2Factivity`), which remain enabled in Google Cloud's `_Required` bucket.
+`google.container.v1.ClusterManager.UpdateCluster` modifies cluster-wide configuration on a Google Kubernetes Engine (GKE) cluster via `request.update` — including `desiredControlPlaneEndpointsConfig.ipEndpointsConfig` (control-plane public endpoint and `authorizedNetworksConfig` CIDR allowlists, which replace the deprecated `desiredMasterAuthorizedNetworksConfig` field), `desiredLoggingConfig` (enabling or disabling operational and diagnostic component logs such as `SYSTEM_COMPONENTS`, `WORKLOADS`, and `APISERVER` operational logs), `desiredBinaryAuthorization`, `desiredSecurityPostureConfig`, and `desiredNetworkPolicy`. Note that `desiredLoggingConfig` does **not** disable Kubernetes Admin Activity audit logs (`cloudaudit.googleapis.com%2Factivity`), which remain enabled in Google Cloud's `_Required` bucket.
 
 ### Security Context
 
@@ -30,7 +30,7 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 | --- | --- |
 | `protoPayload.authenticationInfo.principalEmail` | Identity modifying the GKE cluster configuration. |
 | `protoPayload.resourceName`, `resource.labels.cluster_name` | Target GKE cluster path and cluster name. |
-| `protoPayload.request.update.desiredMasterAuthorizedNetworksConfig` | Changes to control-plane CIDR allowlists (watch for `0.0.0.0/0` or `enabled: false`). |
+| `protoPayload.request.update.desiredControlPlaneEndpointsConfig`, `desiredMasterAuthorizedNetworksConfig` | Changes to control-plane public endpoint exposure (`ipEndpointsConfig.enabled` / `publicEndpoint`) and CIDR allowlists (`ipEndpointsConfig.authorizedNetworksConfig`, replacing deprecated `desiredMasterAuthorizedNetworksConfig`—monitor **both** fields for `0.0.0.0/0` or `enabled: false`). |
 | `protoPayload.request.update.desiredLoggingConfig` | Changes to GKE operational/diagnostic component logs (watch for removed `APISERVER` operational logs, `SYSTEM_COMPONENTS`, or `WORKLOADS`; K8s Admin Activity audit logs stay in `_Required`). |
 | `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `container.clusters.update` permission and immediate API status. |
 | `operation.id`, `operation.first`, `protoPayload.requestMetadata.callerIp`, `timestamp` | LRO correlation ID, source IP, and update time. |
@@ -38,13 +38,13 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 ### What to Investigate
 
 1. Confirm completion (`operation.last: true`) and inspect every `desired*` property inside `protoPayload.request.update` against approved Terraform or cluster-management change tickets.
-2. If `desiredMasterAuthorizedNetworksConfig` opened control-plane access or added an unknown external IP, immediately inspect Kubernetes API audit logs for [io.k8s.authorization.rbac.v1.clusterrolebindings.create](/events/gcp-gke-clusterrolebindings-create/) and [io.k8s.core.v1.pods.exec.create](/events/gcp-gke-pods-exec-create/) from that CIDR.
+2. If `desiredControlPlaneEndpointsConfig.ipEndpointsConfig` (or legacy `desiredMasterAuthorizedNetworksConfig`) opened control-plane public access or added an unknown external IP/CIDR, immediately inspect Kubernetes API audit logs for [io.k8s.authorization.rbac.v1.clusterrolebindings.create](/events/gcp-gke-clusterrolebindings-create/) and [io.k8s.core.v1.pods.exec.create](/events/gcp-gke-pods-exec-create/) from that CIDR.
 3. If `desiredLoggingConfig`, `desiredBinaryAuthorization`, or `desiredSecurityPostureConfig` was weakened, restore controls and check Cloud Logging tampering events ([logging.sinks.update](/events/gcp-logging-sinks-update/), [logging.projects.exclusions.create](/events/gcp-logging-projects-exclusions-create/)).
 4. Review VPC firewall rules ([compute.firewalls.insert](/events/gcp-compute-firewalls-insert/), [compute.firewalls.patch](/events/gcp-compute-firewalls-patch/)) for concurrent network exposure changes.
 
 ### Sample Event
 
-**Synthetic scenario.** `draco@fantasticlogs.cloud` calls `ClusterManager.UpdateCluster` on `niffler-gke-prod` to add `0.0.0.0/0` to `desiredMasterAuthorizedNetworksConfig.cidrBlocks`. Neither operation completion nor subsequent Kubernetes API requests from external IPs are shown in this `first: true` LRO record. Exact `request.update` subfields remain unverified against a live lab capture.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` calls `ClusterManager.UpdateCluster` on `niffler-gke-prod` to add `0.0.0.0/0` to `desiredControlPlaneEndpointsConfig.ipEndpointsConfig.authorizedNetworksConfig.cidrBlocks` (older clients may populate the deprecated `desiredMasterAuthorizedNetworksConfig` field instead; monitor both). Neither operation completion nor subsequent Kubernetes API requests from external IPs are shown in this `first: true` LRO record. Exact `request.update` subfields remain unverified against a live lab capture.
 
 ```json
 {
@@ -77,14 +77,19 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
       "@type": "type.googleapis.com/google.container.v1.UpdateClusterRequest",
       "name": "projects/fantasticlogs-prod/locations/us-central1/clusters/niffler-gke-prod",
       "update": {
-        "desiredMasterAuthorizedNetworksConfig": {
-          "enabled": true,
-          "cidrBlocks": [
-            {
-              "displayName": "temporary-debug",
-              "cidrBlock": "0.0.0.0/0"
+        "desiredControlPlaneEndpointsConfig": {
+          "ipEndpointsConfig": {
+            "enabled": true,
+            "authorizedNetworksConfig": {
+              "enabled": true,
+              "cidrBlocks": [
+                {
+                  "displayName": "temporary-debug",
+                  "cidrBlock": "0.0.0.0/0"
+                }
+              ]
             }
-          ]
+          }
         }
       }
     }

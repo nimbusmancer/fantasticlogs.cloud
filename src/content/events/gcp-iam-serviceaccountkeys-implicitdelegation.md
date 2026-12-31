@@ -8,7 +8,7 @@ techniques:
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact chained delegates authorizationInfo entries await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud IAM Service Account Credentials API Audit Logging docs; MITRE ATT&CK v19.1). Sample is synthetic; exact chained delegates authorizationInfo entries await lab capture."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ Abusing multi-hop delegation chains lets an attacker pivot across intermediate s
 
 ### Log Source
 
-Google Cloud Audit Logs (**Data Access — `DATA_READ`**, `cloudaudit.googleapis.com%2Fdata_access`) with `protoPayload.serviceName: iamcredentials.googleapis.com` and `protoPayload.methodName: GenerateAccessToken` (or `GenerateIdToken`/`SignJwt`/`SignBlob`) where `protoPayload.request.delegates` is non-empty. **Critical blind spot:** `iamcredentials.googleapis.com` Data Access logs are **disabled by default** — enable `DATA_READ` for `iamcredentials.googleapis.com` across both intermediate and target service accounts' projects and hold `roles/logging.privateLogViewer` to inspect them.
+Google Cloud Audit Logs (**Data Access — `DATA_READ`**, `cloudaudit.googleapis.com%2Fdata_access`) with `protoPayload.serviceName: iamcredentials.googleapis.com` and `protoPayload.methodName: GenerateAccessToken` (or `GenerateIdToken`/`SignJwt`/`SignBlob`, which are logged under `ADMIN_READ`) where `protoPayload.request.delegates` is non-empty. **Critical blind spot & enablement trap:** `iamcredentials.googleapis.com` Data Access logs are **disabled by default**, and you **cannot** enable Data Access audit logs independently on `iamcredentials.googleapis.com`—teams must enable `DATA_READ` (and `ADMIN_READ` to cover `GenerateIdToken`/`SignJwt`/`SignBlob`) on **`iam.googleapis.com`** (*Identity and Access Management (IAM) API*) or globally on **`allServices`** across both intermediate and target service accounts' projects/organization, and hold `roles/logging.privateLogViewer` to inspect `_Default`.
 
 ### Key Fields
 

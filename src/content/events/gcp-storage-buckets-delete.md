@@ -8,7 +8,7 @@ techniques:
 csp: GCP
 service: GCP - Cloud Storage
 tags: ["GCP", "Cloud Storage"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact storage.buckets.delete optional fields await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud Storage Soft Delete & buckets.delete docs; MITRE ATT&CK v19.1). Sample is synthetic; exact storage.buckets.delete optional fields await lab capture."
 ---
 
 ### Event
@@ -37,7 +37,7 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 ### What to Investigate
 
 1. Confirm the deletion succeeded (`protoPayload.status` empty/OK) and compare actor, bucket, and timing against approved decommissioning or Terraform runs.
-2. Check immediately whether the bucket is recoverable via Cloud Storage soft-delete (`gcloud storage buckets list --soft-deleted`) before the retention window lapses.
+2. Check immediately whether the bucket is recoverable via Cloud Storage soft-delete (`gcloud storage ls --buckets --soft-deleted --full`, which returns soft-deleted buckets and the generation numbers required for restoration) before the retention window lapses.
 3. Search Data Access logs **before** `timestamp` for bulk [storage.objects.delete](/events/gcp-storage-objects-delete/) or [storage.objects.get](/events/gcp-storage-objects-get/) (exfiltration-then-wipe) calls by the same principal or IP, and inspect prior [storage.setIamPermissions](/events/gcp-storage-setiampermissions/) changes.
 4. Check whether the bucket was a Cloud Logging sink destination ([logging.sinks.delete](/events/gcp-logging-sinks-delete/)), backup repository, or Terraform state backend, and assess downstream impact.
 

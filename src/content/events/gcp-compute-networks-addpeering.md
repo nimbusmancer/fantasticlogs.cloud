@@ -8,7 +8,7 @@ techniques:
 csp: GCP
 service: GCP - Compute Engine
 tags: ["GCP", "Compute Engine", "VPC", "Networking"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; Compute Engine v1.compute.networks.addPeering request.networkPeering serialization awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud Compute Engine Audit Logging & networks.addPeering docs; MITRE ATT&CK v19.1). Sample is synthetic; Compute Engine v1.compute.networks.addPeering LRO request.networkPeering serialization awaits lab capture."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ Peering a production VPC to an attacker-controlled external GCP project bridges 
 
 ### Log Source
 
-Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: compute.googleapis.com` and `protoPayload.methodName: v1.compute.networks.addPeering` (monitor `updatePeering` as well).
+Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: compute.googleapis.com` and `protoPayload.methodName: v1.compute.networks.addPeering` (monitor `updatePeering` as well). Because Compute Engine VPC peering is an asynchronous Long-Running Operation (LRO), correlate `operation.id` from the initial `operation.first: true` (`RUNNING`) record to the completion `operation.last: true` (`DONE`) record to verify peering succeeded and was not asynchronously rejected (for example, by `constraints/compute.restrictVpcPeering` or overlapping subnet CIDRs).
 
 ### Key Fields
 
@@ -31,19 +31,20 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
 | `protoPayload.resourceName` | Local victim VPC network being bridged (`projects/<project>/global/networks/<vpc>`). |
 | `protoPayload.request.networkPeering.network` | Full resource URI of the peer VPC—inspect the peer `projects/<peer-project>` ID for external/unauthorized projects! |
 | `protoPayload.request.networkPeering.exportCustomRoutes` | Reveals whether custom/on-prem VPN/Interconnect routes are also exposed to the peer VPC (`importCustomRoutes` too). |
+| `operation.id`, `operation.first` | Compute Engine LRO correlation ID (`operation.producer: "compute.googleapis.com"`); follow to `operation.last: true` (`DONE`) to verify completion vs. Org Policy or CIDR-overlap errors. |
 | `protoPayload.authenticationInfo.principalEmail` | Principal adding the peering; verify against network IaC service accounts. |
 | `protoPayload.requestMetadata.callerIp` | Source IP issuing the peering request; correlate with `callerSuppliedUserAgent`. |
 
 ### What to Investigate
 
-1. Check the peer project ID inside `request.networkPeering.network` against your GCP Organization project inventory—any external project warrants immediate disconnection.
+1. Correlate `operation.id` to its `operation.last: true` (`DONE`) record to verify peering completed (rather than failing asynchronously under `constraints/compute.restrictVpcPeering` or CIDR overlap), and check the peer project ID inside `request.networkPeering.network` against your GCP Organization project inventory—any external project warrants immediate disconnection.
 2. Check for companion network/perimeter tampering: [compute.routes.insert](/events/gcp-compute-routes-insert/), [compute.firewalls.insert](/events/gcp-compute-firewalls-insert/), [VPC-SC perimeter updates](/events/gcp-accesscontextmanager-updateserviceperimeter/), and [OrgPolicy.UpdatePolicy](/events/gcp-orgpolicy-updatepolicy/) (bypassing `constraints/compute.restrictVpcPeering`).
 3. Inspect VPC Flow Logs on subnets inside the local VPC for RFC 1918 traffic targeting the peer VPC's address space.
 4. Remove unauthorized peerings (`removePeering`) immediately and enforce the `constraints/compute.restrictVpcPeering` Organization Policy restricting peering strictly to your own GCP Organization.
 
 ### Sample Event
 
-**Synthetic scenario.** `draco@fantasticlogs.cloud` peers `prod-shared-vpc` with an external attacker-controlled project's VPC (`projects/malfoy-ext-proj/global/networks/exfil-vpc`) with `exportCustomRoutes: true`. Exact Compute Engine LRO fields remain unverified against a live lab capture.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` starts peering (`operation.first: true`, `status: RUNNING`) `prod-shared-vpc` with an external attacker-controlled project's VPC (`projects/malfoy-ext-proj/global/networks/exfil-vpc`) with `exportCustomRoutes: true`. Completion (`operation.last: true`) is not shown in this start record. Exact Compute Engine LRO fields remain unverified against a live lab capture.
 
 ```json
 {
@@ -101,6 +102,11 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
   "timestamp": "2026-04-16T10:55:44.320000Z",
   "severity": "NOTICE",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Factivity",
+  "operation": {
+    "id": "operation-1776336944320-61b2c3d4e5f61-90a1b2c4",
+    "producer": "compute.googleapis.com",
+    "first": true
+  },
   "receiveTimestamp": "2026-04-16T10:55:44.890000Z"
 }
 ```

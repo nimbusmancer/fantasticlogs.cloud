@@ -11,7 +11,7 @@ techniques:
 csp: GCP
 service: GCP - Cloud Functions
 tags: ["GCP", "Cloud Functions"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; exact v2 FunctionService.UpdateFunction LRO fields await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud Functions v2 audit logging docs; MITRE ATT&CK v19.1). Sample is synthetic; exact v2 FunctionService.UpdateFunction LRO fields await lab capture."
 ---
 
 ### Event
@@ -104,11 +104,11 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
   },
   "insertId": "evt020000000011",
   "resource": {
-    "type": "audited_resource",
+    "type": "cloud_function",
     "labels": {
       "project_id": "fantasticlogs-prod",
-      "service": "cloudfunctions.googleapis.com",
-      "method": "google.cloud.functions.v2.FunctionService.UpdateFunction"
+      "region": "us-central1",
+      "function_name": "billing-webhook-handler"
     }
   },
   "timestamp": "2026-04-16T08:48:33.310000Z",

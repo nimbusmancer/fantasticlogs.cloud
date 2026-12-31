@@ -9,7 +9,7 @@ techniques:
 csp: GCP
 service: GCP - Cloud SQL
 tags: ["GCP", "Cloud SQL", "Backup", "Ransomware"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; cloudsql.backupRuns.delete request fields await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud SQL Admin API & Backup docs; MITRE ATT&CK v19.1). Sample is synthetic; cloudsql.backupRuns.delete LRO request fields await lab capture."
 ---
 
 ### Event
@@ -22,7 +22,7 @@ Deleting Cloud SQL backup runs in bursts—typically followed by `cloudsql.insta
 
 ### Log Source
 
-Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: cloudsql.googleapis.com` and `protoPayload.methodName: cloudsql.backupRuns.delete` (monitor alongside `cloudsql.instances.delete` and `cloudsql.instances.update` toggling `backupConfiguration.enabled: false` or `deletionProtectionEnabled: false`).
+Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: cloudsql.googleapis.com` and `protoPayload.methodName: cloudsql.backupRuns.delete` (monitor alongside `cloudsql.instances.delete` and `cloudsql.instances.update` toggling `backupConfiguration.enabled: false` or `deletionProtectionEnabled: false`). Because `backupRuns.delete` is a Long-Running Operation (LRO), it emits paired start (`operation.first: true`) and completion (`operation.last: true`) audit log entries sharing `operation.id` (`operation.producer: "cloudsql.googleapis.com"`); correlate to `operation.last: true` to confirm deletion succeeded.
 
 ### Key Fields
 
@@ -31,20 +31,21 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
 | `protoPayload.methodName` | Permanent Cloud SQL backup deletion (`cloudsql.backupRuns.delete`; also monitor `cloudsql.instances.delete`). |
 | `protoPayload.resourceName` | Targeted Cloud SQL instance losing backup recovery points. |
 | `protoPayload.request.id` | Numeric backup run ID permanently deleted. |
+| `operation.id`, `operation.first` | LRO correlation ID (`operation.producer: "cloudsql.googleapis.com"`); follow to `operation.last: true` to confirm final deletion outcome. |
 | `protoPayload.authenticationInfo.principalEmail` | Principal deleting database backups; verify authorization immediately. |
 | `protoPayload.requestMetadata.callerIp` | Source IP issuing the deletion; correlate with `callerSuppliedUserAgent`. |
 | `timestamp` | Timeline marker to spot bulk loop deletions across backup runs and instances. |
 
 ### What to Investigate
 
-1. Count all `cloudsql.backupRuns.delete` and `cloudsql.instances.delete` events by `principalEmail` across all GCP projects in the organization.
+1. Confirm deletion completed by correlating `operation.id` to `operation.last: true`, and count all `cloudsql.backupRuns.delete` and `cloudsql.instances.delete` events by `principalEmail` across all GCP projects in the organization.
 2. Check for preceding data extortion or guardrail weakening: [cloudsql.instances.export](/events/gcp-cloudsql-instances-export/), [cloudsql.instances.update](/events/gcp-cloudsql-instances-update/) (`deletionProtectionEnabled: false`), [BackupDR.DeleteBackup](/events/gcp-backupdr-deletebackup/), [compute.snapshots.delete](/events/gcp-compute-snapshots-delete/), and [storage.buckets.update](/events/gcp-storage-buckets-update/).
-3. Verify whether Cloud SQL retained backups (`retainedBackups`), Point-in-Time Recovery (PITR) binary/WAL logs, or cross-project Backup and DR vault copies remain intact.
-4. Enable `deletionProtectionEnabled: true` and `retainedBackups` on all production Cloud SQL instances and lock backup vaults with immutable retention.
+3. Verify whether other automated backups (controlled numerically by `backupConfiguration.backupRetentionSettings.retainedBackups`, which are still individually deletable via `backupRuns.delete`), Point-in-Time Recovery (PITR) binary/WAL logs, post-deletion final backups (`finalBackupConfig.enabled` / `retentionDays`), or cross-project immutable Backup and DR vault copies remain intact.
+4. Enable `deletionProtectionEnabled: true`, configure `finalBackupConfig` (`enabled: true` with appropriate `retentionDays`) alongside sufficient `backupRetentionSettings.retainedBackups`, and lock cross-project Backup and DR vaults with immutable minimum enforced retention.
 
 ### Sample Event
 
-**Synthetic scenario.** `draco@fantasticlogs.cloud` manually deletes backup run `1776297600000` on production Cloud SQL instance `prod-billing-pg` via `gcloud sql backups delete`. Exact `request` field formatting remains unverified against a live lab capture.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` initiates manual deletion (`operation.first: true`) of backup run `1776297600000` on production Cloud SQL instance `prod-billing-pg` via `gcloud sql backups delete`. Completion (`operation.last: true`) is not shown in this start record. Exact `request` field formatting remains unverified against a live lab capture.
 
 ```json
 {
@@ -92,6 +93,11 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
   "timestamp": "2026-04-16T10:24:08.350000Z",
   "severity": "NOTICE",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Factivity",
+  "operation": {
+    "id": "90000000-0000-4000-8000-000300000008",
+    "producer": "cloudsql.googleapis.com",
+    "first": true
+  },
   "receiveTimestamp": "2026-04-16T10:24:08.840000Z"
 }
 ```

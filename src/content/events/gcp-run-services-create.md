@@ -10,7 +10,7 @@ techniques:
 csp: GCP
 service: GCP - Cloud Run
 tags: ["GCP", "Cloud Run"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact Cloud Run v2 Services.CreateService LRO fields await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud Run Audit Logging & v2 REST API docs; MITRE ATT&CK v19.1). Sample is synthetic; exact Cloud Run v2 Services.CreateService audit fields await lab capture."
 ---
 
 ### Event
@@ -23,19 +23,19 @@ Deploying a container on Cloud Run lets an attacker run arbitrary Linux binaries
 
 ### Log Source
 
-Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: run.googleapis.com` and `protoPayload.methodName: google.cloud.run.v2.Services.CreateService` (also monitor `v1.Services.CreateService`, `Services.UpdateService`, and `Jobs.CreateJob`/`RunJob`). Admin Activity logs are always enabled in `_Required`. Correlate `operation.id` to completion and inspect `template.containers[].image` and `template.serviceAccount`.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`, `resource.type: cloud_run_revision`) with `protoPayload.serviceName: run.googleapis.com` and `protoPayload.methodName: google.cloud.run.v2.Services.CreateService` (also monitor `v1.Services.CreateService`, `Services.UpdateService`, and `Jobs.CreateJob`/`RunJob`). Admin Activity logs are always enabled in `_Required`. **Audit LRO note:** Google's Cloud Run Audit Logging reference explicitly lists `CreateService` as *not* emitting split long-running audit log entries (`operation.first` / `operation.last`), even though the v2 REST/gRPC client returns a `google.longrunning.Operation` wrapper—do not gate SIEM rules on `operation.first` or `operation.last`. Inspect `template.containers[].image` and `template.serviceAccount`.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
 | `protoPayload.authenticationInfo.principalEmail` | Identity deploying the Cloud Run service. |
-| `protoPayload.resourceName`, `protoPayload.request.serviceId` | Target project, region, and service name. |
+| `protoPayload.resourceName`, `protoPayload.request.serviceId` | Target project, region, and service name (`resource.type: cloud_run_revision` carries `service_name`, `location`, and `project_id` labels). |
 | `protoPayload.request.service.template.serviceAccount` | Attached runtime service account — primary `actAs` privilege-escalation pivot. |
 | `protoPayload.request.service.template.containers` | Container `image` URI (watch for direct Docker Hub `docker.io` images or Artifact Registry remote-repository proxies mirroring external registries like `ghcr.io`), overridden `command`/`args`, and mounted secrets. |
 | `protoPayload.request.service.ingress` | Network ingress exposure (`INGRESS_TRAFFIC_ALL` vs. internal-only). |
 | `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `run.services.create` and `iam.serviceAccounts.actAs` permissions plus outcome. |
-| `operation.id`, `operation.first`, `protoPayload.requestMetadata.callerIp`, `timestamp` | LRO correlation ID, source IP, and deployment time. |
+| `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent`, `timestamp` | Source IP, CLI/API client string, and deployment time. |
 
 ### What to Investigate
 
@@ -46,7 +46,7 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 
 ### Sample Event
 
-**Synthetic scenario.** `draco@fantasticlogs.cloud` deploys Cloud Run v2 service `ops-relay-svc` in `us-central1` running an external container image (`docker.io/draco666/relay:latest`) attached to `phoenix-backup@fantasticlogs-prod.iam.gserviceaccount.com` with `INGRESS_TRAFFIC_ALL`. Neither deployment completion nor runtime HTTP invocations are shown in this `first: true` LRO record. Exact v2 LRO fields remain unverified against a live lab capture.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` deploys Cloud Run v2 service `ops-relay-svc` in `us-central1` running an external container image (`docker.io/draco666/relay:latest`) attached to `phoenix-backup@fantasticlogs-prod.iam.gserviceaccount.com` with `INGRESS_TRAFFIC_ALL`. Runtime HTTP invocations are not shown in this Admin Activity record. Exact optional response fields remain unverified against a live lab capture.
 
 ```json
 {
@@ -100,21 +100,18 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
   },
   "insertId": "evt020000000012",
   "resource": {
-    "type": "audited_resource",
+    "type": "cloud_run_revision",
     "labels": {
       "project_id": "fantasticlogs-prod",
-      "service": "run.googleapis.com",
-      "method": "google.cloud.run.v2.Services.CreateService"
+      "service_name": "ops-relay-svc",
+      "configuration_name": "ops-relay-svc",
+      "revision_name": "ops-relay-svc-00001-abc",
+      "location": "us-central1"
     }
   },
   "timestamp": "2026-04-16T08:54:17.310000Z",
   "severity": "NOTICE",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Factivity",
-  "operation": {
-    "id": "projects/fantasticlogs-prod/locations/us-central1/operations/synthetic-run-op-0012",
-    "producer": "run.googleapis.com",
-    "first": true
-  },
   "receiveTimestamp": "2026-04-16T08:54:17.610000Z"
 }
 ```

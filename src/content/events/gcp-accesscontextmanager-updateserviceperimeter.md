@@ -8,7 +8,7 @@ techniques:
 csp: GCP
 service: GCP - VPC Service Controls
 tags: ["GCP", "VPC Service Controls"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact AccessContextManager UpdateServicePerimeter LRO and spec/status nesting await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud Access Context Manager & Cloud Audit Logs docs; MITRE ATT&CK v19.1). Sample is synthetic; exact AccessContextManager UpdateServicePerimeter LRO and spec/status nesting await lab capture."
 ---
 
 ### Event
@@ -39,7 +39,7 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 1. Confirm completion (`operation.last: true`) and diff `status.resources`, `status.restrictedServices`, `status.accessLevels`, `status.ingressPolicies`, and `status.egressPolicies` against IaC state or Cloud Asset Inventory.
 2. Flag any newly added `egressPolicies` allowing egress to external project numbers, `ANY_SERVICE_ACCOUNT` / `ANY_IDENTITY`, or `storage.googleapis.com` / `bigquery.googleapis.com`.
 3. Search immediately after `timestamp` inside protected projects for data-exfiltration events previously blocked by VPC-SC: [bigquery.jobs.insert](/events/gcp-bigquery-jobs-insert/), [cloudsql.instances.export](/events/gcp-cloudsql-instances-export/), [storage.objects.get](/events/gcp-storage-objects-get/), or [SecretManagerService.AccessSecretVersion](/events/gcp-secretmanagerservice-accesssecretversion/).
-4. Check for prior VPC-SC `Policy Denied` (`cloudaudit.googleapis.com%2Fpolicy_denied`) entries from the same caller or IP — attackers frequently hit a VPC-SC block first, then modify the perimeter to bypass it.
+4. Check for prior VPC-SC `Policy Denied` (`cloudaudit.googleapis.com%2Fpolicy`, i.e., `LOG_ID("cloudaudit.googleapis.com/policy")` containing `VpcServiceControlAuditMetadata`) entries from the same caller or IP — attackers frequently hit a VPC-SC block first, then modify the perimeter to bypass it.
 
 ### Sample Event
 
@@ -89,10 +89,20 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
                 ],
                 "operations": [
                   {
-                    "serviceName": "storage.googleapis.com"
+                    "serviceName": "storage.googleapis.com",
+                    "methodSelectors": [
+                      {
+                        "method": "*"
+                      }
+                    ]
                   },
                   {
-                    "serviceName": "bigquery.googleapis.com"
+                    "serviceName": "bigquery.googleapis.com",
+                    "methodSelectors": [
+                      {
+                        "method": "*"
+                      }
+                    ]
                   }
                 ]
               }

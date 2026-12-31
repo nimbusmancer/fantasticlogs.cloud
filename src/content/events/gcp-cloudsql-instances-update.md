@@ -8,7 +8,7 @@ techniques:
 csp: GCP
 service: GCP - Cloud SQL
 tags: ["GCP", "Cloud SQL", "Firewall"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; cloudsql.instances.update ipConfiguration request nesting awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud SQL Audit Logging & Admin API docs; MITRE ATT&CK v19.1). Sample is synthetic; cloudsql.instances.update LRO and ipConfiguration request nesting await lab capture."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ Exposing a Cloud SQL database to `0.0.0.0/0` or an external IP address while wea
 
 ### Log Source
 
-Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: cloudsql.googleapis.com` and `protoPayload.methodName: cloudsql.instances.update` (monitor `cloudsql.instances.patch` as well).
+Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: cloudsql.googleapis.com` and `protoPayload.methodName: cloudsql.instances.update` (monitor `cloudsql.instances.patch` as well). **LRO two-entry behavior:** `cloudsql.instances.update` and `cloudsql.instances.patch` are Long-Running Operations that emit two Admin Activity records sharing `operation.id` (`operation.producer: "cloudsql.googleapis.com"`)—a start record (`operation.first: true`, carrying `protoPayload.request`) and a completion record (`operation.last: true`, reporting final success or asynchronous rejections such as `constraints/sql.restrictPublicIp` / `constraints/sql.restrictAuthorizedNetworks`). Correlate both entries to avoid duplicate alerts and confirm the change actually applied.
 
 ### Key Fields
 
@@ -29,21 +29,22 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
 | --- | --- |
 | `protoPayload.methodName` | Cloud SQL instance security/network edit (`cloudsql.instances.update`; also watch `cloudsql.instances.patch`). |
 | `protoPayload.resourceName` | Target Cloud SQL instance (`projects/<project>/instances/<instance>`). |
-| `protoPayload.request.body.settings.ipConfiguration` | Captures `ipv4Enabled`, `requireSsl`/`sslMode`, and `authorizedNetworks[]` (`value: "0.0.0.0/0"` is high priority). |
+| `protoPayload.request.body.settings.ipConfiguration` | Captures `ipv4Enabled`, `requireSsl`/`sslMode`, and `authorizedNetworks[]` (`value: "0.0.0.0/0"` is high priority) on the `operation.first: true` start record. |
+| `operation.id`, `operation.first` | LRO correlation ID (`operation.producer: "cloudsql.googleapis.com"`); join to `operation.last: true` to confirm completion vs. Org Policy denial. |
 | `protoPayload.authenticationInfo.principalEmail` | Principal modifying database network exposure; distinguish Terraform pipelines from interactive callers. |
 | `protoPayload.requestMetadata.callerIp` | Source IP issuing the change; check if this same IP was added to `authorizedNetworks`. |
 | `timestamp` | Exact time public exposure began; pivot into Cloud SQL database audit logs (`pgaudit` / MySQL general log). |
 
 ### What to Investigate
 
-1. Inspect `request.body.settings.ipConfiguration` for `0.0.0.0/0`, unfamiliar external CIDRs, `ipv4Enabled: true`, or `requireSsl: false`, and check `backupConfiguration.enabled` for ransomware prep.
+1. Correlate `operation.id` to its `operation.last: true` completion record to confirm the change was not asynchronously rejected by Org Policy, then inspect `request.body.settings.ipConfiguration` for `0.0.0.0/0`, unfamiliar external CIDRs, `ipv4Enabled: true`, or `requireSsl: false`, and check `backupConfiguration.enabled` for ransomware prep.
 2. Check for companion Cloud SQL abuse by the same caller: `cloudsql.users.update` / `cloudsql.users.insert` (password reset / backdoor DB user), [cloudsql.instances.export](/events/gcp-cloudsql-instances-export/), and [cloudsql.backupRuns.delete](/events/gcp-cloudsql-backupruns-delete/).
 3. Review database authentication and query logs (`resource.type="cloudsql_database"`) for external connections immediately after the firewall change.
 4. Remove unauthorized `authorizedNetworks` entries, disable public IP where Private Service Connect / Private IP is available, and enforce the `constraints/sql.restrictPublicIp` and `constraints/sql.restrictAuthorizedNetworks` Organization Policies.
 
 ### Sample Event
 
-**Synthetic scenario.** `draco@fantasticlogs.cloud` calls the Cloud SQL Admin v1 `instances.update` API via a Python API client to update `prod-billing-pg` with public IPv4 enabled, `requireSsl: false`, and `0.0.0.0/0` added to `authorizedNetworks` (note: running `gcloud sql instances patch` instead logs `methodName: "cloudsql.instances.patch"` with a partial `ipConfiguration` body). Exact `request.body` nesting remains unverified against a live lab capture.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` calls the Cloud SQL Admin v1 `instances.update` API (`operation.first: true`) via a Python API client to update `prod-billing-pg` with public IPv4 enabled, `requireSsl: false`, and `0.0.0.0/0` added to `authorizedNetworks` (note: running `gcloud sql instances patch` instead logs `methodName: "cloudsql.instances.patch"` with a partial `ipConfiguration` body; completion appears in a paired `operation.last: true` record). Exact `request.body` nesting remains unverified against a live lab capture.
 
 ```json
 {
@@ -106,6 +107,11 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
   "timestamp": "2026-04-16T10:21:14.380000Z",
   "severity": "NOTICE",
   "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Factivity",
+  "operation": {
+    "id": "90000000-0000-4000-8000-000300000007",
+    "producer": "cloudsql.googleapis.com",
+    "first": true
+  },
   "receiveTimestamp": "2026-04-16T10:21:14.920000Z"
 }
 ```

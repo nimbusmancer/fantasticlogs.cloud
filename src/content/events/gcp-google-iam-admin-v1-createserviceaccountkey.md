@@ -9,7 +9,7 @@ techniques:
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact ServiceAccountKey response fields await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud IAM Audit Logging Service Accounts examples; MITRE ATT&CK v19.1). Sample is synthetic; preserves documented snake_case Struct serialization for ServiceAccountKey fields."
 ---
 
 ### Event
@@ -30,8 +30,8 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 | --- | --- |
 | `protoPayload.authenticationInfo.principalEmail` | Identity minting the service account key. |
 | `protoPayload.request.name`, `resource.labels.email_id` | Target service account whose privileges the new key inherits. |
-| `protoPayload.response.name` | Full key resource path ending in the 40-hex key ID (correlate with `authenticationInfo.serviceAccountKeyName` in subsequent audit logs). |
-| `protoPayload.response.keyOrigin`, `protoPayload.response.keyType`, `protoPayload.response.validBeforeTime` | Confirms `USER_MANAGED` / `GOOGLE_PROVIDED` origin and key expiry (`9999-12-31T23:59:59Z` indicates no org-policy expiry). |
+| `protoPayload.response.name` | Full key resource path (`projects/{project}/serviceAccounts/{email}/keys/{key_id}`); note that subsequent audit logs prepend `//iam.googleapis.com/` in `authenticationInfo.serviceAccountKeyName` (`//iam.googleapis.com/projects/.../keys/{key_id}`), so normalize the prefix or match on the 40-hex key ID. |
+| `protoPayload.response.key_origin`, `protoPayload.response.key_type`, `protoPayload.response.valid_before_time` | Snake_case Struct fields confirming `USER_MANAGED` / `GOOGLE_PROVIDED` origin and key expiry (`9999-12-31T23:59:59Z` indicates no org-policy expiry). |
 | `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `iam.serviceAccountKeys.create` permission and any failure status (such as org-policy denial). |
 | `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
 | `timestamp`, `logName`, `insertId` | Event time, Admin Activity stream, and deduplication ID. |
@@ -40,7 +40,7 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 
 1. Confirm the outcome and verify whether `constraints/iam.disableServiceAccountKeyCreation` should have blocked user-managed key creation; compare actor, target service account, and timing against approved exceptions.
 2. Evaluate the target service account's IAM roles across projects, folders, and organizations, and inspect whether the caller also tried [google.iam.admin.v1.UploadServiceAccountKey](/events/gcp-google-iam-admin-v1-uploadserviceaccountkey/) or [google.iam.admin.v1.SetIAMPolicy](/events/gcp-google-iam-admin-v1-setiampolicy-or-setiampolicy/).
-3. Pivot on `protoPayload.response.name` (matching `authenticationInfo.serviceAccountKeyName`) and `resource.labels.email_id` across Admin Activity and Data Access logs to detect immediate use of the newly minted key from external IPs.
+3. Pivot on the created key across Admin Activity and Data Access logs by prepending `//iam.googleapis.com/` to `protoPayload.response.name` when querying `protoPayload.authenticationInfo.serviceAccountKeyName` (or matching the 40-hex key ID suffix) alongside `resource.labels.email_id` to detect immediate use of the newly minted key from external IPs.
 4. During containment, disable/delete the key ([google.iam.admin.v1.DeleteServiceAccountKey](/events/gcp-google-iam-admin-v1-deleteserviceaccountkey/)), keeping in mind that short-lived OAuth tokens already exchanged using the key remain valid until expiration (typically up to 1 hour).
 
 ### Sample Event
@@ -82,17 +82,17 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
     "request": {
       "@type": "type.googleapis.com/google.iam.admin.v1.CreateServiceAccountKeyRequest",
       "name": "projects/fantasticlogs-prod/serviceAccounts/occamy-pipeline@fantasticlogs-prod.iam.gserviceaccount.com",
-      "privateKeyType": "TYPE_GOOGLE_CREDENTIALS_FILE",
-      "keyAlgorithm": "KEY_ALG_RSA_2048"
+      "private_key_type": "TYPE_GOOGLE_CREDENTIALS_FILE",
+      "key_algorithm": "KEY_ALG_RSA_2048"
     },
     "response": {
       "@type": "type.googleapis.com/google.iam.admin.v1.ServiceAccountKey",
       "name": "projects/fantasticlogs-prod/serviceAccounts/occamy-pipeline@fantasticlogs-prod.iam.gserviceaccount.com/keys/a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4",
-      "validAfterTime": "2026-04-15T13:42:11Z",
-      "validBeforeTime": "9999-12-31T23:59:59Z",
-      "keyAlgorithm": "KEY_ALG_RSA_2048",
-      "keyOrigin": "GOOGLE_PROVIDED",
-      "keyType": "USER_MANAGED"
+      "valid_after_time": "2026-04-15T13:42:11Z",
+      "valid_before_time": "9999-12-31T23:59:59Z",
+      "key_algorithm": "KEY_ALG_RSA_2048",
+      "key_origin": "GOOGLE_PROVIDED",
+      "key_type": "USER_MANAGED"
     }
   },
   "insertId": "evt0000000001",

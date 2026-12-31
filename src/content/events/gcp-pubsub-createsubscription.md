@@ -10,7 +10,7 @@ techniques:
 csp: GCP
 service: GCP - Pub/Sub
 tags: ["GCP", "PubSub"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; Pub/Sub Subscriber.CreateSubscription pushConfig request serialization awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud Pub/Sub REST API & Monitored Resource docs; MITRE ATT&CK v19.1). Sample is synthetic; Pub/Sub Subscriber.CreateSubscription pushConfig request serialization awaits lab capture."
 ---
 
 ### Event
@@ -45,7 +45,7 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
 
 ### Sample Event
 
-**Synthetic scenario.** `draco@fantasticlogs.cloud` attaches a push subscription (`sub-shadow-tap`) to topic `prod-payment-events` streaming all published messages to `https://webhook.malfoy-exfil.example/pubsub`. Exact `pushConfig` field nesting remains unverified against a live lab capture.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` attaches an unauthenticated push subscription (`sub-shadow-tap`, omitting `pushConfig.oidcToken` because no OIDC authentication is configured on this external webhook) to topic `prod-payment-events` streaming all published messages to `https://webhook.malfoy-exfil.example/pubsub`. Exact `pushConfig` field nesting remains unverified against a live lab capture.
 
 ```json
 {
@@ -93,7 +93,7 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
     "type": "pubsub_subscription",
     "labels": {
       "project_id": "fantasticlogs-prod",
-      "subscription_id": "projects/fantasticlogs-prod/subscriptions/sub-shadow-tap"
+      "subscription_id": "sub-shadow-tap"
     }
   },
   "timestamp": "2026-04-16T10:44:05.330000Z",

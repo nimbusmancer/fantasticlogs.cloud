@@ -9,29 +9,29 @@ techniques:
 csp: GCP
 service: GCP - Cloud Storage
 tags: ["GCP", "Cloud Storage"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact storage.hmacKeys.create request/response disclosure awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud Storage HMAC Keys, Audit Logging & Org Policy docs; MITRE ATT&CK v19.1). Sample is synthetic; requires constraints/gcp.detailedAuditLoggingMode for request/response payload logging."
 ---
 
 ### Event
 
-`storage.hmacKeys.create` generates a long-lived 61-character `GOOG*` access ID and secret pair for authenticating Cloud Storage XML API (S3-interoperability) requests as a target service account (user-scoped HMAC keys use 24-character access IDs). HMAC keys are completely separate from IAM RSA service-account keys — they cannot mint Google OAuth tokens for non-storage APIs, **and they are NOT blocked by `constraints/iam.disableServiceAccountKeyCreation`**.
+`storage.hmacKeys.create` generates a long-lived 61-character `GOOG*` access ID and secret pair for authenticating Cloud Storage XML API (S3-interoperability) requests as a target service account (user-scoped HMAC keys use 24-character access IDs). HMAC keys are separate from IAM RSA service-account keys — they cannot mint Google OAuth tokens for non-storage APIs. Enforcing `constraints/iam.disableServiceAccountKeyCreation` (or its managed replacement `constraints/iam.managed.disableServiceAccountKeyCreation`, enforced by default on organizations created on or after May 3, 2024) **does block** creating both new external IAM service-account keys and new Cloud Storage **service-account** HMAC keys; however, it does **not** revoke pre-existing HMAC keys, block 24-character user-account HMAC keys, or block authenticating XML API requests with already-issued HMAC keys (which requires `constraints/storage.restrictAuthTypes`).
 
 ### Security Context
 
-Creating an HMAC key for a service account with broad Cloud Storage access is a favorite stealthy GCP persistence and privilege-escalation technique (`T1098.001`) because it evades IAM key-creation org policies and teams monitoring only [google.iam.admin.v1.CreateServiceAccountKey](/events/gcp-google-iam-admin-v1-createserviceaccountkey/). Rotating or deleting IAM RSA keys does not revoke HMAC keys, so compromised HMAC credentials can quietly exfiltrate or destroy GCS buckets until explicitly deactivated and deleted via the HMAC inventory.
+Creating an HMAC key for a service account with broad Cloud Storage access is a stealthy GCP persistence and privilege-escalation technique (`T1098.001`) in organizations where `disableServiceAccountKeyCreation` is not enforced (or exempted on a project) and where defenders monitor only [google.iam.admin.v1.CreateServiceAccountKey](/events/gcp-google-iam-admin-v1-createserviceaccountkey/). Rotating or deleting IAM RSA keys does not revoke existing HMAC keys, so compromised HMAC credentials can quietly exfiltrate or destroy GCS buckets until explicitly deactivated and deleted via the HMAC inventory (or blocked at authentication via `constraints/storage.restrictAuthTypes`).
 
 ### Log Source
 
-Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: storage.googleapis.com` and `protoPayload.methodName: storage.hmacKeys.create`. Admin Activity logs are always enabled in `_Required`. The HMAC `secret` is returned once to the caller and never logged; verify exact `request`/`response.metadata` disclosure in your environment against a captured log.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: storage.googleapis.com` and `protoPayload.methodName: storage.hmacKeys.create`. Admin Activity logs are always enabled in `_Required`. The HMAC `secret` is returned once to the caller and never logged. **Critical opt-in payload requirement:** in the Cloud Storage JSON API (`projects.hmacKeys.create`), `serviceAccountEmail` is passed as a URL query parameter, and standard Cloud Storage Audit Logs **omit `protoPayload.request` (including query parameters) and `protoPayload.response` bodies by default** unless the Organization Policy **`constraints/gcp.detailedAuditLoggingMode`** is enforced—without it, SIEM rules parsing `protoPayload.request.serviceAccountEmail` or `protoPayload.response.metadata.*` will receive null and must resolve the target service account via `gcloud storage hmac describe <accessId>` using the `GOOG*` ID in `protoPayload.resourceName`.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
 | `protoPayload.authenticationInfo.principalEmail` | Identity creating the Cloud Storage HMAC key. |
-| `protoPayload.request.serviceAccountEmail`, `protoPayload.response.metadata.serviceAccountEmail` | Target service account whose Cloud Storage IAM permissions the HMAC key inherits. |
-| `protoPayload.response.metadata.accessId`, `protoPayload.resourceName` | 61-character `GOOG*` HMAC access ID for tracking state changes and XML API access. |
-| `protoPayload.response.metadata.state` | Initial key state (`ACTIVE`). |
+| `protoPayload.request.serviceAccountEmail`, `protoPayload.response.metadata.serviceAccountEmail` | Target service account whose Cloud Storage IAM permissions the HMAC key inherits (populated only when `constraints/gcp.detailedAuditLoggingMode` is enforced; otherwise resolve from `protoPayload.resourceName` via `gcloud storage hmac describe`). |
+| `protoPayload.response.metadata.accessId`, `protoPayload.resourceName` | 61-character `GOOG*` HMAC access ID for tracking state changes and XML API access (`protoPayload.resourceName` is logged even without `detailedAuditLoggingMode`). |
+| `protoPayload.response.metadata.state` | Initial key state (`ACTIVE`, populated when `constraints/gcp.detailedAuditLoggingMode` is enforced). |
 | `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `storage.hmacKeys.create` permission and any failure status. |
 | `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
 | `resource.labels.project_id`, `timestamp`, `logName`, `insertId` | Project ID, creation time, Admin Activity stream, and deduplication ID. |
@@ -45,7 +45,7 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 
 ### Sample Event
 
-**Synthetic scenario.** `draco@fantasticlogs.cloud` creates an `ACTIVE` 61-character service-account HMAC key (`GOOG0000000000000000000000000000000000000000000000000SAMPLE01`) for `occamy-pipeline@fantasticlogs-prod.iam.gserviceaccount.com`. The HMAC `secret` is omitted, and no subsequent XML API object reads are shown. Exact response metadata inclusion in Cloud Audit Logs remains unverified against a live lab capture.
+**Synthetic scenario.** Assuming `constraints/gcp.detailedAuditLoggingMode` is enforced so `request`/`response` payloads are logged, `draco@fantasticlogs.cloud` creates an `ACTIVE` 61-character service-account HMAC key (`GOOG0000000000000000000000000000000000000000000000000SAMPLE01`) for `occamy-pipeline@fantasticlogs-prod.iam.gserviceaccount.com`. The HMAC `secret` is omitted, and no subsequent XML API object reads are shown. Exact response metadata inclusion in Cloud Audit Logs remains unverified against a live lab capture.
 
 ```json
 {

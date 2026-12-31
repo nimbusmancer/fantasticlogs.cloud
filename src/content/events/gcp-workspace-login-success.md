@@ -9,7 +9,7 @@ techniques:
 csp: GCP
 service: GCP - Cloud Identity
 tags: ["GCP", "Cloud Identity", "Google Workspace", "Sign-In Logs"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Google Cloud & Workspace docs & MITRE ATT&CK v19.1). Sample is synthetic; Google Workspace-to-Cloud-Logging login.googleapis.com metadata parameter nesting awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud gsuite-audit & Workspace Login audit log docs; MITRE ATT&CK v19.1). Sample is synthetic; Google Workspace-to-Cloud-Logging login.googleapis.com metadata parameter nesting awaits lab capture."
 ---
 
 ### Event
@@ -22,7 +22,7 @@ Monitoring Cloud Identity / Google Workspace login logs is essential for catchin
 
 ### Log Source
 
-Google Cloud Audit Logs synced from Google Workspace / Cloud Identity (**Organization-level Data Access log**, `organizations/<org-id>/logs/cloudaudit.googleapis.com%2Fdata_access`, `resource.type: audited_resource`), with `protoPayload.serviceName: login.googleapis.com` and `protoPayload.methodName: google.login.LoginService.loginSuccess` (also monitor `loginFailure`, `loginVerification`, and `suspiciousLogin`). **Not enabled by default in GCP:** requires enabling Google Workspace Audit Log Sharing in the Google Admin Console under *Account > Account settings > Legal and compliance > Sharing options*.
+Google Cloud Audit Logs synced from Google Workspace / Cloud Identity (**Organization-level Data Access log**, `organizations/<org-id>/logs/cloudaudit.googleapis.com%2Fdata_access`, `resource.type: audited_resource`), with `protoPayload.serviceName: login.googleapis.com` and `protoPayload.methodName: google.login.LoginService.loginSuccess` (also monitor `loginFailure`, `loginVerification`, and `suspiciousLogin`). **Not enabled by default in GCP:** requires enabling Google Workspace Audit Log Sharing in the Google Admin Console under *Account > Account settings > Legal and compliance > Sharing options*, and reading `%2Fdata_access` entries in `_Default` requires **`roles/logging.privateLogViewer`** at the organization level.
 
 ### Key Fields
 
@@ -114,6 +114,6 @@ Google Cloud Audit Logs synced from Google Workspace / Cloud Identity (**Organiz
 
 ### Sources
 
-- [Google Cloud: Share Google Workspace audit logs with Cloud Logging](https://cloud.google.com/logging/docs/audit/configure-data-access#workspace-audit-logs)
+- [Google Cloud: Google Workspace Audit Logs in Cloud Logging](https://cloud.google.com/logging/docs/audit/gsuite-audit)
 - [Google Workspace Admin SDK: Login audit log events](https://developers.google.com/admin-sdk/reports/v1/appendix/activity/login)
 - [MITRE ATT&CK T1078.004](https://attack.mitre.org/techniques/T1078/004/)

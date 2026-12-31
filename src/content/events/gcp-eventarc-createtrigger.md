@@ -9,7 +9,7 @@ techniques:
 csp: GCP
 service: GCP - Eventarc
 tags: ["GCP", "Eventarc", "Serverless"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; Eventarc.CreateTrigger eventFilters and destination request serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud Eventarc Audit Logging & REST v1 docs; MITRE ATT&CK v19.1). Sample is synthetic; Eventarc.CreateTrigger DATA_WRITE LRO and eventFilters request serialization await lab capture."
 ---
 
 ### Event
@@ -22,29 +22,30 @@ Eventarc triggers create stealthy, self-healing, event-triggered serverless pers
 
 ### Log Source
 
-Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: eventarc.googleapis.com` and `protoPayload.methodName: google.cloud.eventarc.v1.Eventarc.CreateTrigger` (monitor `UpdateTrigger` as well).
+Google Cloud Audit Logs (**Data Access — `DATA_WRITE`**, **disabled by default**, `cloudaudit.googleapis.com%2Fdata_access`, `severity: INFO`) with `protoPayload.serviceName: eventarc.googleapis.com` and `protoPayload.methodName: google.cloud.eventarc.v1.Eventarc.CreateTrigger` (monitor `UpdateTrigger` and `DeleteTrigger` as well). **Critical blind spot:** Google classifies `eventarc.triggers.create` (`UpdateTrigger` / `DeleteTrigger`) as **`DATA_WRITE`**, NOT Admin Activity—teams must explicitly enable `DATA_WRITE` Data Access audit logs on `eventarc.googleapis.com` (or `allServices`) and hold `roles/logging.privateLogViewer` to read them in `_Default`, or Eventarc persistence triggers go completely unlogged. Because `CreateTrigger` is also a Long-Running Operation (LRO), it emits paired start (`operation.first: true`) and completion (`operation.last: true`) records sharing `operation.id` (`operation.producer: "eventarc.googleapis.com"`).
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `protoPayload.methodName` | Creates an event-driven trigger (`google.cloud.eventarc.v1.Eventarc.CreateTrigger`). |
+| `protoPayload.methodName` | Creates an event-driven trigger (`google.cloud.eventarc.v1.Eventarc.CreateTrigger` in opt-in `DATA_WRITE` `%2Fdata_access` logs). |
 | `protoPayload.request.trigger.eventFilters` | Exact event type, `serviceName`, and `methodName` that fires the payload (watch IAM/AuditLog triggers!). |
 | `protoPayload.request.trigger.destination` | Target Cloud Run service, Cloud Function, or Workflow executed whenever the filter matches. |
 | `protoPayload.request.trigger.serviceAccount` | Service account authorizing Eventarc delivery; check for `actAs` escalation. |
+| `operation.id`, `operation.first` | LRO correlation ID (`operation.producer: "eventarc.googleapis.com"`); follow to `operation.last: true` to confirm trigger creation succeeded. |
 | `protoPayload.authenticationInfo.principalEmail` | Principal registering the trigger; verify against IaC/CI deployment identities. |
 | `protoPayload.requestMetadata.callerIp` | Source IP submitting the trigger; correlate with `callerSuppliedUserAgent`. |
 
 ### What to Investigate
 
-1. Inspect `request.trigger.eventFilters`—triggers listening on `google.cloud.audit.log.v1.written` for IAM, KMS, or Secret Manager events are a prime indicator of self-healing persistence or credential interception (note that Eventarc audit-log triggers matching Data Access operations such as `AccessSecretVersion` only fire when Data Access audit logs are enabled for that service).
+1. Confirm trigger creation completed by correlating `operation.id` to `operation.last: true` (and confirm `DATA_WRITE` logging is enabled on `eventarc.googleapis.com` across production projects), then inspect `request.trigger.eventFilters`—triggers listening on `google.cloud.audit.log.v1.written` for IAM, KMS, or Secret Manager events are a prime indicator of self-healing persistence or credential interception (note that Eventarc audit-log triggers matching Data Access operations such as `AccessSecretVersion` only fire when Data Access audit logs are enabled for that service).
 2. Inspect the target Cloud Run service ([run.Services.CreateService](/events/gcp-run-services-create/)) or Cloud Function ([FunctionService.CreateFunction](/events/gcp-cloudfunctions-createfunction/)) referenced in `destination`, plus its own attached runtime service account.
 3. Check for companion event/cron persistence: [CloudScheduler.CreateJob](/events/gcp-cloudscheduler-createjob/) and [Pub/Sub CreateSubscription](/events/gcp-pubsub-createsubscription/).
 4. Delete unauthorized triggers (`DeleteTrigger`) and inspect the backing auto-provisioned Pub/Sub topic/subscription before cleaning up IAM backdoors so the trigger cannot re-establish access during remediation!
 
 ### Sample Event
 
-**Synthetic scenario.** `draco@fantasticlogs.cloud` registers an Eventarc trigger (`trg-rehydrate-iam`) firing Cloud Run service `ops-helper-svc` whenever `SetIamPolicy` runs on `cloudresourcemanager.googleapis.com`. Exact `eventFilters` serialization remains unverified against a live lab capture.
+**Synthetic scenario.** With `DATA_WRITE` Data Access logging enabled on `eventarc.googleapis.com`, `draco@fantasticlogs.cloud` initiates creation (`operation.first: true`, `cloudaudit.googleapis.com%2Fdata_access`, `severity: INFO`) of Eventarc trigger `trg-rehydrate-iam` firing Cloud Run service `ops-helper-svc` whenever `SetIamPolicy` runs on `cloudresourcemanager.googleapis.com`. Completion (`operation.last: true`) is not shown in this start record. Exact `eventFilters` serialization remains unverified against a live lab capture.
 
 ```json
 {
@@ -117,8 +118,13 @@ Google Cloud Audit Logs (**Admin Activity**, always enabled, `cloudaudit.googlea
     }
   },
   "timestamp": "2026-04-16T10:47:19.360000Z",
-  "severity": "NOTICE",
-  "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Factivity",
+  "severity": "INFO",
+  "logName": "projects/fantasticlogs-prod/logs/cloudaudit.googleapis.com%2Fdata_access",
+  "operation": {
+    "id": "projects/fantasticlogs-prod/locations/us-central1/operations/operation-1776336439360-synthetic-ev-0015",
+    "producer": "eventarc.googleapis.com",
+    "first": true
+  },
   "receiveTimestamp": "2026-04-16T10:47:19.890000Z"
 }
 ```

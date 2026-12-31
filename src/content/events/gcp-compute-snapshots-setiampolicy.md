@@ -8,7 +8,7 @@ techniques:
 csp: GCP
 service: GCP - Compute Engine
 tags: ["GCP", "Compute Engine"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; exact snapshots.setIamPolicy policy/serviceData wrapping awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud Compute Engine Audit Logging docs; MITRE ATT&CK v19.1). Sample is synthetic; exact snapshots.setIamPolicy request/response policy wrapping awaits lab capture."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ Sharing a newly created disk snapshot with an attacker-controlled external GCP a
 
 ### Log Source
 
-Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: compute.googleapis.com` and `protoPayload.methodName: v1.compute.snapshots.setIamPolicy` (also monitor `v1.compute.images.setIamPolicy` and [compute.disks.setIamPolicy](/events/gcp-compute-disks-setiampolicy/)). Admin Activity logs are always enabled in `_Required`. Inspect `protoPayload.serviceData.policyDelta.bindingDeltas` alongside submitted/returned `bindings`.
+Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivity`) with `protoPayload.serviceName: compute.googleapis.com` and `protoPayload.methodName: v1.compute.snapshots.setIamPolicy` (also monitor `v1.compute.images.setIamPolicy` and [compute.disks.setIamPolicy](/events/gcp-compute-disks-setiampolicy/)). Admin Activity logs are always enabled in `_Required`. **Important schema difference:** unlike Cloud Resource Manager and IAM Service Account `SetIamPolicy`, Compute Engine resource-level IAM writes (`snapshots.setIamPolicy`, `disks.setIamPolicy`) do **not** populate `protoPayload.serviceData.policyDelta.bindingDeltas`—inspect `protoPayload.request.policy.bindings` and `protoPayload.response.bindings` directly.
 
 ### Key Fields
 
@@ -29,14 +29,13 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 | --- | --- |
 | `protoPayload.authenticationInfo.principalEmail` | Identity sharing the persistent disk snapshot. |
 | `protoPayload.resourceName`, `resource.labels.snapshot_id` | Target snapshot path and numeric snapshot ID. |
-| `protoPayload.serviceData.policyDelta.bindingDeltas` | Added/removed bindings (`action`, `role`, `member` — high alert for external service accounts, `@gmail.com`, or `allAuthenticatedUsers`). |
-| `protoPayload.request.policy.bindings`, `protoPayload.response.bindings` | Full submitted and returned snapshot IAM policies. |
+| `protoPayload.request.policy.bindings`, `protoPayload.response.bindings` | Full submitted and returned snapshot IAM policy bindings (Compute Engine omits `serviceData.policyDelta`, so alert directly on `bindings[]` for external service accounts, `@gmail.com`, or `allAuthenticatedUsers`). |
 | `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `compute.snapshots.setIamPolicy` permission and any failure status. |
 | `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent`, `timestamp` | Source IP, CLI/API client string, and event time. |
 
 ### What to Investigate
 
-1. Confirm the policy update succeeded and check `bindingDeltas` for external domains, external GCP projects' service accounts, or public principals (`allAuthenticatedUsers`).
+1. Confirm the policy update succeeded and inspect `request.policy.bindings` / `response.bindings` for external domains, external GCP projects' service accounts, or public principals (`allAuthenticatedUsers`).
 2. Trace the snapshot back to its source disk and VM via the preceding [compute.snapshots.insert](/events/gcp-compute-snapshots-insert/) event to determine what sensitive data or credentials resided on that disk.
 3. Verify whether the snapshot was encrypted with a CMEK KMS key (and check KMS `Decrypt` / IAM logs if so) and whether `constraints/iam.allowedPolicyMemberDomains` or VPC Service Controls applied.
 4. Watch for follow-on cleanup via [compute.snapshots.delete](/events/gcp-compute-snapshots-delete/) or another `snapshots.setIamPolicy` removing the external binding after the attacker restores the disk in their external project.
@@ -102,18 +101,6 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
         }
       ],
       "etag": "c25hcC1hZnRlcg=="
-    },
-    "serviceData": {
-      "@type": "type.googleapis.com/google.iam.v1.logging.AuditData",
-      "policyDelta": {
-        "bindingDeltas": [
-          {
-            "action": "ADD",
-            "role": "roles/compute.storageAdmin",
-            "member": "serviceAccount:attacker@draco-external-666.iam.gserviceaccount.com"
-          }
-        ]
-      }
     },
     "resourceLocation": {
       "currentLocations": [

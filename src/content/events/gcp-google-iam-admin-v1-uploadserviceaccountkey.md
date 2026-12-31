@@ -9,7 +9,7 @@ techniques:
 csp: GCP
 service: GCP - IAM
 tags: ["GCP", "IAM"]
-reviewNote: "Full audit reviewed: November 28, 2026 (Google Cloud docs & MITRE ATT&CK v19.1). Sample is synthetic; UploadServiceAccountKey request.publicKeyData logging/omission awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud IAM Audit Logging Service Accounts examples; MITRE ATT&CK v19.1). Sample is synthetic; preserves documented snake_case Struct serialization for ServiceAccountKey fields."
 ---
 
 ### Event
@@ -30,8 +30,8 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 | --- | --- |
 | `protoPayload.authenticationInfo.principalEmail` | Identity uploading the external public certificate to the service account. |
 | `protoPayload.request.name`, `resource.labels.email_id` | Target service account whose privileges the uploaded key inherits. |
-| `protoPayload.response.name` | Full key resource path ending in the 40-hex key ID (correlate with `authenticationInfo.serviceAccountKeyName`). |
-| `protoPayload.response.keyOrigin`, `protoPayload.response.keyType`, `protoPayload.response.validBeforeTime` | Distinguishes `USER_PROVIDED` uploaded keys from `GOOGLE_PROVIDED` keys and shows certificate expiration. |
+| `protoPayload.response.name` | Full key resource path (`projects/{project}/serviceAccounts/{email}/keys/{key_id}`); note that subsequent audit logs prepend `//iam.googleapis.com/` in `authenticationInfo.serviceAccountKeyName`, so prepend the prefix or match on the 40-hex key ID. |
+| `protoPayload.response.key_origin`, `protoPayload.response.key_type`, `protoPayload.response.valid_before_time` | Snake_case Struct fields distinguishing `USER_PROVIDED` uploaded keys from `GOOGLE_PROVIDED` keys and showing certificate expiration. |
 | `protoPayload.authorizationInfo`, `protoPayload.status` | Checked `iam.serviceAccountKeys.create` permission and any org-policy denial status. |
 | `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
 | `timestamp`, `logName`, `insertId` | Event time, Admin Activity stream, and deduplication ID. |
@@ -39,13 +39,13 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 ### What to Investigate
 
 1. Confirm the outcome and verify why `constraints/iam.disableServiceAccountKeyUpload` did not block the upload; `USER_PROVIDED` keys are rare in modern GCP estates and warrant immediate verification.
-2. Inspect the target service account's IAM bindings across projects, folders, and organizations, and check certificate validity (`validAfterTime` / `validBeforeTime`).
-3. Pivot on `protoPayload.response.name` (`authenticationInfo.serviceAccountKeyName`) and `resource.labels.email_id` in subsequent Cloud Audit Logs for external API usage.
+2. Inspect the target service account's IAM bindings across projects, folders, and organizations, and check certificate validity (`valid_after_time` / `valid_before_time`).
+3. Pivot on the uploaded key across subsequent Cloud Audit Logs by prepending `//iam.googleapis.com/` to `protoPayload.response.name` when querying `protoPayload.authenticationInfo.serviceAccountKeyName` (or matching on the 40-hex key ID) alongside `resource.labels.email_id` for external API usage.
 4. During containment, delete the uploaded key ([google.iam.admin.v1.DeleteServiceAccountKey](/events/gcp-google-iam-admin-v1-deleteserviceaccountkey/)) — rotating other keys on the service account does not revoke an uploaded `USER_PROVIDED` key.
 
 ### Sample Event
 
-**Synthetic scenario.** `draco@fantasticlogs.cloud` uploads an external RSA-2048 X.509 certificate (`keyOrigin: USER_PROVIDED`, 1-year validity, key ID `b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5`) to `demiguise-inference@fantasticlogs-prod.iam.gserviceaccount.com`. Base64 certificate bytes (`publicKeyData`) are omitted in this illustration, and no subsequent authentication is shown. Exact `publicKeyData` inclusion/redaction in Cloud Audit Logs remains unverified against a live lab capture.
+**Synthetic scenario.** `draco@fantasticlogs.cloud` uploads an external RSA-2048 X.509 certificate (`key_origin: USER_PROVIDED`, 1-year validity, key ID `b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5`) to `demiguise-inference@fantasticlogs-prod.iam.gserviceaccount.com`. Base64 certificate bytes (`public_key_data`) are omitted in this illustration, and no subsequent authentication is shown. Exact `public_key_data` inclusion/redaction in Cloud Audit Logs remains unverified against a live lab capture.
 
 ```json
 {
@@ -85,11 +85,11 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
     "response": {
       "@type": "type.googleapis.com/google.iam.admin.v1.ServiceAccountKey",
       "name": "projects/fantasticlogs-prod/serviceAccounts/demiguise-inference@fantasticlogs-prod.iam.gserviceaccount.com/keys/b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5",
-      "validAfterTime": "2026-04-15T13:48:17Z",
-      "validBeforeTime": "2027-04-15T13:48:17Z",
-      "keyAlgorithm": "KEY_ALG_RSA_2048",
-      "keyOrigin": "USER_PROVIDED",
-      "keyType": "USER_MANAGED"
+      "valid_after_time": "2026-04-15T13:48:17Z",
+      "valid_before_time": "2027-04-15T13:48:17Z",
+      "key_algorithm": "KEY_ALG_RSA_2048",
+      "key_origin": "USER_PROVIDED",
+      "key_type": "USER_MANAGED"
     }
   },
   "insertId": "evt001111110101",

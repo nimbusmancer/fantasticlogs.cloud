@@ -13,7 +13,7 @@ techniques:
 csp: GCP
 service: GCP - Compute Engine
 tags: ["GCP", "Compute Engine"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Google Cloud docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; GceProjectAuditMetadata delta schema awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Google Cloud Compute Engine GceProjectAuditMetadata docs; MITRE ATT&CK v19.1). Sample is synthetic; GceProjectAuditMetadata projectMetadataDelta nesting awaits lab capture."
 ---
 
 ### Event
@@ -34,7 +34,7 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
 | --- | --- |
 | `protoPayload.authenticationInfo.principalEmail` | Identity modifying project-wide Compute Engine metadata. |
 | `protoPayload.resourceName` | Target GCP project (`projects/{project}`). |
-| `protoPayload.metadata.commonInstanceMetadataDelta.addedMetadataKeys` | Changed project metadata key names (`ssh-keys`, `enable-oslogin`, `serial-port-enable`, `startup-script`); inspect `modifiedMetadataKeys` / `deletedMetadataKeys` too. |
+| `protoPayload.metadata.projectMetadataDelta.addedMetadataKeys` | Changed project metadata key names (`ssh-keys`, `enable-oslogin`, `serial-port-enable`, `startup-script`) inside `GceProjectAuditMetadata`; inspect `modifiedMetadataKeys` and `deletedMetadataKeys` too. |
 | `protoPayload.authorizationInfo` | Checked `compute.projects.setCommonInstanceMetadata` permission. |
 | `operation.id`, `operation.first`, `protoPayload.response.status` | LRO correlation ID and lifecycle state (`RUNNING` is not final completion). |
 | `protoPayload.requestMetadata.callerIp`, `protoPayload.requestMetadata.callerSuppliedUserAgent` | Source IP and CLI/API client context. |
@@ -100,7 +100,7 @@ Google Cloud Audit Logs (**Admin Activity**, `cloudaudit.googleapis.com%2Factivi
     },
     "metadata": {
       "@type": "type.googleapis.com/google.cloud.audit.GceProjectAuditMetadata",
-      "commonInstanceMetadataDelta": {
+      "projectMetadataDelta": {
         "addedMetadataKeys": [
           "ssh-keys"
         ]
