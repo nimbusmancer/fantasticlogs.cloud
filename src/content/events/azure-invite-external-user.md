@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; targetResources ordering and modifiedProperties serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Entra audit activities reference & Create invitation docs; MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and additionalDetails serialization await lab capture."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ Unauthorized guest onboarding can prepare persistent cloud access (contextual `T
 
 ### Log Source
 
-Microsoft Entra directory audit logs (`category: UserManagement`). The sample uses `activityDisplayName: Invite external user`. Match target IDs and `result`, not a display name alone; Microsoft Graph-style JSON and Azure Monitor `AuditLogs` exports use different wrappers and casing.
+Microsoft Entra directory audit logs (`category: UserManagement`, `loggedByService: Invited Users`). The sample uses `activityDisplayName: Invite external user`. **Important service distinction:** `Invite external user` (along with `Redeem external user invite` and `Invite external user with reset invitation status`) is logged under `loggedByService: "Invited Users"`, whereas the separate companion `Add user` object-creation record is logged by `Core Directory` (where `AccountEnabled`, `DisplayName`, `UserType`, and `UserPrincipalName` deltas appear). Match target IDs and `result`, not a display name alone; Microsoft Graph-style JSON and Azure Monitor Log Analytics `AuditLogs` exports use different wrappers and PascalCase columns (`OperationName`, `Category`, `LoggedByService`, `TargetResources`, `AdditionalDetails`).
 
 ### Key Fields
 
@@ -29,10 +29,10 @@ Microsoft Entra directory audit logs (`category: UserManagement`). The sample us
 | --- | --- |
 | `initiatedBy.user.userPrincipalName` | Actor sending the external guest invitation; verify Guest Inviter or administrator authority. |
 | `initiatedBy.user.ipAddress` | Source IP recorded for the initiating actor; correlate with Entra sign-in logs. |
+| `loggedByService` | Emitted as `Invited Users` for `Invite external user` (`LoggedByService` in Log Analytics `AuditLogs`; do not filter strictly on `Core Directory`). |
 | `targetResources[].id` | Guest user object ID created or targeted in the tenant, paired with `targetResources[].userPrincipalName` (`#EXT#`). |
-| `targetResources[].modifiedProperties` | Captures `InvitedUserEmailAddress`, `UserType` (`Guest`), `AccountEnabled`, and `UserPrincipalName`. |
-| `additionalDetails` | Captures `InvitedUserEmailAddress` and `User-Agent` where recorded. |
-| `correlationId` | Correlates guest invitation with redemption, group additions, and role assignments. |
+| `additionalDetails` | Captures camelCase `invitedUserEmailAddress` and `User-Agent` where recorded; inspect companion `Core Directory` `Add user` `modifiedProperties` for created guest user attributes (`AccountEnabled`, `UserType`). |
+| `correlationId` | Correlates guest invitation with companion `Add user` creation, redemption, group additions, and role assignments. |
 
 ### What to Investigate
 
@@ -56,7 +56,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
   "resultReason": "",
   "activityDisplayName": "Invite external user",
   "activityDateTime": "2026-04-15T19:51:08.4172395Z",
-  "loggedByService": "Core Directory",
+  "loggedByService": "Invited Users",
   "operationType": "Add",
   "initiatedBy": {
     "app": null,
@@ -74,43 +74,12 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
       "type": "User",
       "userPrincipalName": "outside.draco_evilcorp.example#EXT#@fantasticlogs.cloud",
       "groupType": null,
-      "modifiedProperties": [
-        {
-          "displayName": "AccountEnabled",
-          "oldValue": "[]",
-          "newValue": "[true]"
-        },
-        {
-          "displayName": "DisplayName",
-          "oldValue": "[]",
-          "newValue": "[\"outside.draco\"]"
-        },
-        {
-          "displayName": "InvitedUserEmailAddress",
-          "oldValue": "[]",
-          "newValue": "[\"outside.draco@evilcorp.example\"]"
-        },
-        {
-          "displayName": "UserPrincipalName",
-          "oldValue": "[]",
-          "newValue": "[\"outside.draco_evilcorp.example#EXT#@fantasticlogs.cloud\"]"
-        },
-        {
-          "displayName": "UserType",
-          "oldValue": "[]",
-          "newValue": "[\"Guest\"]"
-        },
-        {
-          "displayName": "Included Updated Properties",
-          "oldValue": null,
-          "newValue": "\"AccountEnabled, DisplayName, InvitedUserEmailAddress, UserPrincipalName, UserType\""
-        }
-      ]
+      "modifiedProperties": []
     }
   ],
   "additionalDetails": [
     {
-      "key": "InvitedUserEmailAddress",
+      "key": "invitedUserEmailAddress",
       "value": "outside.draco@evilcorp.example"
     },
     {

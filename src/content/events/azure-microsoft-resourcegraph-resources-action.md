@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Resource Graph
 tags: ["Azure", "Resource Graph"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Azure Activity Log does not emit read-only Resource Graph queries; sample illustrates compensating Entra ARM sign-in telemetry."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Resource Graph & AADNonInteractiveUserSignInLogs table schema docs; MITRE ATT&CK v19.1). Azure Activity Log does not emit read-only Resource Graph queries; sample illustrates compensating Entra ARM sign-in telemetry."
 ---
 
 ### Event
@@ -21,18 +21,18 @@ Azure Resource Graph lets an adversary with low-privilege `Reader` access rapidl
 
 ### Log Source
 
-There is **no** `AzureActivity` event for `Microsoft.ResourceGraph/resources/action` (ARM omits read-only discovery operations from both subscription and tenant Activity Logs). Use compensating **Microsoft Entra ID Sign-In Logs** (`SignInLogs`, `AADNonInteractiveUserSignInLogs`, `AADServicePrincipalSignInLogs`, `AADManagedIdentitySignInLogs`) filtered on `ResourceId == "797f4846-ba00-4fd7-ba43-dac1f8f63013"` (*Windows Azure Service Management API* / ARM) from CLI, PowerShell, or custom SDK clients, correlated with downstream resource-level audit logs.
+There is **no** `AzureActivity` event for `Microsoft.ResourceGraph/resources/action` (ARM omits read-only discovery operations from both subscription and tenant Activity Logs). Use compensating **Microsoft Entra ID Sign-In Logs** (`SigninLogs`, `AADNonInteractiveUserSignInLogs`, `AADServicePrincipalSignInLogs`, `AADManagedIdentitySignInLogs`) filtered on `ResourceIdentity == "797f4846-ba00-4fd7-ba43-dac1f8f63013"` (*Windows Azure Service Management API* / ARM) from CLI, PowerShell, or custom SDK clients, correlated with downstream resource-level audit logs. **KQL schema note:** across all four Log Analytics sign-in tables, the target API application GUID lives in `ResourceIdentity` (do not filter on `ResourceId`, which does not exist in `AAD*SignInLogs` and holds `/tenants/<tenantId>/providers/Microsoft.aadiam` in `SigninLogs`).
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `category` | Compensating Entra sign-in stream (`NonInteractiveUserSignInLogs`, `SignInLogs`, or workload sign-in tables). |
-| `properties.resourceId` | Target API resource ID — `797f4846-ba00-4fd7-ba43-dac1f8f63013` identifies Azure Resource Manager token issuance required for Resource Graph queries. |
-| `properties.userPrincipalName` | User or workload identity requesting an ARM token (`properties.userId` / `properties.servicePrincipalId`). |
-| `properties.appId` | Client application (`04b07795-8ddb-461a-bbee-02f9e1bf7b46` for Azure CLI, `1950a258-227b-4e31-a9cf-717495945fc2` for Azure PowerShell, vs. Portal `c44b4083-3bb0-49c1-b47d-974e53cbdf3c`). |
-| `properties.ipAddress` | Client IP requesting the ARM token; alert on unfamiliar ASNs or non-corporate egress IPs. |
-| `properties.uniqueTokenIdentifier` | Unique token identifier (`uti`) that pivots into subsequent ARM Activity Log mutations (`claims.uti`) performed with the same token. |
+| `category` | Compensating Entra sign-in stream (`NonInteractiveUserSignInLogs`, `SignInLogs`, or workload sign-in tables; Log Analytics tables are `SigninLogs` [lowercase `i`] and `AAD*SignInLogs`). |
+| `properties.resourceId` | Target API resource ID (`ResourceIdentity` in Log Analytics KQL tables) — `797f4846-ba00-4fd7-ba43-dac1f8f63013` identifies Azure Resource Manager token issuance required for Resource Graph queries. |
+| `properties.userPrincipalName` | User or workload identity requesting an ARM token (`UserPrincipalName` / `UserId` / `ServicePrincipalId` in Log Analytics). |
+| `properties.appId` | Client application (`AppId` in Log Analytics: `04b07795-8ddb-461a-bbee-02f9e1bf7b46` for Azure CLI, `1950a258-227b-4e31-a9cf-717495945fc2` for Azure PowerShell, vs. Portal `c44b4083-3bb0-49c1-b47d-974e53cbdf3c`). |
+| `properties.ipAddress` | Client IP requesting the ARM token (`IPAddress` in Log Analytics); alert on unfamiliar ASNs or non-corporate egress IPs. |
+| `properties.uniqueTokenIdentifier` | Unique token identifier (`UniqueTokenIdentifier` in Log Analytics) that pivots into subsequent ARM Activity Log mutations (`Claims_d.uti`) performed with the same token. |
 
 ### What to Investigate
 

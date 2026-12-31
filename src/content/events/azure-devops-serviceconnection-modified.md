@@ -11,12 +11,12 @@ techniques:
 csp: Azure
 service: Azure - Azure DevOps
 tags: ["Azure", "Azure DevOps", "CI-CD", "Supply Chain"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; AzureDevOpsAuditing actionId exact naming for Service Connection & Variable Group modifications awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Azure DevOps Auditing events & AzureDevOpsAuditing table reference; MITRE ATT&CK v19.1). Sample is synthetic; exact Data payload keys for Library.ServiceConnectionModified await lab capture."
 ---
 
 ### Event
 
-Records an Azure DevOps Auditing event (`area: "Library"` / `"Pipelines"`, `actionId: "Library.ServiceConnectionModified"` or companion `Library.VariableGroupModified` / `Pipelines.PipelineAuthorized`) when a user modifies an Azure Resource Manager **Service Connection**, opens it to all pipelines (`Grant access permission to all pipelines`), alters approval checks, or edits a secret Variable Group. Because Azure DevOps Service Connections are backed by high-privilege Entra ID service principals or Workload Identity Federation trusts holding subscription `Owner`/`Contributor` roles, weakening a Service Connection effectively hands Azure subscription control to any YAML pipeline in that project.
+Records an Azure DevOps Auditing event (`area: "Library"` / `"Pipelines"`, `actionId: "Library.ServiceConnectionModified"` or companion `Library.VariableGroupModified`, `Pipelines.ResourceAuthorizedForPipeline`, and `Pipelines.ResourceAuthorizedForProject`) when a user modifies an Azure Resource Manager **Service Connection**, opens it to one or all pipelines (`Grant access permission to all pipelines`), alters approval checks, or edits a secret Variable Group. Specifically, `Library.ServiceConnectionModified` captures edits to an existing Service Connection, while enabling "Grant access permission to all pipelines" emits `Pipelines.ResourceAuthorizedForProject` and per-pipeline authorizations emit `Pipelines.ResourceAuthorizedForPipeline`. Because Azure DevOps Service Connections are backed by high-privilege Entra ID service principals or Workload Identity Federation trusts holding subscription `Owner`/`Contributor` roles, weakening a Service Connection effectively hands Azure subscription control to any YAML pipeline in that project.
 
 ### Security Context
 
@@ -24,29 +24,29 @@ Compromising CI/CD Service Connections and Variable Groups is one of the highest
 
 ### Log Source
 
-Azure DevOps Auditing (`AzureDevOpsAuditing` table in Azure Monitor Log Analytics / Microsoft Sentinel when Audit Streaming is configured, or queried via the Azure DevOps Audit REST API). **Not streamed to Sentinel by default:** requires enabling Auditing and configuring an Azure Monitor Log Analytics / Event Grid / Splunk stream in Organization Settings. Note that the Log Analytics `AzureDevOpsAuditing` table flattens JSON `actionId` to the `OperationName` column.
+Azure DevOps Auditing (`AzureDevOpsAuditing` table in Azure Monitor Log Analytics / Microsoft Sentinel when Audit Streaming is configured, or queried via the Azure DevOps Audit REST API). **Not streamed to Sentinel by default:** requires enabling Auditing and configuring an Azure Monitor Log Analytics / Event Grid / Splunk stream in Organization Settings. **Log Analytics schema note:** the Sample Event shows the Azure DevOps Audit REST API camelCase JSON shape, whereas the Log Analytics `AzureDevOpsAuditing` table maps `actionId` to `OperationName` and uses case-sensitive PascalCase columns (`OperationName`, `Area`, `ActorUPN`, `IpAddress`, `ProjectName`, `AuthenticationMechanism`, `Data`, `Details`, `TimeGenerated`, `UserAgent`).
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `actionId` | Exact DevOps audit operation (`Library.ServiceConnectionModified`, `Library.VariableGroupModified`, `Pipelines.PipelineAuthorized`, `Security.ModifyPermission`; mapped to `OperationName` in Log Analytics `AzureDevOpsAuditing`). |
-| `area` | Functional Azure DevOps domain (`Library`, `Pipelines`, `Security`, `Git`, `Token`). |
-| `actorUPN` | Entra ID user principal modifying the Service Connection or Variable Group (pair with `actorUserId`). |
-| `ipAddress` | Source IP submitting the change; correlate with `userAgent` and `authenticationMechanism` (`OAuth`, `PAT`, `AadCookie`). |
-| `projectName` | Azure DevOps project containing the modified Service Connection or Variable Group. |
-| `data` | Event-specific payload naming the modified Service Connection (`ServiceEndpointName`), authorized pipelines, or changed security checks. |
+| `actionId` | Exact DevOps audit operation (`Library.ServiceConnectionModified`, `Library.VariableGroupModified`, `Pipelines.ResourceAuthorizedForPipeline`, `Pipelines.ResourceAuthorizedForProject`, `Security.ModifyPermission`; mapped to `OperationName` in Log Analytics `AzureDevOpsAuditing`). |
+| `area` | Functional Azure DevOps domain (`Library`, `Pipelines`, `Security`, `Git`, `Token`; `Area` in Log Analytics). |
+| `actorUPN` | Entra ID user principal modifying the Service Connection or Variable Group (pair with `actorUserId`; `ActorUPN` in Log Analytics). |
+| `ipAddress` | Source IP submitting the change; correlate with `userAgent` and `authenticationMechanism` (`OAuth`, `PAT`, `AadCookie`; `IpAddress`/`AuthenticationMechanism` in Log Analytics). |
+| `projectName` | Azure DevOps project containing the modified Service Connection or Variable Group (`ProjectName` in Log Analytics). |
+| `data` | Event-specific payload (`Data` in Log Analytics): `Library.ServiceConnectionModified` records `ConnectionName`, `ConnectionType`, `ConnectionId`, and `ProjectId`; `Pipelines.ResourceAuthorizedForProject` records `ResourceType` and `ResourceId`; `Pipelines.ResourceAuthorizedForPipeline` adds `PipelineId`. |
 
 ### What to Investigate
 
-1. Inspect `data` (`ServiceEndpointName`, `IsReady`, `AllPipelinesAuthorized`, or modified approval checks) to verify whether access controls on a production ARM Service Connection were weakened.
+1. Inspect `data` (`ConnectionName`, `ConnectionType`, `ConnectionId` on `Library.ServiceConnectionModified`) and check companion `Pipelines.ResourceAuthorizedForProject` / `Pipelines.ResourceAuthorizedForPipeline` (`ResourceType`, `ResourceId`, `PipelineId`) or `Security.ModifyPermission` events to verify whether access controls or approval gates on a production ARM Service Connection were weakened.
 2. Pivot into Azure DevOps `Pipelines` and `Git` audit logs around `timestamp` for newly committed `azure-pipelines.yml` edits, queued builds using that Service Connection, or newly created Personal Access Tokens (`Token.PatCreateEvent`).
 3. Trace the Service Connection's backing Entra ID service principal inside [Entra service principal sign-ins](/events/azure-entra-signinlogs-serviceprincipal/), [federated identity credential additions](/events/azure-add-federated-identity-credential/), and `AzureActivity` logs to confirm whether the CI/CD identity performed unauthorized subscription mutations.
 4. Restore mandatory approval/branch checks on production Service Connections and rotate any exposed client secrets or PATs.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco modifies production ARM Service Connection `sc-azure-prod-owner` in project `Platform-Infra` (`Library.ServiceConnectionModified`), granting access to all pipelines using a Personal Access Token (`authenticationMechanism: PAT`) from an external IP. Exact `data` payload keys remain unverified against a live lab capture.
+**Synthetic scenario.** Draco modifies production ARM Service Connection `sc-azure-prod-owner` in project `Platform-Infra` (`Library.ServiceConnectionModified`) using a Personal Access Token (`authenticationMechanism: PAT`) from an external IP. Toggling "Grant access permission to all pipelines" emits a separate `Pipelines.ResourceAuthorizedForProject` event (`area: "Pipelines"`). Exact `data` payload keys remain unverified against a live lab capture.
 
 ```json
 {
@@ -67,12 +67,12 @@ Azure DevOps Auditing (`AzureDevOpsAuditing` table in Azure Monitor Log Analytic
   "area": "Library",
   "category": "Modify",
   "categoryDisplayName": "Modify",
-  "details": "Service connection sc-azure-prod-owner was modified to authorize all pipelines.",
+  "details": "Modified Service Connection \"sc-azure-prod-owner\" of type azurerm.",
   "data": {
-    "ServiceEndpointId": "60000000-0000-4000-8000-000055002201",
-    "ServiceEndpointName": "sc-azure-prod-owner",
-    "ServiceEndpointType": "azurerm",
-    "AllPipelinesAuthorized": true
+    "ConnectionId": "60000000-0000-4000-8000-000055002201",
+    "ConnectionName": "sc-azure-prod-owner",
+    "ConnectionType": "azurerm",
+    "ProjectId": "60000000-0000-4000-8000-000055001101"
   }
 }
 ```

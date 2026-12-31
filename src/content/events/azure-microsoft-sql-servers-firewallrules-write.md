@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Azure SQL
 tags: ["Azure", "Azure SQL", "Firewall"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log properties serialization for Azure SQL firewallRules/write awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Azure SQL firewall, auditing & T-SQL BACKUP docs; MITRE ATT&CK v19.1). Sample is synthetic; Activity Log properties serialization for Azure SQL firewallRules/write awaits lab capture."
 ---
 
 ### Event
@@ -38,7 +38,7 @@ Azure Activity Log (`Administrative` category), with `operationName.value: Micro
 
 1. Retrieve the created firewall rule (`az sql server firewall-rule show`) to verify `startIpAddress` and `endIpAddress`; treat `0.0.0.0`–`255.255.255.255`, `0.0.0.0`–`0.0.0.0` (`AllowAllWindowsAzureIps`), or unfamiliar external IPs on production servers as high priority.
 2. Check `AzureActivity` for companion SQL management actions: `Microsoft.Sql/servers/administrators/write` (setting a new Entra admin), [SQL database exports](/events/azure-microsoft-sql-servers-databases-export-action/), [SQL database deletions](/events/azure-microsoft-sql-servers-databases-delete/), or preceding [Key Vault secret reads](/events/azure-microsoft-keyvault-vaults-secrets-read/).
-3. Pivot into `SQLSecurityAuditEvents` (Azure SQL Auditing) immediately after the firewall change for successful logins (`DATABASE AUTHENTICATION SUCCEEDED`), bulk `SELECT` queries, or `BACKUP`/`EXPORT` activity from the newly allowlisted IP.
+3. If opt-in Azure SQL Auditing (disabled by default) is configured to Log Analytics for Azure SQL Database, query `AzureDiagnostics | where Category == "SQLSecurityAuditEvents"` (not a standalone `SQLSecurityAuditEvents` table, which is for Azure Synapse) immediately after the firewall change for successful logins (`DATABASE AUTHENTICATION SUCCEEDED`), bulk `SELECT` / metadata-enumeration queries (including `SqlPackage` BACPAC extraction traffic), or schema/user changes from the newly allowlisted IP—while monitoring `AzureActivity` for ARM `Microsoft.Sql/servers/databases/export/action` (native T-SQL `BACKUP` is not supported on Azure SQL Database).
 4. Remove unauthorized firewall rules, disable public network access in favor of Private Endpoints where possible, and rotate any exposed SQL login passwords.
 
 ### Sample Event

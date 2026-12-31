@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and asynchronous status progression await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Activity Log schema docs; MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and asynchronous status progression await lab capture."
 ---
 
 ### Event
@@ -32,7 +32,7 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 | `resourceId` | Full ARM path naming the targeted snapshot and resource group. |
 | `properties.requestbody` | Captures `access` mode (`Read`) and `durationInSeconds` when included in the Activity Log export. |
 | `status.value` | Request outcome paired with `subStatus.value` (`Accepted` HTTP 202 vs. final completion); no live SAS belongs in notes. |
-| `correlationId` | Correlates asynchronous acceptance/completion records with preceding snapshot creation or disk export calls. |
+| `correlationId` | Correlates asynchronous `Started`, `Accepted`, and completion (`Succeeded`/`Failed`) Activity Log records for this `beginGetAccess/action` request. |
 
 ### What to Investigate
 
@@ -94,8 +94,8 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
   },
   "resourceId": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/snapshots/snap-occamy-data-666",
   "status": {
-    "value": "Succeeded",
-    "localizedValue": "Succeeded"
+    "value": "Accepted",
+    "localizedValue": "Accepted"
   },
   "subStatus": {
     "value": "Accepted",
@@ -118,7 +118,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
     "clientRequestId": "90000000-0000-4000-8000-000010100011",
     "clientIpAddress": "203.0.113.66",
     "method": "POST",
-    "url": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/snapshots/snap-occamy-data-666/beginGetAccess?api-version=2023-10-02"
+    "uri": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/snapshots/snap-occamy-data-666/beginGetAccess?api-version=2023-10-02"
   },
   "identity": null
 }

@@ -9,7 +9,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and modifiedProperties serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Graph directoryAudit & Entra audit activities docs; MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and modifiedProperties serialization await lab capture."
 ---
 
 ### Event
@@ -32,7 +32,7 @@ Microsoft Entra directory audit logs (`category: GroupManagement`), illustrated 
 | `initiatedBy.user.userPrincipalName` | Actor adding the group member (flag self-addition or unexpected group owners). |
 | `initiatedBy.user.ipAddress` | Source IP recorded for the initiating actor; correlate with Entra sign-in logs. |
 | `targetResources[].id` | Stable object IDs of the added principal (`User` / `ServicePrincipal`) and target `Group`; inspect `type` rather than assuming array order. |
-| `targetResources[].modifiedProperties` | Captures `Group.DisplayName` and `Group.ObjectId`; exact serialization needs captured-log validation. |
+| `targetResources[].modifiedProperties` | Captures `Group.DisplayName` and `Group.ObjectID` (uppercase `ID`) as JSON-quoted scalar strings (`oldValue: null`) on the added member target resource. |
 | `correlationId` | Correlates group addition with preceding group ownership changes or subsequent resource access. |
 
 ### What to Investigate
@@ -77,18 +77,13 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
       "modifiedProperties": [
         {
           "displayName": "Group.DisplayName",
-          "oldValue": "[]",
-          "newValue": "[\"GraphornAdmins\"]"
-        },
-        {
-          "displayName": "Group.ObjectId",
-          "oldValue": "[]",
-          "newValue": "[\"60000000-0000-4000-8000-000000000001\"]"
-        },
-        {
-          "displayName": "Included Updated Properties",
           "oldValue": null,
-          "newValue": "\"Group.DisplayName, Group.ObjectId\""
+          "newValue": "\"GraphornAdmins\""
+        },
+        {
+          "displayName": "Group.ObjectID",
+          "oldValue": null,
+          "newValue": "\"60000000-0000-4000-8000-000000000001\""
         }
       ]
     },

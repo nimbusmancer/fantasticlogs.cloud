@@ -9,7 +9,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; targetResources ordering and modifiedProperties serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and modifiedProperties serialization await lab capture."
 ---
 
 ### Event
@@ -22,7 +22,7 @@ Unexpected domain verification merits investigation as a prerequisite step for d
 
 ### Log Source
 
-Microsoft Entra directory audit logs (`category: DirectoryManagement`). The sample uses `activityDisplayName: Add verified domain`. Match target IDs and `result`, not a display name alone; Microsoft Graph-style JSON and Azure Monitor `AuditLogs` exports use different wrappers and casing.
+Microsoft Entra directory audit logs (`category: DirectoryManagement`). Standard two-step custom domain onboarding in the Entra admin center and via `POST /domains/{id}/verify` logs `Add unverified domain` followed by **`Verify domain`** (or `Verify email verified domain`), while narrower/legacy flows emit **`Add verified domain`** (shown in the sample). Alert on `OperationName in ("Verify domain", "Add verified domain", "Verify email verified domain")` in Log Analytics `AuditLogs` rather than matching `Add verified domain` alone. Match target IDs and `result`, not a display name alone; Microsoft Graph-style JSON and Azure Monitor `AuditLogs` exports use different wrappers and casing.
 
 ### Key Fields
 
@@ -38,7 +38,7 @@ Microsoft Entra directory audit logs (`category: DirectoryManagement`). The samp
 ### What to Investigate
 
 1. Confirm the recorded outcome and compare actor, target, and timing with an approved change ticket.
-2. Verify domain ownership and the approved tenant onboarding request.
+2. Verify domain ownership and the approved tenant onboarding request, checking for preceding `Add unverified domain` and companion `Verify domain` / `Verify email verified domain` records.
 3. Inspect actual domain authentication settings and monitor closely for subsequent [federation configuration changes](/events/azure-set-federation-settings-on-domain/) (`Set federation settings on domain`, `Set domain authentication`) or [federated workload trusts](/events/azure-add-federated-identity-credential/).
 4. Correlate [new user creation](/events/azure-add-user/) under the new domain suffix and sign-ins. Do not infer a DNS record type, an earlier event, or tenant-wide impersonation from this record alone.
 

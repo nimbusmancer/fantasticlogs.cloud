@@ -11,7 +11,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID", "Sign-In Logs", "Workload Identity"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Diagnostic Settings ServicePrincipalSignInLogs JSON nesting and credential-key field names await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn AADServicePrincipalSignInLogs & AuditLogs table schemas; MITRE ATT&CK v19.1). Sample is synthetic; Diagnostic Settings ServicePrincipalSignInLogs JSON nesting and credential-key field names await lab capture."
 ---
 
 ### Event
@@ -43,7 +43,7 @@ Microsoft Entra ID Service Principal Sign-in Logs (`category: ServicePrincipalSi
 1. Match `properties.servicePrincipalCredentialKeyId` against recent [service principal credential updates](/events/azure-microsoft-directory-serviceprincipals-credentials-update/), [application certificate/secret additions](/events/azure-update-application-certificates-and-secrets/), or [federated identity credential additions](/events/azure-add-federated-identity-credential/) to spot newly planted backdoor credentials.
 2. Review `properties.ipAddress`, `properties.location`, and `properties.autonomousSystemNumber` against the workload's normal runtime environment (for example, an on-prem backup app suddenly authenticating from a foreign VPS).
 3. Inspect the service principal's effective [app role assignments](/events/azure-add-app-role-assignment-to-service-principal/) and Azure RBAC roles (`Microsoft.Authorization/roleAssignments`) to bound blast radius.
-4. Correlate `properties.servicePrincipalId` and `properties.uniqueTokenIdentifier` across ARM Activity Logs and Entra Audit Logs for API actions executed immediately after token issuance.
+4. Correlate `properties.uniqueTokenIdentifier` against ARM `AzureActivity` (`Claims_d.uti`) and `MicrosoftGraphActivityLogs` (`SignInActivityId`), and pivot on `properties.servicePrincipalId` (or `properties.appId`), `correlationId`, and timestamp windows in Entra `AuditLogs` (`InitiatedBy.app.servicePrincipalId`, since `AuditLogs` does not include a `UniqueTokenIdentifier` column) for API actions executed immediately after token issuance.
 
 ### Sample Event
 
@@ -99,6 +99,7 @@ Exact field presence, federated-credential attribution fields, and Diagnostic Se
 
 - [Microsoft Entra sign-in logs: Service principal sign-ins](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/concept-sign-ins#service-principal-sign-ins)
 - [Azure Monitor Logs table reference: AADServicePrincipalSignInLogs](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/aadserviceprincipalsigninlogs)
-- [Microsoft Entra Workload ID Conditional Access](https://learn.microsoft.com/en-us/entra/id-protection/concept-workload-identity-risk)
+- [Microsoft Entra Workload ID Conditional Access](https://learn.microsoft.com/en-us/entra/identity/conditional-access/workload-identity)
+- [Microsoft Entra ID Protection: Workload identity risk](https://learn.microsoft.com/en-us/entra/id-protection/concept-workload-identity-risk)
 - [MITRE ATT&CK T1078.004](https://attack.mitre.org/techniques/T1078/004/)
 - [MITRE ATT&CK T1550.001](https://attack.mitre.org/techniques/T1550/001/)

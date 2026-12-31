@@ -9,7 +9,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and KeyDescription modifiedProperties serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Entra audit activities & Graph servicePrincipal docs; MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering and KeyDescription modifiedProperties serialization await lab capture."
 ---
 
 ### Event
@@ -78,7 +78,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
         {
           "displayName": "KeyDescription",
           "oldValue": "[]",
-          "newValue": "[\"KeyIdentifier=60000000-0000-4000-8000-000011001101,KeyType=Password,KeyUsage=Verify,DisplayName=BackupRotation2026\"]"
+          "newValue": "[\"[KeyIdentifier=60000000-0000-4000-8000-000011001101,KeyType=Password,KeyUsage=Verify,DisplayName=BackupRotation2026]\"]"
         },
         {
           "displayName": "Included Updated Properties",

@@ -10,7 +10,7 @@ techniques:
 csp: Azure
 service: Azure - Web
 tags: ["Azure", "App Service", "Kudu", "Web Shell"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; Activity Log sub-resource path for sites/extensions/MSDeploy vs. Kudu zipdeploy awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn App Service MSDeploy & basicPublishingCredentialsPolicies REST API docs; MITRE ATT&CK v19.1). Sample is synthetic; Activity Log sub-resource path for sites/extensions/MSDeploy vs. Kudu zipdeploy awaits lab capture."
 ---
 
 ### Event
@@ -41,7 +41,7 @@ Azure Activity Log (`Administrative` category), with `operationName.value: Micro
 1. Inspect the App Service deployment history (`/deployments` in Kudu or `az webapp log deployment list`) and site filesystem (`D:\home\site\wwwroot` and `D:\home\SiteExtensions` on Windows; `/home/site/wwwroot` on Linux) for unexpected web shells, modified startup scripts, or rogue WebJobs.
 2. Check for companion App Service events by the same caller: [sites/config/write](/events/azure-microsoft-web-sites-config-write/), [Function host key listings](/events/azure-microsoft-web-sites-host-listkeys-action/), and `Microsoft.Web/sites/publishxml/action`.
 3. Pivot into [Managed Identity sign-in logs](/events/azure-entra-signinlogs-managedidentity/) for the site's attached Managed Identity to detect token harvesting right after deployment.
-4. Disable FTP and SCM Basic Authentication (`scmBasicAuthEnabled: false`), restrict SCM IP access, and redeploy clean application artifacts from source control.
+4. Disable FTP and SCM Basic Authentication by setting `properties.allow: false` on the `Microsoft.Web/sites/basicPublishingCredentialsPolicies/scm` and `/ftp` child resources (for example, `az resource update --namespace Microsoft.Web --resource-type basicPublishingCredentialsPolicies --parent sites/<app> --name scm --set properties.allow=false`), restrict SCM IP access, and redeploy clean application artifacts from source control.
 
 ### Sample Event
 

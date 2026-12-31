@@ -11,12 +11,12 @@ techniques:
 csp: Azure
 service: Azure - Key Vault
 tags: ["Azure", "Key Vault", "RBAC"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log request-body omission and ARM Change Analysis diffing for vaults/write await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Key Vault Create Or Update & Update REST API docs; MITRE ATT&CK v19.1). Sample is synthetic; Activity Log request-body omission and ARM Change Analysis diffing for vaults/write await lab capture."
 ---
 
 ### Event
 
-Creates a new Azure Key Vault or performs a full `PUT` configuration update (`Microsoft.KeyVault/vaults/write`) on an existing vault. High-impact security toggles controlled by `vaults/write` include switching `enableRbacAuthorization` between legacy Vault Access Policies (`false`) and Azure RBAC (`true`), enabling ARM template/VM/Disk Encryption deployment access (`enabledForDeployment`, `enabledForTemplateDeployment`, `enabledForDiskEncryption`), opening `publicNetworkAccess` / `networkAcls.defaultAction: Allow`, or configuring `accessPolicies[]` inline.
+Creates a new Azure Key Vault or updates an existing vault (`Microsoft.KeyVault/vaults/write`), covering both full `PUT` creates/updates (`Vaults - Create Or Update`, emitted as `VaultPut` in Key Vault `AuditEvent` logs) and partial `PATCH` updates (`Vaults - Update`, emitted as `VaultPatch` in Key Vault `AuditEvent` logs). High-impact security toggles controlled by `vaults/write` include switching `enableRbacAuthorization` between legacy Vault Access Policies (`false`) and Azure RBAC (`true`), enabling ARM template/VM/Disk Encryption deployment access (`enabledForDeployment`, `enabledForTemplateDeployment`, `enabledForDiskEncryption`), opening `publicNetworkAccess` / `networkAcls.defaultAction: Allow`, or configuring `accessPolicies[]` inline.
 
 ### Security Context
 
@@ -30,7 +30,7 @@ Azure Activity Log (`Administrative` category), with `operationName.value: Micro
 
 | Field | Investigation value |
 | --- | --- |
-| `operationName.value` | Full Key Vault creation or configuration overwrite (`Microsoft.KeyVault/vaults/write`; compare with partial `VaultPatch`). |
+| `operationName.value` | ARM Key Vault create or update (`Microsoft.KeyVault/vaults/write`, covering both full `PUT` updates [`VaultPut`] and partial `PATCH` updates [`VaultPatch`]). |
 | `caller` | Principal modifying vault settings; verify against approved IaC service principals. |
 | `resourceId` | Full ARM path identifying the targeted Key Vault and resource group. |
 | `claims.ipaddr` | Source IP issuing the write; correlate with `claims.appid` and Entra sign-in logs. |

@@ -9,7 +9,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID", "Authorization Policy"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; Entra Audit modifiedProperties keys for Update authorization policy and Update consent policy await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Entra audit activities & Graph authorizationPolicy update docs; MITRE ATT&CK v19.1). Sample is synthetic; Entra Audit modifiedProperties keys for Update authorization policy await lab capture."
 ---
 
 ### Event
@@ -22,14 +22,14 @@ Loosening Entra's tenant-wide authorization or consent policy weakens centrally 
 
 ### Log Source
 
-Microsoft Entra directory audit logs (`category: Policy`, `loggedByService: Core Directory`), with `activityDisplayName: Update authorization policy` and `operationType: Update`. Monitor companion `Update policy` / consent policy changes in `AuditLogs`.
+Microsoft Entra directory audit logs (`category: AuthorizationPolicy`, `loggedByService: Core Directory`), with `activityDisplayName: Update authorization policy` and `operationType: Update` (in Log Analytics `AuditLogs`: `Category == "AuthorizationPolicy"` and `OperationName == "Update authorization policy"`—do not filter on `Category == "Policy"`). Monitor companion `Update policy` / consent policy changes in `AuditLogs`.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `activityDisplayName` | Identifies modifications to tenant-wide Entra authorization controls (`Update authorization policy`). |
-| `initiatedBy.user.userPrincipalName` | Administrator modifying tenant settings; verify Global Administrator or Security Administrator approval. |
+| `activityDisplayName` | Identifies modifications to tenant-wide Entra authorization controls (`Update authorization policy`, `Category: AuthorizationPolicy`). |
+| `initiatedBy.user.userPrincipalName` | Administrator modifying tenant settings; verify Privileged Role Administrator or Global Administrator authorization (Security Administrator has read-only access to `authorizationPolicy`). |
 | `initiatedBy.user.ipAddress` | Source IP of the actor; correlate with Entra sign-in logs. |
 | `targetResources[].displayName` | Targeted policy object (`Authorization Policy`). |
 | `targetResources[].modifiedProperties` | Before/after values for `DefaultUserRolePermissions.AllowedToCreateApps`, `AllowInvitesFrom`, `GuestUserRoleId`, and `PermissionGrantPoliciesAssigned`. |
@@ -49,7 +49,7 @@ Microsoft Entra directory audit logs (`category: Policy`, `loggedByService: Core
 ```json
 {
   "id": "Directory_90000000-0000-4000-8000-000400000101_4C8B2_71829403",
-  "category": "Policy",
+  "category": "AuthorizationPolicy",
   "correlationId": "90000000-0000-4000-8000-000400000101",
   "result": "success",
   "resultReason": "",

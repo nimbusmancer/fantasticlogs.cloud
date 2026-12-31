@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Resource Manager
 tags: ["Azure", "ARM", "Deployments"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; Activity Log nested template and deploymentScripts correlation fields await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Deployments CLI & Tenant Activity Logs REST API docs; MITRE ATT&CK v19.1). Sample is synthetic; Activity Log nested template and deploymentScripts correlation fields await lab capture."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ ARM template deployments provide a native cloud infrastructure-as-code orchestra
 
 ### Log Source
 
-Azure Activity Log (`Administrative` category), with `operationName.value: Microsoft.Resources/deployments/write`. **Scope caveat:** resource-group and subscription deployments emit to the Subscription Activity Log, whereas **management-group and tenant-scoped deployments** log to the **Tenant / Directory Activity Log** (which requires a tenant-level Diagnostic Setting to collect centrally). The Activity Log records deployment metadata and status but does not inline the full template JSON; inspect deployment history (`az deployment group show` / `Microsoft.Resources/deployments/operations`) and correlate child operations sharing the same `correlationId`.
+Azure Activity Log (`Administrative` category), with `operationName.value: Microsoft.Resources/deployments/write`. **Scope caveat:** resource-group and subscription deployments emit to the Subscription Activity Log (exportable via subscription diagnostic settings); management-group deployments emit to the Management Group Activity Log (exportable via Management Group diagnostic settings); and **tenant-scoped deployments** emit to **Directory Activity**, which does **not** support Azure Monitor Diagnostic Settings export and must be polled via the Tenant Activity Logs REST API (`GET /providers/Microsoft.Insights/eventtypes/management/values`) or inspected in the Azure Portal Directory Activity blade. The Activity Log records deployment metadata and status but does not inline the full template JSON; inspect deployment history (`az deployment group show` / `Microsoft.Resources/deployments/operations`) and correlate child operations sharing the same `correlationId`.
 
 ### Key Fields
 
@@ -37,7 +37,7 @@ Azure Activity Log (`Administrative` category), with `operationName.value: Micro
 ### What to Investigate
 
 1. Pivot on `correlationId` in `AzureActivity` to enumerate every child resource provisioned by the template—especially `Microsoft.Resources/deploymentScripts/write`, [VM extensions](/events/azure-microsoft-compute-virtualmachines-extensions-write/), [VM CustomScript writes](/events/azure-microsoft-compute-virtualmachines-write-customscript/), [role assignments](/events/azure-microsoft-authorization-roleassignments-write/), or [ACI container groups](/events/azure-microsoft-containerinstance-containergroups-write/).
-2. Inspect the deployment definition and parameters via ARM (`az deployment group export-template`) to check `mode` (`Incremental` vs. `Complete`), external `templateLink.uri` URLs, and inline `scriptContent` or `primaryScriptUri` inside `deploymentScripts`.
+2. Inspect deployment metadata via `az deployment group show --resource-group <rg> --name <deployment>` to check `properties.mode` (`Incremental` vs. `Complete`), `properties.parameters`, and external `properties.templateLink.uri` URLs, and retrieve the deployed template JSON via `az deployment group export --resource-group <rg> --name <deployment>` to inspect inline `scriptContent` or `primaryScriptUri` inside `deploymentScripts` (use `az deployment sub`, `mg`, or `tenant` equivalents for non-resource-group scopes).
 3. Verify whether a `deploymentScripts` resource attached a privileged user-assigned Managed Identity via [Managed Identity assignment](/events/azure-microsoft-managedidentity-userassignedidentities-assign-action/) and review [Managed Identity sign-ins](/events/azure-entra-signinlogs-managedidentity/).
 4. Confirm whether the deployment matches a tracked CI/CD pipeline run or approved change ticket.
 

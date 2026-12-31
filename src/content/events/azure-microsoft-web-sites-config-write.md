@@ -11,20 +11,20 @@ techniques:
 csp: Azure
 service: Azure - Web
 tags: ["Azure", "App Service", "Azure Functions"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log sub-resource path for sites/config/appsettings vs. sites/config/web awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn App Service SiteConfig & basicPublishingCredentialsPolicies REST API docs; MITRE ATT&CK v19.1). Sample is synthetic; Activity Log sub-resource path for sites/config/appsettings vs. sites/config/web awaits lab capture."
 ---
 
 ### Event
 
-Creates or updates configuration resources on an Azure App Service Web App, Azure Function App, or Logic App Standard (`Microsoft.Web/sites/config`), including application settings (`appsettings`), connection strings (`connectionstrings`), general site configuration (`web`), startup commands (`appCommandLine`), deployment source (`WEBSITE_RUN_FROM_PACKAGE`), IP access restrictions, and FTP/SCM Basic Auth toggles.
+Creates or updates configuration resources on an Azure App Service Web App, Azure Function App, or Logic App Standard (`Microsoft.Web/sites/config`), including application settings (`appsettings`), connection strings (`connectionstrings`), general site configuration (`web`), startup commands (`appCommandLine`), deployment source (`WEBSITE_RUN_FROM_PACKAGE`), `ftpsState`, and IP access restrictions.
 
 ### Security Context
 
-Modifying App Service or Function App configuration is a versatile serverless code execution (`T1648`) and event-triggered persistence/privilege-escalation (`T1546`) primitive, mirroring AWS `UpdateFunctionCode20150331v2` and GCP `FunctionService.UpdateFunction`. An attacker with `Website Contributor` or `Contributor` can point `WEBSITE_RUN_FROM_PACKAGE` to an attacker-hosted ZIP package, inject a malicious `appCommandLine` startup command, enable SCM/Kudu basic auth, or disable IP restrictions to execute code inside the app's runtime under its attached Managed Identity. To detect direct secret reading, monitor companion `Microsoft.Web/sites/config/list/action` (which returns plaintext `appsettings` and `connectionstrings`) and `Microsoft.Web/sites/publishxml/action` (which returns Kudu/FTP deployment credentials). Routine CI/CD deployments frequently call `sites/config/write`, so differentiate approved pipeline principals from interactive user edits.
+Modifying App Service or Function App configuration is a versatile serverless code execution (`T1648`) and event-triggered persistence/privilege-escalation (`T1546`) primitive, mirroring AWS `UpdateFunctionCode20150331v2` and GCP `FunctionService.UpdateFunction`. An attacker with `Website Contributor` or `Contributor` can point `WEBSITE_RUN_FROM_PACKAGE` to an attacker-hosted ZIP package, inject a malicious `appCommandLine` startup command, relax `ftpsState`, or disable IP restrictions to execute code inside the app's runtime under its attached Managed Identity. To detect direct secret reading, monitor companion `Microsoft.Web/sites/config/list/action` (which returns plaintext `appsettings` and `connectionstrings`) and `Microsoft.Web/sites/publishxml/action` (which returns Kudu/FTP deployment credentials). Routine CI/CD deployments frequently call `sites/config/write`, so differentiate approved pipeline principals from interactive user edits.
 
 ### Log Source
 
-Azure Activity Log (`Administrative` category), with `operationName.value: Microsoft.Web/sites/config/write`. Note that Activity Logs do not log modified `appsettings` values or secrets; inspect the current App Service configuration, deployment history (Kudu/SCM), and App Service resource logs (`AppServiceConsoleLogs`, `AppServiceAppLogs`, `AppServiceAuditLogs`) to determine exactly what changed.
+Azure Activity Log (`Administrative` category), with `operationName.value: Microsoft.Web/sites/config/write`. Note that Activity Logs do not log modified `appsettings` values or secrets; inspect the current App Service configuration, deployment history (Kudu/SCM), and App Service resource logs (`AppServiceConsoleLogs`, `AppServiceAppLogs`, `AppServiceAuditLogs`) to determine exactly what changed. **SCM/FTP Basic Auth coverage note:** toggling SCM/Kudu or FTP Basic Authentication does **not** emit `Microsoft.Web/sites/config/write`—those controls live on separate child resources (`Microsoft.Web/sites/basicPublishingCredentialsPolicies/scm` and `/ftp`, `properties.allow`) and log under `Microsoft.Web/sites/basicPublishingCredentialsPolicies/write`.
 
 ### Key Fields
 
@@ -39,8 +39,8 @@ Azure Activity Log (`Administrative` category), with `operationName.value: Micro
 
 ### What to Investigate
 
-1. Inspect the modified config sub-resource (`appsettings`, `web`, `connectionstrings`, `authsettingsV2`) directly in ARM for suspicious `WEBSITE_RUN_FROM_PACKAGE` URLs, modified `appCommandLine`, `scmBasicAuthEnabled: true`, or relaxed IP access restrictions.
-2. Check for companion `Microsoft.Web/sites/config/list/action`, `Microsoft.Web/sites/publishxml/action`, and [Function App host key listings](/events/azure-microsoft-web-sites-host-listkeys-action/) by the same caller.
+1. Inspect the modified config sub-resource (`appsettings`, `web`, `connectionstrings`, `authsettingsV2`) directly in ARM for suspicious `WEBSITE_RUN_FROM_PACKAGE` URLs, modified `appCommandLine`, weakened `ftpsState`, or relaxed IP access restrictions.
+2. Check for companion `Microsoft.Web/sites/config/list/action`, `Microsoft.Web/sites/publishxml/action`, `Microsoft.Web/sites/basicPublishingCredentialsPolicies/write` (`scm` / `ftp` `properties.allow`), and [Function App host key listings](/events/azure-microsoft-web-sites-host-listkeys-action/) by the same caller.
 3. Verify whether the target Web App or Function App holds a privileged Managed Identity (or recently received one via [user-assigned identity assignment](/events/azure-microsoft-managedidentity-userassignedidentities-assign-action/)) and pivot to [Managed Identity sign-ins](/events/azure-entra-signinlogs-managedidentity/) for unexpected token requests.
 4. Review App Service deployment logs (`deployments`) and `AppServiceHTTPLogs` / `FunctionAppLogs` for newly deployed functions or reverse shells.
 

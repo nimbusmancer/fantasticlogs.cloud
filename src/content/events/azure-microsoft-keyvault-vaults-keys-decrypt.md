@@ -8,26 +8,26 @@ techniques:
 csp: Azure
 service: Azure - Key Vault
 tags: ["Azure", "Key Vault", "Encryption"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Key Vault AuditEvent KeyDecrypt and KeyUnwrap properties serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Azure Key Vault logging & Decrypt REST API docs; MITRE ATT&CK v19.1). Sample is synthetic; Key Vault AuditEvent KeyDecrypt and KeyUnwrap properties serialization await lab capture."
 ---
 
 ### Event
 
-Executes a data-plane cryptographic decryption (`operationName: KeyDecrypt`) or key-unwrapping (`KeyUnwrapKey`) request against a Customer-Managed Key (CMK) stored inside Azure Key Vault. Unlike `KeyGet` (which returns only public key material and metadata), `KeyDecrypt` and `KeyUnwrapKey` perform actual server-side decryption of sensitive application ciphertext, encrypted database keys, or Azure Disk Encryption / Storage CMK wrappers without ever exporting the private key material.
+Executes a data-plane cryptographic decryption (`operationName: KeyDecrypt`) or key-unwrapping (`KeyUnwrap`, REST endpoint `/unwrapkey`) request against a Customer-Managed Key (CMK) stored inside Azure Key Vault. Unlike `KeyGet` (which returns only public key material and metadata), `KeyDecrypt` and `KeyUnwrap` perform actual server-side decryption of sensitive application ciphertext, encrypted database keys, or Azure Disk Encryption / Storage CMK wrappers without ever exporting the private key material.
 
 ### Security Context
 
-Abusing `KeyDecrypt` or `KeyUnwrapKey` enables unauthorized decryption of CMK-protected cloud datasets and storage/disk encryption keys (`T1530`)—Azure's counterpart to AWS `kms:Decrypt` for customer-managed data encryption (unlike AWS Secrets Manager, reading Key Vault secrets invokes `SecretGet` rather than `KeyDecrypt`). Attackers who harvest encrypted backups, encrypted blob payloads, or application ciphertext—or who grant themselves `Key Vault Crypto User` permissions—must invoke Key Vault's data plane to unwrap or decrypt them. High-volume applications using envelope encryption emit `KeyUnwrapKey` / `KeyDecrypt` legitimately from workload Managed Identities, so focus detections on interactive user UPNs (`upn`), Azure CLI (`04b07795-8ddb-461a-bbee-02f9e1bf7b46`), external `callerIpAddress` values, or first-time principals calling `KeyDecrypt`.
+Abusing `KeyDecrypt` or `KeyUnwrap` enables unauthorized decryption of CMK-protected cloud datasets and storage/disk encryption keys (`T1530`)—Azure's counterpart to AWS `kms:Decrypt` for customer-managed data encryption (unlike AWS Secrets Manager, reading Key Vault secrets invokes `SecretGet` rather than `KeyDecrypt`). Attackers who harvest encrypted backups, encrypted blob payloads, or application ciphertext—or who grant themselves `Key Vault Crypto User` permissions—must invoke Key Vault's data plane to unwrap or decrypt them. High-volume applications using envelope encryption emit `KeyUnwrap` / `KeyDecrypt` legitimately from workload Managed Identities, so focus detections on interactive user UPNs (`upn`), Azure CLI (`04b07795-8ddb-461a-bbee-02f9e1bf7b46`), external `callerIpAddress` values, or first-time principals calling `KeyDecrypt`.
 
 ### Log Source
 
-Azure Key Vault resource logs (`category: AuditEvent`), with `operationName: KeyDecrypt` (also monitor `KeyUnwrapKey`, `KeySign`, and `KeyRelease` for Managed HSM / Confidential Computing). Requires Diagnostic Settings enabled on the Key Vault targeting Log Analytics (`AzureDiagnostics`), Storage, or Event Hubs; data-plane crypto operations are never logged in default ARM Activity Logs.
+Azure Key Vault resource logs (`category: AuditEvent`), with `operationName: KeyDecrypt` (also monitor `KeyUnwrap`, `KeySign`, and `KeyRelease` for Managed HSM / Confidential Computing). Requires Diagnostic Settings enabled on the Key Vault targeting Log Analytics (`AzureDiagnostics` or resource-specific `AZKVAuditLogs`), Storage, or Event Hubs; data-plane crypto operations are never logged in default ARM Activity Logs.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `operationName` | Data-plane cryptographic decryption (`KeyDecrypt`; monitor companion `KeyUnwrapKey` and `KeySign`). |
+| `operationName` | Data-plane cryptographic decryption (`KeyDecrypt`; monitor companion `KeyUnwrap` and `KeySign`). |
 | `identity.claim` | Entra UPN (`upn`), `objectidentifier`, and `appid` requesting decryption; alert on unexpected interactive users or CLI apps. |
 | `callerIpAddress` | Client IP issuing the decryption request; verify against workload VNet/service egress IPs. |
 | `properties.id` | Full Key Vault URI naming the exact cryptographic key and key version used. |

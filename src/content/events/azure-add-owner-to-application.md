@@ -9,7 +9,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; targetResources ordering and modifiedProperties serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering awaits lab capture."
 ---
 
 ### Event
@@ -31,7 +31,7 @@ Microsoft Entra directory audit logs with `activityDisplayName: Add owner to app
 | `initiatedBy.user.userPrincipalName` | Actor adding the owner (or `initiatedBy.app.servicePrincipalId`); verify application-management authority. |
 | `initiatedBy.user.ipAddress` | Source IP recorded for the initiating actor; correlate with sign-in logs. |
 | `targetResources[].id` | Identifies both the application object and the added owner by stable object IDs and `type` rather than assuming array order. |
-| `targetResources[].modifiedProperties` | Captures `Owner` updates where represented; compare against the current owner list and prior records. |
+| `targetResources[].modifiedProperties` | Attached to the added owner (`User` / `ServicePrincipal`) target resource; captures `Application.DisplayName`, `Application.ObjectID`, and `Application.AppId` as JSON-quoted scalar strings (`oldValue: null`), rather than a literal `Owner` property key. |
 | `result` | Recorded outcome (`success` or `failure`) alongside `resultReason`. |
 | `correlationId` | Correlates this ownership grant with subsequent credential or federated trust modifications. |
 
@@ -70,29 +70,34 @@ Exact field presence, target ordering, modified-property names, and payload seri
   },
   "targetResources": [
     {
-      "id": "40000000-0000-4000-8000-000000000001",
-      "displayName": "Phoenix-Backup",
-      "type": "Application",
-      "userPrincipalName": null,
-      "groupType": null,
-      "modifiedProperties": [
-        {
-          "displayName": "Owner",
-          "oldValue": "[]",
-          "newValue": "[\"30000000-0000-4000-8000-001010011010\"]"
-        },
-        {
-          "displayName": "Included Updated Properties",
-          "oldValue": null,
-          "newValue": "\"Owner\""
-        }
-      ]
-    },
-    {
       "id": "30000000-0000-4000-8000-001010011010",
       "displayName": "Draco Malfoy",
       "type": "User",
       "userPrincipalName": "draco@fantasticlogs.cloud",
+      "groupType": null,
+      "modifiedProperties": [
+        {
+          "displayName": "Application.DisplayName",
+          "oldValue": null,
+          "newValue": "\"Phoenix-Backup\""
+        },
+        {
+          "displayName": "Application.ObjectID",
+          "oldValue": null,
+          "newValue": "\"40000000-0000-4000-8000-000000000001\""
+        },
+        {
+          "displayName": "Application.AppId",
+          "oldValue": null,
+          "newValue": "\"40000000-0000-4000-8000-000000000099\""
+        }
+      ]
+    },
+    {
+      "id": "40000000-0000-4000-8000-000000000001",
+      "displayName": "Phoenix-Backup",
+      "type": "Application",
+      "userPrincipalName": null,
       "groupType": null,
       "modifiedProperties": []
     }

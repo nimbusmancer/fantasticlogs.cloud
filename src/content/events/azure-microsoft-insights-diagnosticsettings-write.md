@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Monitor
 tags: ["Azure", "Monitor", "Diagnostic Settings"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log request-body omission and ARM Change Analysis diffing for diagnosticSettings/write await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Diagnostic Settings & Resource Graph supported tables docs; MITRE ATT&CK v19.1). Sample is synthetic; Activity Log request-body omission for diagnosticSettings/write awaits lab capture."
 ---
 
 ### Event
@@ -17,11 +17,11 @@ Creates or overwrites an Azure Monitor diagnostic setting (`Microsoft.Insights/d
 
 ### Security Context
 
-Editing diagnostic settings in place is a stealthier cloud logging impairment technique than `diagnosticSettings/delete` (`T1685.002`), directly mirroring AWS `UpdateTrail` / `PutEventSelectors` and GCP `UpdateSink`. Security teams frequently alert on `diagnosticSettings/delete` while ignoring `diagnosticSettings/write`, allowing an adversary to keep the diagnostic setting resource present while stripping out `Administrative`, `AuditEvent`, or `StorageRead` log categories. Because landing-zone Azure Policies (`DeployIfNotExists`) and Terraform legitimately create and reconcile diagnostic settings, prioritize writes on existing subscription, Key Vault, Storage, or AKS settings by interactive users or non-IaC principals and verify prior vs. current state in Azure Resource Graph `ResourceChanges`.
+Editing diagnostic settings in place is a stealthier cloud logging impairment technique than `diagnosticSettings/delete` (`T1685.002`), directly mirroring AWS `UpdateTrail` / `PutEventSelectors` and GCP `UpdateSink`. Security teams frequently alert on `diagnosticSettings/delete` while ignoring `diagnosticSettings/write`, allowing an adversary to keep the diagnostic setting resource present while stripping out `Administrative`, `AuditEvent`, or `StorageRead` log categories. Because landing-zone Azure Policies (`DeployIfNotExists`) and Terraform legitimately create and reconcile diagnostic settings, prioritize writes on existing subscription, Key Vault, Storage, or AKS settings by interactive users or non-IaC principals and compare the live setting against IaC/Git baselines or Azure Policy compliance.
 
 ### Log Source
 
-Azure Activity Log (`Administrative` category), with `operationName.value: Microsoft.Insights/diagnosticSettings/write`. Because `AzureActivity` does not reliably include the modified `logs[]` array or destination `workspaceId`, inspect the live diagnostic setting (`az monitor diagnostic-settings show`) or Azure Resource Graph `ResourceChanges` during triage. **Entra ID blind spot:** tenant-level Microsoft Entra ID diagnostic settings emit `microsoft.aadiam/diagnosticSettings/write` (and `/delete`) in tenant-level Directory Activity Logs rather than subscription-scoped `AzureActivity`—collect tenant-level Directory Activity separately so Entra log-export tampering is not missed.
+Azure Activity Log (`Administrative` category), with `operationName.value: Microsoft.Insights/diagnosticSettings/write`. Because `AzureActivity` does not reliably include the modified `logs[]` array or destination `workspaceId`—and `Microsoft.Insights/diagnosticSettings` is an extension/proxy resource **not** indexed in Azure Resource Graph (`resources` / `ResourceChanges`)—inspect the live configuration directly via `az monitor diagnostic-settings show --resource <resourceId> --name <name>` (or `az monitor diagnostic-settings subscription show --name <name>` for subscription-level settings) and compare against IaC/Git baselines, prior `AzureActivity` records, and Log Analytics `Usage` drops. **Entra ID blind spot:** tenant-level Microsoft Entra ID diagnostic settings emit `microsoft.aadiam/diagnosticSettings/write` (and `/delete`) in tenant-level Directory Activity Logs rather than subscription-scoped `AzureActivity`—collect tenant-level Directory Activity separately so Entra log-export tampering is not missed.
 
 ### Key Fields
 
@@ -31,12 +31,12 @@ Azure Activity Log (`Administrative` category), with `operationName.value: Micro
 | `caller` | Principal modifying telemetry routing; distinguish landing-zone Policy/Terraform identities from interactive callers. |
 | `resourceId` | Identifies the exact protected resource or subscription AND the modified diagnostic setting name. |
 | `claims.ipaddr` | Source IP issuing the change; correlate with `claims.appid` and Entra sign-in logs. |
-| `subStatus.value` | `PUT diagnosticSettings` returns HTTP `200 OK` for both initial creation and in-place updates; use Azure Resource Graph `ResourceChanges` to distinguish new settings from edits. |
+| `subStatus.value` | `PUT diagnosticSettings` returns HTTP `200 OK` for both initial creation and in-place updates; correlate prior `AzureActivity` history, IaC/Git state, or Azure Policy compliance (not Resource Graph `ResourceChanges`, which does not index `diagnosticSettings`) to distinguish new settings from edits. |
 | `correlationId` | Correlates stealthy log blinding with immediately following Key Vault, AKS, or Storage operations. |
 
 ### What to Investigate
 
-1. Inspect the modified diagnostic setting (`az monitor diagnostic-settings show`) to verify whether critical log categories (`AuditEvent`, `Administrative`, `Security`, `StorageRead`, `kube-audit-admin`) were toggled `enabled: false` or whether `workspaceId` / `storageAccountId` was repointed.
+1. Inspect the modified diagnostic setting (`az monitor diagnostic-settings show --resource <resourceId> --name <name>`, or `az monitor diagnostic-settings subscription show --name <name>` for subscription-level settings) and diff against IaC/Git baselines to verify whether critical log categories (`AuditEvent`, `Administrative`, `Security`, `StorageRead`, `kube-audit-admin`) were toggled `enabled: false` or whether `workspaceId` / `storageAccountId` was repointed.
 2. Check for companion telemetry-blinding actions: [diagnosticSettings/delete](/events/azure-microsoft-insights-diagnosticsettings-delete/), [Sentinel data connector deletions](/events/azure-microsoft-securityinsights-dataconnectors-delete/), [Activity Log alert deletions](/events/azure-microsoft-insights-activitylogalerts-delete/), or [Storage logging disablement](/events/azure-microsoft-storage-storageaccounts-stoplogging-action/).
 3. Check the Log Analytics workspace's `Usage` / heartbeat tables for sudden ingestion drops from the target resource right after `eventTimestamp`.
 4. Restore the hardened diagnostic setting configuration via IaC/Azure Policy and investigate all resource activity during the blind gap.

@@ -12,7 +12,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID", "Sign-In Logs"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Diagnostic Settings NonInteractiveUserSignInLogs JSON nesting and incomingTokenType values await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Graph signIn & AADNonInteractiveUserSignInLogs schemas; MITRE ATT&CK v19.1). Sample is synthetic; Diagnostic Settings NonInteractiveUserSignInLogs JSON nesting awaits lab capture."
 ---
 
 ### Event
@@ -33,7 +33,7 @@ Microsoft Entra ID Non-interactive User Sign-in Logs (`category: NonInteractiveU
 | --- | --- |
 | `category` | Identifies silent user token exchanges (`NonInteractiveUserSignInLogs`) routed to `AADNonInteractiveUserSignInLogs`. |
 | `properties.userPrincipalName` | User whose refresh token or PRT is being redeemed; cross-check `properties.userId`. |
-| `properties.incomingTokenType` | Indicates how the silent login authenticated (for example, `primaryRefreshToken`, `refreshToken`, `saml11`, or `remoteNGC`). |
+| `properties.incomingTokenType` | Indicates how the silent login authenticated (for example, `primaryRefreshToken`, `refreshToken`, `saml11`, `saml20`, or `remoteDesktopToken`). |
 | `properties.sessionId` | Ties silent token renewals back to the originating interactive sign-in; IP or OS drift on a single `sessionId` strongly suggests token replay. |
 | `properties.ipAddress` | Client IP redeeming the token; compare against the IP recorded in the initial interactive login. |
 | `properties.appId` | Client application presenting the token; pair with `properties.resourceId` to see lateral pivot across APIs (such as Graph to ARM). |

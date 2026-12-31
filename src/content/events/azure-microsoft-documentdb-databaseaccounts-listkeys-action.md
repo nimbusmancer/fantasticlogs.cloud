@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Cosmos DB
 tags: ["Azure", "Cosmos DB"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log properties serialization for Cosmos DB listKeys/action awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Cosmos DB REST API & CDBDataPlaneRequests table schema; MITRE ATT&CK v19.1). Sample is synthetic; Activity Log properties serialization for Cosmos DB listKeys/action awaits lab capture."
 ---
 
 ### Event
@@ -38,7 +38,7 @@ Azure Activity Log (`Administrative` category), with `operationName.value: Micro
 
 1. Confirm whether `disableLocalAuth` is `false` on the targeted Cosmos DB account (if `true`, local master keys cannot authenticate against the data plane—verify `Microsoft.DocumentDB/databaseAccounts/write` wasn't called to flip `disableLocalAuth` back to `false`!).
 2. Check for companion `listConnectionStrings/action`, `readonlykeys/action`, and cross-service credential harvesting ([Storage listKeys](/events/azure-microsoft-storage-storageaccounts-listkeys-action/), [App Configuration listKeys](/events/azure-microsoft-appconfiguration-configurationstores-listkeys-action/), [Service Bus listKeys](/events/azure-microsoft-servicebus-namespaces-authorizationrules-listkeys-action/)).
-3. Pivot into Cosmos DB `CDBDataPlaneRequests` / `DataPlaneRequests` diagnostic logs (`AuthType == "PrimaryMasterKey"` or `"SecondaryMasterKey"`) for bulk `Query` / `Read` exfiltration from unfamiliar `ClientIpAddress` values.
+3. If opt-in Cosmos DB `DataPlaneRequests` diagnostic logging is enabled via Diagnostic Settings, pivot into `CDBDataPlaneRequests` (resource-specific table) or `AzureDiagnostics | where Category == "DataPlaneRequests"` (legacy) using `KeyType` (`keyType_s` in `AzureDiagnostics`, for Direct-mode Primary/Secondary keys) and `AuthTokenType` (`authTokenType_s`, for Gateway/REST key auth)—paired with empty `AadPrincipalId` to separate local key usage from Entra ID RBAC—correlated with `ClientIpAddress` and `OperationName` for bulk `Query` / `Read` exfiltration.
 4. Rotate Cosmos DB primary and secondary keys (`regenerateKey/action`) and migrate workloads to Entra RBAC with `disableLocalAuth: true`.
 
 ### Sample Event

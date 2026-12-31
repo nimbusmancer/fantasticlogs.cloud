@@ -9,7 +9,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; Authentication Methods additionalDetails keys and modifiedProperties serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Authentication Methods resultReason and modifiedProperties serialization await lab capture."
 ---
 
 ### Event
@@ -31,8 +31,8 @@ Microsoft Entra directory audit logs (`loggedByService: Authentication Methods`,
 | `initiatedBy.user.userPrincipalName` | Administrator registering the authentication method (verify Authentication Administrator or Privileged Authentication Administrator authority). |
 | `initiatedBy.user.ipAddress` | Source IP recorded for the initiating administrator; correlate with Entra sign-in logs. |
 | `targetResources[].id` | Affected user’s stable object ID paired with `targetResources[].userPrincipalName`. |
-| `additionalDetails` | Captures `AuthenticationMethod` (for example, `Phone`, `Microsoft Authenticator`, `FIDO2`) and `User-Agent` where present; `Phone` alone reveals neither the number nor its owner. |
-| `result` | Recorded outcome (`success` or `failure`) alongside `resultReason`. |
+| `result`, `resultReason` | Recorded outcome (`success` or `failure`) alongside `resultReason`, where Entra records the method registration description (e.g., phone, authenticator, or TAP method details) rather than a fabricated `additionalDetails` `AuthenticationMethod` key. |
+| `targetResources[].modifiedProperties` | Method changes where populated (also correlate companion `Update user` authentication-method audit records). |
 | `correlationId` | Links this registration with companion password resets or MFA policy changes. |
 
 ### What to Investigate
@@ -54,7 +54,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
   "category": "UserManagement",
   "correlationId": "90000000-0000-4000-8000-000001101110",
   "result": "success",
-  "resultReason": "",
+  "resultReason": "Admin registered phone authentication method for user",
   "activityDisplayName": "Admin registered security info",
   "activityDateTime": "2026-04-15T19:14:02.7184310Z",
   "loggedByService": "Authentication Methods",
@@ -79,10 +79,6 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
     }
   ],
   "additionalDetails": [
-    {
-      "key": "AuthenticationMethod",
-      "value": "Phone"
-    },
     {
       "key": "User-Agent",
       "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"

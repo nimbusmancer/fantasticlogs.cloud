@@ -9,7 +9,7 @@ techniques:
 csp: Azure
 service: Azure - Azure SQL
 tags: ["Azure", "Azure SQL"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; Activity Log request-body omission for SQL administrators/write awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Azure SQL Entra auth & SQL database logging docs; MITRE ATT&CK v19.1). Sample is synthetic; Activity Log request-body omission for SQL administrators/write awaits lab capture."
 ---
 
 ### Event
@@ -18,7 +18,7 @@ Sets or overwrites the Microsoft Entra ID Administrator (`administrators/ActiveD
 
 ### Security Context
 
-Replacing the Azure SQL Entra Administrator is a clean control-plane-to-data-plane privilege-escalation and persistence pivot (`T1098.003`). An attacker with `SQL Server Contributor`, `SQL Security Manager`, or subscription `Contributor` can promote their own compromised Entra account (or a rogue group/service principal) to SQL Server Entra Administrator, open a firewall rule (`Microsoft.Sql/servers/firewallRules/write`), and immediately authenticate over Entra OAuth to query, export, or tamper with every database on the server. Because production SQL Entra Administrators are typically configured once (bound to a PIM-protected DBA group) and rarely replaced, any unscheduled write is a high-fidelity alert.
+Replacing the Azure SQL Entra Administrator is a clean control-plane-to-data-plane privilege-escalation and persistence pivot (`T1098.003`). An attacker with `Owner`, `Contributor`, or `SQL Server Contributor` (or a custom role with `Microsoft.Sql/servers/administrators/write`; note that `SQL Security Manager` can read administrators and toggle Entra-only authentication but cannot set or replace the Entra administrator) can promote their own compromised Entra account (or a rogue group/service principal) to SQL Server Entra Administrator, open a firewall rule (`Microsoft.Sql/servers/firewallRules/write`), and immediately authenticate over Entra OAuth to query, export, or tamper with every database on the server. Because production SQL Entra Administrators are typically configured once (bound to a PIM-protected DBA group) and rarely replaced, any unscheduled write is a high-fidelity alert.
 
 ### Log Source
 
@@ -39,8 +39,8 @@ Azure Activity Log (`Administrative` category), with `operationName.value: Micro
 
 1. Run `az sql server ad-admin list` (or query Resource Graph `ResourceChanges`) to identify the new Entra `login` and `sid`—alert immediately if a corporate DBA security group was replaced by an individual user or unfamiliar service principal.
 2. Check for companion SQL attacks by the same caller: [SQL firewall rule writes](/events/azure-microsoft-sql-servers-firewallrules-write/), [SQL database exports](/events/azure-microsoft-sql-servers-databases-export-action/), or [SQL database deletions](/events/azure-microsoft-sql-servers-databases-delete/).
-3. Pivot into `SQLSecurityAuditEvents` (Azure SQL Auditing) and Entra sign-in logs for `Azure SQL Database` (`022907d3-0f1b-48f7-badc-1ba6abab6d66`) to inspect queries executed under the new administrator.
-4. Restore the approved DBA security group as SQL Entra Administrator and review `SQL Security Manager` / `Contributor` RBAC assignments.
+3. If opt-in Azure SQL Auditing (disabled by default) is configured to send to Log Analytics for Azure SQL Database, query `AzureDiagnostics | where Category == "SQLSecurityAuditEvents"` (note that a standalone `SQLSecurityAuditEvents` table is for Azure Synapse workspaces, not Azure SQL Database) alongside Entra sign-in logs for `Azure SQL Database` (`022907d3-0f1b-48f7-badc-1ba6abab6d66`) to inspect queries executed under the new administrator.
+4. Restore the approved DBA security group as SQL Entra Administrator and review `Owner`, `Contributor`, and `SQL Server Contributor` RBAC assignments.
 
 ### Sample Event
 

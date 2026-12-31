@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Web
 tags: ["Azure", "Web"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Microsoft.Web RBAC operations & List Host Keys REST API docs; MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
 ---
 
 ### Event
@@ -21,13 +21,13 @@ Unauthorized retrieval can expose credentials (`T1552`). Keys do not bypass App 
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Web/sites/host/listKeys/action`. Inspect outcome and final state; request bodies and HTTP details are optional and export-dependent, and returned keys are never logged.
+Azure Activity Log, Administrative category, with official registered `operationName.value: Microsoft.Web/sites/host/listkeys/action` (all-lowercase `listkeys`; match `OperationNameValue` case-insensitively with `=~` in Log Analytics `AzureActivity`, which commonly uppercases operation strings). Inspect outcome and final state; request bodies and HTTP details are optional and export-dependent, and returned keys are never logged.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `operationName.value` | ARM Functions host-key listing (`Microsoft.Web/sites/host/listKeys/action`). |
+| `operationName.value` | ARM Functions host-key listing (`Microsoft.Web/sites/host/listkeys/action`; match case-insensitively via `=~` in `AzureActivity`). |
 | `caller` | Principal retrieving host/master keys; inspect `claims.ipaddr` and `claims.appid` for client context. |
 | `resourceId` | Full ARM path naming the Function App (or deployment slot) and `/host/default`. |
 | `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`); secret keys are omitted. |
@@ -50,7 +50,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
 ```json
 {
   "authorization": {
-    "action": "Microsoft.Web/sites/host/listKeys/action",
+    "action": "Microsoft.Web/sites/host/listkeys/action",
     "scope": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Web/sites/func-occamy-log-processor/host/default"
   },
   "caller": "draco@fantasticlogs.cloud",
@@ -82,7 +82,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100111011",
   "operationName": {
-    "value": "Microsoft.Web/sites/host/listKeys/action",
+    "value": "Microsoft.Web/sites/host/listkeys/action",
     "localizedValue": "List Web App Host Keys"
   },
   "resourceGroupName": "rg-occamy-pipeline",
@@ -110,8 +110,8 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
     "statusCode": "OK",
     "serviceRequestId": null,
     "eventCategory": "Administrative",
-    "entity": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Web/sites/func-occamy-log-processor/host/default/listKeys",
-    "message": "Microsoft.Web/sites/host/listKeys/action",
+    "entity": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-occamy-pipeline/providers/Microsoft.Web/sites/func-occamy-log-processor/host/default/listkeys",
+    "message": "Microsoft.Web/sites/host/listkeys/action",
     "hierarchy": "10000000-0000-4000-8000-000000000001/20000000-0000-4000-8000-000000000001"
   },
   "relatedEvents": []

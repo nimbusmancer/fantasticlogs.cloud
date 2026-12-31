@@ -11,7 +11,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID", "Cross-Tenant Access"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Entra Audit exact activityDisplayName variants and CrossTenantAccessPolicy modifiedProperties serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Entra audit activities reference & Sentinel CrossTenantAccessSettings rules; MITRE ATT&CK v19.1). Sample is synthetic; CrossTenantAccessSettings modifiedProperties JSON nesting awaits lab capture."
 ---
 
 ### Event
@@ -24,17 +24,17 @@ Tampering with cross-tenant trust settings creates a subtle cross-tenant MFA and
 
 ### Log Source
 
-Microsoft Entra directory audit logs (`category: Policy`), logged when modifying default or partner-specific cross-tenant access policies. Observed activity names include `Update partner-specific cross-tenant access setting`, `Add partner-specific cross-tenant access setting`, and `Update tenant-wide default cross-tenant access setting` (monitor all cross-tenant policy operations in `AuditLogs`).
+Microsoft Entra directory audit logs (`category: CrossTenantAccessSettings`), logged when modifying default or partner-specific cross-tenant access policies (in Log Analytics `AuditLogs`: `Category == "CrossTenantAccessSettings"`—do not filter on `Category == "Policy"`). Exact Entra `activityDisplayName` (`OperationName`) values include `"Update a partner cross-tenant access setting"`, `"Add a partner to cross-tenant access setting"`, `"Update the company default cross-tenant access setting"`, `"Delete partner specific cross-tenant access setting"`, and `"Reset the cross-tenant access default setting"`.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `activityDisplayName` | Distinguishes partner-specific policy creation/updates from tenant-wide default trust changes. |
+| `activityDisplayName` | Exact cross-tenant policy operation (`Update a partner cross-tenant access setting`, `Add a partner to cross-tenant access setting`, `Update the company default cross-tenant access setting`, `Delete partner specific cross-tenant access setting`, `Reset the cross-tenant access default setting`; `Category: CrossTenantAccessSettings`). |
 | `initiatedBy.user.userPrincipalName` | Actor modifying cross-tenant trust; verify Global Administrator or Security Administrator authority. |
 | `initiatedBy.user.ipAddress` | Source IP of the administrator; correlate with Entra interactive sign-ins. |
-| `targetResources[].id` | Partner external Entra tenant GUID (or policy ID for tenant-wide default changes). |
-| `targetResources[].modifiedProperties` | Before/after policy JSON showing `inboundTrust` (`isMfaAccepted`, `isCompliantDeviceAccepted`, `isHybridAzureADJoinedDeviceAccepted`) and `b2bCollaborationInbound` / `b2bCollaborationOutbound` changes. |
+| `targetResources[].id` | Partner external Entra tenant GUID (or policy ID for tenant-wide default changes; partner tenant IDs also appear in `modifiedProperties` under `displayName: "tenantId"`). |
+| `targetResources[].modifiedProperties` | Before/after camelCase Graph policy JSON diffs (`tenantId`, `inboundTrust` [`isMfaAccepted`, `isCompliantDeviceAccepted`, `isHybridAzureADJoinedDeviceAccepted`], `b2bCollaborationInbound`, `b2bDirectConnectInbound`, and outbound rules). |
 | `correlationId` | Correlates trust expansion with immediate B2B guest invitations or cross-tenant sign-ins. |
 
 ### What to Investigate
@@ -53,11 +53,11 @@ Exact field presence, `loggedByService` label, and `modifiedProperties` JSON nes
 ```json
 {
   "id": "Directory_90000000-0000-4000-8000-000200000051_7C1E3_44102938",
-  "category": "Policy",
+  "category": "CrossTenantAccessSettings",
   "correlationId": "90000000-0000-4000-8000-000200000051",
   "result": "success",
   "resultReason": "",
-  "activityDisplayName": "Update partner-specific cross-tenant access setting",
+  "activityDisplayName": "Update a partner cross-tenant access setting",
   "activityDateTime": "2026-04-15T18:12:41.9081142Z",
   "loggedByService": "Core Directory",
   "operationType": "Update",
@@ -79,14 +79,19 @@ Exact field presence, `loggedByService` label, and `modifiedProperties` JSON nes
       "groupType": null,
       "modifiedProperties": [
         {
-          "displayName": "InboundTrust",
+          "displayName": "tenantId",
+          "oldValue": "\"10000000-0000-4000-8000-000000000666\"",
+          "newValue": "\"10000000-0000-4000-8000-000000000666\""
+        },
+        {
+          "displayName": "inboundTrust",
           "oldValue": "{\"isMfaAccepted\":false,\"isCompliantDeviceAccepted\":false,\"isHybridAzureADJoinedDeviceAccepted\":false}",
           "newValue": "{\"isMfaAccepted\":true,\"isCompliantDeviceAccepted\":true,\"isHybridAzureADJoinedDeviceAccepted\":false}"
         },
         {
-          "displayName": "B2BCollaborationInbound",
-          "oldValue": "{\"b2bCollaborationInbound\":{\"usersAndGroups\":{\"accessType\":\"blocked\",\"targets\":[{\"target\":\"AllUsers\",\"targetType\":\"user\"}]}}}",
-          "newValue": "{\"b2bCollaborationInbound\":{\"usersAndGroups\":{\"accessType\":\"allowed\",\"targets\":[{\"target\":\"AllUsers\",\"targetType\":\"user\"}]}}}"
+          "displayName": "b2bCollaborationInbound",
+          "oldValue": "{\"usersAndGroups\":{\"accessType\":\"blocked\",\"targets\":[{\"target\":\"AllUsers\",\"targetType\":\"user\"}]}}",
+          "newValue": "{\"usersAndGroups\":{\"accessType\":\"allowed\",\"targets\":[{\"target\":\"AllUsers\",\"targetType\":\"user\"}]}}"
         }
       ]
     }

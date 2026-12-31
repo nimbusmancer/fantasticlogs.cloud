@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and asynchronous status progression await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Activity Log schema & download-vhd docs; MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and asynchronous status progression await lab capture."
 ---
 
 ### Event
@@ -32,12 +32,12 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 | `resourceId` | Full ARM path naming the targeted managed disk and resource group. |
 | `properties.requestbody` | Captures `access` mode (`Read` vs. `Write`), `durationInSeconds`, and optional `getSecureVMGuestStateSAS` flag when included. |
 | `status.value` | Request outcome paired with `subStatus.value` (`Accepted` HTTP 202 vs. final completion); no live SAS is logged. |
-| `correlationId` | Correlates asynchronous `Accepted` and completion Activity Log records with companion snapshot exports. |
+| `correlationId` | Correlates asynchronous `Started`, `Accepted`, and completion (`Succeeded`/`Failed`) Activity Log records for this `beginGetAccess/action` request. |
 
 ### What to Investigate
 
 1. Confirm the recorded outcome and compare actor, target, and timing with an approved workflow.
-2. Verify export approval, resource ownership, disk state (detached vs. live), and applicable network/Private Link export restrictions (`networkAccessPolicy`).
+2. Verify export approval, resource ownership, disk state (unattached vs. attached to a deallocated VM, since Azure blocks direct disk SAS export while a VM is running—check for a preceding `Microsoft.Compute/virtualMachines/deallocate/action` or disk detachment), and applicable network/Private Link export restrictions (`networkAccessPolicy`).
 3. Confirm final access-grant outcome, expiration or `endGetAccess` revocation, and check for parallel [snapshot SAS export requests](/events/azure-microsoft-compute-snapshots-begingetaccess-action/).
 4. Identify actual destination and bytes accessed before claiming exfiltration. An unrelated [CopyBlob](/events/azure-copyblob/) example is not corroborating evidence.
 
@@ -94,8 +94,8 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
   },
   "resourceId": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/disks/vm-demiguise-infer-001-osdisk",
   "status": {
-    "value": "Succeeded",
-    "localizedValue": "Succeeded"
+    "value": "Accepted",
+    "localizedValue": "Accepted"
   },
   "subStatus": {
     "value": "Accepted",
@@ -118,7 +118,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
     "clientRequestId": "90000000-0000-4000-8000-000010011111",
     "clientIpAddress": "203.0.113.66",
     "method": "POST",
-    "url": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/disks/vm-demiguise-infer-001-osdisk/beginGetAccess?api-version=2023-10-02"
+    "uri": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/disks/vm-demiguise-infer-001-osdisk/beginGetAccess?api-version=2023-10-02"
   },
   "identity": null
 }

@@ -8,12 +8,12 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Defender for Cloud
 tags: ["Azure", "Microsoft Defender for Cloud"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log claims and properties serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Microsoft.Security RBAC operations docs; MITRE ATT&CK v19.1). Sample is synthetic; models active location-scoped Microsoft.Security/locations/securitySolutions/delete operation."
 ---
 
 ### Event
 
-Microsoft’s operation catalog identifies this action as deletion of a `Microsoft.Security/securitySolutions` resource. It is distinct from `securityConnectors`, IoT security solutions, and endpoint extension removal. Effects depend on the actual solution and its integration; the operation name alone does not establish sensor uninstall or loss of a vendor’s alerts.
+Microsoft’s RBAC resource provider operation catalog deprecates `Microsoft.Security/securitySolutions/delete` in favor of the active location-scoped operation **`Microsoft.Security/locations/securitySolutions/delete`** (targeting `.../providers/Microsoft.Security/locations/{ascLocation}/securitySolutions/{securitySolutionName}`). Both are distinct from `securityConnectors`, IoT security solutions, and endpoint extension removal. Effects depend on the actual solution and its integration; the operation name alone does not establish sensor uninstall or loss of a vendor’s alerts.
 
 ### Security Context
 
@@ -21,15 +21,15 @@ Unauthorized deletion can impair a confirmed security integration (contextual `T
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Security/securitySolutions/delete`. Correlate `status`, `subStatus`, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
+Azure Activity Log, Administrative category. Hunt on **both** the active location-scoped `operationName.value: Microsoft.Security/locations/securitySolutions/delete` and the deprecated legacy `Microsoft.Security/securitySolutions/delete` so location-scoped deletions are not missed. Correlate `status`, `subStatus`, and final resource state; accepted asynchronous requests may still fail. Request bodies and HTTP details are optional and export-dependent.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `operationName.value` | ARM security solution deletion (`Microsoft.Security/securitySolutions/delete`). |
+| `operationName.value` | ARM security solution deletion (`Microsoft.Security/locations/securitySolutions/delete`; also monitor deprecated `Microsoft.Security/securitySolutions/delete`). |
 | `caller` | Principal deleting the security solution resource; inspect `claims.ipaddr` and `claims.appid`. |
-| `resourceId` | Full ARM path naming the deleted security solution and resource group. |
+| `resourceId` | Full ARM path naming the deleted security solution, `locations/{ascLocation}` scope, and resource group. |
 | `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`OK`). |
 | `subscriptionId` | Affected Azure subscription; inspect `tenantId` for Entra tenant context. |
 | `correlationId` | Correlates solution deletion with companion Defender plan downgrades or alert suppression rules. |
@@ -43,15 +43,15 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 
 ### Sample Event
 
-**Synthetic scenario.** The sample is a generic securitySolutions deletion record. niffler-edr-integration is fictional and does not establish a specific vendor integration or alert-stream effect.
+**Synthetic scenario.** The sample illustrates the active location-scoped `Microsoft.Security/locations/securitySolutions/delete` record (`locations/eastus/securitySolutions/niffler-edr-integration`; hunt alongside the deprecated `Microsoft.Security/securitySolutions/delete` operation). `niffler-edr-integration` is fictional and does not establish a specific vendor integration or alert-stream effect.
 
 Exact field presence, payload nesting, identity/session details, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
   "authorization": {
-    "action": "Microsoft.Security/securitySolutions/delete",
-    "scope": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Security/securitySolutions/niffler-edr-integration"
+    "action": "Microsoft.Security/locations/securitySolutions/delete",
+    "scope": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Security/locations/eastus/securitySolutions/niffler-edr-integration"
   },
   "caller": "draco@fantasticlogs.cloud",
   "channels": "Operation",
@@ -82,7 +82,7 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
   "level": "Informational",
   "operationId": "90000000-0000-4000-8000-000100101111",
   "operationName": {
-    "value": "Microsoft.Security/securitySolutions/delete",
+    "value": "Microsoft.Security/locations/securitySolutions/delete",
     "localizedValue": "Delete Security Solution"
   },
   "resourceGroupName": "rg-fantasticlogs-prod",
@@ -91,10 +91,10 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
     "localizedValue": "Microsoft.Security"
   },
   "resourceType": {
-    "value": "Microsoft.Security/securitySolutions",
-    "localizedValue": "Microsoft.Security/securitySolutions"
+    "value": "Microsoft.Security/locations/securitySolutions",
+    "localizedValue": "Microsoft.Security/locations/securitySolutions"
   },
-  "resourceId": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Security/securitySolutions/niffler-edr-integration",
+  "resourceId": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Security/locations/eastus/securitySolutions/niffler-edr-integration",
   "status": {
     "value": "Succeeded",
     "localizedValue": "Succeeded"
@@ -110,8 +110,8 @@ Exact field presence, payload nesting, identity/session details, and timestamp f
     "statusCode": "OK",
     "serviceRequestId": null,
     "eventCategory": "Administrative",
-    "entity": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Security/securitySolutions/niffler-edr-integration",
-    "message": "Microsoft.Security/securitySolutions/delete",
+    "entity": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Security/locations/eastus/securitySolutions/niffler-edr-integration",
+    "message": "Microsoft.Security/locations/securitySolutions/delete",
     "hierarchy": "10000000-0000-4000-8000-000000000001/20000000-0000-4000-8000-000000000001"
   },
   "relatedEvents": []

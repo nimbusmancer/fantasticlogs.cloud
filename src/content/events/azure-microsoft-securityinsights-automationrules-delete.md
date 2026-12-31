@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Sentinel
 tags: ["Azure", "Microsoft Sentinel", "SIEM", "SOAR"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log nested resourceId casing for SecurityInsights automationRules/delete awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Sentinel audit-schema & automation rules docs; MITRE ATT&CK v19.1). Sample is synthetic; Activity Log nested resourceId casing for SecurityInsights automationRules/delete awaits lab capture."
 ---
 
 ### Event
@@ -36,7 +36,7 @@ Azure Activity Log (`Administrative` category) on the security subscription host
 
 ### What to Investigate
 
-1. Identify which SOAR response or paging workflow the deleted automation rule GUID triggered (using Git/IaC or `SentinelAudit` history).
+1. Identify which SOAR response or paging workflow the deleted automation rule GUID triggered via Git/IaC repositories, prior `AzureActivity` (`Microsoft.SecurityInsights/automationRules/write`) records, or historical `SentinelHealth` records filtered on `SentinelResourceType == "Automation Rule"` (when Sentinel health monitoring is enabled; note that `SentinelAudit` covers analytics rules only, not automation rules).
 2. Check for parallel Sentinel and SOAR tampering: [Sentinel analytics rule deletions](/events/azure-microsoft-securityinsights-alertrules-delete/), [Sentinel data connector deletions](/events/azure-microsoft-securityinsights-dataconnectors-delete/), [Logic App playbook overwrites](/events/azure-microsoft-logic-workflows-write/), and `automationRules/write` (checking for rogue auto-close rules!).
 3. Review Sentinel incidents generated during the gap window that may have gone un-paged or un-contained.
 4. Restore the automation rule from source control and restrict `Microsoft Sentinel Contributor` access via PIM.

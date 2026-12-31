@@ -9,7 +9,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Full audit reviewed: November 30, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; targetResources ordering and modifiedProperties serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; targetResources ordering awaits lab capture."
 ---
 
 ### Event
@@ -31,7 +31,7 @@ Microsoft Entra directory audit logs with `activityDisplayName: Add owner to gro
 | `initiatedBy.user.userPrincipalName` | Actor assigning group ownership (or `initiatedBy.app.servicePrincipalId`); verify group-management authority. |
 | `initiatedBy.user.ipAddress` | Source IP recorded for the initiating actor; correlate with Entra sign-in logs. |
 | `targetResources[].id` | Resolves the target group and added owner by stable object IDs and `type`. |
-| `targetResources[].modifiedProperties` | Captures `Group.DisplayName` and `Group.ObjectId`; retrieve `groupTypes`, membership rules, and `isAssignableToRole` separately to establish configuration. |
+| `targetResources[].modifiedProperties` | Attached to the added owner (`User`) target resource; captures `Group.DisplayName` and `Group.ObjectID` (uppercase `ID`) as JSON-quoted scalar strings (`oldValue: null`). Retrieve `groupTypes`, membership rules, and `isAssignableToRole` separately to establish configuration. |
 | `result` | Recorded outcome (`success` or `failure`) alongside `resultReason`. |
 | `correlationId` | Correlates this ownership change with subsequent group membership updates. |
 
@@ -70,39 +70,34 @@ Exact field presence, target ordering, modified-property names, and payload seri
   },
   "targetResources": [
     {
-      "id": "60000000-0000-4000-8000-000000000001",
-      "displayName": "GraphornAdmins",
-      "type": "Group",
-      "userPrincipalName": null,
-      "modifiedProperties": [
-        {
-          "displayName": "Group.DisplayName",
-          "oldValue": "[]",
-          "newValue": "[\"GraphornAdmins\"]"
-        },
-        {
-          "displayName": "Group.ObjectId",
-          "oldValue": "[]",
-          "newValue": "[\"60000000-0000-4000-8000-000000000001\"]"
-        },
-        {
-          "displayName": "Group.WellKnownObjectName",
-          "oldValue": "[]",
-          "newValue": "[]"
-        },
-        {
-          "displayName": "Included Updated Properties",
-          "oldValue": null,
-          "newValue": "\"Group.DisplayName, Group.ObjectId, Group.WellKnownObjectName\""
-        }
-      ]
-    },
-    {
       "id": "30000000-0000-4000-8000-001010011010",
       "displayName": "Draco Malfoy",
       "type": "User",
       "userPrincipalName": "draco@fantasticlogs.cloud",
       "groupType": null,
+      "modifiedProperties": [
+        {
+          "displayName": "Group.DisplayName",
+          "oldValue": null,
+          "newValue": "\"GraphornAdmins\""
+        },
+        {
+          "displayName": "Group.ObjectID",
+          "oldValue": null,
+          "newValue": "\"60000000-0000-4000-8000-000000000001\""
+        },
+        {
+          "displayName": "Group.WellKnownObjectName",
+          "oldValue": null,
+          "newValue": null
+        }
+      ]
+    },
+    {
+      "id": "60000000-0000-4000-8000-000000000001",
+      "displayName": "GraphornAdmins",
+      "type": "Group",
+      "userPrincipalName": null,
       "modifiedProperties": []
     }
   ],

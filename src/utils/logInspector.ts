@@ -85,9 +85,13 @@ function detectLogLabel(parsed: any, csp?: string): string {
   if (parsed?.protoPayload?.methodName) return 'GCP Cloud Audit';
   if (parsed?.activityDisplayName) return 'Entra ID Audit';
   if (typeof parsed?.category === 'string' && parsed.category in ENTRA_SIGNIN_TABLES) return 'Entra ID Sign-In';
-  if (parsed?.Category === 'MicrosoftGraphActivityLogs') return 'Microsoft Graph Log';
-  if (((parsed?.Category === 'kube-audit-admin' || parsed?.Category === 'kube-audit') || (typeof parsed?.AuditId === 'string' && parsed?.ObjectRef?.resource)) && parsed?.Verb) return 'AKS Kubernetes Audit';
-  if (parsed?.Category === 'BastionAuditLogs' && parsed?.OperationName) return 'Azure Bastion Log';
+  if (parsed?.Type === 'MicrosoftGraphActivityLogs' || parsed?.Category === 'MicrosoftGraphActivityLogs') return 'Microsoft Graph Log';
+  if (
+    parsed?.Type === 'AKSAuditAdmin' ||
+    parsed?.Type === 'AKSAudit' ||
+    (((parsed?.Category === 'kube-audit-admin' || parsed?.Category === 'kube-audit') || (typeof parsed?.AuditId === 'string' && parsed?.ObjectRef?.resource)) && parsed?.Verb)
+  ) return 'AKS Kubernetes Audit';
+  if ((parsed?.Type === 'MicrosoftAzureBastionAuditLogs' || parsed?.Category === 'BastionAuditLogs') && parsed?.OperationName) return 'Azure Bastion Log';
   if (typeof parsed?.actionId === 'string' && typeof parsed?.area === 'string' && typeof parsed?.actorUPN === 'string') {
     return 'Azure DevOps Audit';
   }
@@ -209,27 +213,27 @@ function buildHuntQueries(parsed: any): HuntQuery[] {
   }
 
   // 3c. Microsoft Graph Activity Logs
-  if (parsed?.Category === 'MicrosoftGraphActivityLogs' && typeof parsed?.RequestMethod === 'string' && typeof parsed?.RequestUri === 'string') {
+  if ((parsed?.Type === 'MicrosoftGraphActivityLogs' || parsed?.Category === 'MicrosoftGraphActivityLogs') && typeof parsed?.RequestMethod === 'string' && typeof parsed?.RequestUri === 'string') {
     const method = parsed.RequestMethod;
     const uriPath = parsed.RequestUri.replace(/^https:\/\/graph\.microsoft\.com/i, '').split('?')[0];
     return [
       { id: 'fields', label: 'Fields', query: `RequestMethod: ${method}  AND  RequestUri: ${uriPath}` },
       { id: 'kql', label: 'Sentinel KQL', query: `MicrosoftGraphActivityLogs\n| where RequestMethod == "${method}" and RequestUri has "${uriPath}"` },
-      { id: 'spl', label: 'Splunk', query: `sourcetype=azure:monitor:aad Category="MicrosoftGraphActivityLogs" RequestMethod="${method}" RequestUri="*${uriPath}*"` },
+      { id: 'spl', label: 'Splunk', query: `sourcetype=azure:monitor:aad RequestMethod="${method}" RequestUri="*${uriPath}*"` },
       { id: 'sigma', label: 'Sigma', query: `logsource:\n  product: azure\n  service: graphactivitylogs\ndetection:\n  selection:\n    RequestMethod: '${method}'\n    RequestUri|contains: '${uriPath}'\n  condition: selection` },
     ];
   }
 
   // 3d. AKS Kubernetes Audit Logs (AKSAudit / AKSAuditAdmin / legacy kube-audit)
   if (
-    ((parsed?.Category === 'kube-audit-admin' || parsed?.Category === 'kube-audit') || typeof parsed?.AuditId === 'string') &&
+    (parsed?.Type === 'AKSAuditAdmin' || parsed?.Type === 'AKSAudit' || (parsed?.Category === 'kube-audit-admin' || parsed?.Category === 'kube-audit') || typeof parsed?.AuditId === 'string') &&
     typeof parsed?.Verb === 'string' &&
     parsed?.ObjectRef?.resource
   ) {
     const verb = parsed.Verb;
     const res = parsed.ObjectRef.resource;
     const sub = parsed.ObjectRef.subresource ? String(parsed.ObjectRef.subresource) : '';
-    const table = parsed.Category === 'kube-audit-admin' ? 'AKSAuditAdmin' : 'AKSAudit';
+    const table = (parsed.Type === 'AKSAuditAdmin' || parsed.Category === 'kube-audit-admin') ? 'AKSAuditAdmin' : 'AKSAudit';
     const catFilter = parsed.Category ? ` Category="${parsed.Category}"` : '';
     const fieldsQ = sub
       ? `Verb: ${verb}  AND  ObjectRef.resource: ${res}  AND  ObjectRef.subresource: ${sub}`
@@ -252,12 +256,12 @@ function buildHuntQueries(parsed: any): HuntQuery[] {
   }
 
   // 3e. Azure Bastion Audit Logs
-  if (parsed?.Category === 'BastionAuditLogs' && typeof parsed?.OperationName === 'string') {
+  if ((parsed?.Type === 'MicrosoftAzureBastionAuditLogs' || parsed?.Category === 'BastionAuditLogs') && typeof parsed?.OperationName === 'string') {
     const op = parsed.OperationName;
     return [
-      { id: 'fields', label: 'Fields', query: `Category: BastionAuditLogs  AND  OperationName: ${op}` },
+      { id: 'fields', label: 'Fields', query: `Type: MicrosoftAzureBastionAuditLogs  AND  OperationName: ${op}` },
       { id: 'kql', label: 'Sentinel KQL', query: `MicrosoftAzureBastionAuditLogs\n| where OperationName =~ "${op}"` },
-      { id: 'spl', label: 'Splunk', query: `sourcetype=azure:diagnostics Category="BastionAuditLogs" OperationName="${op}"` },
+      { id: 'spl', label: 'Splunk', query: `sourcetype=azure:monitor:bastion OperationName="${op}"` },
     ];
   }
 

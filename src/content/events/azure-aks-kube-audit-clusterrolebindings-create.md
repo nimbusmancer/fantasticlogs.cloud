@@ -9,7 +9,7 @@ techniques:
 csp: Azure
 service: Azure - AKS
 tags: ["Azure", "AKS", "Kubernetes", "RBAC"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; AKSAuditAdmin RequestObject serialization for clusterrolebindings create awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; AKSAuditAdmin RequestObject serialization for clusterrolebindings create awaits lab capture."
 ---
 
 ### Event
@@ -22,13 +22,13 @@ Creating a backdoor `ClusterRoleBinding`—especially binding `cluster-admin` to
 
 ### Log Source
 
-AKS Kubernetes Audit Admin Logs (`Category: kube-audit-admin`), collected via AKS Diagnostic Settings into Log Analytics (`AKSAuditAdmin` table) or `AzureDiagnostics`. Must be explicitly enabled on the AKS cluster; monitor companion `update` and `patch` verbs on `clusterrolebindings` and `clusterroles` as well.
+AKS Kubernetes Audit Admin Logs (Diagnostic Settings category `kube-audit-admin`), collected via AKS Diagnostic Settings into Log Analytics. **Schema distinction:** in **resource-specific mode**, logs write top-level columns directly to the `AKSAuditAdmin` table (which has **no `Category` column** — use `Type: "AKSAuditAdmin"`), whereas legacy **`AzureDiagnostics`** filters on `Category == "kube-audit-admin"` and wraps the camelCase Kubernetes audit JSON inside `parse_json(log_s)`. Must be explicitly enabled on the AKS cluster; monitor companion `update` and `patch` verbs on `clusterrolebindings` and `clusterroles` as well.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `Category` | Identifies AKS Kubernetes audit logs (`kube-audit-admin` -> `AKSAuditAdmin`). |
+| `_ResourceId` | Full ARM resource ID of the targeted AKS cluster (resource-specific `AKSAuditAdmin` has no `Category` column; `Category == "kube-audit-admin"` applies only to legacy `AzureDiagnostics`). |
 | `Verb` | Operation (`create`, `update`, or `patch`) paired with `ObjectRef.resource: "clusterrolebindings"`. |
 | `User` | Authenticated caller creating the binding (`username`, `groups`); verify against GitOps/CI controllers vs. interactive users. |
 | `SourceIps` | Source IP connecting to the AKS API server; correlate with `UserAgent`. |
@@ -45,14 +45,14 @@ AKS Kubernetes Audit Admin Logs (`Category: kube-audit-admin`), collected via AK
 
 ### Sample Event
 
-**Synthetic scenario.** The sample records Draco Malfoy creating a `ClusterRoleBinding` (`draco-cluster-admin-binding`) granting `cluster-admin` to a `ServiceAccount` (`default`) in the `prod-payments` namespace.
+**Synthetic scenario.** The sample shows a resource-specific `AKSAuditAdmin` record (top-level columns, no `Category` column; legacy `AzureDiagnostics` stores camelCase audit JSON in `log_s`) where Draco Malfoy creates `draco-cluster-admin-binding` granting `cluster-admin` to a `ServiceAccount` (`default`) in the `prod-payments` namespace.
 
 Exact field presence, `RequestObject` inclusion under AKS's default audit policy level, and `AKSAuditAdmin` column types remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
   "TimeGenerated": "2026-04-15T19:03:18.9024118Z",
-  "Category": "kube-audit-admin",
+  "Type": "AKSAuditAdmin",
   "AuditId": "90000000-0000-4000-8000-000200000221",
   "Stage": "ResponseComplete",
   "Verb": "create",

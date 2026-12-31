@@ -8,7 +8,7 @@ techniques:
 csp: Azure
 service: Azure - Compute
 tags: ["Azure", "Compute"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody inclusion and protectedSettings omission await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn Activity Log schema & Custom Script Extension docs; MITRE ATT&CK v19.1). Sample is synthetic; Activity Log requestbody omission on EndRequest/Succeeded records awaits lab capture."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ Unauthorized script-capable extension use can support cloud administration comma
 
 ### Log Source
 
-Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Compute/virtualMachines/extensions/write`. Inspect `status`/`subStatus` and related records; asynchronous acceptance is not final resource-state evidence. Request bodies are optional and export-dependent, and `protectedSettings` (where commands and secrets are often placed) are encrypted and omitted.
+Azure Activity Log, Administrative category, with `operationName.value: Microsoft.Compute/virtualMachines/extensions/write`. Inspect `status`/`subStatus` and related records; asynchronous acceptance is not final resource-state evidence. **Important logging caveat:** `AzureActivity` does not reliably populate `properties.requestbody` on `EndRequest` (`Succeeded`) records—when ARM logs a request body at all, it appears on the `Started` (`StartRequest`) record (join via `correlationId`), and for VM extensions ARM commonly omits extension settings payloads altogether (`protectedSettings` are always encrypted and omitted). Do not gate CustomScript detections on `ActivityStatusValue == "Succeeded"` combined with `requestbody`.
 
 ### Key Fields
 
@@ -30,9 +30,9 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 | `operationName.value` | ARM VM extension write (`Microsoft.Compute/virtualMachines/extensions/write`). |
 | `caller` | Principal installing or updating the extension; inspect `claims.ipaddr` and `claims.appid`. |
 | `resourceId` | Full ARM path identifying the target VM and extension resource name. |
-| `properties.requestbody` | Captures `publisher`, `type` (for example, `CustomScript` or `VMAccessForLinux`), and non-protected `settings` (`fileUris`) when exported; `protectedSettings` are omitted. |
+| `properties.requestbody` | Optional and typically absent on `EndRequest` (`Succeeded`) records; check companion `Started` (`StartRequest`) records by `correlationId` when exported, and verify actual `publisher`, `type`, and `settings` via ARM extension state (`az vm extension list` / instance view) and guest agent logs (`C:\WindowsAzure\Logs\Plugins\` or `/var/log/azure/`). `protectedSettings` are omitted. |
 | `status.value` | Recorded outcome (`Succeeded` / `Failed`) paired with `subStatus.value` (`Created` vs. `OK`). |
-| `correlationId` | Correlates extension installation with companion VM writes or Run Command activity. |
+| `correlationId` | Correlates `Started`, `Accepted`, and completion (`Succeeded`/`Failed`) lifecycle records for this extension write request. |
 
 ### What to Investigate
 
@@ -43,9 +43,9 @@ Azure Activity Log, Administrative category, with `operationName.value: Microsof
 
 ### Sample Event
 
-**Synthetic scenario.** The sample shows a CustomScript configuration with a download URI. Sensitive settings are omitted; this is a partial logging illustration, not a complete deployment request. No command or guest result is shown.
+**Synthetic scenario.** The sample shows a `Succeeded` `EndRequest` Activity Log record for installing an extension named `installerCustomScript`. Consistent with real ARM `EndRequest` behavior, `properties.requestbody` is omitted—check any companion `Started` (`StartRequest`) record by `correlationId`, ARM extension state (`az vm extension list` / instance view), and guest agent logs (`C:\WindowsAzure\Logs\Plugins\` or `/var/log/azure/`) to recover the handler type and executed script.
 
-Exact field presence, modified-property names, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
+Exact field presence, payload nesting, and timestamp formatting remain unverified against captured logs. Names and illustrative identifiers do not prove intent or downstream activity.
 
 ```json
 {
@@ -107,7 +107,6 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
   "properties": {
     "statusCode": "Created",
     "serviceRequestId": null,
-    "requestbody": "{\"location\":\"eastus\",\"properties\":{\"publisher\":\"Microsoft.Azure.Extensions\",\"type\":\"CustomScript\",\"typeHandlerVersion\":\"2.1\",\"autoUpgradeMinorVersion\":true,\"settings\":{\"fileUris\":[\"https://scripts.example/install.sh\"]}}}",
     "eventCategory": "Administrative",
     "entity": "/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/virtualMachines/vm-occamy-ingest-001/extensions/installerCustomScript",
     "message": "Microsoft.Compute/virtualMachines/extensions/write",
@@ -118,7 +117,7 @@ Exact field presence, modified-property names, payload nesting, and timestamp fo
     "clientRequestId": "90000000-0000-4000-8000-000010101111",
     "clientIpAddress": "203.0.113.66",
     "method": "PUT",
-    "url": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/virtualMachines/vm-occamy-ingest-001/extensions/installerCustomScript?api-version=2024-03-01"
+    "uri": "https://management.azure.com/subscriptions/20000000-0000-4000-8000-000000000001/resourceGroups/rg-fantasticlogs-prod/providers/Microsoft.Compute/virtualMachines/vm-occamy-ingest-001/extensions/installerCustomScript?api-version=2024-03-01"
   },
   "identity": null
 }

@@ -11,7 +11,7 @@ techniques:
 csp: Azure
 service: Azure - Microsoft Entra ID
 tags: ["Azure", "Microsoft Entra ID"]
-reviewNote: "Full audit reviewed: November 29, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; exact activityDisplayName and FederatedIdentityCredentials modifiedProperties serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (Microsoft Learn docs & MITRE ATT&CK v19.1). Sample is synthetic; exact FederatedIdentityCredentials modifiedProperties serialization awaits lab capture."
 ---
 
 ### Event
@@ -24,7 +24,7 @@ An unauthorized federated trust adds a passwordless authentication path to an ex
 
 ### Log Source
 
-Microsoft Entra directory audit logs, `ApplicationManagement` category. This page title describes the change, not a guaranteed `activityDisplayName`. Microsoft lists `Update application - Certificates and secrets management`; the illustrative sample uses that label, but the exact activity and `FederatedIdentityCredentials` modified-property representation must be verified against tenant logs. Correlate application changes with service-principal sign-in records and resource audit evidence; configuration success is not token-exchange success.
+Microsoft Entra directory audit logs (`category: ApplicationManagement`, `loggedByService: Core Directory`). Adding a Federated Identity Credential emits **`activityDisplayName: Update application`** with `targetResources[].modifiedProperties[].displayName == "FederatedIdentityCredentials"` (not `Update application – Certificates and secrets management`, which uses a Unicode en-dash `–` U+2013 and covers certificate/secret changes). In Log Analytics `AuditLogs`, match `OperationName == "Update application"` and parse `TargetResources[].modifiedProperties` for `FederatedIdentityCredentials`. Correlate application changes with service-principal sign-in records and resource audit evidence; configuration success is not token-exchange success.
 
 ### Key Fields
 
@@ -57,7 +57,7 @@ Exact activity labeling, modified-property naming, target ordering, and serializ
   "correlationId": "90000000-0000-4000-8000-000001100110",
   "result": "success",
   "resultReason": "",
-  "activityDisplayName": "Update application - Certificates and secrets management",
+  "activityDisplayName": "Update application",
   "activityDateTime": "2026-04-15T18:33:07.4419006Z",
   "loggedByService": "Core Directory",
   "operationType": "Update",
