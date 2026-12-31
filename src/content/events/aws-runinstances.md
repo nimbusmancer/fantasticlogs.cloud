@@ -12,7 +12,7 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -32,7 +32,7 @@ AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `event
 | Field | Investigation value |
 | --- | --- |
 | `requestParameters.instanceType`, `requestParameters.instancesSet` | Instance family/size (watch GPU/large compute types), AMI ID, and `minCount`/`maxCount`. |
-| `requestParameters.iamInstanceProfile`, `requestParameters.keyName` | Attached IAM role profile (correlate `iam:PassRole`) and SSH key pair. |
+| `requestParameters.iamInstanceProfile`, `requestParameters.instancesSet.items[].keyName` | Optional attached IAM role profile (`arn` or `name`, triggering an inline `iam:PassRole` check) and SSH key pair (nested inside `instancesSet.items[]`, not top-level). |
 | `requestParameters.metadataOptions`, `requestParameters.userData` | Whether IMDSv2 (`httpTokens: required`) was disabled and whether bootstrap script user data was passed (redacted in CloudTrail). |
 | `responseElements.instancesSet` | Created `instanceId` values, private/public IPs, subnet, and security-group associations. |
 | `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution; distinguish Auto Scaling service roles from interactive IAM users. |
@@ -43,12 +43,12 @@ AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `event
 
 1. Confirm whether the caller, Region, AMI (`imageId`), and `instanceType` match approved deployment automation or IaC pipelines.
 2. Check for bursts of `RunInstances` calls or `VcpuLimitExceeded` errors across multiple Regions (or right after [EnableRegion](/events/aws-enableregion/)).
-3. Inspect the attached `iamInstanceProfile` ([PassRole](/events/aws-passrole/)), SSH key ([CreateKeyPair](/events/aws-createkeypair/) / [ImportKeyPair](/events/aws-importkeypair/)), security groups ([AuthorizeSecurityGroupIngress](/events/aws-authorizesecuritygroupingress/)), and `userData` (`DescribeInstanceAttribute`).
-4. Correlate subsequent CloudTrail calls made by the instance's `AssumedRole` (`sessionName` matching `instanceId`) and later [TerminateInstances](/events/aws-terminateinstances/) anti-forensics cleanup.
+3. Inspect any attached `iamInstanceProfile` (remember `iam:PassRole` is an inline IAM check, not a separate CloudTrail event—see [PassRole](/events/aws-passrole/)), SSH key ([CreateKeyPair](/events/aws-createkeypair/) / [ImportKeyPair](/events/aws-importkeypair/)), security groups ([AuthorizeSecurityGroupIngress](/events/aws-authorizesecuritygroupingress/)), and `userData` (`DescribeInstanceAttribute`).
+4. Correlate subsequent CloudTrail calls made by the instance's `AssumedRole` (where the `instanceId` appears as the session-name suffix in `userIdentity.arn` and `userIdentity.principalId`) and later [TerminateInstances](/events/aws-terminateinstances/) anti-forensics cleanup.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco launches four `g5.12xlarge` GPU instances in `ap-east-1` with a custom key pair and redacted `userData` using a long-term IAM user access key (`responseElements.instancesSet.items` is truncated to one representative `pending` instance entry out of the four requested). The record does not prove cryptomining execution without host/network telemetry. Exact CloudTrail field presence remains unverified against a captured event.
+**Synthetic scenario.** Draco launches four `g5.12xlarge` GPU instances in `ap-east-1` with a custom key pair and redacted `userData` using a long-term IAM user access key (optional `requestParameters.iamInstanceProfile` is omitted because this launch does not attach an IAM instance profile, and `responseElements.instancesSet.items` is truncated to one representative `pending` instance entry out of the four requested). The record does not prove cryptomining execution without host/network telemetry. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {

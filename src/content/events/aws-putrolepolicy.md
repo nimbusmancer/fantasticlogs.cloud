@@ -9,7 +9,7 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -33,7 +33,7 @@ AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `event
 | `userIdentity` | Caller and session context; compare with the target role and approved automation. |
 | `requestParameters.roleName` | Target IAM role, interpreted with the account identity. |
 | `requestParameters.policyName` | Inline policy name scoped to this role; compare the previous inline document. |
-| `requestParameters.policyDocument` | Submitted permissions (JSON-escaped or URL-encoded depending on caller/serialization); decode before comparing statements. |
+| `requestParameters.policyDocument` | Submitted inline policy serialized as a JSON-escaped plain JSON string (unlike IAM read/create responses that URL-encode policy documents); parse the JSON string before comparing statements. |
 | `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, global IAM recording Region (`us-east-1`), account, and correlation identifiers. |
 | `sourceIPAddress`, `userAgent` | Supporting context, not proof of identity or malicious intent. |
 | `errorCode`, `errorMessage` | Failed requests must be distinguished from successful changes. |
@@ -47,7 +47,7 @@ AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `event
 
 ### Sample Event
 
-**Synthetic scenario.** Draco submits an inline wildcard `Allow` policy to `OccamyPipelineRole` using a long-term IAM user access key. The policy document is shown URL-encoded (CLI/SDK requests may also log JSON-escaped text). The sample does not establish approval status, prior permissions, or successful use of expanded access. Exact CloudTrail field presence and policy-document encoding remain unverified against a captured event.
+**Synthetic scenario.** Draco submits an inline wildcard `Allow` policy to `OccamyPipelineRole` using a long-term IAM user access key. As in real AWS CloudTrail `PutRolePolicy` records, `requestParameters.policyDocument` is serialized as a JSON-escaped plain JSON string. The sample does not establish approval status, prior permissions, or successful use of expanded access. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
@@ -69,7 +69,7 @@ AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `event
   "requestParameters": {
     "roleName": "OccamyPipelineRole",
     "policyName": "draco-backdoor-policy",
-    "policyDocument": "%7B%22Version%22%3A%222012-10-17%22%2C%22Statement%22%3A%5B%7B%22Effect%22%3A%22Allow%22%2C%22Action%22%3A%22%2A%22%2C%22Resource%22%3A%22%2A%22%7D%5D%7D"
+    "policyDocument": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":\"*\",\"Resource\":\"*\"}]}"
   },
   "responseElements": null,
   "requestID": "90000000-0000-4000-8000-000110010010",

@@ -11,12 +11,12 @@ techniques:
 csp: AWS
 service: AWS - Route53
 tags: ["AWS", "Route 53", "DNS"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; ChangeResourceRecordSets changeBatch CloudTrail serialization awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; ChangeResourceRecordSets changeBatch CloudTrail serialization awaits lab capture."
 ---
 
 ### Event
 
-Creates, updates (`UPSERT`), or deletes DNS resource record sets (`A`, `AAAA`, `CNAME`, `MX`, `TXT`, `NS`, `ALIAS`) in an Amazon Route 53 hosted zone (`hostedZoneId`). Because Route 53 is a global AWS control-plane service, `ChangeResourceRecordSets` events are always recorded in `us-east-1`.
+Creates, updates (`UPSERT`), or deletes DNS resource record sets (`A`, `AAAA`, `CNAME`, `MX`, `TXT`, `NS`, and Route 53 alias records) in an Amazon Route 53 hosted zone (`hostedZoneId`). Route 53 alias records are not a separate `ALIAS` record type—they use a standard DNS `type` (such as `A` or `AAAA`) paired with an `aliasTarget` object (`dNSName`/`dnsName`, `hostedZoneId`, `evaluateTargetHealth`) instead of `tTL` and `resourceRecords`. Because Route 53 is a global AWS control-plane service, `ChangeResourceRecordSets` events are always recorded in `us-east-1`.
 
 ### Security Context
 
@@ -24,14 +24,14 @@ Unauthorized Route 53 DNS edits enable high-impact traffic interception (`T1557`
 
 ### Log Source
 
-AWS CloudTrail management event (`managementEvent: true`, **global service logged in `us-east-1`**) with `eventSource: route53.amazonaws.com` and `eventName: ChangeResourceRecordSets`. Inspect `requestParameters.hostedZoneId` and `requestParameters.changeBatch.changes[]` (`action`, `resourceRecordSet.name`, `type`, `resourceRecords`).
+AWS CloudTrail management event (`managementEvent: true`, **global service logged in `us-east-1`**) with `eventSource: route53.amazonaws.com` and `eventName: ChangeResourceRecordSets`. Inspect `requestParameters.hostedZoneId` and `requestParameters.changeBatch.changes[]` (`action`, `resourceRecordSet.name`, `type`, `tTL`, `resourceRecords`, and `aliasTarget`).
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
 | `requestParameters.hostedZoneId` | Targeted Route 53 public or private hosted zone ID. |
-| `requestParameters.changeBatch.changes` | Exact DNS mutations (`CREATE`, `UPSERT`, `DELETE`), record name, record type (`A`, `CNAME`, `MX`, `NS`, `TXT`), TTL, and target IP/value. |
+| `requestParameters.changeBatch.changes` | Exact DNS mutations (`CREATE`, `UPSERT`, `DELETE`), record `name`, record `type` (`A`, `AAAA`, `CNAME`, `MX`, `NS`, `TXT`), `tTL`, and target `resourceRecords` or `aliasTarget` (`dNSName`/`hostedZoneId` for Route 53 alias records, which omit `tTL` and `resourceRecords`). |
 | `userIdentity.arn` | Principal modifying DNS; distinguish CI/CD, `external-dns`, and ACM validation from interactive users. |
 | `sourceIPAddress` | Source IP issuing the DNS change; correlate with `userAgent`. |
 | `awsRegion` | Always `us-east-1` for Route 53 global API calls—ensure SIEM rules collect `us-east-1` CloudTrail logs. |
@@ -39,7 +39,7 @@ AWS CloudTrail management event (`managementEvent: true`, **global service logge
 
 ### What to Investigate
 
-1. Inspect `requestParameters.changeBatch.changes[]` for newly added or repointed `A`/`CNAME`/`ALIAS` records on login/API domains, `NS` delegations, `MX`/`TXT` email-auth changes, or `_acme-challenge` DNS-01 validation records.
+1. Inspect `requestParameters.changeBatch.changes[]` for newly added or repointed `A`/`AAAA`/`CNAME` records (including Route 53 `aliasTarget` records pointing to CloudFront, ALB, or S3 endpoints) on login/API domains, `NS` delegations, `MX`/`TXT` email-auth changes, or `_acme-challenge` DNS-01 validation records.
 2. Verify whether the destination IP or CNAME target belongs to corporate infrastructure or an unfamiliar VPS/CDN provider.
 3. Check for companion cloud-network or identity tampering by the same caller, such as [CreateRoute](/events/aws-createroute/), [CreateVpcPeeringConnection](/events/aws-createvpcpeeringconnection/), or `acm:RequestCertificate`.
 4. Revert unauthorized DNS records immediately (noting TTL caching windows) and check Certificate Transparency logs for rogue TLS certificates minted during the hijack window.
@@ -75,7 +75,7 @@ AWS CloudTrail management event (`managementEvent: true`, **global service logge
           "resourceRecordSet": {
             "name": "login.fantasticlogs.cloud.",
             "type": "A",
-            "TTL": 60,
+            "tTL": 60,
             "resourceRecords": [
               {
                 "value": "203.0.113.66"

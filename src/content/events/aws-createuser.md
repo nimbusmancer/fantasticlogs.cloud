@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -44,7 +44,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazo
 
 ### Sample Event
 
-**Synthetic scenario.** An IAM user (`draco`) creates `luna`. No credentials or permissions are created in this event. Exact CloudTrail field presence has not been verified against a lab capture.
+**Synthetic scenario.** An IAM user (`draco`) creates `luna`. Optional `requestParameters.path`, `tags`, and `permissionsBoundary` were not supplied in this synthetic request (defaulting `path` to `"/"`), and no credentials or permissions are created in this event. Exact CloudTrail field presence has not been verified against a lab capture.
 
 ```json
 {

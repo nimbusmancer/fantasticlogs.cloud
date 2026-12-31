@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -17,7 +17,7 @@ Updates the specified GuardDuty trusted IP list, including its S3 location, name
 
 ### Security Context
 
-Unauthorized trusted-IP-list changes can suppress GuardDuty findings originating from attacker infrastructure (T1685); approved infrastructure changes can also explain them. Trusted IP lists suppress CloudTrail and VPC Flow Logs findings, not Route 53 Resolver DNS findings, and apply to publicly routable IPv4 addresses. Updating the underlying S3 file requires reactivation; do not assume a periodic sync has loaded edits automatically.
+Unauthorized trusted-IP-list changes can suppress GuardDuty findings originating from attacker infrastructure (T1685); approved infrastructure changes can also explain them. Trusted IP lists suppress CloudTrail and VPC Flow Logs findings, not Route 53 Resolver DNS findings, and apply to publicly routable IPv4 addresses. Note that GuardDuty now recommends Trusted Entity Lists (`guardduty:CreateTrustedEntitySet` / `UpdateTrustedEntitySet`), which suppress both IPv4 and domain/DNS findings; monitor both legacy IP sets and Trusted Entity Sets. Updating the underlying S3 file requires reactivation; do not assume a periodic sync has loaded edits automatically.
 
 The T1685 mapping applies to deliberate defensive impairment; the API name alone does not establish malicious intent.
 
@@ -40,7 +40,7 @@ CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eve
 1. Confirm the change owner and inspect request errors. Use `GetIPSet` to verify the stored location and `ACTIVE` status.
 2. Preserve the referenced S3 object version and diff its CIDR entries against the approved egress list; check for attacker-controlled IPs or overly broad CIDRs.
 3. Check administrator/member scope (changes in the administrator account apply to member accounts) and establish when the list became `ACTIVE`.
-4. Correlate with [CreateIPSet](/events/aws-createipset/) and S3 `PutObject` calls on the backing bucket, and verify the restored approved list.
+4. Correlate with [CreateIPSet](/events/aws-createipset/), GuardDuty's newer Trusted Entity List APIs (`CreateTrustedEntitySet` / `UpdateTrustedEntitySet`), and S3 `PutObject` calls on the backing bucket—noting that `s3:PutObject` is an opt-in CloudTrail Data Event (`managementEvent: false`) absent from Event history and default management-only trails, so inspect S3 Object Versioning or S3 Server Access Logs if S3 Data Events (`AWS::S3::Object`) are not enabled on that bucket—and verify the restored approved list.
 
 ### Sample Event
 
@@ -89,7 +89,9 @@ CloudTrail management event with `eventSource: guardduty.amazonaws.com` and `eve
 ### Sources
 
 - [UpdateIPSet API](https://docs.aws.amazon.com/guardduty/latest/APIReference/API_UpdateIPSet.html)
+- [UpdateTrustedEntitySet API](https://docs.aws.amazon.com/guardduty/latest/APIReference/API_UpdateTrustedEntitySet.html)
 - [Working with trusted IP lists](https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_upload-lists.html)
 - [GetIPSet API](https://docs.aws.amazon.com/guardduty/latest/APIReference/API_GetIPSet.html)
 - [GuardDuty CloudTrail logging](https://docs.aws.amazon.com/guardduty/latest/ug/logging-using-cloudtrail.html)
+- [S3 CloudTrail logging](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html)
 - [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

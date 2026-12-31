@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -84,5 +84,5 @@ AWS CloudTrail management event (`managementEvent: true`) with `eventSource: gua
 ### Sources
 
 - [Amazon GuardDuty API: DisassociateFromAdministratorAccount](https://docs.aws.amazon.com/guardduty/latest/APIReference/API_DisassociateFromAdministratorAccount.html)
-- [Logging Amazon GuardDuty API calls with AWS CloudTrail](https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_logging-using-cloudtrail.html)
+- [Logging Amazon GuardDuty API calls with AWS CloudTrail](https://docs.aws.amazon.com/guardduty/latest/ug/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1685](https://attack.mitre.org/techniques/T1685/)

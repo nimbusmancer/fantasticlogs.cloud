@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; EC2 request/response wrapper nesting awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -21,15 +21,15 @@ An attacker with code execution or shell access on an EC2 instance can exploit a
 
 ### Log Source
 
-AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazonaws.com` and `eventName: AssociateIamInstanceProfile`. Check `errorCode` and `errorMessage` before treating an attempt as successful; `responseElements: null` alone does not indicate failure. Verify exact EC2 `requestParameters`/`responseElements` wrapper nesting (for example, `AssociateIamInstanceProfileRequest` vs. unwrapped fields) against a captured log in your environment.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazonaws.com` and `eventName: AssociateIamInstanceProfile`. Check `errorCode` and `errorMessage` before treating an attempt as successful; `responseElements: null` alone does not indicate failure. CloudTrail wraps this EC2 Query API payload under `requestParameters.AssociateIamInstanceProfileRequest` (with PascalCase child keys `InstanceId` and `IamInstanceProfile.Arn` or `.Name`) and `responseElements.AssociateIamInstanceProfileResponse` (containing `xmlns`, `requestId`, and `iamInstanceProfileAssociation`).
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
 | `userIdentity` | Caller and credential/session context; compare against approved deployment tooling. |
-| `requestParameters.instanceId`, `requestParameters.iamInstanceProfile` | Target EC2 instance and requested profile ARN/name (check whether wrapped under `AssociateIamInstanceProfileRequest` in captured logs). |
-| `responseElements.iamInstanceProfileAssociation` | Association ID (`iip-assoc-*`), instance, profile ID/ARN, and lifecycle `state` (`associating` is not final completion). |
+| `requestParameters.AssociateIamInstanceProfileRequest.InstanceId`, `requestParameters.AssociateIamInstanceProfileRequest.IamInstanceProfile` | Target EC2 instance and requested profile `Arn` or `Name` (serialized under the EC2 Query XML wrapper with PascalCase keys). |
+| `responseElements.AssociateIamInstanceProfileResponse.iamInstanceProfileAssociation` | Association ID (`iip-assoc-*`), instance, profile ID/ARN, and lifecycle `state` (`associating` is not final completion). |
 | `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, Region, account, and correlation identifiers. |
 | `errorCode`, `errorMessage` | Distinguish rejected attempts from accepted association requests. |
 
@@ -42,7 +42,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazo
 
 ### Sample Event
 
-**Synthetic scenario.** An IAM user (`draco`) requests associating `GraphornAdminInstanceProfile` with `i-0123456789abcdef0`. The illustrative response shows `state: "associating"`; neither host access nor retrieval of elevated credentials is shown. Exact EC2 CloudTrail wrapper nesting (`AssociateIamInstanceProfileRequest` / `AssociateIamInstanceProfileResponse`) remains unverified against a lab capture.
+**Synthetic scenario.** An IAM user (`draco`) requests associating `GraphornAdminInstanceProfile` with `i-0123456789abcdef0`. The illustrative response shows `state: "associating"`; neither host access nor retrieval of elevated credentials is shown. Sample is synthetic and not lab-captured.
 
 ```json
 {
@@ -62,21 +62,26 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazo
   "sourceIPAddress": "203.0.113.66",
   "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ec2.associate-iam-instance-profile",
   "requestParameters": {
-    "iamInstanceProfile": {
-      "arn": "arn:aws:iam::555123456789:instance-profile/GraphornAdminInstanceProfile"
-    },
-    "instanceId": "i-0123456789abcdef0"
+    "AssociateIamInstanceProfileRequest": {
+      "IamInstanceProfile": {
+        "Arn": "arn:aws:iam::555123456789:instance-profile/GraphornAdminInstanceProfile"
+      },
+      "InstanceId": "i-0123456789abcdef0"
+    }
   },
   "responseElements": {
-    "requestId": "90000000-0000-4000-8000-000001101100",
-    "iamInstanceProfileAssociation": {
-      "associationId": "iip-assoc-0666666666666666f",
-      "instanceId": "i-0123456789abcdef0",
-      "iamInstanceProfile": {
-        "arn": "arn:aws:iam::555123456789:instance-profile/GraphornAdminInstanceProfile",
-        "id": "AIPAGRAPHORNADMINPR23"
-      },
-      "state": "associating"
+    "AssociateIamInstanceProfileResponse": {
+      "xmlns": "http://ec2.amazonaws.com/doc/2016-11-15/",
+      "requestId": "90000000-0000-4000-8000-000001101100",
+      "iamInstanceProfileAssociation": {
+        "associationId": "iip-assoc-0666666666666666f",
+        "instanceId": "i-0123456789abcdef0",
+        "iamInstanceProfile": {
+          "arn": "arn:aws:iam::555123456789:instance-profile/GraphornAdminInstanceProfile",
+          "id": "AIPAGRAPHORNADMINPR23"
+        },
+        "state": "associating"
+      }
     }
   },
   "requestID": "90000000-0000-4000-8000-000001101100",

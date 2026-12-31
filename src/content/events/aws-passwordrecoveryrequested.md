@@ -9,7 +9,7 @@ techniques:
 csp: AWS
 service: AWS - SignIn
 tags: ["AWS", "SignIn"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact PasswordRecoveryRequested field serialization requires lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact PasswordRecoveryRequested field serialization requires lab capture."
 ---
 
 ### Event
@@ -32,12 +32,12 @@ AWS CloudTrail management event with `eventSource: signin.amazonaws.com`, `event
 | `responseElements.PasswordRecoveryRequested` | Status of the recovery-email initiation (`Success`), not completion of a password reset. |
 | `sourceIPAddress`, `userAgent` | Client IP and browser context of the unauthenticated requester; compare with expected account owners. |
 | `eventTime`, `awsRegion`, `recipientAccountId`, `eventID` | Timeline, recording Region (`us-east-1`), targeted account, and correlation ID. |
-| `errorCode`, `errorMessage` | Inspect rejected or rate-limited recovery attempts. |
+| `errorMessage` | Inspect rejected or rate-limited recovery attempts (`AwsConsoleSignIn` events omit standard API `errorCode` and surface failures via `errorMessage` and `responseElements`). |
 
 ### What to Investigate
 
 1. Confirm the request with the root-account owner through an out-of-band channel and inspect the root email inbox for password-reset notifications or signs of inbox compromise.
-2. Search `us-east-1` CloudTrail immediately after `eventTime` for [PasswordRecoveryCompleted](/events/aws-passwordrecoverycompleted/), MFA changes, and successful or failed root [ConsoleLogin](/events/aws-consolelogin/) events.
+2. Search `us-east-1` CloudTrail immediately after `eventTime` for [PasswordRecoveryCompleted](/events/aws-passwordrecoverycompleted/) and IAM MFA changes, and search **`us-east-1`, `us-east-2`, and `us-west-2`** for successful or failed root [ConsoleLogin](/events/aws-consolelogin/) events (root user `ConsoleLogin` events are recorded across those three AWS Regions, not exclusively `us-east-1`).
 3. Verify whether root MFA is enforced and whether AWS Organizations centralized root-access management should be enabled for member accounts.
 4. Pivot on `sourceIPAddress` across all accounts for probing or credential-stuffing activity; do not treat the IP alone as actor attribution.
 

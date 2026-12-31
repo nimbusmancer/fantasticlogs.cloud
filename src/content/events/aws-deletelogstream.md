@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - CloudWatchLogs
 tags: ["AWS", "CloudWatchLogs"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -17,7 +17,7 @@ Deletes a single CloudWatch Logs stream and permanently removes its stored event
 
 ### Security Context
 
-Unauthorized stream deletion can surgically erase logs from a specific host, Lambda invocation, or time window (`T1685.002`), while retention cleanup uses the same API.
+Unauthorized stream deletion can surgically erase logs from a specific host, Lambda invocation, or time window (`T1685.002`). Native CloudWatch Logs retention policies (`PutRetentionPolicy`) expire log events internally without deleting empty log streams and do **not** emit `DeleteLogStream` API calls in CloudTrail—only customer-managed cleanup scripts or scheduled Lambda functions explicitly calling `logs:DeleteLogStream` produce benign events.
 
 ### Log Source
 

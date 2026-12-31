@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - EBS
 tags: ["AWS", "EBS", "Snapshots"]
-reviewNote: "Full audit reviewed: November 29, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; CloudTrail EBS Data Event requestParameters and checksum fields await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; CloudTrail EBS Data Event requestParameters and checksum fields await lab capture."
 ---
 
 ### Event
@@ -17,11 +17,11 @@ Reads a specific 512 KiB data block (`blockIndex`, `blockToken`) directly from a
 
 ### Security Context
 
-EBS Direct APIs enable stealthy, serverless, high-speed disk exfiltration (`T1530`) that leaves zero EC2 instance, volume-attachment, or VPC Flow Log footprint. Attackers with `ebs:ListSnapshotBlocks` and `ebs:GetSnapshotBlock` (or `ReadOnlyAccess` / backup-tool roles) can download an entire Domain Controller, database, or application server snapshot directly from outside AWS using tools like `coldsnap` or custom Python scripts. Because EBS Direct API calls are **CloudTrail Data Events** and are **disabled by default**, organizations that do not explicitly log `AWS::EBS::Snapshot` data events are completely blind to this exfiltration path. Legitimate backup/DR vendors (Veeam, Druva, Rubrik, Clumio) and forensic acquisition tools also call `ListSnapshotBlocks` and `GetSnapshotBlock` heavily.
+EBS Direct APIs enable stealthy, serverless, high-speed disk exfiltration (`T1530`) that leaves zero EC2 instance, volume-attachment, or VPC Flow Log footprint. Attackers with `ebs:ListSnapshotBlocks` and `ebs:GetSnapshotBlock` (or `ReadOnlyAccess` / backup-tool roles) can download an entire Domain Controller, database, or application server snapshot directly from outside AWS using tools like `coldsnap` or custom Python scripts. Because EBS Direct API calls are **CloudTrail Data Events** and are **disabled by default**, organizations that do not explicitly log `AWS::EC2::Snapshot` data events are blind to this exfiltration path—and note that if an EBS snapshot is shared with an external AWS account via `ModifySnapshotAttribute`, EBS Direct API reads performed by that external account are logged **only in the caller's account**, never in the snapshot owner's CloudTrail. Legitimate backup/DR vendors (Veeam, Druva, Rubrik, Clumio) and forensic acquisition tools also call `ListSnapshotBlocks` and `GetSnapshotBlock` heavily.
 
 ### Log Source
 
-AWS CloudTrail **Data Events** (`managementEvent: false`, `eventCategory: Data`) with `eventSource: ebs.amazonaws.com` and `eventName: GetSnapshotBlock` (monitor alongside `ListSnapshotBlocks` and `ListChangedBlocks`). **Not enabled by default:** requires a CloudTrail advanced event selector matching `resources.type = AWS::EBS::Snapshot` (or EBS direct API data event logging).
+AWS CloudTrail **Data Events** (`managementEvent: false`, `eventCategory: Data`) with `eventSource: ebs.amazonaws.com` and `eventName: GetSnapshotBlock` (monitor alongside `ListSnapshotBlocks` and `ListChangedBlocks`). **Not enabled by default:** requires a CloudTrail advanced event selector matching `resources.type = AWS::EC2::Snapshot` (EBS Direct API data events use `AWS::EC2::Snapshot`, not `AWS::EBS::Snapshot`, and `resources[].ARN` omits the account ID segment: `arn:aws:ec2:<region>::snapshot/<snapshot-id>`). Cross-account reads of a shared snapshot are recorded only in the **caller's** CloudTrail, never in the snapshot owner's account.
 
 ### Key Fields
 
@@ -37,7 +37,7 @@ AWS CloudTrail **Data Events** (`managementEvent: false`, `eventCategory: Data`)
 ### What to Investigate
 
 1. Aggregate `GetSnapshotBlock` call counts per `userIdentity.arn`, `sourceIPAddress`, and `requestParameters.snapshotId`—thousands of sequential `blockIndex` reads confirm bulk disk extraction.
-2. Check whether the snapshot was freshly created right beforehand via [CreateSnapshot](/events/aws-createsnapshot/) or shared from another account via [ModifySnapshotAttribute](/events/aws-modifysnapshotattribute/).
+2. Check whether the snapshot was freshly created right beforehand via [CreateSnapshot](/events/aws-createsnapshot/) or shared via [ModifySnapshotAttribute](/events/aws-modifysnapshotattribute/)—remembering that if your snapshot was shared *outbound* to an external account, external `GetSnapshotBlock` calls will **not** appear in your own CloudTrail (rely on `ModifySnapshotAttribute` and KMS `Decrypt` logs for outbound-sharing visibility).
 3. Verify whether the snapshot was KMS-encrypted and correlate `kms:Decrypt` calls by the same principal, as well as whether the caller matches an approved backup-vendor role.
 4. Inspect the source EC2 instance/volume behind `snapshotId` to assess exposed credentials (`ntds.dit`, SSH keys, application secrets, database files) and rotate affected secrets.
 
@@ -65,7 +65,7 @@ AWS CloudTrail **Data Events** (`managementEvent: false`, `eventCategory: Data`)
   "requestParameters": {
     "snapshotId": "snap-0abcdef0123456789",
     "blockIndex": 0,
-    "blockToken": "HIDDEN_DUE_TO_SECURITY_REASONS"
+    "blockToken": "<synthetic-block-token>"
   },
   "responseElements": null,
   "requestID": "90000000-0000-4000-8000-000300000001",
@@ -74,8 +74,8 @@ AWS CloudTrail **Data Events** (`managementEvent: false`, `eventCategory: Data`)
   "resources": [
     {
       "accountId": "555123456789",
-      "type": "AWS::EBS::Snapshot",
-      "ARN": "arn:aws:ec2:us-east-1:555123456789:snapshot/snap-0abcdef0123456789"
+      "type": "AWS::EC2::Snapshot",
+      "ARN": "arn:aws:ec2:us-east-1::snapshot/snap-0abcdef0123456789"
     }
   ],
   "eventType": "AwsApiCall",
@@ -93,5 +93,5 @@ AWS CloudTrail **Data Events** (`managementEvent: false`, `eventCategory: Data`)
 ### Sources
 
 - [Amazon EBS Direct APIs: GetSnapshotBlock](https://docs.aws.amazon.com/ebs/latest/APIReference/API_GetSnapshotBlock.html)
-- [Logging Amazon EBS API calls with AWS CloudTrail](https://docs.aws.amazon.com/ebs/latest/userguide/logging-using-cloudtrail.html)
+- [Logging Amazon EBS API calls with AWS CloudTrail](https://docs.aws.amazon.com/ebs/latest/userguide/ebs-api-rec-cloudtrail.html)
 - [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)

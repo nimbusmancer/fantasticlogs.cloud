@@ -10,7 +10,7 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; userData redaction encoding requires lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; userData redaction encoding requires lab capture."
 ---
 
 ### Event
@@ -30,8 +30,8 @@ CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName
 | Field | Investigation use |
 | --- | --- |
 | `requestParameters.instanceId` | Affected EC2 instance. |
-| `requestParameters.userData`, `requestParameters.groupSet` | Examples of changed attributes; inspect the actual attribute present in the request. |
-| `requestParameters.userData.value` | CloudTrail redacts user data; a placeholder is not evidence of payload contents. |
+| `requestParameters.userData`, `requestParameters.attribute`, `requestParameters.groupSet` | Examples of changed attributes; inspect the actual attribute present. Note that calls using `--attribute userData --value <base64>` log `requestParameters.attribute: "userData"` (with payload redacted) and omit `requestParameters.userData`—SIEM rules must match both forms. |
+| `requestParameters.userData` / `requestParameters.userData.value` | CloudTrail redacts user data (as either a scalar `"<sensitiveDataRemoved>"` string or nested `{ "value": ... }`); a placeholder is not evidence of payload contents. |
 | `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and compare with approved work. |
 | `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Scope the account, regional context, and correlation identifiers. |
 | `errorCode`, `errorMessage` | Distinguish rejection from an apparent completed request; verify actual state. |
@@ -45,7 +45,7 @@ CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName
 
 ### Sample Event
 
-**Synthetic scenario.** Draco updates `userData` on a fictional EC2 instance using a long-term IAM user access key. The displayed value is an illustrative redaction placeholder (`<sensitiveDataRemoved>`); no SSH-key payload, reverse shell, or automatic execution on restart can be inferred from it. Exact CloudTrail `userData` redaction marker and nesting remain unverified against a captured event.
+**Synthetic scenario.** Draco updates `userData` on a fictional EC2 instance using a long-term IAM user access key via `--user-data` (calls using `--attribute userData --value` instead log `requestParameters.attribute: "userData"` without a `userData` key, and `--user-data` may log a scalar redacted string rather than `{ "value": ... }`). The displayed value is an illustrative redaction placeholder (`<sensitiveDataRemoved>`); no SSH-key payload, reverse shell, or automatic execution on restart can be inferred from it. Exact CloudTrail `userData` redaction marker and nesting remain unverified against a captured event.
 
 ```json
 {

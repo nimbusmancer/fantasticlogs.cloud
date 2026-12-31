@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - STS
 tags: ["AWS", "STS"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -39,12 +39,12 @@ AWS CloudTrail management event with `eventSource: sts.amazonaws.com` and `event
 
 1. Confirm the outcome and match the caller, target, and timing to an approved workflow. Review failed attempts separately.
 2. Verify the caller and broker workflow, including whether the long-term key was authorized and exposed.
-3. Evaluate effective access. Federated-user credentials cannot call IAM APIs through CLI/API and cannot call STS APIs except `GetCallerIdentity`; console access has different IAM behavior.
+3. Evaluate effective access. Federated-user credentials cannot call IAM APIs through CLI/API and cannot call STS APIs except `GetCallerIdentity`, `GetScopedCredentials`, and `GetDelegatedAccessToken`; console access has different IAM behavior.
 4. Correlate downstream `FederatedUser` activity (by `responseElements.credentials.accessKeyId`) and [GetSigninToken](/events/aws-getsignintoken/) workflows where evidence exists. Check session expiration and apply explicit-deny containment controls rather than relying on source-key rotation alone.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests a 12-hour federated session (`draco-fed`) with an inline wildcard session policy using a long-term IAM user access key. This is the default duration, not the 36-hour IAM-user maximum; the sample does not show Draco's underlying grants or any subsequent privileged action. Exact CloudTrail timestamp formatting and `sessionToken` field serialization remain unverified against a captured event; token placeholders are non-functional.
+**Synthetic scenario.** Draco requests a 12-hour federated session (`draco-fed`) with an inline wildcard session policy using a long-term IAM user access key (optional `requestParameters.policyArns` is omitted because only an inline `policy` was supplied). This is the default duration, not the 36-hour IAM-user maximum; the sample does not show Draco's underlying grants or any subsequent privileged action. Exact CloudTrail timestamp formatting and `sessionToken` field serialization remain unverified against a captured event; token placeholders are non-functional.
 
 ```json
 {

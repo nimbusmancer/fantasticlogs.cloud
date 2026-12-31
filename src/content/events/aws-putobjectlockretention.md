@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3", "Object Lock", "Ransomware"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; CloudTrail S3 Data Event eventName (PutObjectLockRetention vs. PutObjectRetention) and BypassGovernanceRetention parameter serialization await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; CloudTrail S3 Data Event BypassGovernanceRetention parameter serialization awaits lab capture."
 ---
 
 ### Event
@@ -17,7 +17,7 @@ Places, shortens, or clears an Amazon S3 Object Lock retention period (`Retentio
 
 ### Security Context
 
-Overriding Governance-mode S3 Object Lock retention (paired with `DeleteObject` / `DeleteObjects` passing `BypassGovernanceRetention: true`) is a classic cloud ransomware anti-recovery maneuver (`T1490`) targeting backup, log-archive, and immutable data buckets. Because S3 has no standalone `DeleteObjectRetention` API, attackers holding `s3:BypassGovernanceRetention` either shorten `RetainUntilDate` to the past via `PutObjectLockRetention` or directly delete locked object versions with the governance-bypass header. Compliance-driven retention extensions (`RetainUntilDate` pushed forward without bypass) are routine, whereas **any** `x-amz-bypass-governance-retention: true` override on backup or CloudTrail buckets demands immediate triage.
+Overriding Governance-mode S3 Object Lock retention (paired with `DeleteObject` / `DeleteObjects` passing `BypassGovernanceRetention: true`) is a classic cloud ransomware anti-recovery maneuver (`T1490`) targeting backup, log-archive, and immutable data buckets. Because S3 has no standalone `DeleteObjectRetention` API—and `PutObjectRetention` rejects past `RetainUntilDate` timestamps with `InvalidArgument` even when `x-amz-bypass-governance-retention: true` is supplied—attackers holding `s3:BypassGovernanceRetention` either clear Governance retention by sending an empty `Retention` configuration (`{}` / `--retention '{}'`) with the bypass header, shorten `RetainUntilDate` to a near-future timestamp, or directly delete locked object versions with the governance-bypass header. Compliance-driven retention extensions (`RetainUntilDate` pushed forward without bypass) are routine, whereas **any** `x-amz-bypass-governance-retention: true` override on backup or CloudTrail buckets demands immediate triage.
 
 ### Log Source
 
@@ -116,4 +116,5 @@ AWS CloudTrail **Data Events** (`managementEvent: false`, `eventCategory: Data`)
 
 - [Amazon S3 API: PutObjectRetention](https://docs.aws.amazon.com/AmazonS3/latest/API/API_PutObjectRetention.html)
 - [Locking objects with S3 Object Lock](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock-overview.html)
+- [Logging Amazon S3 API calls using AWS CloudTrail](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html)
 - [MITRE ATT&CK T1490](https://attack.mitre.org/techniques/T1490/)

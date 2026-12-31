@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - Lambda
 tags: ["AWS", "Lambda"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -38,7 +38,7 @@ AWS CloudTrail management event with `eventSource: lambda.amazonaws.com` and `ev
 
 1. Confirm approval and check `requestParameters.authType`; verify whether companion [AddPermission20150331v2](/events/aws-addpermission20150331v2/) calls granted both `lambda:InvokeFunctionUrl` and `lambda:InvokeFunction` to `Principal: "*"` (making the URL publicly callable).
 2. Inspect the function's code, execution role, and recent [CreateFunction20150331](/events/aws-createfunction20150331/) or [UpdateFunctionCode20150331v2](/events/aws-updatefunctioncode20150331v2/) changes.
-3. Check CloudWatch Logs and Lambda [Invoke](/events/aws-invoke/) data events (if enabled) for external HTTP requests hitting `responseElements.functionUrl`.
+3. Check CloudWatch Function URL metrics (`UrlRequestCount`, `Url4xxCount`, `Url5xxCount`), `/aws/lambda/<functionName>` execution logs, and Lambda `InvokeFunctionUrl` CloudTrail data events (distinct from [Invoke](/events/aws-invoke/), disabled by default unless Lambda data-event logging is enabled, and primarily tracking IAM-authenticated `AWS_IAM` requests) for external HTTP requests hitting `responseElements.functionUrl`.
 4. Correlate `UpdateFunctionUrlConfig` changes that downgrade an existing URL from `AWS_IAM` to `NONE`.
 
 ### Sample Event
@@ -91,5 +91,6 @@ AWS CloudTrail management event with `eventSource: lambda.amazonaws.com` and `ev
 
 - [CreateFunctionUrlConfig API](https://docs.aws.amazon.com/lambda/latest/api/API_CreateFunctionUrlConfig.html)
 - [Security and auth model for Lambda function URLs](https://docs.aws.amazon.com/lambda/latest/dg/urls-auth.html)
+- [Monitoring Lambda function URLs](https://docs.aws.amazon.com/lambda/latest/dg/urls-monitoring.html)
 - [Lambda CloudTrail logging](https://docs.aws.amazon.com/lambda/latest/dg/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1546](https://attack.mitre.org/techniques/T1546/)

@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -19,7 +19,7 @@ reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19
 
 An unauthorized trusted IP list can suppress GuardDuty detections for attacker-controlled infrastructure (`T1685`), while legitimate corporate scanner allowlists produce the same event.
 
-Trusted IP lists apply to CloudTrail and VPC Flow Logs findings—not Route 53 Resolver DNS findings—and accept publicly routable IPv4 addresses. In multi-account setups, administrator-managed trusted lists apply to member accounts as well.
+Trusted IP lists apply to CloudTrail and VPC Flow Logs findings—not Route 53 Resolver DNS findings—and accept publicly routable IPv4 addresses. Note that AWS GuardDuty now recommends Trusted Entity Lists (`guardduty:CreateTrustedEntitySet` / `UpdateTrustedEntitySet`), which suppress both IPv4 and domain/Route 53 DNS findings; monitor both legacy IP sets and Trusted Entity Sets. In multi-account setups, administrator-managed trusted lists apply to member accounts as well.
 
 ### Log Source
 
@@ -41,7 +41,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: guardduty
 1. Confirm approval, caller permissions, and administrator/member relationships. Inspect request errors and the returned `ipSetId`.
 2. Call `GetIPSet` to verify status (`ACTIVATING` or `ERROR` is not `ACTIVE`).
 3. Retrieve the S3 object (and version at activation time) to review actual IP/CIDR entries rather than inferring contents from the filename or caller IP.
-4. Correlate with [UpdateIPSet](/events/aws-updateipset/) and [CreateFilter](/events/aws-createfilter/).
+4. Correlate with [UpdateIPSet](/events/aws-updateipset/), [CreateFilter](/events/aws-createfilter/), and GuardDuty's newer Trusted Entity List APIs (`CreateTrustedEntitySet` / `UpdateTrustedEntitySet`).
 
 ### Sample Event
 
@@ -92,6 +92,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: guardduty
 ### Sources
 
 - [CreateIPSet API](https://docs.aws.amazon.com/guardduty/latest/APIReference/API_CreateIPSet.html)
+- [CreateTrustedEntitySet API](https://docs.aws.amazon.com/guardduty/latest/APIReference/API_CreateTrustedEntitySet.html)
 - [GetIPSet API](https://docs.aws.amazon.com/guardduty/latest/APIReference/API_GetIPSet.html)
 - [List scope and activation behavior](https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_upload-lists.html)
 - [GuardDuty CloudTrail logging](https://docs.aws.amazon.com/guardduty/latest/ug/logging-using-cloudtrail.html)

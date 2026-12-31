@@ -9,7 +9,7 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -29,7 +29,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazo
 | Field | Investigation value |
 | --- | --- |
 | `userIdentity` | Caller and credential context. |
-| `requestParameters.virtualMFADeviceName`, `requestParameters.path` | Requested device name/path (does not identify the bound user until `EnableMFADevice`). |
+| `requestParameters.virtualMFADeviceName`, `requestParameters.path` | Requested device name and optional path (does not identify the bound user until `EnableMFADevice`). |
 | `responseElements.virtualMFADevice.serialNumber` | Device ARN for correlating subsequent `EnableMFADevice` and `ConsoleLogin` (`MFAIdentifier`). |
 | `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
 | `sourceIPAddress`, `userAgent` | Supporting context; not a definitive attacker fingerprint. |
@@ -43,7 +43,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazo
 
 ### Sample Event
 
-**Synthetic scenario.** An IAM user (`draco`) creates virtual MFA device `draco-totp`. CloudTrail omits the TOTP seed/QR code, and no `EnableMFADevice` binding is shown here. Exact CloudTrail serialization has not been verified against a lab capture.
+**Synthetic scenario.** An IAM user (`draco`) creates virtual MFA device `draco-totp`. Optional `requestParameters.path` was not supplied in this request, CloudTrail omits the TOTP seed/QR code, and no `EnableMFADevice` binding is shown here. Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {

@@ -11,7 +11,7 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -41,7 +41,7 @@ AWS CloudTrail management event with `eventSource: iam.amazonaws.com` and `event
 
 1. Confirm the outcome and compare the caller, target key, and timing with an approved workflow. Review failed attempts separately.
 2. Recover key ownership, prior status, `GetAccessKeyLastUsed` evidence, and the approved rotation or incident record.
-3. Correlate [CreateAccessKey](/events/aws-createaccesskey/), [DeleteAccessKey](/events/aws-deleteaccesskey/), and dependent workload authentication failures.
+3. Correlate [CreateAccessKey](/events/aws-createaccesskey/) and [DeleteAccessKey](/events/aws-deleteaccesskey/) in CloudTrail, and check application/workload logs (not CloudTrail) for dependent workload authentication failures—API requests using an `Inactive` IAM access key fail at pre-authentication (`InvalidClientTokenId` / `UnrecognizedClientException`) and are **never** recorded in AWS CloudTrail.
 4. Check other credentials and issued temporary sessions separately; verify whether a reactivated key was immediately used.
 
 ### Sample Event

@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -29,7 +29,7 @@ AWS CloudTrail management event with `eventSource: rds.amazonaws.com` and `event
 | --- | --- |
 | `requestParameters.dBSnapshotIdentifier`, `requestParameters.dBInstanceIdentifier` | Source DB snapshot and new destination DB instance identifier. |
 | `requestParameters.publiclyAccessible`, `requestParameters.vpcSecurityGroupIds`, `requestParameters.dBSubnetGroupName` | Requested network exposure and placement; inspect actual security-group rules and subnet routes. |
-| `responseElements` | Initial status (`creating`), encryption settings, and `dbInstanceArn`; verify final configuration. |
+| `responseElements` | Initial status (`creating`), encryption settings, and `dBInstanceArn`; verify final configuration. |
 | `userIdentity`, `sourceIPAddress`, `userAgent` | Caller and supporting context; not proof of malicious intent. |
 | `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, RDS Region, account, and correlation identifiers. |
 | `errorCode`, `errorMessage` | Distinguish rejected restore attempts from initiated restores. |
@@ -91,7 +91,7 @@ AWS CloudTrail management event with `eventSource: rds.amazonaws.com` and `event
     "storageType": "gp3",
     "storageEncrypted": true,
     "kmsKeyId": "arn:aws:kms:us-east-1:555123456789:key/60000000-0000-4000-8000-000000000001",
-    "dbInstanceArn": "arn:aws:rds:us-east-1:555123456789:db:phoenix-prod-db-restored-temp"
+    "dBInstanceArn": "arn:aws:rds:us-east-1:555123456789:db:phoenix-prod-db-restored-temp"
   },
   "requestID": "90000000-0000-4000-8000-000110100000",
   "eventID": "90000000-0000-4000-8000-000110100001",

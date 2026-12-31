@@ -9,7 +9,7 @@ techniques:
 csp: AWS
 service: AWS - KMS
 tags: ["AWS", "KMS"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -31,7 +31,7 @@ AWS CloudTrail management event with `eventSource: kms.amazonaws.com` and `event
 | `requestParameters.keyId`, `resources` | Target KMS key ARN and owner account. |
 | `requestParameters.granteePrincipal`, `requestParameters.retiringPrincipal` | Principal granted key usage (watch external AWS account IDs) and optional principal allowed to retire the grant. |
 | `requestParameters.operations`, `requestParameters.constraints` | Permitted cryptographic actions (`Decrypt`, `GenerateDataKey`, `CreateGrant`) and encryption-context constraints (absence means unrestricted decryption). |
-| `responseElements.grantId` | Unique grant identifier needed to audit (`ListGrants`) or revoke (`RevokeGrant`) the grant. |
+| `responseElements.grantId`, `responseElements.keyId` | Unique grant identifier needed to audit (`ListGrants`) or revoke (`RevokeGrant`) the grant, plus the resolved KMS key ARN injected by KMS into `responseElements.keyId`. |
 | `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution; distinguish AWS service-linked roles from interactive IAM principals. |
 | `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, KMS Region, account, and correlation identifiers. |
 | `errorCode`, `errorMessage` | Distinguish `AccessDeniedException` (e.g., `kms:GrantIsForAWSResource` enforcement) from active grants. |
@@ -41,7 +41,7 @@ AWS CloudTrail management event with `eventSource: kms.amazonaws.com` and `event
 1. Check whether `requestParameters.granteePrincipal` belongs to an external AWS account or an unexpected internal role, and whether `constraints` (encryption context) are empty.
 2. Correlate nearby [ModifySnapshotAttribute](/events/aws-modifysnapshotattribute/), [ModifyDBSnapshotAttribute](/events/aws-modifydbsnapshotattribute/), [PutBucketPolicy](/events/aws-putbucketpolicy/), or [PutKeyPolicy](/events/aws-putkeypolicy/) calls for cross-account encrypted data exfiltration.
 3. Audit all active grants on the key via `ListGrants` and revoke unauthorized grants immediately using `RevokeGrant` with `responseElements.grantId`.
-4. Correlate subsequent `kms:Decrypt` / `GenerateDataKey` usage by the grantee principal.
+4. Correlate subsequent `kms:Decrypt` / `GenerateDataKey` usage by the grantee principal (note that both are `readOnly: true` Management Events dropped by `WriteOnly` CloudTrail trails, even when `kms.amazonaws.com` is not in `excludeManagementEventSources`).
 
 ### Sample Event
 
@@ -73,7 +73,8 @@ AWS CloudTrail management event with `eventSource: kms.amazonaws.com` and `event
     ]
   },
   "responseElements": {
-    "grantId": "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0"
+    "grantId": "a1b2c3d4e5f60718293a4b5c6d7e8f90123456789abcdef0123456789abcdef0",
+    "keyId": "arn:aws:kms:us-east-1:555123456789:key/60000000-0000-4000-8000-000000000001"
   },
   "requestID": "90000000-0000-4000-8000-000200000280",
   "eventID": "90000000-0000-4000-8000-000200000281",

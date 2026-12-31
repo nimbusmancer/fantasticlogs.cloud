@@ -9,7 +9,7 @@ techniques:
 csp: AWS
 service: AWS - KMS
 tags: ["AWS", "KMS"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -22,7 +22,7 @@ Unauthorized disablement withholds decryption access to KMS-encrypted datasets (
 
 ### Log Source
 
-CloudTrail management event with `eventSource: kms.amazonaws.com` and `eventName: DisableKey`. Although the raw KMS `DisableKey` HTTP response has no body, CloudTrail records the resolved key ARN in `responseElements.keyId` (as well as `resources`). Check `errorCode`, `errorMessage`, and resulting key state.
+CloudTrail management event with `eventSource: kms.amazonaws.com` and `eventName: DisableKey`. Although the raw KMS `DisableKey` HTTP response has no body, CloudTrail records the resolved key ARN in `responseElements.keyId` (as well as `resources`). Verify that `kms.amazonaws.com` is **not** excluded via your trail's `excludeManagementEventSources` setting (a CloudTrail Console toggle that drops all KMS management events—including destructive write events like `DisableKey`, not only cryptographic read calls). Check `errorCode`, `errorMessage`, and resulting key state.
 
 ### Key Fields
 

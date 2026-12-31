@@ -9,7 +9,7 @@ techniques:
 csp: AWS
 service: AWS - KMS
 tags: ["AWS", "KMS"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -40,7 +40,7 @@ CloudTrail management event with `eventSource: kms.amazonaws.com` and `eventName
 1. Confirm the recorded outcome and compare caller, target key, and timing with the approved workflow.
 2. Compare prior and new statements, including added external accounts, removed key administrators, conditions, and explicit denies.
 3. Check external identities' IAM authorization, grants (`CreateGrant`), key state, and access to encrypted data (S3 buckets, EBS snapshots, RDS snapshots, Secrets Manager).
-4. Correlate cryptographic operations (`Decrypt`, `GenerateDataKey`), [ModifySnapshotAttribute](/events/aws-modifysnapshotattribute/), and [GetObject](/events/aws-getobject/) where appropriate. A policy update alone is not data extraction.
+4. Correlate cryptographic operations (`Decrypt`, `GenerateDataKey`), [ModifySnapshotAttribute](/events/aws-modifysnapshotattribute/), and [GetObject](/events/aws-getobject/) where appropriate—noting that KMS `Decrypt` and `GenerateDataKey` are `readOnly: true` Management Events dropped by `WriteOnly` CloudTrail trails (even when `kms.amazonaws.com` is not excluded via `excludeManagementEventSources`), and S3 `GetObject` is an opt-in Data Event absent from management-only trails. A policy update alone is not data extraction.
 
 ### Sample Event
 

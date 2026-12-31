@@ -9,12 +9,12 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Deactivates the specified MFA device and disassociates it from the target IAM user. Removing one device does not establish that all MFA devices (IAM supports multiple devices per user) or policy-enforced MFA requirements are gone.
+Deactivates the specified MFA device and disassociates it from the target IAM user—or, when called with `UserName` omitted inside an `sts:AssumeRoot` session (`IAMDeleteRootUserCredentials`), from a member account's root user. `UserName` is optional (`Required: No`) and defaults to the calling principal when omitted. Removing one device does not establish that all MFA devices (IAM supports multiple devices per user) or policy-enforced MFA requirements are gone.
 
 ### Security Context
 
@@ -28,7 +28,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazo
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.userName` | Target IAM user (distinct from `userIdentity.userName`). |
+| `requestParameters.userName` | Optional target IAM user (may match or differ from `userIdentity.userName`, or be omitted to target the calling principal—including centralized member-account root MFA removal via `AssumeRoot`, where `userIdentity.type: Root` and `userIdentity.sessionContext.assumedRoot: "true"`). |
 | `requestParameters.serialNumber` | Specific MFA device serial number or virtual MFA ARN. |
 | `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute and correlate the caller’s activity. |
 | `recipientAccountId`, `awsRegion`, `eventID`, `requestID` | Account, recording Region (`us-east-1`), and correlation identifiers. |
@@ -39,7 +39,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazo
 1. Confirm the approved recovery or offboarding ticket and inspect errors before inferring successful deactivation.
 2. Check the target’s remaining MFA devices via `ListMFADevices` and review IAM policies enforcing `aws:MultiFactorAuthPresent`.
 3. Correlate with [DeleteVirtualMFADevice](/events/aws-deletevirtualmfadevice/) and [CreateVirtualMFADevice](/events/aws-createvirtualmfadevice/) to verify who controls any replacement.
-4. Review [ConsoleLogin](/events/aws-consolelogin/) (`MFAUsed`) and subsequent API activity.
+4. Review [ConsoleLogin](/events/aws-consolelogin/) (`additionalEventData.MFAUsed`), [AssumeRoot](/events/aws-assumeroot/) (if `requestParameters.userName` is omitted on a `Root` caller), and subsequent API activity.
 
 ### Sample Event
 

@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -21,14 +21,14 @@ An attacker with workload access can exploit an unauthorized role swap (`iam:Pas
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: ReplaceIamInstanceProfileAssociation`. Check `errorCode` and `errorMessage` before treating an attempt as successful; `responseElements` reporting `state: associating` indicates acceptance rather than completed propagation.
+AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: ReplaceIamInstanceProfileAssociation`. Check `errorCode` and `errorMessage` before treating an attempt as successful; `state: associating` indicates acceptance rather than completed propagation. Like `AssociateIamInstanceProfile`, CloudTrail wraps this EC2 Query API payload under `requestParameters.ReplaceIamInstanceProfileAssociationRequest` (PascalCase child keys `AssociationId` and `IamInstanceProfile.Arn` or `.Name`) and `responseElements.ReplaceIamInstanceProfileAssociationResponse` (`xmlns`, `requestId`, and `iamInstanceProfileAssociation`).
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.associationId`, `requestParameters.iamInstanceProfile.arn` | Existing association ID (`iip-assoc-*`) and requested replacement instance profile ARN/name. |
-| `responseElements.iamInstanceProfileAssociation` | New `associationId`, resolved `instanceId`, profile ARN/ID, and `state` (`associating`). |
+| `requestParameters.ReplaceIamInstanceProfileAssociationRequest.AssociationId`, `requestParameters.ReplaceIamInstanceProfileAssociationRequest.IamInstanceProfile` | Existing association ID (`iip-assoc-*`) and requested replacement instance profile `Arn` or `Name` (under the EC2 Query XML wrapper with PascalCase keys). |
+| `responseElements.ReplaceIamInstanceProfileAssociationResponse.iamInstanceProfileAssociation` | New `associationId`, resolved `instanceId`, profile ARN/ID, and `state` (`associating`). |
 | `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and supporting client context. |
 | `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, EC2 Region, account, and correlation identifiers. |
 | `errorCode`, `errorMessage` | Distinguish `UnauthorizedOperation` or `iam:PassRole` denials from accepted swaps. |
@@ -38,7 +38,7 @@ AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `event
 1. Confirm the outcome and match the caller, target instance, and timing to an approved workflow. Review failed attempts separately.
 2. Resolve the instance and previous profile, and compare the new role's trust and effective permissions with the approved workload definition.
 3. Confirm the association reaches `associated`. Check IMDS configuration and host access separately; the API event does not show credential retrieval.
-4. Correlate [AssociateIamInstanceProfile](/events/aws-associateiaminstanceprofile/), [AddRoleToInstanceProfile](/events/aws-addroletoinstanceprofile/), [PassRole](/events/aws-passrole/), and subsequent `AssumedRole` activity by the new role with `sessionName` matching the `instanceId`.
+4. Correlate [AssociateIamInstanceProfile](/events/aws-associateiaminstanceprofile/), [AddRoleToInstanceProfile](/events/aws-addroletoinstanceprofile/), inline `iam:PassRole` policy scope ([PassRole](/events/aws-passrole/)), and subsequent `AssumedRole` activity by the new role (with the `instanceId` as the session-name suffix in `userIdentity.arn`).
 
 ### Sample Event
 
@@ -62,22 +62,27 @@ AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `event
   "sourceIPAddress": "203.0.113.66",
   "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ec2.replace-iam-instance-profile-association",
   "requestParameters": {
-    "associationId": "iip-assoc-0123456789abcdef0",
-    "iamInstanceProfile": {
-      "arn": "arn:aws:iam::555123456789:instance-profile/GraphornAdminRole"
+    "ReplaceIamInstanceProfileAssociationRequest": {
+      "AssociationId": "iip-assoc-0123456789abcdef0",
+      "IamInstanceProfile": {
+        "Arn": "arn:aws:iam::555123456789:instance-profile/GraphornAdminRole"
+      }
     }
   },
   "responseElements": {
-    "requestId": "90000000-0000-4000-8000-000110011110",
-    "iamInstanceProfileAssociation": {
-      "associationId": "iip-assoc-0fedcba9876543210",
-      "instanceId": "i-0123456789abcdef0",
-      "iamInstanceProfile": {
-        "arn": "arn:aws:iam::555123456789:instance-profile/GraphornAdminRole",
-        "id": "AIPAGRAPH0RN1NSTPR0F1"
-      },
-      "state": "associating",
-      "timestamp": "2026-04-15T19:48:33Z"
+    "ReplaceIamInstanceProfileAssociationResponse": {
+      "xmlns": "http://ec2.amazonaws.com/doc/2016-11-15/",
+      "requestId": "90000000-0000-4000-8000-000110011110",
+      "iamInstanceProfileAssociation": {
+        "associationId": "iip-assoc-0fedcba9876543210",
+        "instanceId": "i-0123456789abcdef0",
+        "iamInstanceProfile": {
+          "arn": "arn:aws:iam::555123456789:instance-profile/GraphornAdminRole",
+          "id": "AIPAGRAPH0RN1NSTPR0F1"
+        },
+        "state": "associating",
+        "timestamp": "2026-04-15T19:48:33Z"
+      }
     }
   },
   "requestID": "90000000-0000-4000-8000-000110011110",

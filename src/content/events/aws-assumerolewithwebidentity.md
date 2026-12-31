@@ -12,7 +12,7 @@ techniques:
 csp: AWS
 service: AWS - STS
 tags: ["AWS", "STS"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact OIDC response fields await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact OIDC response fields await lab capture."
 ---
 
 ### Event
@@ -54,7 +54,7 @@ CloudTrail records this STS operation as a **read management event** (`readOnly:
   "eventVersion": "1.09",
   "userIdentity": {
     "type": "WebIdentityUser",
-    "principalId": "token.actions.githubusercontent.com:sts.amazonaws.com:repo:fantasticlogs/occamy:ref:refs/heads/main",
+    "principalId": "arn:aws:iam::555123456789:oidc-provider/token.actions.githubusercontent.com:sts.amazonaws.com:repo:fantasticlogs/occamy:ref:refs/heads/main",
     "userName": "repo:fantasticlogs/occamy:ref:refs/heads/main",
     "identityProvider": "arn:aws:iam::555123456789:oidc-provider/token.actions.githubusercontent.com"
   },

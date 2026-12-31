@@ -9,7 +9,7 @@ techniques:
 csp: AWS
 service: AWS - EKS
 tags: ["AWS", "EKS"]
-reviewNote: "Full audit reviewed: November 28, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact AssociateAccessPolicy response timestamp encoding requires lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact AssociateAccessPolicy response timestamp encoding requires lab capture."
 ---
 
 ### Event
@@ -22,14 +22,14 @@ Granting `AmazonEKSClusterAdminPolicy` (at `accessScope.type: cluster`) via `Ass
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: eks.amazonaws.com` and `eventName: AssociateAccessPolicy`. Check `errorCode`, `errorMessage`, and `responseElements.associatedAccessPolicy`. Note that Kubernetes API calls performed afterward are logged in EKS Control Plane Audit Logs (CloudWatch Logs), not CloudTrail.
+AWS CloudTrail management event with `eventSource: eks.amazonaws.com` and `eventName: AssociateAccessPolicy`. Check `errorCode`, `errorMessage`, and `responseElements.associatedAccessPolicy`. Note that because the EKS REST endpoint is `POST /clusters/{name}/access-entries/{principalArn}/access-policies`, CloudTrail serializes the cluster path parameter as `requestParameters.name` (while `clusterName` appears in `responseElements.clusterName`) and URL-encodes `requestParameters.principalArn` (whereas `responseElements.principalArn` is unencoded). Subsequent Kubernetes API calls are logged in EKS Control Plane Audit Logs (CloudWatch Logs), not CloudTrail, and EKS control-plane `audit` log export is disabled by default (opt-in per cluster via `UpdateClusterConfig`).
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.clusterName` | Target EKS cluster receiving the access-policy binding. |
-| `requestParameters.principalArn` | IAM user or role ARN receiving Kubernetes permissions (watch self-assignment or external principals). |
+| `requestParameters.name`, `responseElements.clusterName` | Target EKS cluster receiving the access-policy binding (`name` in the URI path parameter; `clusterName` in the response). |
+| `requestParameters.principalArn`, `responseElements.principalArn` | IAM user or role ARN receiving Kubernetes permissions (`requestParameters.principalArn` is URL-encoded from the URI path; `responseElements.principalArn` is unencoded—watch self-assignment or external principals). |
 | `requestParameters.policyArn` | EKS access policy granted (highest risk: `AmazonEKSClusterAdminPolicy` and `AmazonEKSAdminPolicy`). |
 | `requestParameters.accessScope` | Scope boundary (`type: cluster` vs. `type: namespace` + `namespaces` list). |
 | `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and supporting client context. |
@@ -65,8 +65,8 @@ AWS CloudTrail management event with `eventSource: eks.amazonaws.com` and `event
   "sourceIPAddress": "203.0.113.66",
   "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/eks.associate-access-policy",
   "requestParameters": {
-    "clusterName": "prod-payments-eks",
-    "principalArn": "arn:aws:iam::555123456789:user/draco",
+    "name": "prod-payments-eks",
+    "principalArn": "arn%3Aaws%3Aiam%3A%3A555123456789%3Auser%2Fdraco",
     "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy",
     "accessScope": {
       "type": "cluster"

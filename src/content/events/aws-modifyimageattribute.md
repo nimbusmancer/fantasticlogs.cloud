@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -23,14 +23,14 @@ The mapping describes a possible adversarial sequence, not a verdict on every oc
 
 ### Log Source
 
-CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: ModifyImageAttribute`. Check collection scope and retention before interpreting absent records.
+CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName: ModifyImageAttribute`. Check collection scope and retention before interpreting absent records. Launch-permission calls include `requestParameters.attributeType: "launchPermission"` alongside either structured `requestParameters.launchPermission` (`add`/`remove`) or shorthand top-level `attribute`/`operationType`/`userIds`/`userGroups` parameters—SIEM rules should handle both shapes.
 
 ### Key Fields
 
 | Field | Investigation use |
 | --- | --- |
-| `requestParameters.imageId` | Regional AMI being modified. |
-| `requestParameters.launchPermission` | Inspect additions versus removals and account, organization, OU, or public-group recipients. |
+| `requestParameters.imageId`, `requestParameters.attributeType` | Regional AMI being modified and target attribute (`launchPermission`, `description`, `imdsSupport`, etc.). |
+| `requestParameters.launchPermission` (or shorthand `attribute`, `operationType`, `userIds`, `userGroups`) | Inspect additions versus removals and account, organization, OU, or public-group (`all`) recipients across both structured and shorthand parameter shapes. |
 | `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the caller and correlate with approved work. |
 | `recipientAccountId`, `awsRegion`, `requestID`, `eventID` | Account, recording Region, and correlation identifiers. |
 | `errorCode`, `errorMessage` | Check request failures (`DryRunOperation`, access errors) and confirm resulting state. |
@@ -65,6 +65,7 @@ CloudTrail management event with `eventSource: ec2.amazonaws.com` and `eventName
   "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ec2.modify-image-attribute",
   "requestParameters": {
     "imageId": "ami-0123456789abcdef0",
+    "attributeType": "launchPermission",
     "launchPermission": {
       "add": {
         "items": [

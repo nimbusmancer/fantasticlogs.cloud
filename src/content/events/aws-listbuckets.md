@@ -8,12 +8,12 @@ techniques:
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
-reviewNote: "Full audit reviewed: November 28, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Lists S3 buckets owned by the calling AWS account (optionally filtered by `bucketRegion` or `prefix`). Unlike object-level `ListObjectsV2` (a Data event), `ListBuckets` is a **management event** recorded by default when Read management events are enabled.
+Lists S3 buckets owned by the calling AWS account (optionally filtered by `bucket-region`—which requires calling that Region's regional S3 endpoint rather than the global `us-east-1` endpoint—or `prefix`). Unlike object-level `ListObjectsV2` (a Data event), `ListBuckets` is a **management event** recorded by default when Read management events are enabled.
 
 ### Security Context
 
@@ -28,7 +28,7 @@ AWS CloudTrail read-only (`readOnly: true`) management event with `eventSource: 
 | Field | Investigation value |
 | --- | --- |
 | `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and client fingerprint; watch for EC2/Lambda roles or automated scripts enumerating buckets. |
-| `requestParameters.Host`, `requestParameters.bucketRegion`, `requestParameters.prefix` | S3 endpoint queried and any Region/prefix filters. |
+| `requestParameters.Host`, `requestParameters["bucket-region"]`, `requestParameters.prefix` | S3 endpoint queried and any optional kebab-case Region (`bucket-region`) or `prefix` query filters. |
 | `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, recording Region, account, and correlation identifiers. |
 | `errorCode`, `errorMessage` | Distinguish `AccessDenied` probing from successful bucket inventory enumeration. |
 
@@ -41,7 +41,7 @@ AWS CloudTrail read-only (`readOnly: true`) management event with `eventSource: 
 
 ### Sample Event
 
-**Synthetic scenario.** Draco lists all S3 buckets in account `555123456789` using a long-term IAM user access key via AWS CLI v2. The record does not reveal which bucket names existed or whether objects were subsequently accessed. Exact CloudTrail field presence remains unverified against a captured event.
+**Synthetic scenario.** Draco lists all S3 buckets in account `555123456789` using a long-term IAM user access key via AWS CLI v2. Optional `bucket-region` and `prefix` filters were not supplied in this request (leaving only `Host` in `requestParameters`), and the record does not reveal which bucket names existed or whether objects were subsequently accessed. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {

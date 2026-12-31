@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; EC2 response wrapper requires lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -28,7 +28,7 @@ AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `event
 | Field | Investigation value |
 | --- | --- |
 | `awsRegion`, `recipientAccountId` | Regional account scope of the serial-console setting. |
-| `responseElements` | Reported enabled state (`serialConsoleAccessEnabled`); exact EC2 Query wrapper nesting requires lab capture. |
+| `responseElements.EnableSerialConsoleAccessResponse.serialConsoleAccessEnabled` | Reported enabled state (`true`/`false`) inside the EC2 Query XML response wrapper (requests serialize as `requestParameters.EnableSerialConsoleAccessRequest: ""`). |
 | `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and supporting client context. |
 | `eventTime`, `requestID`, `eventID` | Timeline and correlation identifiers. |
 | `errorCode`, `errorMessage` | Distinguish denied or centrally managed policy rejections from success. |
@@ -42,7 +42,7 @@ AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `event
 
 ### Sample Event
 
-**Synthetic scenario.** Draco enables EC2 Serial Console access in `us-east-1` using a long-term IAM user access key, and the illustrative response reports `true`. The record contains no target instance or connection. Exact CloudTrail field presence and EC2 response wrapper nesting remain unverified against a captured event.
+**Synthetic scenario.** Draco enables EC2 Serial Console access in `us-east-1` using a long-term IAM user access key, and the illustrative response reports `true`. The record contains no target instance or connection. Sample is synthetic and not lab-captured.
 
 ```json
 {
@@ -61,9 +61,12 @@ AWS CloudTrail management event with `eventSource: ec2.amazonaws.com` and `event
   "awsRegion": "us-east-1",
   "sourceIPAddress": "203.0.113.66",
   "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/ec2.enable-serial-console-access",
-  "requestParameters": null,
+  "requestParameters": {
+    "EnableSerialConsoleAccessRequest": ""
+  },
   "responseElements": {
     "EnableSerialConsoleAccessResponse": {
+      "xmlns": "http://ec2.amazonaws.com/doc/2016-11-15/",
       "requestId": "90000000-0000-4000-8000-000100111000",
       "serialConsoleAccessEnabled": true
     }

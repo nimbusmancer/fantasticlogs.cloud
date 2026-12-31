@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - Bedrock
 tags: ["AWS", "Bedrock", "AI Security"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; Bedrock CloudTrail eventSource and requestParameters fields await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; Bedrock CloudTrail eventSource and requestParameters fields await lab capture."
 ---
 
 ### Event
@@ -37,7 +37,7 @@ AWS CloudTrail management event (`managementEvent: true`) with `eventSource: bed
 ### What to Investigate
 
 1. Confirm authorization immediately and check all AWS Regions for repeated `DeleteModelInvocationLoggingConfiguration` or `PutModelInvocationLoggingConfiguration` edits weakening delivery toggles.
-2. Pivot forward in CloudTrail for surges in [InvokeModel](/events/aws-invokemodel/), `InvokeModelWithResponseStream`, `Converse`, `CreateModelCustomizationJob`, `CreateFoundationModelAgreement`, `aws-marketplace:Subscribe`, or `ListFoundationModels` (enabling and abusing expensive frontier models for LLMjacking).
+2. Pivot forward in CloudTrail for surges in [InvokeModel](/events/aws-invokemodel/), `InvokeModelWithResponseStream`, `Converse`, `CreateModelCustomizationJob`, `CreateFoundationModelAgreement`, `ListFoundationModels`, and AWS Marketplace agreement events (`CreateAgreementRequest` / `AcceptAgreementRequest` under `eventSource: agreement-marketplace.amazonaws.com`—note that `aws-marketplace:Subscribe` is an IAM permission action rather than a CloudTrail `eventName`, though failed automatic Bedrock subscriptions log `AccessDeniedException` on `bedrock.amazonaws.com` referencing `aws-marketplace:Subscribe`).
 3. Check for broader cloud logging impairment by the same caller: [StopLogging](/events/aws-stoplogging/), [DeleteLogGroup](/events/aws-deleteloggroup/), or [DeleteTrail](/events/aws-deletetrail/).
 4. Re-enable Bedrock model invocation logging immediately and enforce an SCP denying `bedrock:DeleteModelInvocationLoggingConfiguration`.
 
@@ -83,4 +83,5 @@ AWS CloudTrail management event (`managementEvent: true`) with `eventSource: bed
 
 - [Amazon Bedrock API: DeleteModelInvocationLoggingConfiguration](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_DeleteModelInvocationLoggingConfiguration.html)
 - [Monitor model invocation using CloudWatch Logs and Amazon S3](https://docs.aws.amazon.com/bedrock/latest/userguide/model-invocation-logging.html)
+- [Logging AWS Marketplace API calls with AWS CloudTrail](https://docs.aws.amazon.com/marketplace/latest/userguide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1685.002](https://attack.mitre.org/techniques/T1685/002/)

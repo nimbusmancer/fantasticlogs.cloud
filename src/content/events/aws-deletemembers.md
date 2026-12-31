@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - GuardDuty
 tags: ["AWS", "GuardDuty"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -37,7 +37,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: guardduty
 ### What to Investigate
 
 1. Check authorization, top-level errors, and `responseElements.unprocessedAccounts`.
-2. Correlate preceding [DisassociateMembers](/events/aws-disassociatemembers/), [DisassociateFromMasterAccount](/events/aws-disassociatefrommasteraccount/), and [StopMonitoringMembers](/events/aws-stopmonitoringmembers/) events.
+2. Correlate preceding [DisassociateMembers](/events/aws-disassociatemembers/), [DisassociateFromAdministratorAccount](/events/aws-disassociatefromadministratoraccount/) (or the deprecated legacy [DisassociateFromMasterAccount](/events/aws-disassociatefrommasteraccount/)), and [StopMonitoringMembers](/events/aws-stopmonitoringmembers/) events.
 3. Verify GuardDuty status inside each removed member account independently.
 
 ### Sample Event

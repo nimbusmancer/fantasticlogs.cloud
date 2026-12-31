@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Synthetic host-service RunInstances illustration; iam:PassRole has no standalone CloudTrail event."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Synthetic host-service RunInstances illustration; iam:PassRole has no standalone CloudTrail event."
 ---
 
 ### Event
@@ -28,7 +28,7 @@ There is **no** `PassRole` CloudTrail event (`eventName: PassRole` does not exis
 | Field | Investigation value |
 | --- | --- |
 | `eventName`, `eventSource` | Underlying AWS service operation that triggered the `iam:PassRole` check (here `ec2.amazonaws.com` `RunInstances`). |
-| `requestParameters.iamInstanceProfile` | Requested instance profile (or `role` / `roleArn` on other services); resolve the contained IAM role ARN. |
+| `requestParameters.iamInstanceProfile` | Requested instance profile—accepts **either** `arn` or `name` (mutually exclusive in `RunInstances`; SIEM rules must inspect both keys), or `role`/`roleArn` on other services; resolve the contained IAM role ARN. |
 | `responseElements.instancesSet` | Created instance identifiers and launch state, not evidence of role credential use. |
 | `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and supporting client context. |
 | `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, service Region, account, and correlation identifiers. |
@@ -43,7 +43,7 @@ There is **no** `PassRole` CloudTrail event (`eventName: PassRole` does not exis
 
 ### Sample Event
 
-**Synthetic scenario.** Draco launches an EC2 instance with `GraphornAdminInstanceProfile` using a long-term IAM user access key, which triggers an underlying `iam:PassRole` authorization check by EC2. The response shows a `pending` instance, not SSH access, IMDS retrieval, or demonstrated administrator permissions. Exact CloudTrail field presence remains unverified against a captured event.
+**Synthetic scenario.** Draco launches an EC2 instance with `GraphornAdminInstanceProfile` (specified by `arn`—EC2 `IamInstanceProfileSpecification` rejects supplying both `arn` and `name` simultaneously) using a long-term IAM user access key, which triggers an underlying `iam:PassRole` authorization check by EC2. The response shows a `pending` instance, not SSH access, IMDS retrieval, or demonstrated administrator permissions. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
@@ -74,8 +74,7 @@ There is **no** `PassRole` CloudTrail event (`eventName: PassRole` does not exis
     },
     "instanceType": "t3.medium",
     "iamInstanceProfile": {
-      "arn": "arn:aws:iam::555123456789:instance-profile/GraphornAdminInstanceProfile",
-      "name": "GraphornAdminInstanceProfile"
+      "arn": "arn:aws:iam::555123456789:instance-profile/GraphornAdminInstanceProfile"
     }
   },
   "responseElements": {

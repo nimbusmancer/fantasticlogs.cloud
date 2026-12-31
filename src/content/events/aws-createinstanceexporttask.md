@@ -8,12 +8,12 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; EC2 exportToS3 nesting awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; EC2 exportToS3 nesting awaits lab capture."
 ---
 
 ### Event
 
-Starts an asynchronous VM export of an eligible EC2 instance to an S3 bucket. The destination bucket must belong to the exporting account and be in the export Region, with the documented VM Import/Export ACL configuration (Bucket owner enforced Object Ownership is not supported). Encrypted EBS volumes, instance-store mappings, and multi-disk configurations are ineligible.
+Starts an asynchronous VM export of an eligible EC2 instance to an S3 bucket. The destination bucket must belong to the exporting account and be in the export Region, with the documented VM Import/Export ACL configuration (Bucket owner enforced Object Ownership is not supported) and without SSE-KMS encryption (only unencrypted or SSE-S3 buckets are supported). `CreateInstanceExportTask` only supports eligible previously imported instances—native/AWS-provided third-party software (such as Windows, SQL Server, and AWS Marketplace instances) fails with `Client.NotExportable`, and instances with encrypted EBS volumes, instance-store mappings, multiple volumes, volumes larger than 1 TiB, or more than one network interface are ineligible.
 
 ### Security Context
 
@@ -39,7 +39,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazo
 1. Confirm the operation outcome and compare caller, target instance, and timing with approved migration work. Review failed attempts separately.
 2. Verify instance eligibility, requested disk/container format, and business justification.
 3. Confirm destination bucket ownership, Region, ACL configuration, and final `DescribeExportTasks` outcome.
-4. Correlate S3 [GetObject](/events/aws-getobject/) or [CopyObject](/events/aws-copyobject/) activity on the exported `.ova`/image object before claiming data left the account.
+4. Correlate S3 [GetObject](/events/aws-getobject/) or [CopyObject](/events/aws-copyobject/) activity on the exported `.ova`/image object before claiming data left the account—noting that S3 `GetObject` and `CopyObject` are opt-in CloudTrail Data Events (`AWS::S3::Object`) absent from default management-event trails and Event history, so check S3 Server Access Logs or verify Data Events were enabled before concluding the export was not downloaded.
 
 ### Sample Event
 
@@ -113,4 +113,5 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazo
 - [Logging Amazon EC2 API calls with CloudTrail](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/monitor-with-cloudtrail.html)
 - [VM Export prerequisites](https://docs.aws.amazon.com/vm-import/latest/userguide/vmexport-prerequisites.html)
 - [VM Export limitations](https://docs.aws.amazon.com/vm-import/latest/userguide/vmexport-limits.html)
+- [Logging Amazon S3 API calls using AWS CloudTrail](https://docs.aws.amazon.com/AmazonS3/latest/userguide/enable-cloudtrail-logging-for-s3.html)
 - [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)

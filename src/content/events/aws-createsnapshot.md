@@ -10,7 +10,7 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -40,7 +40,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazo
 1. Confirm the operation outcome and compare caller, target volume, and timing with approved backup automation (e.g., AWS Backup / DLM).
 2. Resolve the EC2 instance attached to `requestParameters.volumeId`, its data sensitivity, and its KMS encryption key.
 3. Correlate [ModifySnapshotAttribute](/events/aws-modifysnapshotattribute/), [SharedSnapshotCopyInitiated](/events/aws-sharedsnapshotcopyinitiated/), [SharedSnapshotVolumeCreated](/events/aws-sharedsnapshotvolumecreated/), and KMS `PutKeyPolicy` / `CreateGrant` events for external sharing.
-4. Check for EBS Direct APIs (`ebs:ListSnapshotBlocks` / [GetSnapshotBlock](/events/aws-getsnapshotblock/)) if investigating direct block-level exfiltration without mounting a volume.
+4. Check for EBS Direct APIs (`ebs:ListSnapshotBlocks` / [GetSnapshotBlock](/events/aws-getsnapshotblock/)) if investigating direct block-level exfiltration without mounting a volume—noting that EBS Direct APIs (`eventSource: ebs.amazonaws.com`) are opt-in CloudTrail Data Events (`resources.type = AWS::EC2::Snapshot`) disabled by default on management-event trails and Event history, and reads performed by an external recipient account on a shared snapshot are logged only in the caller's account.
 
 ### Sample Event
 

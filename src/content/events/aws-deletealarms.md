@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - CloudWatch
 tags: ["AWS", "CloudWatch"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -35,7 +35,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: monitorin
 ### What to Investigate
 
 1. Confirm approval and inspect errors, then verify deletion per alarm rather than treating the batch as all-or-nothing.
-2. Recover metric filters, SNS/EventBridge action targets, and dependencies from IaC or AWS Config history.
+2. Recover deleted alarm thresholds, metrics, and SNS/EventBridge action targets from IaC or AWS Config history (`AWS::CloudWatch::Alarm`); inspect underlying CloudWatch Logs metric filters live via `logs:DescribeMetricFilters` (`DeleteAlarms` does not delete metric filters, and `AWS::Logs::MetricFilter` is not tracked by AWS Config).
 3. Check for overlapping alerts and identify the actual detection gap.
 4. Correlate with [DeleteLogGroup](/events/aws-deleteloggroup/) and [StopLogging](/events/aws-stoplogging/).
 

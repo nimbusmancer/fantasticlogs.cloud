@@ -11,7 +11,7 @@ techniques:
 csp: AWS
 service: AWS - SignIn
 tags: ["AWS", "SignIn"]
-reviewNote: "Full audit reviewed: November 28, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact PasswordRecoveryCompleted field serialization requires lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact PasswordRecoveryCompleted field serialization requires lab capture."
 ---
 
 ### Event
@@ -34,7 +34,7 @@ AWS CloudTrail management event with `eventSource: signin.amazonaws.com`, `event
 | `responseElements.PasswordRecoveryCompleted` | Status (`Success`) confirming the root password was replaced. |
 | `sourceIPAddress`, `userAgent` | Client IP and browser that clicked the reset link and set the new password; compare with the preceding `PasswordRecoveryRequested` IP. |
 | `eventTime`, `awsRegion`, `recipientAccountId`, `eventID` | Timeline, recording Region (`us-east-1`), targeted account, and correlation ID. |
-| `errorCode`, `errorMessage` | Inspect failed or expired recovery completions. |
+| `errorMessage` | Inspect failed or expired recovery completions (`AwsConsoleSignIn` events omit standard API `errorCode` and surface failures via `errorMessage` and `responseElements`). |
 
 ### What to Investigate
 
