@@ -9,7 +9,7 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -29,7 +29,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazo
 | Field | Investigation value |
 | --- | --- |
 | `userIdentity` | Caller and credential context; compare with approved IaC or IAM administrators. |
-| `requestParameters.policyName`, `requestParameters.path` | New policy name and path; correlate later attachments via the returned ARN. |
+| `requestParameters.policyName`, `requestParameters.path` | New policy name and optional path (defaults to `/`); correlate later attachments via the returned ARN. |
 | `requestParameters.policyDocument` | Submitted JSON policy statements (check wildcard Actions/Resources, Conditions, and Denies). |
 | `responseElements.policy.arn`, `responseElements.policy.policyId`, `responseElements.policy.defaultVersionId` | Returned ARN, `ANPA*` policy ID, and initial version (`v1`). |
 | `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
@@ -45,7 +45,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazo
 
 ### Sample Event
 
-**Synthetic scenario.** An IAM user (`draco`) creates `OccamyPipelineDebugAccess` with a wildcard Allow (`Action: "*"`, `Resource: "*"`). The response shows `attachmentCount: 0`; any later attachment or privileged use requires separate evidence. Exact CloudTrail serialization has not been verified against a lab capture.
+**Synthetic scenario.** An IAM user (`draco`) creates `OccamyPipelineDebugAccess` with a wildcard Allow (`Action: "*"`, `Resource: "*"`). Optional `requestParameters.path` is omitted from this synthetic request (defaulting to `responseElements.policy.path: "/"`), and `attachmentCount` is `0`; any later attachment or privileged use requires separate evidence. Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {

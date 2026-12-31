@@ -9,16 +9,16 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; password field omission vs. masking awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; password field omission vs. masking awaits lab capture."
 ---
 
 ### Event
 
-Creates a console password for an existing IAM user that does not yet have a login profile. Updating an existing password uses `UpdateLoginProfile`; this operation does not create the IAM user or API access keys.
+Creates a console password for an existing IAM user that does not yet have a login profile, or—when invoked via AWS Organizations Centralized Root Access Management (`sts:AssumeRoot` with the `IAMCreateRootUserPassword` task policy)—enables root user password recovery on a member account. Updating an existing password uses `UpdateLoginProfile`; this operation does not create the IAM user or API access keys. Both `UserName` and `Password` are optional in the API (`UserName` defaults to the calling principal, and both `UserName` and `Password` must be omitted in `AssumeRoot` root-password-recovery calls).
 
 ### Security Context
 
-Adding an unauthorized console password to a programmatic-only IAM user creates a persistent interactive access path (`T1098.001`). Approved user onboarding produces the same event. This operation does not grant new permissions, remove MFA devices, or modify access keys, and creating a password does not by itself prove a console sign-in succeeded.
+Adding an unauthorized console password to a programmatic-only IAM user—or enabling root password recovery on a member account via `sts:AssumeRoot` (`IAMCreateRootUserPassword`)—creates a persistent interactive access path (`T1098.001`). Approved user onboarding produces the same event. This operation does not grant new permissions, remove MFA devices, or modify access keys, and creating a password does not by itself prove a console sign-in succeeded.
 
 ### Log Source
 
@@ -29,7 +29,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazo
 | Field | Investigation value |
 | --- | --- |
 | `userIdentity` | Caller and credential/session context; distinguish the caller from the target user. |
-| `requestParameters.userName` | Target IAM user receiving the console password; distinct from `userIdentity.userName`. |
+| `requestParameters.userName` | Optional target IAM user receiving the console password (often distinct from `userIdentity.userName`; omitted when targeting the calling principal or during `AssumeRoot` root password recovery—do not require it to be non-null in SIEM rules). |
 | `requestParameters.passwordResetRequired` | Whether a password reset is required at next sign-in (`false` does not bypass MFA). |
 | `responseElements.loginProfile.userName`, `responseElements.loginProfile.createDate` | Confirmed target user and profile creation timestamp on success. |
 | `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
@@ -41,7 +41,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazo
 1. Confirm the request outcome, calling identity, target user, and approved onboarding ticket. Review failed attempts separately.
 2. Check whether the target IAM user was intended to be programmatic-only (service/bot user) and whether `passwordResetRequired` was set to `false`.
 3. Inspect the target user's MFA configuration and effective permissions separately.
-4. Correlate subsequent [ConsoleLogin](/events/aws-consolelogin/) attempts and any [UpdateLoginProfile](/events/aws-updateloginprofile/) or [DeactivateMFADevice](/events/aws-deactivatemfadevice/) activity.
+4. Correlate subsequent [ConsoleLogin](/events/aws-consolelogin/) attempts and any [UpdateLoginProfile](/events/aws-updateloginprofile/), [DeactivateMFADevice](/events/aws-deactivatemfadevice/), or [AssumeRoot](/events/aws-assumeroot/) activity (check `userIdentity.type: Root` and `userIdentity.sessionContext.assumedRoot: "true"` if `requestParameters.userName` is absent).
 
 ### Sample Event
 

@@ -1,5 +1,5 @@
 ---
-title: "EKS Kubernetes Audit: pods/exec (create)"
+title: "EKS Kubernetes Audit: pods/exec (get / create)"
 description: "Records a Kubernetes API Server audit event in Amazon EKS CloudWatch Logs for executing an interactive shell or command inside a running pod."
 tactics:
   - execution
@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - EKS
 tags: ["AWS", "EKS", "Kubernetes"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; EKS CloudWatch kube-apiserver-audit user.extra ARN mapping and ResponseStarted staging await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; EKS CloudWatch kube-apiserver-audit user.extra ARN mapping and ResponseStarted staging await lab capture."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ Interactive container shell execution via `pods/exec` (`T1609`) gives attackers 
 
 ### Log Source
 
-Amazon EKS Control Plane Audit Logs (`audit` log type), streamed to Amazon CloudWatch Logs group `/aws/eks/<cluster-name>/cluster` (`kube-apiserver-audit-*` stream). **CloudWatch export is not enabled by default:** it must be enabled per cluster (`UpdateClusterConfig` `clusterLogging` `audit: true`) for SIEM/CloudWatch ingestion. Separately, Amazon GuardDuty EKS Audit Log Monitoring ingests Kubernetes audit logs directly from the EKS control plane even when CloudWatch `audit` log export is turned off.
+Amazon EKS Control Plane Audit Logs (`audit` log type), streamed to Amazon CloudWatch Logs group `/aws/eks/<cluster-name>/cluster` (`kube-apiserver-audit-*` stream). **CloudWatch export is not enabled by default:** it must be enabled per cluster (`UpdateClusterConfig` with `logging.clusterLogging: [{"types": ["audit"], "enabled": true}]`) for SIEM/CloudWatch ingestion. Separately, Amazon GuardDuty EKS Audit Log Monitoring ingests Kubernetes audit logs directly from the EKS control plane even when CloudWatch `audit` log export is turned off.
 
 ### Key Fields
 
@@ -100,5 +100,6 @@ Amazon EKS Control Plane Audit Logs (`audit` log type), streamed to Amazon Cloud
 ### Sources
 
 - [Amazon EKS control plane logging (Audit logs)](https://docs.aws.amazon.com/eks/latest/userguide/control-plane-logs.html)
+- [Amazon EKS API: UpdateClusterConfig](https://docs.aws.amazon.com/eks/latest/APIReference/API_UpdateClusterConfig.html)
 - [Kubernetes Auditing documentation](https://kubernetes.io/docs/tasks/debug/debug-cluster/audit/)
 - [MITRE ATT&CK T1609](https://attack.mitre.org/techniques/T1609/)

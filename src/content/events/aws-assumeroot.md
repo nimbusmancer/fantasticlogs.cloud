@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - STS
 tags: ["AWS", "STS"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; exact AssumeRoot responseElements serialization requires lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact AssumeRoot responseElements serialization requires lab capture."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ Centralized root sessions eliminate standing member-account root credentials dur
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: sts.amazonaws.com` and `eventName: AssumeRoot`, logged as a **write** event (`readOnly: false`) in the **management or delegated administrator account** in the regional STS endpoint Region called. Downstream actions executed with those credentials are logged in the **target member account** with `userIdentity.type: Root` and the issued temporary `ASIA` access key ID.
+AWS CloudTrail management event with `eventSource: sts.amazonaws.com` and `eventName: AssumeRoot`, logged as a **write** event (`readOnly: false`) in the **management or delegated administrator account** in the regional STS endpoint Region called. Denied `AssumeRoot` requests are logged only in the calling management or delegated administrator account and are not recorded in the target member account. Downstream actions executed with those credentials are logged in the **target member account** with `userIdentity.type: Root`, the issued temporary `ASIA` access key ID, and `userIdentity.sessionContext.assumedRoot: "true"` (matching the IAM/SCP global condition key `aws:AssumedRoot`), distinguishing centralized `AssumeRoot` activity from direct standing root-credential usage.
 
 ### Key Fields
 
@@ -38,7 +38,7 @@ AWS CloudTrail management event with `eventSource: sts.amazonaws.com` and `event
 ### What to Investigate
 
 1. Verify every `AssumeRoot` invocation immediately against an approved break-glass change ticket, paying close attention to `taskPolicyArn.arn`.
-2. Pivot to the **target member account's** (`requestParameters.targetPrincipal`) CloudTrail logs for `userIdentity.accessKeyId` matching `responseElements.credentials.accessKeyId` (logged as `userIdentity.type: Root`).
+2. Pivot to the **target member account's** (`requestParameters.targetPrincipal`) CloudTrail logs for `userIdentity.accessKeyId` matching `responseElements.credentials.accessKeyId` (logged as `userIdentity.type: Root` with `userIdentity.sessionContext.assumedRoot: "true"`).
 3. If `S3UnlockBucketPolicy` or `SQSUnlockQueuePolicy` was used, inspect subsequent [DeleteBucketPolicy](/events/aws-deletebucketpolicy/), [PutBucketPolicy](/events/aws-putbucketpolicy/), or S3 data access in the target account.
 4. If `IAMCreateRootUserPassword` was used, correlate member-account root [ConsoleLogin](/events/aws-consolelogin/), [CreateAccessKey](/events/aws-createaccesskey/), and MFA changes.
 
@@ -109,4 +109,5 @@ AWS CloudTrail management event with `eventSource: sts.amazonaws.com` and `event
 - [AssumeRoot API](https://docs.aws.amazon.com/STS/latest/APIReference/API_AssumeRoot.html)
 - [Centrally manage root access for member accounts](https://docs.aws.amazon.com/IAM/latest/UserGuide/id_root-enable-root-access.html)
 - [IAM and STS CloudTrail logging](https://docs.aws.amazon.com/IAM/latest/UserGuide/cloudtrail-integration.html)
+- [CloudTrail userIdentity element](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-event-reference-user-identity.html)
 - [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)

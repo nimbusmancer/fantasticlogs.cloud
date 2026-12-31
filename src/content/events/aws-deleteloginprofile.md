@@ -8,12 +8,12 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Deletes the target IAM user's console password without deleting the user or their programmatic access keys. The API also supports centralized root-password removal through the `AssumeRoot` workflow when `userName` is omitted.
+Deletes the target IAM user's console password without deleting the user or their programmatic access keys. `UserName` is optional (`Required: No`): omitting it targets the calling IAM user, and it is also omitted during centralized member-account root-password removal through the `sts:AssumeRoot` workflow.
 
 ### Security Context
 
@@ -27,7 +27,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazo
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.userName` | Target IAM user (distinct from `userIdentity.userName`; omitted for `AssumeRoot`). |
+| `requestParameters.userName` | Optional target IAM user (when omitted, defaults to the calling principal—inspect `userIdentity.type` and `userIdentity.sessionContext.assumedRoot` to distinguish self-service IAM user deletions from centralized root-password removal via `AssumeRoot`). |
 | `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Caller and client context. |
 | `recipientAccountId`, `awsRegion`, `eventID`, `requestID` | Account, recording Region (`us-east-1`), and correlation identifiers. |
 | `errorCode`, `errorMessage` | Distinguish failed attempts from completed deletion (`responseElements: null` is normal on success). |

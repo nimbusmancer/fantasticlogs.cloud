@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -23,14 +23,14 @@ Unauthorized exposure of administrative ports can weaken defenses. Approved acce
 
 ### Log Source
 
-AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazonaws.com` and `eventName: AuthorizeSecurityGroupIngress`. Search regional Event history or retained management-event logs, accounting for collection scope and retention. For APIs supporting dry runs, `errorCode: DryRunOperation` reports sufficient permissions without making the change.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazonaws.com` and `eventName: AuthorizeSecurityGroupIngress`. Search regional Event history or retained management-event logs, accounting for collection scope and retention. Unlike `AuthorizeSecurityGroupEgress`, this API supports both structured `ipPermissions` and flat top-level parameters (`cidrIp`, `ipProtocol`, `fromPort`, `toPort`, `sourceSecurityGroupName`, `sourceSecurityGroupOwnerId`) as well as `groupName` in the default VPC; SIEM and EventBridge rules must check both parameter shapes (or inspect `responseElements.securityGroupRuleSet`) to avoid bypass by flat-parameter calls. For APIs supporting dry runs, `errorCode: DryRunOperation` reports sufficient permissions without making the change.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.groupId` | Changed security group ID. |
-| `requestParameters.ipPermissions` | Source CIDRs or groups, protocol, and port scope. |
+| `requestParameters.groupId`, `requestParameters.groupName` | Changed security group ID (or `groupName` when targeting a default-VPC security group by name). |
+| `requestParameters.ipPermissions` (or flat `cidrIp`, `ipProtocol`, `fromPort`, `toPort`, `sourceSecurityGroupName`, `sourceSecurityGroupOwnerId`) | Source CIDRs or groups, protocol, and port scope. Flat-parameter invocations omit `ipPermissions` entirely and log top-level fields instead. |
 | `responseElements.securityGroupRuleSet` | New rule IDs (`sgr-*`) and values, when recorded. |
 | `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the request and compare with approved work. |
 | `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Scope the account, Region, and correlation identifiers. |
@@ -45,7 +45,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazo
 
 ### Sample Event
 
-**Synthetic scenario.** An IAM user (`draco`) adds inbound TCP 22 from `0.0.0.0/0` on `sg-0123456789abcdef0`. No SSH session, installed key, or public route is demonstrated by this record alone. Exact CloudTrail serialization has not been verified against a lab capture.
+**Synthetic scenario.** An IAM user (`draco`) adds inbound TCP 22 from `0.0.0.0/0` on `sg-0123456789abcdef0` using the structured `ipPermissions` form (flat-parameter calls instead log top-level `cidrIp`, `ipProtocol`, `fromPort`, and `toPort` without `ipPermissions`). No SSH session, installed key, or public route is demonstrated by this record alone. Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {

@@ -11,12 +11,12 @@ techniques:
 csp: AWS
 service: AWS - EventBridge
 tags: ["AWS", "EventBridge"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Defines an EventBridge `eventPattern`, a `scheduleExpression`, or both, and sets rule state (`ENABLED` or `DISABLED`). Updating an existing rule replaces supplied properties and can reset omitted optional properties. Targets are configured separately via `PutTargets`. An enabled rule requires matching delivered events (or a schedule) plus valid targets and permissions to trigger downstream execution.
+Defines an EventBridge `eventPattern`, a `scheduleExpression`, or both, and sets rule state (`ENABLED`, `DISABLED`, or `ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS`). Standard `ENABLED` rules exclude read-only CloudTrail management events (`Get*`, `List*`, `Describe*`), whereas `ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS` matches all CloudTrail management events including read-only API calls (on the default or custom event bus; incompatible with `scheduleExpression`). Updating an existing rule replaces supplied properties and can reset omitted optional properties. Targets are configured separately via `PutTargets`. An enabled rule requires matching delivered events (or a schedule) plus valid targets and permissions to trigger downstream execution.
 
 ### Security Context
 
@@ -30,7 +30,7 @@ CloudTrail management event with `eventSource: events.amazonaws.com` and `eventN
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.name`, `requestParameters.eventBusName`, `requestParameters.state` | Rule name, event bus (`default` or custom), and enabled/disabled state. |
+| `requestParameters.name`, `requestParameters.eventBusName`, `requestParameters.state` | Rule name, event bus (`default` or custom), and rule state (`ENABLED`, `ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS`, or `DISABLED`—do not filter detections solely on `state == "ENABLED"`). |
 | `requestParameters.eventPattern`, `requestParameters.scheduleExpression` | Matching event pattern (parse embedded JSON) or cron/rate schedule. |
 | `responseElements.ruleArn` | Created or updated rule ARN for correlation with target attachments. |
 | `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and supporting client context. |

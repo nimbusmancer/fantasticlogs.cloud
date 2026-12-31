@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -40,6 +40,7 @@ CloudTrail read-only (`readOnly: true`) data event with `eventSource: s3.amazona
 2. Inspect `additionalEventData.bytesTransferredOut`, selected version or byte range, and whether archived Glacier objects were restored beforehand.
 3. Compare caller and access volume to expected workloads and classify actual object contents using approved data classification records.
 4. Correlate client activity, originating [GetFederationToken](/events/aws-getfederationtoken/) or [AssumeRole](/events/aws-assumerole/) sessions, and [CopyObject](/events/aws-copyobject/) where relevant; distinguish read access from proven external staging.
+5. For SSE-KMS encrypted objects, also pivot to companion AWS KMS `Decrypt` (`eventSource: kms.amazonaws.com`, `eventName: Decrypt`, `readOnly: true` Management Event) on `requestParameters.encryptionContext["aws:s3:arn"]` (the object ARN, or the bucket ARN when S3 Bucket Keys are enabled)—which provides exfiltration visibility on trails recording Read management events even when S3 Data Events were not enabled on the bucket.
 
 ### Sample Event
 
@@ -118,4 +119,5 @@ CloudTrail read-only (`readOnly: true`) data event with `eventSource: s3.amazona
 
 - [GetObject API](https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html)
 - [S3 CloudTrail logging](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html)
+- [Using SSE-KMS with Amazon S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/UsingKMSEncryption.html)
 - [MITRE ATT&CK T1530](https://attack.mitre.org/techniques/T1530/)

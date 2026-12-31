@@ -12,7 +12,7 @@ techniques:
 csp: AWS
 service: AWS - ECS
 tags: ["AWS", "ECS"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -48,7 +48,7 @@ AWS CloudTrail management event with `eventSource: ecs.amazonaws.com` and `event
 
 ### Sample Event
 
-**Synthetic scenario.** Draco launches a Fargate task from `maintenance-helper:1` with `enableExecuteCommand: true` on `prod-ecs-cluster` using a long-term IAM user access key. The response shows `lastStatus: PROVISIONING`, not completed container execution. Exact CloudTrail field presence remains unverified against a captured event.
+**Synthetic scenario.** Draco launches a Fargate task from `maintenance-helper:1` with `enableExecuteCommand: true` on `prod-ecs-cluster` using a long-term IAM user access key (optional `requestParameters.overrides` is omitted because this synthetic launch runs without runtime command or role overrides). The response shows `lastStatus: PROVISIONING`, not completed container execution. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {

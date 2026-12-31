@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - Lambda
 tags: ["AWS", "Lambda"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -27,7 +27,7 @@ CloudTrail data event with `eventSource: lambda.amazonaws.com` and `eventName: I
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.functionName`, `requestParameters.qualifier` | Invoked Lambda function and requested version or alias (`$LATEST` vs. published version). |
+| `requestParameters.functionName`, `requestParameters.qualifier`, `additionalEventData.functionVersion` | Invoked Lambda function, requested version or alias (`$LATEST` vs. published version), and the resolved qualified function version ARN recorded by CloudTrail in `additionalEventData.functionVersion`. |
 | `requestParameters.invocationType` | Distinguish synchronous (`RequestResponse`), queued (`Event`), and permission-check (`DryRun`) calls. |
 | `resources` | Resolved Lambda function ARN and owner account. |
 | `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and supporting client context. |
@@ -37,7 +37,7 @@ CloudTrail data event with `eventSource: lambda.amazonaws.com` and `eventName: I
 ### What to Investigate
 
 1. Confirm the recorded outcome and compare caller, target function, and timing with the approved workflow.
-2. Resolve the function version or alias actually invoked and inspect recent [UpdateFunctionCode20150331v2](/events/aws-updatefunctioncode20150331v2/) or [UpdateFunctionConfiguration20150331v2](/events/aws-updatefunctionconfiguration20150331v2/) changes.
+2. Check `additionalEventData.functionVersion` to confirm the resolved function version actually invoked and inspect recent [UpdateFunctionCode20150331v2](/events/aws-updatefunctioncode20150331v2/) or [UpdateFunctionConfiguration20150331v2](/events/aws-updatefunctionconfiguration20150331v2/) changes.
 3. Inspect CloudWatch Logs and metrics using `requestID`; `responseElements: null` does not expose function return payloads or runtime errors.
 4. Correlate IAM activity performed by the function's execution role during the invocation window.
 
@@ -68,6 +68,9 @@ CloudTrail data event with `eventSource: lambda.amazonaws.com` and `eventName: I
     "qualifier": "$LATEST"
   },
   "responseElements": null,
+  "additionalEventData": {
+    "functionVersion": "arn:aws:lambda:us-east-1:555123456789:function:phoenix-restore-handler:$LATEST"
+  },
   "requestID": "90000000-0000-4000-8000-000101001100",
   "eventID": "90000000-0000-4000-8000-000101001101",
   "readOnly": false,

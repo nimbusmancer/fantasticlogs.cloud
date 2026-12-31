@@ -10,7 +10,7 @@ techniques:
 csp: AWS
 service: AWS - SSM
 tags: ["AWS", "SSM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -23,14 +23,14 @@ Unauthorized Session Manager use can support Cloud Administration Command (T1651
 
 ### Log Source
 
-CloudTrail management event with `eventSource: ssm.amazonaws.com` and `eventName: ResumeSession`. Inspect `errorCode`, `errorMessage`, and follow-up session state. CloudTrail redacts `responseElements.tokenValue` and `streamUrl` as `HIDDEN_DUE_TO_SECURITY_REASONS`.
+CloudTrail management event with `eventSource: ssm.amazonaws.com` and `eventName: ResumeSession`. Inspect `errorCode`, `errorMessage`, and follow-up session state. In CloudTrail, `responseElements.streamUrl` is logged in plaintext (the regional `wss://ssmmessages.<region>.amazonaws.com/v1/data-channel/<sessionId>?role=publish_subscribe` WebSocket URL), while `responseElements.tokenValue` is redacted as `"Value hidden due to security reasons."`.
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
 | `requestParameters.sessionId` | Session identifier to correlate with originating `StartSession` (which carries `target` and `documentName`) and `TerminateSession`. |
-| `responseElements.tokenValue`, `responseElements.streamUrl` | Redacted in CloudTrail (`HIDDEN_DUE_TO_SECURITY_REASONS`). |
+| `responseElements.streamUrl`, `responseElements.tokenValue` | Regional Session Manager WebSocket URL (logged in plaintext) and redacted session token (`"Value hidden due to security reasons."`). |
 | `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and client origin (note whether IP changed since `StartSession`). |
 | `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, SSM Region, account, and correlation identifiers. |
 | `errorCode`, `errorMessage` | Distinguish denied or expired-session reconnection attempts from resumed sessions. |
@@ -68,8 +68,8 @@ CloudTrail management event with `eventSource: ssm.amazonaws.com` and `eventName
   },
   "responseElements": {
     "sessionId": "draco-0123456789abcdef0",
-    "tokenValue": "HIDDEN_DUE_TO_SECURITY_REASONS",
-    "streamUrl": "HIDDEN_DUE_TO_SECURITY_REASONS"
+    "tokenValue": "Value hidden due to security reasons.",
+    "streamUrl": "wss://ssmmessages.us-east-1.amazonaws.com/v1/data-channel/draco-0123456789abcdef0?role=publish_subscribe"
   },
   "requestID": "90000000-0000-4000-8000-000110100010",
   "eventID": "90000000-0000-4000-8000-000110100011",
@@ -90,6 +90,6 @@ CloudTrail management event with `eventSource: ssm.amazonaws.com` and `eventName
 
 - [ResumeSession API](https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_ResumeSession.html)
 - [Logging Session Manager activity](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-logging.html)
-- [SSM CloudTrail logging](https://docs.aws.amazon.com/systems-manager/latest/userguide/monitoring-cloudtrail-logs.html)
+- [SSM CloudTrail logging](https://docs.aws.amazon.com/systems-manager/latest/userguide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1651](https://attack.mitre.org/techniques/T1651/)
 - [MITRE ATT&CK T1021.008](https://attack.mitre.org/techniques/T1021/008/)

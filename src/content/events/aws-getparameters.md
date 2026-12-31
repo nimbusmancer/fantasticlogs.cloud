@@ -8,12 +8,12 @@ techniques:
 csp: AWS
 service: AWS - SSM
 tags: ["AWS", "SSM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Retrieves up to ten specified Parameter Store parameter names, optionally with version or label selectors. `withDecryption` applies to `SecureString` parameters and is ignored for `String` and `StringList`. The API can return valid parameters together with `InvalidParameters`; a successful request does not mean every requested name existed or was returned.
+Retrieves up to ten specified Parameter Store parameter names, optionally with version or label selectors. `withDecryption` applies to `SecureString` parameters (which also require `kms:Decrypt` IAM/key-policy authorization on the backing KMS key) and is ignored for `String` and `StringList`. The API can return valid parameters together with `InvalidParameters`; a successful request does not mean every requested name existed or was returned.
 
 ### Security Context
 
@@ -39,12 +39,12 @@ AWS CloudTrail read-only (`readOnly: true`) management event with `eventSource: 
 
 1. Confirm the outcome and compare the caller, source IP, and timing with an approved workload. Review failed attempts separately.
 2. When an EC2 instance role calls `GetParameters` from an external IP address, investigate potential instance-credential theft via SSRF or host compromise.
-3. Resolve the requested parameter names to historical types, versions, and KMS keys; protect returned values rather than copying them into tickets or logs.
+3. Resolve the requested parameter names to historical types, versions, and KMS keys, and correlate companion `kms.amazonaws.com` `Decrypt` CloudTrail events (`requestParameters.encryptionContext.PARAMETER_ARN`, logged on Read/All management trails when KMS is not excluded)—because `GetParameters` records `responseElements: null`, companion `kms:Decrypt` proves which exact `SecureString` ARNs were actually decrypted versus nonexistent (`InvalidParameters`) or plaintext `String` values. Protect returned values rather than copying them into tickets or logs.
 4. Correlate subsequent use of any credentials with downstream service logs, and compare [GetSecretValue](/events/aws-getsecretvalue/) or `GetParameter`/`GetParametersByPath` activity for the same caller.
 
 ### Sample Event
 
-**Synthetic scenario.** An EC2 instance role session (`OccamyPipelineRole` on `i-0123456789abcdef0`, delivered via IMDSv2) requests three named parameters with `withDecryption: true` from an external IP (`203.0.113.66`). The sample does not independently prove all three were `SecureString` or returned without `InvalidParameters`. Exact CloudTrail field presence remains unverified against a captured event.
+**Synthetic scenario.** An EC2 instance role session (`OccamyPipelineRole` on `i-0123456789abcdef0`, delivered via IMDSv2) requests three named parameters with `withDecryption: true` from an external IP (`203.0.113.66`). `errorCode` and `errorMessage` are absent because the call succeeds, and the sample does not independently prove all three were `SecureString` or returned without `InvalidParameters`. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
@@ -103,5 +103,6 @@ AWS CloudTrail read-only (`readOnly: true`) management event with `eventSource: 
 ### Sources
 
 - [GetParameters API](https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_GetParameters.html)
-- [SSM CloudTrail logging](https://docs.aws.amazon.com/systems-manager/latest/userguide/monitoring-cloudtrail-logs.html)
+- [SSM CloudTrail logging](https://docs.aws.amazon.com/systems-manager/latest/userguide/logging-using-cloudtrail.html)
+- [How Parameter Store uses AWS KMS](https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-encryption.html)
 - [MITRE ATT&CK T1555.006](https://attack.mitre.org/techniques/T1555/006/)

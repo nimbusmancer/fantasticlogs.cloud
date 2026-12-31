@@ -10,7 +10,7 @@ techniques:
 csp: AWS
 service: AWS - DynamoDB
 tags: ["AWS", "DynamoDB"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; ExportTableToPointInTime requestParameters/responseElements serialization awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; ExportTableToPointInTime requestParameters/responseElements serialization awaits lab capture."
 ---
 
 ### Event
@@ -41,7 +41,7 @@ AWS CloudTrail management event (`managementEvent: true`) with `eventSource: dyn
 1. Compare `requestParameters.s3BucketOwner` against `recipientAccountId` and verify whether `requestParameters.s3Bucket` is an authorized internal analytics/backup bucket.
 2. Call `dynamodb:DescribeExport` on `exportArn` to determine `exportStatus` (`COMPLETED` vs. `FAILED`), `itemCount`, and `billedSizeBytes` exported.
 3. Check for preceding `UpdateContinuousBackups` calls (enabling Point-in-Time Recovery right before export!) and follow-on [GetObject](/events/aws-getobject/) / [CopyObject](/events/aws-copyobject/) or [DeleteTable](/events/aws-deletetable/) calls.
-4. Restrict `dynamodb:ExportTableToPointInTime` via IAM policies and SCPs so exports can target only approved organizational S3 buckets.
+4. Restrict `dynamodb:ExportTableToPointInTime` on sensitive tables via IAM/SCPs, and constrain export destinations by restricting the caller's `s3:PutObject`, `s3:PutObjectAcl`, and `s3:AbortMultipartUpload` permissions (for example, via SCPs requiring `aws:ResourceOrgID` or approved bucket ARNs—`dynamodb:ExportTableToPointInTime` accepts only the DynamoDB `table` resource type and has no S3 destination bucket condition key).
 
 ### Sample Event
 
@@ -99,5 +99,6 @@ AWS CloudTrail management event (`managementEvent: true`) with `eventSource: dyn
 
 - [Amazon DynamoDB API: ExportTableToPointInTime](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_ExportTableToPointInTime.html)
 - [DynamoDB data export to Amazon S3](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/S3DataExport.HowItWorks.html)
+- [Actions, resources, and condition keys for Amazon DynamoDB](https://docs.aws.amazon.com/service-authorization/latest/reference/list_amazondynamodb.html)
 - [MITRE ATT&CK T1213.006](https://attack.mitre.org/techniques/T1213/006/)
 - [MITRE ATT&CK T1537](https://attack.mitre.org/techniques/T1537/)

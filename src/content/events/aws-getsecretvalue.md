@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - SecretsManager
 tags: ["AWS", "SecretsManager"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ Unauthorized retrieval of credentials maps to Cloud Secrets Management Stores (T
 
 ### Log Source
 
-AWS CloudTrail read-only (`readOnly: true`) management event with `eventSource: secretsmanager.amazonaws.com` and `eventName: GetSecretValue`. Write-only CloudTrail trails do not capture read-only management events; ensure Read or All management events are enabled on your trail or event data store. Check `errorCode` and `errorMessage`; `responseElements: null` is expected because CloudTrail omits secret values.
+AWS CloudTrail read-only (`readOnly: true`) management event with `eventSource: secretsmanager.amazonaws.com` and `eventName: GetSecretValue`. Note that bulk `BatchGetSecretValue` calls also emit individual `GetSecretValue` CloudTrail entries for each retrieved secret. Write-only CloudTrail trails do not capture read-only management events; ensure Read or All management events are enabled on your trail or event data store. Check `errorCode` and `errorMessage`; `responseElements: null` is expected because CloudTrail omits secret values.
 
 ### Key Fields
 
@@ -37,13 +37,13 @@ AWS CloudTrail read-only (`readOnly: true`) management event with `eventSource: 
 ### What to Investigate
 
 1. Confirm the outcome and compare the caller, target, timing, and request volume with expected application access patterns. Review failed attempts separately.
-2. Check applicable secret resource policies and KMS key policies. CloudTrail omits the secret value, so `responseElements: null` does not indicate failure.
+2. Check applicable secret resource policies and KMS key policies; for customer-managed KMS-encrypted secrets, correlate companion `kms.amazonaws.com` `Decrypt` CloudTrail events on `requestParameters.encryptionContext.SecretARN` and `SecretVersionId` (when Read management events are logged and KMS is not excluded). CloudTrail omits the secret value, so `responseElements: null` does not indicate failure.
 3. Correlate nearby `ListSecrets` or [GetParameters](/events/aws-getparameters/) bursts by the same caller to distinguish targeted app reads from broad credential harvesting.
 4. Correlate use of the underlying credential with downstream service authentication logs and trigger emergency rotation if unauthorized access is confirmed.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests `AWSCURRENT` for `bowtruckle/prod/db` using a long-term IAM user access key. This illustrates a read of a sensitive target, not proven exfiltration or a later database session. Exact CloudTrail field presence remains unverified against a captured event.
+**Synthetic scenario.** Draco requests `AWSCURRENT` for `bowtruckle/prod/db` using a long-term IAM user access key (`requestParameters.versionId` is omitted because this request selects by `versionStage`). This illustrates a read of a sensitive target, not proven exfiltration or a later database session. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
@@ -93,4 +93,5 @@ AWS CloudTrail read-only (`readOnly: true`) management event with `eventSource: 
 
 - [GetSecretValue API](https://docs.aws.amazon.com/secretsmanager/latest/apireference/API_GetSecretValue.html)
 - [Secrets Manager CloudTrail logging](https://docs.aws.amazon.com/secretsmanager/latest/userguide/monitoring-cloudtrail.html)
+- [CloudTrail log file entries for Secrets Manager](https://docs.aws.amazon.com/secretsmanager/latest/userguide/cloudtrail-entries.html)
 - [MITRE ATT&CK T1555.006](https://attack.mitre.org/techniques/T1555/006/)

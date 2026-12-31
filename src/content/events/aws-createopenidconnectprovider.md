@@ -11,12 +11,12 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Registers an OpenID Connect (OIDC) identity provider issuer URL and allowed audience (`clientIDList`) values in IAM. A supplied TLS certificate thumbprint must be a 40-character SHA-1 hex string; thumbprints are optional where AWS uses its trusted root CA store. Registration alone creates neither an IAM user nor a role session—an IAM role must also trust the provider and validate token claims.
+Registers an OpenID Connect (OIDC) identity provider issuer URL and allowed audience (`clientIDList`) values in IAM. A supplied TLS certificate thumbprint must be a 40-character SHA-1 hex string; `thumbprintList` is optional (`Required: No`) across the board—if omitted, IAM automatically retrieves and uses the top intermediate CA thumbprint of the OIDC provider's server certificate (so an absent `requestParameters.thumbprintList` does not by itself imply the issuer is backed by AWS's trusted root CA library). Registration alone creates neither an IAM user nor a role session—an IAM role must also trust the provider and validate token claims.
 
 ### Security Context
 

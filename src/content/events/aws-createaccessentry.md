@@ -9,7 +9,7 @@ techniques:
 csp: AWS
 service: AWS - EKS
 tags: ["AWS", "EKS"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; EKS timestamp and ARN format await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; EKS timestamp and ARN format await lab capture."
 ---
 
 ### Event
@@ -22,13 +22,13 @@ Unauthorized EKS access-entry creation can establish persistent Kubernetes clust
 
 ### Log Source
 
-AWS CloudTrail management event (`readOnly: false`) with `eventSource: eks.amazonaws.com` and `eventName: CreateAccessEntry`. Inspect `errorCode`/`errorMessage` and check follow-up `AssociateAccessPolicy` calls and Kubernetes API server audit logs (note: EKS control-plane `audit` logging is **disabled by default** and must be explicitly enabled on the cluster to observe subsequent Kubernetes API activity).
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: eks.amazonaws.com` and `eventName: CreateAccessEntry`. Because the EKS REST endpoint is `POST /clusters/{name}/access-entries`, CloudTrail serializes the URI path parameter as `requestParameters.name` (while `clusterName` appears in `responseElements.accessEntry.clusterName`). Inspect `errorCode`/`errorMessage` and check follow-up `AssociateAccessPolicy` calls and Kubernetes API server audit logs (note: EKS control-plane `audit` logging is **disabled by default** and must be explicitly enabled on the cluster to observe subsequent Kubernetes API activity).
 
 ### Key Fields
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.clusterName`, `requestParameters.principalArn`, `requestParameters.type` | Target EKS cluster, mapped IAM user/role ARN, and access-entry type (`STANDARD`, node types). |
+| `requestParameters.name`, `requestParameters.principalArn`, `requestParameters.type` | Target EKS cluster (`name` in the request URI path; `responseElements.accessEntry.clusterName` in the response), mapped IAM user/role ARN, and access-entry type (`STANDARD`, node types). |
 | `requestParameters.kubernetesGroups` | Mapped Kubernetes group names to resolve against cluster `RoleBinding`/`ClusterRoleBinding` objects. |
 | `responseElements.accessEntry.accessEntryArn`, `responseElements.accessEntry.username` | Created EKS access entry ARN and mapped Kubernetes username. |
 | `userIdentity`, `eventTime`, `awsRegion`, `eventID`, `requestID` | Caller/credential context, timeline, Region, and correlation identifiers. |
@@ -69,7 +69,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: eks.amazo
     ],
     "type": "STANDARD",
     "clientRequestToken": "60000000-0000-4000-8000-001010011010",
-    "clusterName": "demiguise-prod"
+    "name": "demiguise-prod"
   },
   "responseElements": {
     "accessEntry": {

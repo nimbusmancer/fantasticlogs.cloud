@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - EC2InstanceConnect
 tags: ["AWS", "EC2InstanceConnect"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; OpenTunnel requestParameters field types await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; OpenTunnel requestParameters field types await lab capture."
 ---
 
 ### Event
@@ -86,6 +86,6 @@ AWS CloudTrail management event (`managementEvent: true`) with `eventSource: ec2
 
 ### Sources
 
-- [Amazon EC2 Instance Connect: Logging EC2 Instance Connect API calls with CloudTrail](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/logging-using-cloudtrail-eic.html)
+- [Amazon EC2 Instance Connect: Logging EC2 Instance Connect API calls with CloudTrail](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/ec2-instance-connect-cloudtrail.html)
 - [Connect to your instances using EC2 Instance Connect Endpoint](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/connect-using-eice.html)
 - [MITRE ATT&CK T1021.008](https://attack.mitre.org/techniques/T1021/008/)

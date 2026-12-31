@@ -8,12 +8,12 @@ techniques:
 csp: AWS
 service: AWS - DynamoDB
 tags: ["AWS", "DynamoDB"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
 
-Permanently deletes an Amazon DynamoDB table (`tableName`) along with all stored items and local/global secondary indexes (unless deletion protection is enabled via `deletionProtectionEnabled: true`, which requires a prior `UpdateTable` call to disable). `DeleteTable` does **not** delete existing on-demand backups, and when Point-in-Time Recovery (PITR) is enabled at deletion time, DynamoDB automatically captures a 35-day `$DeletedTableBackup` system backup; destroying backups requires separate `dynamodb:DeleteBackup` or AWS Backup `DeleteRecoveryPoint` calls.
+Permanently deletes an Amazon DynamoDB table (`tableName`) along with all stored items and local/global secondary indexes (unless deletion protection is enabled via `deletionProtectionEnabled: true`, which requires a prior `UpdateTable` call to disable). `DeleteTable` does **not** delete existing on-demand (`USER`) backups (which require separate `dynamodb:DeleteBackup` or AWS Backup `DeleteRecoveryPoint` calls). When Point-in-Time Recovery (PITR) is enabled at deletion time, DynamoDB automatically captures an immutable 35-day `SYSTEM` backup (`<table-name>$DeletedTableBackup`) that **cannot** be manually deleted via `dynamodb:DeleteBackup`; to prevent that system backup, an adversary must call `UpdateContinuousBackups` (`pointInTimeRecoveryEnabled: false`) before `DeleteTable`.
 
 ### Security Context
 
@@ -21,7 +21,7 @@ Deleting production DynamoDB tables—often preceded by `ExportTableToPointInTim
 
 ### Log Source
 
-AWS CloudTrail management event (`managementEvent: true`) with `eventSource: dynamodb.amazonaws.com` and `eventName: DeleteTable` (also monitor `DeleteBackup` and `UpdateTable` toggling `deletionProtectionEnabled: false`).
+AWS CloudTrail management event (`managementEvent: true`) with `eventSource: dynamodb.amazonaws.com` and `eventName: DeleteTable` (also monitor `UpdateContinuousBackups` disabling PITR, `DeleteBackup`, and `UpdateTable` toggling `deletionProtectionEnabled: false`).
 
 ### Key Fields
 
@@ -36,9 +36,9 @@ AWS CloudTrail management event (`managementEvent: true`) with `eventSource: dyn
 
 ### What to Investigate
 
-1. Check immediately for preceding `UpdateTable` (`deletionProtectionEnabled: false`), [ExportTableToPointInTime](/events/aws-exporttabletopointintime/) (extortion staging), and companion `dynamodb:DeleteBackup` calls.
+1. Check immediately for preceding `UpdateTable` (`deletionProtectionEnabled: false`), `UpdateContinuousBackups` (`pointInTimeRecoveryEnabled: false`), [ExportTableToPointInTime](/events/aws-exporttabletopointintime/) (extortion staging), and companion `dynamodb:DeleteBackup` calls against user-created on-demand backups.
 2. Correlate across other destructive impact signals by the same caller: [DeleteRecoveryPoint](/events/aws-deleterecoverypoint/), [DeleteBackupVault](/events/aws-deletebackupvault/), [DeleteDBInstance](/events/aws-deletedbinstance/), [DeleteObjects](/events/aws-deleteobjects/), and [ScheduleKeyDeletion](/events/aws-schedulekeydeletion/).
-3. Check whether DynamoDB automatically captured a system backup (if PITR was enabled at deletion time, AWS creates a 35-day system backup—verify quickly whether `DeleteBackup` was also called against it!) or whether AWS Backup vaults retain recoverable copies.
+3. Check whether DynamoDB automatically captured a 35-day `SYSTEM` backup (`<table-name>$DeletedTableBackup`, created automatically if PITR remained enabled at deletion time—`SYSTEM` backups cannot be deleted via `dynamodb:DeleteBackup`, so check `ListBackups` and inspect for prior `UpdateContinuousBackups` disabling PITR) as well as remaining `USER` backups or AWS Backup recovery points.
 4. Enable `deletionProtectionEnabled: true` on all production DynamoDB tables and restrict `dynamodb:DeleteTable` / `DeleteBackup` via SCPs.
 
 ### Sample Event
@@ -93,4 +93,5 @@ AWS CloudTrail management event (`managementEvent: true`) with `eventSource: dyn
 
 - [Amazon DynamoDB API: DeleteTable](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_DeleteTable.html)
 - [Logging Amazon DynamoDB API calls with AWS CloudTrail](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/logging-using-cloudtrail.html)
+- [Point-in-time recovery for DynamoDB](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/PointInTimeRecovery_Howitworks.html)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)

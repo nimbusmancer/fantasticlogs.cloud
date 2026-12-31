@@ -10,7 +10,7 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -23,7 +23,7 @@ Unauthorized AMI creation can stage collection of sensitive host disks (`T1530`)
 
 ### Log Source
 
-AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazonaws.com` and `eventName: CreateImage`. Check `errorCode`/`errorMessage` and follow the returned `imageId` and underlying EBS snapshots (`CreateSnapshot` events may also appear).
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazonaws.com` and `eventName: CreateImage`. Check `errorCode`/`errorMessage` and follow the returned `imageId`. Note that EC2 creates the backing EBS snapshots internally on the backend (with descriptions such as `Created by CreateImage(i-...) for ami-...`) and does **not** emit separate user-attributed `CreateSnapshot` CloudTrail management events—inspect `DescribeImages` block-device mappings to identify the backing snapshot IDs.
 
 ### Key Fields
 

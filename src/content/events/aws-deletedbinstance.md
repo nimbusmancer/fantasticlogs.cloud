@@ -9,7 +9,7 @@ techniques:
 csp: AWS
 service: AWS - RDS
 tags: ["AWS", "RDS"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -99,7 +99,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: rds.amazo
 ### Sources
 
 - [DeleteDBInstance API](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_DeleteDBInstance.html)
-- [Deleting an RDS DB instance](https://docs.aws.amazon.com/AmazonRDS/UserGuide/USER_DeleteInstance.html)
+- [Deleting an RDS DB instance](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_DeleteInstance.html)
 - [Logging Amazon RDS API calls with CloudTrail](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1485](https://attack.mitre.org/techniques/T1485/)
 - [MITRE ATT&CK T1490](https://attack.mitre.org/techniques/T1490/)

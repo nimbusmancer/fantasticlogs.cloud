@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - ECS
 tags: ["AWS", "ECS"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity audit). Sample is synthetic; responseElements.session redaction requires lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; responseElements.session redaction requires lab capture."
 ---
 
 ### Event
@@ -38,12 +38,12 @@ AWS CloudTrail management event with `eventSource: ecs.amazonaws.com` and `event
 
 1. Confirm approval and verify whether `ExecuteCommand` is normally permitted on `requestParameters.cluster`.
 2. Correlate `responseElements.session.sessionId` with the cluster's configured CloudWatch Logs or S3 ECS Exec audit logs (if enabled) to inspect interactive commands run inside the container.
-3. Inspect the target task's IAM `taskRoleArn` (`DescribeTasks`) and search CloudTrail for anomalous API calls by that task role (especially from external IPs indicating container-credential exfiltration).
+3. Resolve the target task's IAM role (`taskRoleArn`)—note that `DescribeTasks` (`Task`) does not include a top-level `taskRoleArn` field (only `taskDefinitionArn`, plus `overrides.taskRoleArn` if overridden at `RunTask`) and retains stopped tasks for only about one hour, so inspect `DescribeTaskDefinition` for `taskDefinitionArn` (or the originating `RunTask` CloudTrail event) and search CloudTrail for anomalous API calls by that task role (especially from external IPs indicating container-credential exfiltration).
 4. Correlate nearby [RunTask](/events/aws-runtask/), [RegisterTaskDefinition](/events/aws-registertaskdefinition/), and `UpdateService` (`enableExecuteCommand: true`) events.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco opens an interactive `/bin/sh` shell into container `payments-api` on cluster `prod-ecs-cluster` using a long-term IAM user access key. Sensitive session stream credentials are redacted as `HIDDEN_DUE_TO_SECURITY_REASONS`; exact `responseElements.session` redaction markers remain unverified against a captured event.
+**Synthetic scenario.** Draco opens an interactive `/bin/sh` shell into container `payments-api` on cluster `prod-ecs-cluster` using a long-term IAM user access key. Sensitive `tokenValue` is redacted (exact ECS `responseElements.session` redaction markers remain unverified against a captured event).
 
 ```json
 {
@@ -77,8 +77,8 @@ AWS CloudTrail management event with `eventSource: ecs.amazonaws.com` and `event
     "taskArn": "arn:aws:ecs:us-east-1:555123456789:task/prod-ecs-cluster/a1b2c3d4e5f647890123456789abcdef",
     "session": {
       "sessionId": "ecs-execute-command-0123456789abcdef0",
-      "streamUrl": "HIDDEN_DUE_TO_SECURITY_REASONS",
-      "tokenValue": "HIDDEN_DUE_TO_SECURITY_REASONS"
+      "streamUrl": "wss://ssmmessages.us-east-1.amazonaws.com/v1/data-channel/ecs-execute-command-0123456789abcdef0?role=publish_subscribe",
+      "tokenValue": "Value hidden due to security reasons."
     }
   },
   "requestID": "90000000-0000-4000-8000-000200000140",

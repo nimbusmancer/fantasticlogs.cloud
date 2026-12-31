@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact requestParameters.delete and batch resources serialization require lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -23,14 +23,14 @@ The mapping describes a possible adversarial sequence, not a verdict on every oc
 
 ### Log Source
 
-CloudTrail data event with `eventSource: s3.amazonaws.com` and `eventName: DeleteObjects`. S3 object data-event logging must be configured for the relevant resources and operations on a trail or CloudTrail Lake event data store. These events are not recorded in Event history; default management-event collection is insufficient.
+CloudTrail data event with `eventSource: s3.amazonaws.com` and `eventName: DeleteObjects`. S3 object data-event logging must be configured for the relevant resources and operations on a trail or CloudTrail Lake event data store. These events are not recorded in Event history; default management-event collection is insufficient. Crucially, the parent `DeleteObjects` CloudTrail record does **not** deserialize the XML `POST /?delete` request body into individual keys—it logs `"delete": ""` and a bucket-wide `ARNPrefix` in `resources`. To expose per-key visibility, CloudTrail also emits separate individual `DeleteObject` data events for each object processed in the batch (unless excluded via advanced event selectors).
 
 ### Key Fields
 
 | Field | Investigation use |
 | --- | --- |
-| `requestParameters.bucketName`, `resources` | Bucket and any recorded object references. |
-| `requestParameters.delete` | Illustrated batch payload (keys, version IDs, and quiet setting); exact CloudTrail encoding requires lab-capture verification. |
+| `requestParameters.bucketName`, `resources` | Target bucket ARN (`AWS::S3::Bucket`) and bucket-wide object prefix (`AWS::S3::Object` with `ARNPrefix: "arn:aws:s3:::<bucket>/"`); individual deleted object ARNs are not listed in `DeleteObjects.resources`. |
+| `requestParameters.delete` | Recorded as an empty string (`""`) representing the `?delete` query subresource—CloudTrail does not parse the XML `<Delete>` body into `requestParameters`. Pivot to companion per-object `DeleteObject` data events for individual keys and version IDs. |
 | `responseElements` | May not expose per-object API results; `null` does not prove every deletion succeeded. |
 | `userIdentity`, `eventTime`, `sourceIPAddress`, `userAgent` | Attribute the caller and correlate with approved work. |
 | `recipientAccountId`, `awsRegion`, `requestID`, `eventID` | Account, recording Region, and correlation identifiers. |
@@ -38,14 +38,14 @@ CloudTrail data event with `eventSource: s3.amazonaws.com` and `eventName: Delet
 
 ### What to Investigate
 
-1. Confirm approval and distinguish the batch request from actual item outcomes; retrieve client results or other evidence where available.
+1. Confirm approval and pivot immediately to the companion individual [DeleteObject](/events/aws-deleteobject/) data events emitted for each processed object in the batch (or S3 Server Access Logs / client output if individual `DeleteObject` events were filtered out) to identify exact keys, version IDs, and per-object outcomes.
 2. Inspect version IDs, delete markers, Object Lock protections, and remaining versions.
-3. Compare requested keys with inventory and independent copies rather than treating a batch as all-or-nothing.
+3. Compare the enumerated deleted keys against bucket inventory and independent copies rather than assuming a batch request succeeded for every object.
 4. Correlate with [DeleteBucket](/events/aws-deletebucket/) and [DeleteObject](/events/aws-deleteobject/), and protect surviving evidence through the incident process.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco requests deletion of three fictional log keys without version IDs using a long-term IAM user access key. Versioning state and per-object outcomes are not shown, so permanent deletion or an empty bucket cannot be inferred. Exact CloudTrail serialization of `requestParameters.delete` (which is sent as an XML body on `POST /?delete`) and per-object `resources` arrays remains unverified against a captured event.
+**Synthetic scenario.** Draco issues a batch `DeleteObjects` (`POST /?delete`) call against `fantasticlogs-cloudtrail` using a long-term IAM user access key. As in real S3 CloudTrail records, `requestParameters.delete` is recorded as `""` and `resources` lists only the bucket ARN and bucket-wide `ARNPrefix`—individual deleted keys and version IDs appear in companion `DeleteObject` data events rather than inside this batch record. Versioning state and per-object outcomes are not shown. Sample is synthetic and not lab-captured.
 
 ```json
 {
@@ -67,20 +67,7 @@ CloudTrail data event with `eventSource: s3.amazonaws.com` and `eventName: Delet
   "requestParameters": {
     "bucketName": "fantasticlogs-cloudtrail",
     "Host": "fantasticlogs-cloudtrail.s3.us-east-1.amazonaws.com",
-    "delete": {
-      "objects": [
-        {
-          "key": "AWSLogs/555123456789/CloudTrail/us-east-1/2026/04/14/555123456789_CloudTrail_us-east-1_20260414T1810Z_aBcDeFgHiJ.json.gz"
-        },
-        {
-          "key": "AWSLogs/555123456789/CloudTrail/us-east-1/2026/04/14/555123456789_CloudTrail_us-east-1_20260414T1815Z_kLmNoPqRsT.json.gz"
-        },
-        {
-          "key": "AWSLogs/555123456789/CloudTrail/us-east-1/2026/04/14/555123456789_CloudTrail_us-east-1_20260414T1820Z_uVwXyZ012345.json.gz"
-        }
-      ],
-      "quiet": false
-    }
+    "delete": ""
   },
   "responseElements": null,
   "additionalEventData": {
@@ -96,23 +83,13 @@ CloudTrail data event with `eventSource: s3.amazonaws.com` and `eventName: Delet
   "resources": [
     {
       "accountId": "555123456789",
+      "type": "AWS::S3::Object",
+      "ARNPrefix": "arn:aws:s3:::fantasticlogs-cloudtrail/"
+    },
+    {
+      "accountId": "555123456789",
       "type": "AWS::S3::Bucket",
       "ARN": "arn:aws:s3:::fantasticlogs-cloudtrail"
-    },
-    {
-      "accountId": "555123456789",
-      "type": "AWS::S3::Object",
-      "ARN": "arn:aws:s3:::fantasticlogs-cloudtrail/AWSLogs/555123456789/CloudTrail/us-east-1/2026/04/14/555123456789_CloudTrail_us-east-1_20260414T1810Z_aBcDeFgHiJ.json.gz"
-    },
-    {
-      "accountId": "555123456789",
-      "type": "AWS::S3::Object",
-      "ARN": "arn:aws:s3:::fantasticlogs-cloudtrail/AWSLogs/555123456789/CloudTrail/us-east-1/2026/04/14/555123456789_CloudTrail_us-east-1_20260414T1815Z_kLmNoPqRsT.json.gz"
-    },
-    {
-      "accountId": "555123456789",
-      "type": "AWS::S3::Object",
-      "ARN": "arn:aws:s3:::fantasticlogs-cloudtrail/AWSLogs/555123456789/CloudTrail/us-east-1/2026/04/14/555123456789_CloudTrail_us-east-1_20260414T1820Z_uVwXyZ012345.json.gz"
     }
   ],
   "eventType": "AwsApiCall",

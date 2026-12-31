@@ -10,16 +10,16 @@ techniques:
 csp: AWS
 service: AWS - Glue
 tags: ["AWS", "Glue"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Legacy Glue 0.9/1.0 API; sample is synthetic, not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Legacy Glue 0.9/1.0 API; sample is synthetic, not lab-captured."
 ---
 
 ### Event
 
-Provisions a legacy AWS Glue development endpoint with an IAM execution role (`iam:PassRole`) and optional SSH public key and VPC network settings. Development endpoints support only Glue 0.9 and 1.0 (which reached End of Support on April 1, 2026, after console removal in March 2023), making any observed `CreateDevEndpoint` call in modern accounts a strong legacy-API anomaly; modern interactive sessions use `glue:CreateSession` (AWS Glue Interactive Sessions).
+Provisions a legacy AWS Glue development endpoint with an IAM execution role (`iam:PassRole`) and optional SSH public keys (`publicKeys` array, or legacy singular `publicKey`) and VPC network settings. Development endpoints support only Glue 0.9 and 1.0 (which reached End of Support on April 1, 2026, after console removal in March 2023), making any observed `CreateDevEndpoint` call in modern accounts a strong legacy-API anomaly; modern interactive sessions use `glue:CreateSession` (AWS Glue Interactive Sessions).
 
 ### Security Context
 
-Unauthorized creation with `iam:PassRole` on a privileged Glue execution role (`T1548.005` — Temporary Elevated Cloud Access) and an attacker-supplied SSH `publicKey` (`T1098.004` — SSH Authorized Keys, matching sibling `UpdateDevEndpoint`) is a classic cloud privilege-escalation and persistence path. Effective impact depends on `iam:PassRole`, the target role's trust and permissions, endpoint readiness, network reachability, and possession of the matching private key.
+Unauthorized creation with `iam:PassRole` on a privileged Glue execution role (`T1548.005` — Temporary Elevated Cloud Access) and attacker-supplied SSH keys via `publicKeys` or legacy `publicKey` (`T1098.004` — SSH Authorized Keys, matching sibling `UpdateDevEndpoint`) is a classic cloud privilege-escalation and persistence path. Effective impact depends on `iam:PassRole`, the target role's trust and permissions, endpoint readiness, network reachability, and possession of the matching private key.
 
 ### Log Source
 
@@ -30,7 +30,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: glue.amaz
 | Field | Investigation value |
 | --- | --- |
 | `requestParameters.endpointName`, `requestParameters.roleArn`, `requestParameters.glueVersion` | Endpoint name, passed IAM execution role, and legacy Glue runtime. |
-| `requestParameters.publicKey`, `requestParameters.subnetId`, `requestParameters.securityGroupIds` | Supplied SSH public key and VPC network placement where specified. |
+| `requestParameters.publicKeys`, `requestParameters.publicKey`, `requestParameters.subnetId`, `requestParameters.securityGroupIds` | Supplied SSH public keys (`publicKeys` is the AWS-recommended array supporting up to 5 keys; `publicKey` is retained for backward compatibility—monitor both) and VPC network placement where specified. |
 | `responseElements.status`, `responseElements.createdTimestamp` | Initial provisioning status (`PROVISIONING`) and timestamp. |
 | `userIdentity`, `eventTime`, `awsRegion`, `eventID`, `requestID` | Caller/credential context, timeline, Region, and correlation identifiers. |
 | `errorCode`, `errorMessage` | Distinguish rejected attempts (`AccessDenied` on `PassRole` or unsupported Glue version) from created endpoints. |
@@ -44,7 +44,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: glue.amaz
 
 ### Sample Event
 
-**Synthetic scenario.** An IAM user (`draco`) requests a legacy Glue 1.0 dev endpoint with `DemiguiseInferenceRole` and a synthetic RSA public key (its private key was discarded). Exact CloudTrail serialization of `publicKey` and `createdTimestamp` has not been verified against a lab capture.
+**Synthetic scenario.** An IAM user (`draco`) requests a legacy Glue 1.0 dev endpoint with `DemiguiseInferenceRole` and a synthetic RSA key supplied via the legacy `publicKey` field (its private key was discarded; calls using `--public-keys` instead log `requestParameters.publicKeys`). Exact CloudTrail serialization of `publicKey`/`publicKeys` and `createdTimestamp` has not been verified against a lab capture.
 
 ```json
 {
@@ -102,7 +102,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: glue.amaz
 ### Sources
 
 - [Operation documentation](https://docs.aws.amazon.com/glue/latest/webapi/API_CreateDevEndpoint.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/glue/latest/dg/development.html)
-- [Related AWS guidance](https://docs.aws.amazon.com/glue/latest/dg/dev-endpoints.html)
+- [Logging AWS Glue API calls with AWS CloudTrail](https://docs.aws.amazon.com/glue/latest/dg/monitor-cloudtrail.html)
+- [AWS Glue development endpoints](https://docs.aws.amazon.com/glue/latest/dg/dev-endpoints.html)
 - [MITRE ATT&CK T1548.005](https://attack.mitre.org/techniques/T1548/005/)
 - [MITRE ATT&CK T1098.004](https://attack.mitre.org/techniques/T1098/004/)

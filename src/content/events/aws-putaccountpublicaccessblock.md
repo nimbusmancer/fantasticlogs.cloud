@@ -10,7 +10,7 @@ techniques:
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact S3 Control eventSource and requestParameters nesting require lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact S3 Control eventSource and requestParameters nesting require lab capture."
 ---
 
 ### Event
@@ -29,7 +29,7 @@ AWS CloudTrail management event with `eventName: PutAccountPublicAccessBlock` (i
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.accountId` | Target 12-digit AWS account whose global S3 Block Public Access settings changed. |
+| `recipientAccountId`, `requestParameters.Host` | Target 12-digit AWS account whose global S3 Block Public Access settings changed (S3 Control receives the account ID via the `x-amz-account-id` header and `<accountId>.s3-control.<region>.amazonaws.com` host prefix rather than a `requestParameters.accountId` body field). |
 | `requestParameters.PublicAccessBlockConfiguration` | Submitted values for `BlockPublicAcls`, `IgnorePublicAcls`, `BlockPublicPolicy`, and `RestrictPublicBuckets`. |
 | `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and supporting client context. |
 | `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, S3 Control Region, account, and correlation identifiers. |
@@ -64,7 +64,6 @@ AWS CloudTrail management event with `eventName: PutAccountPublicAccessBlock` (i
   "sourceIPAddress": "203.0.113.66",
   "userAgent": "[aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/s3control.put-public-access-block]",
   "requestParameters": {
-    "accountId": "555123456789",
     "Host": "555123456789.s3-control.us-east-1.amazonaws.com",
     "PublicAccessBlockConfiguration": {
       "xmlns": "http://awss3control.amazonaws.com/doc/2018-08-20/",

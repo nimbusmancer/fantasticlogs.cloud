@@ -10,7 +10,7 @@ techniques:
 csp: AWS
 service: AWS - SSM
 tags: ["AWS", "SSM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -23,7 +23,7 @@ Unauthorized Session Manager use can execute interactive commands or tunnel traf
 
 ### Log Source
 
-CloudTrail management event with `eventSource: ssm.amazonaws.com` and `eventName: StartSession`. CloudTrail redacts `responseElements.tokenValue` and `streamUrl` as `HIDDEN_DUE_TO_SECURITY_REASONS`. Inspect `errorCode`, `errorMessage`, and follow-up session logs.
+CloudTrail management event with `eventSource: ssm.amazonaws.com` and `eventName: StartSession`. In CloudTrail, `responseElements.streamUrl` is logged in plaintext (the regional `wss://ssmmessages.<region>.amazonaws.com/v1/data-channel/<sessionId>?role=publish_subscribe` WebSocket URL), while `responseElements.tokenValue` is redacted as `"Value hidden due to security reasons."`. Inspect `errorCode`, `errorMessage`, and follow-up session logs.
 
 ### Key Fields
 
@@ -31,7 +31,7 @@ CloudTrail management event with `eventSource: ssm.amazonaws.com` and `eventName
 | --- | --- |
 | `requestParameters.target`, `requestParameters.documentName`, `requestParameters.parameters` | Target managed node (`i-...` / `mi-...`), session document (shell vs. SSH or port forwarding), and parameters. |
 | `responseElements.sessionId` | Session identifier for correlating `ResumeSession`, `TerminateSession`, and S3/CloudWatch session transcripts. |
-| `responseElements.tokenValue`, `responseElements.streamUrl` | Redacted in CloudTrail (`HIDDEN_DUE_TO_SECURITY_REASONS`). |
+| `responseElements.streamUrl`, `responseElements.tokenValue` | Regional Session Manager WebSocket URL (logged in plaintext) and redacted session token (`"Value hidden due to security reasons."`). |
 | `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and client context. |
 | `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, SSM Region, account, and correlation identifiers. |
 | `errorCode`, `errorMessage` | Distinguish denied or offline-agent session attempts from established sessions. |
@@ -41,11 +41,11 @@ CloudTrail management event with `eventSource: ssm.amazonaws.com` and `eventName
 1. Confirm the recorded outcome and compare caller, target node, `documentName` (especially port-forwarding documents), and timing with approved operations.
 2. Correlate [ResumeSession](/events/aws-resumesession/), `TerminateSession`, and [SendCommand](/events/aws-sendcommand/) activity for the same caller or target.
 3. Review configured S3 or CloudWatch Logs Session Manager transcripts where enabled (`sessionId` matches the log stream/object). Note that SSH and port-forwarding session content is not logged by Session Manager.
-4. Correlate host-level telemetry and unusual IMDS role activity (`AssumedRole` with `sessionName` matching `requestParameters.target`).
+4. Correlate host-level telemetry and unusual IMDS role activity (`AssumedRole` with `requestParameters.target` as the session-name suffix in `userIdentity.arn` and `userIdentity.principalId`).
 
 ### Sample Event
 
-**Synthetic scenario.** Draco initiates a default interactive Session Manager session to `i-0123456789abcdef0` using a long-term IAM user access key. The record provides no command transcript or proof of subsequent host activity. Exact CloudTrail field presence and redaction markers remain unverified against a captured event.
+**Synthetic scenario.** Draco initiates a default interactive Session Manager session to `i-0123456789abcdef0` using a long-term IAM user access key (optional `requestParameters.documentName`, `requestParameters.parameters`, `errorCode`, and `errorMessage` are omitted in this default interactive-shell success sample). The record provides no command transcript or proof of subsequent host activity. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
@@ -69,8 +69,8 @@ CloudTrail management event with `eventSource: ssm.amazonaws.com` and `eventName
   },
   "responseElements": {
     "sessionId": "draco-0123456789abcdef0",
-    "tokenValue": "HIDDEN_DUE_TO_SECURITY_REASONS",
-    "streamUrl": "HIDDEN_DUE_TO_SECURITY_REASONS"
+    "tokenValue": "Value hidden due to security reasons.",
+    "streamUrl": "wss://ssmmessages.us-east-1.amazonaws.com/v1/data-channel/draco-0123456789abcdef0?role=publish_subscribe"
   },
   "requestID": "90000000-0000-4000-8000-000110110110",
   "eventID": "90000000-0000-4000-8000-000110110111",
@@ -91,6 +91,6 @@ CloudTrail management event with `eventSource: ssm.amazonaws.com` and `eventName
 
 - [StartSession API](https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_StartSession.html)
 - [Logging Session Manager activity](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-logging.html)
-- [SSM CloudTrail logging](https://docs.aws.amazon.com/systems-manager/latest/userguide/monitoring-cloudtrail-logs.html)
+- [SSM CloudTrail logging](https://docs.aws.amazon.com/systems-manager/latest/userguide/logging-using-cloudtrail.html)
 - [MITRE ATT&CK T1651](https://attack.mitre.org/techniques/T1651/)
 - [MITRE ATT&CK T1021.008](https://attack.mitre.org/techniques/T1021/008/)

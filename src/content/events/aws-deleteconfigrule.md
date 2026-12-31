@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - Config
 tags: ["AWS", "Config"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -35,7 +35,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: config.am
 ### What to Investigate
 
 1. Confirm approval and inspect errors (including `ResourceInUseException` when an active remediation blocks deletion).
-2. Recover the prior rule scope, parameters, and remediation actions from IaC or Config history.
+2. Recover the prior rule scope, parameters, and remediation actions from IaC, deployment state, or earlier CloudTrail `PutConfigRule` / `PutRemediationConfigurations` events (AWS Config resource history does not track `AWS::Config::ConfigRule` or `AWS::Config::RemediationConfiguration` definitions).
 3. Correlate with [DeleteConfigurationRecorder](/events/aws-deleteconfigurationrecorder/) and [StopConfigurationRecorder](/events/aws-stopconfigurationrecorder/).
 
 ### Sample Event

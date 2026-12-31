@@ -8,16 +8,16 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; attributeType casing requires lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; attributeType casing requires lab capture."
 ---
 
 ### Event
 
-Can add or remove `createVolumePermission` or modify the snapshot description. Inspect the attribute and direction of change. Sharing authorizes use of a snapshot; it does not itself copy, mount, or read its contents. Encrypted snapshots cannot be made public, and snapshots encrypted with the default AWS managed EBS key cannot be shared. Customer-managed-key sharing also requires suitable KMS access.
+Adds or removes `createVolumePermission` (or modifies `productCodes`, the only two attributes supported by `ModifySnapshotAttribute`). Inspect the attribute and direction of change. Sharing authorizes use of a snapshot; it does not itself copy, mount, or read its contents. Encrypted snapshots cannot be made public, and snapshots encrypted with the default AWS managed EBS key cannot be shared. Customer-managed-key sharing also requires suitable KMS access.
 
 ### Security Context
 
-Unauthorized external sharing can support Transfer Data to Cloud Account (T1537), while approved migration and recovery use the same API. A removed permission or changed description is not an exfiltration grant. Recipient ownership, encryption, and actual use determine the security outcome.
+Unauthorized external sharing can support Transfer Data to Cloud Account (T1537), while approved migration and recovery use the same API. A removed `createVolumePermission` or `productCodes` update is not an exfiltration grant. Recipient ownership, encryption, and actual use determine the security outcome.
 
 ### Log Source
 

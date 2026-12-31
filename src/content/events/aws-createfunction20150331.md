@@ -12,7 +12,7 @@ techniques:
 csp: AWS
 service: AWS - Lambda
 tags: ["AWS", "Lambda"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -41,7 +41,7 @@ AWS CloudTrail management event with `eventSource: lambda.amazonaws.com` and `ev
 
 ### What to Investigate
 
-1. Confirm approval and inspect `requestParameters.role` permissions and trust policy (correlate [PassRole](/events/aws-passrole/)).
+1. Confirm approval and inspect `requestParameters.role` permissions and trust policy (remember `iam:PassRole` is evaluated inline during `CreateFunction20150331` and never generates a separate CloudTrail `eventName: PassRole` record—see [PassRole](/events/aws-passrole/)).
 2. Download and inspect the deployed code (`GetFunction`) and check `layers` for external AWS accounts.
 3. Correlate immediate follow-on triggers or invocations: [Invoke](/events/aws-invoke/), [CreateFunctionUrlConfig](/events/aws-createfunctionurlconfig/), [AddPermission20150331v2](/events/aws-addpermission20150331v2/), [PutRule](/events/aws-putrule/), and [PutTargets](/events/aws-puttargets/).
 4. Review CloudWatch Logs (`/aws/lambda/<functionName>`) and CloudTrail API calls executed by the function's `AssumedRole`.

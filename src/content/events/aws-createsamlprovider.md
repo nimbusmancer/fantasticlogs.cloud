@@ -11,7 +11,7 @@ techniques:
 csp: AWS
 service: AWS - IAM
 tags: ["AWS", "IAM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; SAML metadata redaction awaits lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -24,7 +24,7 @@ Unauthorized SAML provider registration allows an attacker who controls the sign
 
 ### Log Source
 
-AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazonaws.com` and `eventName: CreateSAMLProvider`. IAM is a global service logged in `us-east-1`; include IAM global-service events in collection. Inspect `errorCode`/`errorMessage` and call `GetSAMLProvider` to retrieve the stored metadata XML.
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazonaws.com` and `eventName: CreateSAMLProvider`. IAM is a global service logged in `us-east-1`; include IAM global-service events in collection. Because `sAMLMetadataDocument` contains public SAML 2.0 IdP XML metadata (issuer `entityID` and public X.509 signing certificate), CloudTrail logs it as an escaped XML string in `requestParameters.sAMLMetadataDocument` unless `requestParameters` exceeds CloudTrail's 100 KB field size limit (in which case `requestParameters` is omitted); the sensitive decryption key parameter for encrypted assertions is `addPrivateKey`. Inspect `errorCode`/`errorMessage` and call `GetSAMLProvider` when `requestParameters` was omitted or to verify currently stored XML.
 
 ### Key Fields
 
@@ -32,7 +32,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazo
 | --- | --- |
 | `userIdentity` | Caller and credential context; compare with approved enterprise IAM onboarding. |
 | `requestParameters.name` | Registered provider name. |
-| `requestParameters.sAMLMetadataDocument` | May be redacted or omitted in CloudTrail; inspect stored XML via `GetSAMLProvider`. |
+| `requestParameters.sAMLMetadataDocument` | Escaped public SAML 2.0 IdP XML metadata (`entityID` and X.509 signing certificate), logged directly unless `requestParameters` exceeds CloudTrail's 100 KB limit (also check `GetSAMLProvider` if still present). |
 | `responseElements.sAMLProviderArn` | Provider ARN for correlating IAM role trust policies. |
 | `eventTime`, `recipientAccountId`, `eventID`, `requestID` | Timeline, account, and correlation identifiers. |
 | `errorCode`, `errorMessage` | Distinguish rejected attempts from registered SAML providers. |
@@ -46,7 +46,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazo
 
 ### Sample Event
 
-**Synthetic scenario.** An IAM user (`draco`) registers `DracoExternalIdP` with `sAMLMetadataDocument` redacted. Exact CloudTrail redaction vs. omission of `sAMLMetadataDocument` has not been verified against a lab capture.
+**Synthetic scenario.** An IAM user (`draco`) registers `DracoExternalIdP` with a synthetic SAML 2.0 `<EntityDescriptor>` XML snippet in `requestParameters.sAMLMetadataDocument` (large metadata documents that push `requestParameters` over CloudTrail's 100 KB limit omit `requestParameters`). Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {
@@ -67,7 +67,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: iam.amazo
   "userAgent": "aws-cli/2.15.30 Python/3.11.8 Linux/6.1.0-18-cloud-amd64 exe/x86_64.ubuntu.22 prompt/off command/iam.create-saml-provider",
   "requestParameters": {
     "name": "DracoExternalIdP",
-    "sAMLMetadataDocument": "HIDDEN_DUE_TO_SECURITY_REASONS"
+    "sAMLMetadataDocument": "<EntityDescriptor xmlns=\"urn:oasis:names:tc:SAML:2.0:metadata\" entityID=\"https://draco-idp-666.example/saml\"><IDPSSODescriptor protocolSupportEnumeration=\"urn:oasis:names:tc:SAML:2.0:protocol\"><KeyDescriptor use=\"signing\"><KeyInfo xmlns=\"http://www.w3.org/2000/09/xmldsig#\"><X509Data><X509Certificate>MIIB...SYNTHETIC...</X509Certificate></X509Data></KeyInfo></KeyDescriptor></IDPSSODescriptor></EntityDescriptor>"
   },
   "responseElements": {
     "sAMLProviderArn": "arn:aws:iam::555123456789:saml-provider/DracoExternalIdP"

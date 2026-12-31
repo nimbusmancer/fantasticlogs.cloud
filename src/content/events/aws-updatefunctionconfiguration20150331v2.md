@@ -10,7 +10,7 @@ techniques:
 csp: AWS
 service: AWS - Lambda
 tags: ["AWS", "Lambda"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -39,7 +39,7 @@ CloudTrail management event with `eventSource: lambda.amazonaws.com` and `eventN
 ### What to Investigate
 
 1. Confirm the recorded outcome and compare caller, target function, and timing with approved deployment workflows.
-2. Compare the previous and newly assigned execution `role` (correlate [PassRole](/events/aws-passrole/)) and inspect all `layers` ARNs for untrusted external accounts.
+2. Compare the previous and newly assigned execution `role` (remember `iam:PassRole` is evaluated inline during `UpdateFunctionConfiguration20150331v2` and never generates a separate CloudTrail `eventName: PassRole` record—see [PassRole](/events/aws-passrole/)) and inspect all `layers` ARNs for untrusted external accounts.
 3. Inspect accessible layer artifacts (`GetLayerVersion`) and function configuration via `GetFunctionConfiguration` without copying secrets from environment variables into tickets.
 4. Correlate nearby [UpdateFunctionCode20150331v2](/events/aws-updatefunctioncode20150331v2/), [Invoke](/events/aws-invoke/), and subsequent CloudTrail calls made by the newly assigned execution role.
 

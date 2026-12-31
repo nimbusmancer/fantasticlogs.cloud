@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - SSM
 tags: ["AWS", "SSM"]
-reviewNote: "Full audit reviewed: November 28, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -38,12 +38,12 @@ AWS CloudTrail read-only (`readOnly: true`) management event with `eventSource: 
 
 1. Compare `requestParameters.path`, `recursive`, and `withDecryption` against the calling workload's expected prefix; flag root (`"/"`) or cross-application path reads immediately.
 2. Inventory every parameter currently stored under `requestParameters.path` (and its version history) to scope which secrets were potentially exposed, since CloudTrail does not list returned keys.
-3. Correlate [GetParameter](/events/aws-getparameter/), [GetParameters](/events/aws-getparameters/), [GetSecretValue](/events/aws-getsecretvalue/), and KMS `Decrypt` logs in the same time window.
+3. Correlate [GetParameter](/events/aws-getparameter/), [GetParameters](/events/aws-getparameters/), [GetSecretValue](/events/aws-getsecretvalue/), and companion `kms.amazonaws.com` `Decrypt` logs (`requestParameters.encryptionContext.PARAMETER_ARN`) in the same time window—which uniquely identify every decrypted `SecureString` parameter ARN returned during the sweep despite `responseElements: null` (when Read management events are logged and KMS is not excluded).
 4. Rotate all `SecureString` credentials under the accessed hierarchy if unauthorized access is confirmed.
 
 ### Sample Event
 
-**Synthetic scenario.** Draco calls `GetParametersByPath` at the root hierarchy `"/"` with `recursive: true` and `withDecryption: true` using a long-term IAM user access key. CloudTrail records `responseElements: null` and does not enumerate which parameters were returned. Exact CloudTrail field presence remains unverified against a captured event.
+**Synthetic scenario.** Draco calls `GetParametersByPath` at the root hierarchy `"/"` with `recursive: true` and `withDecryption: true` using a long-term IAM user access key. `requestParameters.nextToken`, `errorCode`, and `errorMessage` are absent on this first-page successful request; CloudTrail records `responseElements: null` and does not enumerate which parameters were returned. Exact CloudTrail field presence remains unverified against a captured event.
 
 ```json
 {
@@ -86,5 +86,6 @@ AWS CloudTrail read-only (`readOnly: true`) management event with `eventSource: 
 ### Sources
 
 - [GetParametersByPath API](https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_GetParametersByPath.html)
-- [SSM CloudTrail logging](https://docs.aws.amazon.com/systems-manager/latest/userguide/monitoring-cloudtrail-logs.html)
+- [SSM CloudTrail logging](https://docs.aws.amazon.com/systems-manager/latest/userguide/logging-using-cloudtrail.html)
+- [How Parameter Store uses AWS KMS](https://docs.aws.amazon.com/systems-manager/latest/userguide/parameter-store-encryption.html)
 - [MITRE ATT&CK T1555.006](https://attack.mitre.org/techniques/T1555/006/)

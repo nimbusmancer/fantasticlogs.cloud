@@ -10,7 +10,7 @@ techniques:
 csp: AWS
 service: AWS - SSM
 tags: ["AWS", "SSM"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; SSM parameter redaction and response shape await lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; SSM parameter redaction and response shape await lab capture."
 ---
 
 ### Event
@@ -38,7 +38,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: ssm.amazo
 ### What to Investigate
 
 1. Confirm the recorded outcome and compare caller, SSM document, targets, and timing with approved configuration management.
-2. Call `DescribeAssociation` to recover unredacted parameters and resolve all tag-matched managed nodes (including instances launched afterward).
+2. Call `DescribeAssociation` to recover unredacted `Parameters` and the `Targets` tag filter expression, then use `DescribeAssociationExecutionTargets` (for executed nodes) and `DescribeInstanceInformation` / EC2 tag queries (for currently matching nodes, including instances launched afterward) to resolve individual managed node IDs. Note that if an adversary runs `DeleteAssociation` to clean up, `DescribeAssociation` and `DescribeAssociationExecutions` return `AssociationDoesNotExist`, requiring fallback to host-level SSM Agent logs (`/var/log/amazon/ssm/`) or configured S3/CloudWatch output logs.
 3. Review State Manager execution history (`DescribeAssociationExecutions` / `DescribeAssociationExecutionTargets`) to confirm whether commands actually executed on hosts.
 4. Correlate ad-hoc [SendCommand](/events/aws-sendcommand/) and [StartSession](/events/aws-startsession/) activity by the same caller or against the same instances.
 

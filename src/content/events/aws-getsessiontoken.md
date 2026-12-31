@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - STS
 tags: ["AWS", "STS"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; responseElements.credentials serialization requires lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; responseElements.credentials serialization requires lab capture."
 ---
 
 ### Event
@@ -21,7 +21,7 @@ MFA context may satisfy conditions (`aws:MultiFactorAuthPresent`) on later reque
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: sts.amazonaws.com` and `eventName: GetSessionToken`. Unlike `AssumeRole` operations (which log with `readOnly: true`), AWS CloudTrail logs `GetSessionToken` as a write management event (`readOnly: false`) and records `responseElements.credentials` (`accessKeyId`, `expiration`, and `sessionToken`, omitting `secretAccessKey`). Legacy global STS endpoint calls (`sts.amazonaws.com`) log in `us-east-1`, while regional STS calls (`sts.<region>.amazonaws.com`) log in the called Region. Check `errorCode` and `errorMessage` before treating an attempt as successful.
+AWS CloudTrail management event with `eventSource: sts.amazonaws.com` and `eventName: GetSessionToken`. Unlike `AssumeRole` operations (which log with `readOnly: true`), AWS CloudTrail logs `GetSessionToken` as a write management event (`readOnly: false`) and records `responseElements.credentials` (`accessKeyId`, `expiration`, and `sessionToken`, omitting `secretAccessKey`). Legacy global STS endpoint calls (`sts.amazonaws.com`) log in `us-east-1`, while regional STS calls (`sts.<region>.amazonaws.com`) log in the called Region. Check `errorCode` and `errorMessage` for post-authentication failures (such as invalid MFA `tokenCode` denials); note that pre-authentication SigV4 failures (`InvalidClientTokenId`, `ExpiredToken`, `SignatureDoesNotMatch` from invalid, deleted, or mistyped access keys) are **never** logged in CloudTrail.
 
 ### Key Fields
 
@@ -32,7 +32,7 @@ AWS CloudTrail management event with `eventSource: sts.amazonaws.com` and `event
 | `responseElements.credentials` | Issued temporary `ASIA` access key ID and expiration for correlating subsequent IAM user-session calls. |
 | `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, STS Region, account, and correlation identifiers. |
 | `sourceIPAddress`, `userAgent` | Supporting client context, not a definitive attacker fingerprint. |
-| `errorCode`, `errorMessage` | Distinguish failed MFA or auth requests from issued sessions. |
+| `errorCode`, `errorMessage` | Distinguish post-authentication failures (such as `AccessDenied` on an invalid MFA `tokenCode`) from issued sessions; pre-authentication SigV4 failures (`InvalidClientTokenId`, `ExpiredToken`, `SignatureDoesNotMatch`) are never recorded in CloudTrail. |
 
 ### What to Investigate
 

@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - S3
 tags: ["AWS", "S3"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; x-amz-acl and acl serialization require lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; x-amz-acl and acl serialization require lab capture."
 ---
 
 ### Event
@@ -27,7 +27,7 @@ CloudTrail management event with `eventSource: s3.amazonaws.com` and `eventName:
 
 | Field | Investigation value |
 | --- | --- |
-| `requestParameters.bucketName`, `resources` | Target bucket ARN and Object Ownership mode. |
+| `requestParameters.bucketName`, `resources` | Target bucket name, ARN, and owner account (retrieve S3 Object Ownership mode separately via `GetBucketOwnershipControls` or AWS Config; CloudTrail does not include it in `resources`). |
 | `requestParameters.x-amz-acl`, `requestParameters.acl` | Canned or explicit grants; exact CloudTrail encoding varies by request format. |
 | `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution and supporting client context. |
 | `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, bucket Region, account, and correlation identifiers. |

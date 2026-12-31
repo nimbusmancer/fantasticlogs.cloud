@@ -9,7 +9,7 @@ techniques:
 csp: AWS
 service: AWS - SignIn
 tags: ["AWS", "SignIn"]
-reviewNote: "Full audit reviewed: November 30, 2026 (AWS docs & MITRE ATT&CK v19.1 cross-cloud parity pass). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -22,7 +22,7 @@ Legitimate custom identity brokers use this endpoint to federate users into the 
 
 ### Log Source
 
-AWS CloudTrail management event with `eventSource: signin.amazonaws.com`, `eventName: GetSigninToken`, and `eventType: AwsConsoleSignIn`. Sign-in events typically log in `us-east-1` (or the regional signin endpoint called) and scrub `requestParameters` to avoid exposing temporary credentials. Verify collection across `us-east-1` and relevant regional trails.
+AWS CloudTrail management event with `eventSource: signin.amazonaws.com`, `eventName: GetSigninToken`, and `eventType: AwsConsoleSignIn`. Sign-in events typically log in `us-east-1` (or the regional signin endpoint called) and scrub `requestParameters` to avoid exposing temporary credentials. Because `AwsConsoleSignIn` is a non-API sign-in event, CloudTrail omits `requestID` (carrying `eventID` instead) and surfaces failures via `errorMessage` and `responseElements` rather than a standard API `errorCode`. Verify collection across `us-east-1` and relevant regional trails.
 
 ### Key Fields
 
@@ -32,8 +32,8 @@ AWS CloudTrail management event with `eventSource: signin.amazonaws.com`, `event
 | `responseElements.GetSigninToken`, `responseElements.credentials.accessKeyId` | Token issuance status (`Success`) and associated temporary `ASIA` key (or newly issued session key if custom `SessionDuration` was requested). |
 | `additionalEventData.MFAUsed` | Sign-in endpoint MFA indicator; does not reliably reflect upstream external IdP MFA enforcement. |
 | `sourceIPAddress`, `userAgent` | Client origin and tool fingerprint (custom scripts/brokers vs. expected federation infrastructure). |
-| `eventTime`, `awsRegion`, `recipientAccountId`, `requestID`, `eventID` | Timeline, sign-in Region, account, and correlation identifiers. |
-| `errorCode`, `errorMessage` | Distinguish failed federation exchanges from issued sign-in tokens. |
+| `eventTime`, `awsRegion`, `recipientAccountId`, `eventID` | Timeline, sign-in Region, account, and correlation identifier (`AwsConsoleSignIn` events omit API `requestID`). |
+| `errorMessage` | Distinguish failed federation exchanges from issued sign-in tokens (sign-in events report failures via `errorMessage` and `responseElements` rather than a standard API `errorCode`). |
 
 ### What to Investigate
 
@@ -87,7 +87,6 @@ AWS CloudTrail management event with `eventSource: signin.amazonaws.com`, `event
     "MobileVersion": "No",
     "MFAUsed": "No"
   },
-  "requestID": "90000000-0000-4000-8000-000101001000",
   "eventID": "90000000-0000-4000-8000-000101001001",
   "readOnly": false,
   "eventType": "AwsConsoleSignIn",

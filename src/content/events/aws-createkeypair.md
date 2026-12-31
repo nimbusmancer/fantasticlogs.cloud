@@ -9,7 +9,7 @@ techniques:
 csp: AWS
 service: AWS - EC2
 tags: ["AWS", "EC2"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -22,7 +22,7 @@ Unauthorized key-pair creation can prepare SSH persistence for newly launched or
 
 ### Log Source
 
-AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazonaws.com` and `eventName: CreateKeyPair`. CloudTrail logs `keyPairId` and `keyFingerprint` in `responseElements` while omitting the private `keyMaterial`. Check `errorCode` and `errorMessage` (and `DryRunOperation`).
+AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazonaws.com` and `eventName: CreateKeyPair`. CloudTrail logs `keyPairId` and `keyFingerprint` in `responseElements` and preserves `responseElements.keyMaterial` with the literal redacted placeholder `"<sensitiveDataRemoved>"`. Check `errorCode` and `errorMessage` (and `DryRunOperation`).
 
 ### Key Fields
 
@@ -30,7 +30,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazo
 | --- | --- |
 | `userIdentity` | Calling principal and credential context. |
 | `requestParameters.keyName`, `requestParameters.keyType`, `requestParameters.keyFormat` | Regional key-pair name, algorithm (`rsa` / `ed25519`), and private-key format. |
-| `responseElements.keyPairId`, `responseElements.keyFingerprint` | Created key-pair ID and fingerprint (CloudTrail omits `keyMaterial`). |
+| `responseElements.keyPairId`, `responseElements.keyFingerprint`, `responseElements.keyMaterial` | Created key-pair ID and fingerprint; CloudTrail redacts `keyMaterial` to `"<sensitiveDataRemoved>"`. |
 | `eventTime`, `awsRegion`, `recipientAccountId`, `eventID`, `requestID` | Timeline, Region, account, and correlation identifiers. |
 | `sourceIPAddress`, `userAgent` | Supporting context, not a definitive attacker fingerprint. |
 | `errorCode`, `errorMessage` | Distinguish failed or dry-run calls from created key pairs. |
@@ -43,7 +43,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazo
 
 ### Sample Event
 
-**Synthetic scenario.** An IAM user (`draco`) creates RSA key pair `draco-backup-666`. CloudTrail omits `keyMaterial`, and this record does not show any EC2 launch or host login. Exact CloudTrail serialization has not been verified against a lab capture.
+**Synthetic scenario.** An IAM user (`draco`) creates RSA key pair `draco-backup-666`. CloudTrail redacts `responseElements.keyMaterial` to `"<sensitiveDataRemoved>"`, and this record does not show any EC2 launch or host login. Exact CloudTrail serialization has not been verified against a lab capture.
 
 ```json
 {
@@ -71,6 +71,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: ec2.amazo
     "requestId": "90000000-0000-4000-8000-000010001110",
     "keyName": "draco-backup-666",
     "keyFingerprint": "1f:51:ae:28:bf:89:e9:d8:1f:25:5d:37:2d:7d:b8:ca:9f:f5:f1:6f",
+    "keyMaterial": "<sensitiveDataRemoved>",
     "keyPairId": "key-0123456789abcdef0"
   },
   "requestID": "90000000-0000-4000-8000-000010001110",

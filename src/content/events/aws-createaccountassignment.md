@@ -9,7 +9,7 @@ techniques:
 csp: AWS
 service: AWS - IAM Identity Center
 tags: ["AWS", "IAM Identity Center", "SSO"]
-reviewNote: "Full audit reviewed: November 28, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact sso.amazonaws.com field casing requires lab capture."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; exact sso.amazonaws.com field casing requires lab capture."
 ---
 
 ### Event
@@ -30,7 +30,7 @@ AWS CloudTrail management event with `eventSource: sso.amazonaws.com` and `event
 | --- | --- |
 | `requestParameters.instanceArn` | IAM Identity Center instance ARN. |
 | `requestParameters.targetId`, `requestParameters.targetType` | Target AWS account ID (`AWS_ACCOUNT`) receiving the assignment. |
-| `requestParameters.permissionSetArn` | Permission set granted (resolve its name, managed policies, and inline policy via `DescribePermissionSet`). |
+| `requestParameters.permissionSetArn` | Permission set granted. Resolve metadata (`Name`, `SessionDuration`) via `DescribePermissionSet`, then enumerate effective permissions with `ListManagedPoliciesInPermissionSet`, `ListCustomerManagedPolicyReferencesInPermissionSet`, `GetInlinePolicyForPermissionSet`, and `GetPermissionsBoundaryForPermissionSet`. |
 | `requestParameters.principalId`, `requestParameters.principalType` | Identity Store GUID of the `USER` or `GROUP` receiving access (resolve human name via Identity Store `DescribeUser`/`DescribeGroup`). |
 | `responseElements.accountAssignmentCreationStatus` | Asynchronous provisioning `requestId` and initial `status` (`IN_PROGRESS`). |
 | `userIdentity`, `sourceIPAddress`, `userAgent` | Caller attribution in the management/delegated-admin account. |
@@ -41,7 +41,7 @@ AWS CloudTrail management event with `eventSource: sso.amazonaws.com` and `event
 
 1. Confirm approval and resolve `requestParameters.principalId` (Identity Store user/group) and `requestParameters.permissionSetArn` (effective permissions).
 2. Inspect `requestParameters.targetId` — prioritize assignments targeting the management account, security/log-archive accounts, or production accounts.
-3. Correlate nearby [PutInlinePolicyToPermissionSet](/events/aws-putinlinepolicytopermissionset/), [AttachManagedPolicyToPermissionSet](/events/aws-attachmanagedpolicytopermissionset/), and Identity Store `AddUserToGroup` / `CreateGroupMembership` changes.
+3. Correlate nearby [PutInlinePolicyToPermissionSet](/events/aws-putinlinepolicytopermissionset/), [AttachManagedPolicyToPermissionSet](/events/aws-attachmanagedpolicytopermissionset/), and Identity Store `CreateGroupMembership` (`eventSource: identitystore.amazonaws.com`; or legacy `AddMemberToGroup` on `sso-directory.amazonaws.com`) changes.
 4. Search the target account's CloudTrail for subsequent federated `AssumeRoleWithSAML` / `AWSReservedSSO_*` sessions matching the newly assigned principal.
 
 ### Sample Event

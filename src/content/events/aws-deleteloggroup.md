@@ -8,7 +8,7 @@ techniques:
 csp: AWS
 service: AWS - CloudWatchLogs
 tags: ["AWS", "CloudWatchLogs"]
-reviewNote: "Full audit reviewed: November 27, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
+reviewNote: "Full audit reviewed: December 31, 2026 (AWS docs & MITRE ATT&CK v19.1). Sample is synthetic; not lab-captured."
 ---
 
 ### Event
@@ -35,7 +35,7 @@ AWS CloudTrail management event (`readOnly: false`) with `eventSource: logs.amaz
 ### What to Investigate
 
 1. Confirm authorization and inspect errors; verify whether the group was subsequently recreated (recreation does not restore deleted history).
-2. Recover metric filters, subscription filters, and log producers from IaC or AWS Config.
+2. Recover prior log group settings, metric filters, subscription filters, and log producers from IaC, deployment state, or earlier CloudTrail `PutMetricFilter` / `PutSubscriptionFilter` events (AWS Config does not record `AWS::Logs::LogGroup`, `AWS::Logs::MetricFilter`, or `AWS::Logs::SubscriptionFilter`).
 3. Preserve independent copies (such as CloudTrail S3 buckets) and correlate with [DeleteLogStream](/events/aws-deletelogstream/), [DeleteTrail](/events/aws-deletetrail/), and [DeleteAlarms](/events/aws-deletealarms/).
 
 ### Sample Event
