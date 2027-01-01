@@ -29,7 +29,7 @@ resource "aws_dynamodb_table" "visitor_counter" {
 
 resource "aws_cloudwatch_log_group" "visitor_counter" {
   name              = "/aws/lambda/thecloud-events-visitor-counter"
-  retention_in_days = 14
+  retention_in_days = 365
 
   tags = {
     Project = var.domain_name
